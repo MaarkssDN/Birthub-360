@@ -49,7 +49,7 @@ export async function recordOutboundEmailMessage(
   return requestContext.run({ tenantId: organizationId }, async () => {
     const existing = await prisma.emailMessage.findUnique({
       where: {
-        organizationId_providerMessageId: { organizationId, providerMessageId },
+        organizationId_providerMessageId: { organizationId }, // sem providerMessageId: chave de dedupe do cold email carrega o e-mail do titular (PII)
       },
       select: { id: true },
     });
@@ -92,10 +92,64 @@ export async function recordOutboundEmailMessage(
 
     if (!leadId) {
       logger.info(
-        { organizationId, providerMessageId },
+        { organizationId }, // sem providerMessageId: chave de dedupe do cold email carrega o e-mail do titular (PII)
         'E-mail outbound registrado sem lead associado (destinatário não casa com contato aberto).',
       );
     }
     return 'recorded';
   });
+}
+
+export interface RecordSentEmailInput {
+  organizationId?: string | null;
+  /** Message-ID devolvido pelo transporte SMTP; null quando o transporte não devolveu. */
+  messageId: string | null;
+  /** Chave determinística do disparo (ex.: `cadence:<runId>:<order>`, `ai-action:<id>`) —
+   * vira o `providerMessageId` quando não há Message-ID, para retry não duplicar histórico. */
+  fallbackKey: string;
+  fromEmail: string | null;
+  toEmail: string;
+  subject?: string | null;
+  body: string;
+  leadId?: string | null;
+}
+
+export type RecordSentEmailOutcome = RecordOutboundEmailOutcome | 'skipped' | 'failed';
+
+/**
+ * Porta dos chamadores de envio comercial (F1, Agente 55): grava o histórico outbound
+ * DEPOIS de `sendEmail` confirmar, em best-effort — a mensagem já saiu de verdade, então
+ * falha de trilha nunca reclassifica o envio como falha (mesma disciplina de
+ * Activity/Timeline no dispatcher de cadência e no cold email). Sem organização ou sem
+ * remetente efetivo não há linha honesta para gravar: retorna 'skipped' com warn.
+ */
+export async function recordSentEmailBestEffort(
+  input: RecordSentEmailInput,
+): Promise<RecordSentEmailOutcome> {
+  const organizationId = input.organizationId?.trim();
+  const fromEmail = input.fromEmail?.trim();
+  if (!organizationId || !fromEmail) {
+    logger.warn(
+      { hasOrganizationId: Boolean(organizationId), hasFromEmail: Boolean(fromEmail) },
+      'E-mail enviado sem registro no histórico outbound (organização ou remetente ausente).',
+    );
+    return 'skipped';
+  }
+  try {
+    return await recordOutboundEmailMessage({
+      organizationId,
+      providerMessageId: input.messageId?.trim() || input.fallbackKey,
+      fromEmail,
+      toEmail: input.toEmail,
+      subject: input.subject ?? null,
+      body: input.body,
+      leadId: input.leadId ?? null,
+    });
+  } catch (error) {
+    logger.warn(
+      { err: error, organizationId },
+      'E-mail enviado, mas falhou ao registrar no histórico outbound (EmailMessage).',
+    );
+    return 'failed';
+  }
 }

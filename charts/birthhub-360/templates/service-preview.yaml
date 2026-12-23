@@ -9,7 +9,7 @@ spec:
   type: {{ .Values.service.type }}
   ports:
     - port: {{ .Values.service.port }}
-      targetPort: 3000
+      targetPort: {{ include "birthhub-360.webPort" . }}
       protocol: TCP
       name: http
   selector:

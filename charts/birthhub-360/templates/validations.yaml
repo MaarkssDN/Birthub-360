@@ -1,0 +1,2675 @@
+{{- /* Fail-fast de render: tag mutável com IfNotPresent permite nó servir versão
+       antiga sem sinal; workflows publicam tag imutável por SHA (cd-homolog.yml). */ -}}
+{{- if eq .Values.image.tag "latest" }}
+{{- fail "image.tag='latest' proibido: use a tag imutável (SHA) publicada pelos workflows, ex. --set image.tag=<sha>" }}
+{{- end }}
+{{- /* Idem para a imagem migrator separada (FIX-KUBERNETES-81): sem isto,
+       migrations.image.tag=latest escapava do fail-fast acima e o Job hook
+       rodava CLI/schema de versão mutável com IfNotPresent. Tag vazia segue
+       caindo em image.tag/appVersion (fallback documentado). */ -}}
+{{- if eq .Values.migrations.image.tag "latest" }}
+{{- fail "migrations.image.tag='latest' proibido: use tag imutável (SHA) na imagem de migração ou deixe vazio para herdar image.tag" }}
+{{- end }}
+{{- /* Formato da tag (FIX-KUBERNETES-82): os templates montam
+       "repository:tag" por concatenação, então tag com @/espaço/dois-pontos
+       (ex. digest colado "abc@sha256:...") renderizava referência inválida
+       e só quebrava no pull (ImagePullBackOff), sem sinal no render.
+       Formato Docker: [\w][\w.-]{0,127}. Tag vazia segue no fallback. */ -}}
+{{- if and .Values.image.tag (not (regexMatch "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$" .Values.image.tag)) }}
+{{- fail (printf "image.tag fora do formato de tag Docker (%q): use só [A-Za-z0-9_.-] começando por alfanumérico/_ (máx. 128), sem @/espaço/dois-pontos; digest não vai na tag" .Values.image.tag) }}
+{{- end }}
+{{- if and .Values.migrations.image.tag (not (regexMatch "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$" .Values.migrations.image.tag)) }}
+{{- fail (printf "migrations.image.tag fora do formato de tag Docker (%q): use só [A-Za-z0-9_.-] começando por alfanumérico/_ (máx. 128), sem @/espaço/dois-pontos, ou deixe vazio para herdar image.tag" .Values.migrations.image.tag) }}
+{{- end }}
+{{- /* Formato do repository (FIX-KUBERNETES-83): idem tag (82) — os
+       templates concatenam "repository:tag", então repository com
+       maiúsculas (GHCR.IO/MaarkssDN/...), scheme (https://...), espaço ou
+       tag/digest embutidos (repo:v1, repo@sha256:...) renderizava
+       referência inválida e só quebrava no pull (InvalidImageName), no
+       app/worker e no Job hook de migração. Formato Docker sem tag/digest:
+       [host[:porta]/]componente[/componente...], componentes minúsculos
+       [a-z0-9] separados por [._-]; porta só no host (ou IPv6 entre []).
+       migrations.image.repository vazio segue herdando image.repository. */ -}}
+{{- $repoRegex := "^(?:[a-z0-9]+(?:[.-][a-z0-9]+)*:[0-9]+/|\\[[0-9a-f:]+\\]:[0-9]+/)?[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*$" -}}
+{{- if not (regexMatch $repoRegex .Values.image.repository) }}
+{{- fail (printf "image.repository fora do formato de repository Docker (%q): use só minúsculas [a-z0-9._-/] (host[:porta]/caminho), sem scheme/maiúsculas/espaço e sem tag/digest embutidos — a tag vai em image.tag" .Values.image.repository) }}
+{{- end }}
+{{- if and .Values.migrations.image.repository (not (regexMatch $repoRegex .Values.migrations.image.repository)) }}
+{{- fail (printf "migrations.image.repository fora do formato de repository Docker (%q): use só minúsculas [a-z0-9._-/] (host[:porta]/caminho), sem scheme/maiúsculas/espaço e sem tag/digest embutidos, ou deixe vazio para herdar image.repository" .Values.migrations.image.repository) }}
+{{- end }}
+{{- /* Formato dos nomes de recurso do operador (FIX-KUBERNETES-84): o
+       schema só exigia string, então nameOverride/fullnameOverride com
+       maiúsculas/underscore/ponto (ex. "Birthub_360", "360.app") e
+       existingSecret/existingConfigMap/serviceAccount.name/
+       imagePullSecrets[].name fora do formato renderizavam e só
+       quebravam no apply (metadata.name/reference inválidos), sem sinal
+       no render. Overrides viram nome de todos os recursos, inclusive
+       Service (DNS-1035: começa por letra, sem ponto); referências são
+       nomes DNS-1123 (ponto e dígito inicial permitidos, máx. 253).
+       Vazio segue no default documentado de cada caminho. */ -}}
+{{- $dns1035 := "^[a-z]([-a-z0-9]*[a-z0-9])?$" -}}
+{{- $dns1123 := "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$" -}}
+{{- if and .Values.nameOverride (not (regexMatch $dns1035 .Values.nameOverride)) }}
+{{- fail (printf "nameOverride fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9-], começando por letra e terminando em alfanumérico, sem maiúsculas/underscore/ponto/espaço" .Values.nameOverride) }}
+{{- end }}
+{{- if and .Values.fullnameOverride (not (regexMatch $dns1035 .Values.fullnameOverride)) }}
+{{- fail (printf "fullnameOverride fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9-], começando por letra e terminando em alfanumérico, sem maiúsculas/underscore/ponto/espaço" .Values.fullnameOverride) }}
+{{- end }}
+{{- if and .Values.existingSecret (not (regexMatch $dns1123 .Values.existingSecret)) }}
+{{- fail (printf "existingSecret fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço" .Values.existingSecret) }}
+{{- end }}
+{{- if and .Values.existingConfigMap (not (regexMatch $dns1123 .Values.existingConfigMap)) }}
+{{- fail (printf "existingConfigMap fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço" .Values.existingConfigMap) }}
+{{- end }}
+{{- if and .Values.serviceAccount.name (not (regexMatch $dns1123 .Values.serviceAccount.name)) }}
+{{- fail (printf "serviceAccount.name fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço, ou deixe vazio para o default" .Values.serviceAccount.name) }}
+{{- end }}
+{{- range .Values.imagePullSecrets }}
+{{- if not (regexMatch $dns1123 .name) }}
+{{- fail (printf "imagePullSecrets.name fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço" .name) }}
+{{- end }}
+{{- end }}
+{{- /* Listas do operador duplicadas (FIX-KUBERNETES-125): o formato de
+       cada item já era validado, mas imagePullSecrets com o mesmo name
+       duas vezes (a segunda entrada é morta e mascara o secret
+       pretendido) e networkPolicy.egressPorts com porta repetida ou
+       com 53/443 (DNS/HTTPS já são fixos no template, a entrada
+       duplicaria a regra) renderizavam sem erro. Nomes distintos e
+       portas distintas passam; egressPorts só valida com a
+       NetworkPolicy ligada, que é quando renderiza. */ -}}
+{{- $seenPullSecrets := dict }}
+{{- range .Values.imagePullSecrets }}
+{{- if hasKey $seenPullSecrets .name }}
+{{- fail (printf "imagePullSecrets.duplicados name %q repetido em imagePullSecrets: a segunda entrada é morta e mascara o secret pretendido; remova a repetida ou corrija o nome" .name) }}
+{{- end }}
+{{- $_ := set $seenPullSecrets .name true }}
+{{- end }}
+{{- if .Values.networkPolicy.enabled }}
+{{- $seenEgressPorts := dict }}
+{{- range .Values.networkPolicy.egressPorts }}
+{{- $port := toString . }}
+{{- if or (eq $port "53") (eq $port "443") }}
+{{- fail (printf "networkPolicy.egressPorts porta %s já é fixa no template (DNS 53/HTTPS 443): remova de egressPorts, que é só para portas além dessas" $port) }}
+{{- end }}
+{{- if hasKey $seenEgressPorts $port }}
+{{- fail (printf "networkPolicy.egressPorts porta %s repetida: a regra duplicada mascara a porta pretendida; remova a repetida ou corrija a porta" $port) }}
+{{- end }}
+{{- $_ := set $seenEgressPorts $port true }}
+{{- end }}
+{{- end }}
+{{- /* Nome do Service preview (FIX-KUBERNETES-97): o fullname é truncado
+       em 63 chars pelo helper, mas o Service preview do blue-green soma o
+       sufixo "-preview" (8 chars) depois do truncamento — fullname com
+       mais de 55 chars (release longo ou fullnameOverride) renderizava
+       nome de Service acima de 63, fora do DNS-1035, e só quebrava no
+       apply, sem sinal no render. Só valida com blueGreen ligado, que é
+       quando o preview (e o previewService do Rollout) renderiza. */ -}}
+{{- if .Values.blueGreen.enabled }}
+{{- $fullname := include "birthhub-360.fullname" . }}
+{{- if gt (len $fullname) 55 }}
+{{- fail (printf "blueGreen.previewService nome derivado %q com %d caracteres excede o limite de 63 do nome de Service (DNS-1035): encurte fullnameOverride/release para no máximo 55 caracteres ou desligue blueGreen.enabled" (printf "%s-preview" $fullname) (add (len $fullname) 8)) }}
+{{- end }}
+{{- end }}
+{{- /* Nome do Job de migração (FIX-KUBERNETES-98): o Job soma o sufixo
+       "-migrate-<revisão>" depois do fullname truncado em 63 — fullname
+       acima de 53 chars (revisão de 1 dígito; menos com revisão maior)
+       renderizava nome de Job acima de 63, limite do label job-name que o
+       controller grava nos pods, e só quebrava no apply do hook, abortando
+       o upgrade sem sinal no render. O sufixo "-cleanup" (8) do Job de
+       limpeza é sempre menor que o de migração (9+dígitos) e só renderiza
+       com migrations ligado, então esta trava o cobre. Só valida com
+       migrations ligado, que é quando o Job renderiza. */ -}}
+{{- if .Values.migrations.enabled }}
+{{- $jobName := printf "%s-migrate-%d" (include "birthhub-360.fullname" .) .Release.Revision }}
+{{- if gt (len $jobName) 63 }}
+{{- fail (printf "migrations.jobName nome derivado %q com %d caracteres excede o limite de 63 do nome de Job: encurte fullnameOverride/release ou desligue migrations.enabled" $jobName (len $jobName)) }}
+{{- end }}
+{{- end }}
+{{- /* Fail-fast de segredos: sem isto o chart instalava "com sucesso" sem
+       DATABASE_URL (obrigatória em src/config/env.ts) e só falhava em
+       crashloop. Com existingSecret, o conteúdo é responsabilidade do
+       operador e não é validável no render. */ -}}
+{{- if not .Values.existingSecret }}
+{{- /* secrets default é bloco comentado (null): index em nil quebra o render
+       com erro de template em vez da mensagem fail-fast abaixo. */ -}}
+{{- $secrets := .Values.secrets | default dict }}
+{{- if not (index $secrets "DATABASE_URL") }}
+{{- fail "secrets.DATABASE_URL obrigatório (ou defina existingSecret): sem ele a app não sobe (src/config/env.ts)" }}
+{{- end }}
+{{- if and .Values.worker.enabled (not (index $secrets "REDIS_URL")) }}
+{{- fail "secrets.REDIS_URL obrigatório com worker.enabled=true (ou defina existingSecret): worker dedicado exige Redis" }}
+{{- end }}
+{{- end }}
+{{- /* Flags de fila do ConfigMap gerenciado (FIX-KUBERNETES-101): o schema
+       só exige string/number/boolean em env, então ENABLE_QUEUES fora de
+       true/false (ex. "yes") renderizava e o zod de src/config/env.ts
+       derrubava web e worker no boot; ENABLE_QUEUES=false com o worker
+       dedicado ligado renderizava e o worker entrava em crashloop
+       (src/bootstrap/workerServer.ts exige ENABLE_QUEUES=true, sem a
+       exceção de produção do processo web); e
+       ENABLE_EMBEDDED_WORKERS=true com NODE_ENV=production renderizava e
+       o processo saía com exit(1) no import (src/lib/queue/redis.ts:
+       em produção só worker dedicado). Booleano true/false vale: o
+       ConfigMap cita o valor e a app lê "true"/"false". Com
+       existingConfigMap o conteúdo é do operador e não é validável no
+       render (dormente); ENABLE_QUEUES=false sem worker e embedded em
+       development sem worker seguem válidos. */ -}}
+{{- if not .Values.existingConfigMap }}
+{{- $env := .Values.env | default dict }}
+{{- /* NODE_ENV do ConfigMap gerenciado (FIX-KUBERNETES-102): o schema só
+       exige string/number/boolean em env, então NODE_ENV fora do enum da
+       app (ex. "staging", "Production") ou ausente/nulo renderizava e o
+       zod de src/config/env.ts (enum development/production/test, sem
+       default) derrubava web e worker no boot. Com existingConfigMap o
+       conteúdo é do operador e não é validável no render (dormente). */ -}}
+{{- $nodeEnv := "" }}
+{{- if hasKey $env "NODE_ENV" }}{{ $nodeEnv = toString (index $env "NODE_ENV") }}{{ end }}
+{{- if not (or (eq $nodeEnv "development") (eq $nodeEnv "production") (eq $nodeEnv "test")) }}
+{{- fail (printf "env.NODE_ENV fora do enum da app (%q): a app só aceita 'development', 'production' ou 'test' (src/config/env.ts, sem default) e derruba no boot; corrija o valor ou use existingConfigMap" $nodeEnv) }}
+{{- end }}
+{{- $enableQueues := "" }}
+{{- if hasKey $env "ENABLE_QUEUES" }}{{ $enableQueues = toString (index $env "ENABLE_QUEUES") }}{{ end }}
+{{- $enableEmbedded := "" }}
+{{- if hasKey $env "ENABLE_EMBEDDED_WORKERS" }}{{ $enableEmbedded = toString (index $env "ENABLE_EMBEDDED_WORKERS") }}{{ end }}
+{{- if and (hasKey $env "ENABLE_QUEUES") (not (or (eq $enableQueues "true") (eq $enableQueues "false"))) }}
+{{- fail (printf "env.ENABLE_QUEUES fora de true/false (%q): a app só aceita 'true' ou 'false' (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $enableQueues) }}
+{{- end }}
+{{- if and .Values.worker.enabled (ne $enableQueues "true") }}
+{{- fail (printf "env.ENABLE_QUEUES (%q) com worker.enabled=true: o worker dedicado exige ENABLE_QUEUES=true e entra em crashloop sem ele; defina 'true' ou desligue worker.enabled" $enableQueues) }}
+{{- end }}
+{{- if and (hasKey $env "ENABLE_EMBEDDED_WORKERS") (not (or (eq $enableEmbedded "true") (eq $enableEmbedded "false"))) }}
+{{- fail (printf "env.ENABLE_EMBEDDED_WORKERS fora de true/false (%q): a app só aceita 'true' ou 'false' (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $enableEmbedded) }}
+{{- end }}
+{{- if and (eq $enableEmbedded "true") (eq $nodeEnv "production") }}
+{{- fail "env.ENABLE_EMBEDDED_WORKERS=true com env.NODE_ENV=production: workers embutidos são proibidos em produção e o processo sai no boot; use o worker dedicado (worker.enabled=true) ou NODE_ENV fora de production" }}
+{{- end }}
+{{- /* Bypass de auth de dev do ConfigMap gerenciado (FIX-KUBERNETES-103):
+       o schema só exige string/number/boolean em env, então
+       ALLOW_DEV_AUTH_BYPASS fora de true/false (ex. "yes") renderizava e
+       o zod de src/config/env.ts derrubava web e worker no boot; e
+       ALLOW_DEV_AUTH_BYPASS=true com NODE_ENV=production (default do
+       chart) renderizava e a trava de segurança de src/config/env.ts
+       abortava a inicialização. Booleano true/false vale: o ConfigMap
+       cita o valor e a app lê "true"/"false". Com existingConfigMap o
+       conteúdo é do operador e não é validável no render (dormente);
+       true fora de production e false em production seguem válidos. */ -}}
+{{- $allowDevAuthBypass := "" }}
+{{- if hasKey $env "ALLOW_DEV_AUTH_BYPASS" }}{{ $allowDevAuthBypass = toString (index $env "ALLOW_DEV_AUTH_BYPASS") }}{{ end }}
+{{- if and (hasKey $env "ALLOW_DEV_AUTH_BYPASS") (not (or (eq $allowDevAuthBypass "true") (eq $allowDevAuthBypass "false"))) }}
+{{- fail (printf "env.ALLOW_DEV_AUTH_BYPASS fora de true/false (%q): a app só aceita 'true' ou 'false' (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $allowDevAuthBypass) }}
+{{- end }}
+{{- if and (eq $allowDevAuthBypass "true") (eq $nodeEnv "production") }}
+{{- fail "env.ALLOW_DEV_AUTH_BYPASS=true com env.NODE_ENV=production: bypass de autenticação de desenvolvimento é proibido em produção e a app aborta no boot (src/config/env.ts); defina 'false' ou NODE_ENV fora de production" }}
+{{- end }}
+{{- /* Flags booleanas restantes do ConfigMap gerenciado
+       (FIX-KUBERNETES-104): ENABLE_QUEUES/ENABLE_EMBEDDED_WORKERS
+       (101) e ALLOW_DEV_AUTH_BYPASS (103) já validavam, mas as outras
+       13 flags z.enum(['true','false']) de src/config/env.ts
+       (SECURE_COOKIES, LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED,
+       TRUST_PROXY, EXPOSE_METRICS, ENABLE_SEARCH, EXPOSE_API_DOCS,
+       ENABLE_N8N_WEBHOOKS, VOICE_HUB_SCHEDULERS_ENABLED,
+       SDR_COLD_CALL_ENABLED, SWARM_SCHEDULER_ENABLED, SMTP_SECURE,
+       BITRIX_EXTRACTION_PURGE_ENABLED, KNOWLEDGE_RERANK_ENABLED)
+       fora de true/false (ex. "yes", 1, "TRUE") renderizavam e o zod
+       derrubava web e worker no boot. Booleano true/false vale: o
+       ConfigMap cita o valor e a app lê "true"/"false". Com
+       existingConfigMap o conteúdo é do operador e não é validável
+       no render (dormente); ausente segue no default da app. */ -}}
+{{- range $flag := list "SECURE_COOKIES" "LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED" "TRUST_PROXY" "EXPOSE_METRICS" "ENABLE_SEARCH" "EXPOSE_API_DOCS" "ENABLE_N8N_WEBHOOKS" "VOICE_HUB_SCHEDULERS_ENABLED" "SDR_COLD_CALL_ENABLED" "SWARM_SCHEDULER_ENABLED" "SMTP_SECURE" "BITRIX_EXTRACTION_PURGE_ENABLED" "KNOWLEDGE_RERANK_ENABLED" }}
+{{- if hasKey $env $flag }}
+{{- $flagValue := toString (index $env $flag) }}
+{{- if not (or (eq $flagValue "true") (eq $flagValue "false")) }}
+{{- fail (printf "env.flagsBooleanas env.%s fora de true/false (%q): a app só aceita 'true' ou 'false' (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $flag $flagValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Enums restantes do ConfigMap gerenciado (FIX-KUBERNETES-105):
+       NODE_ENV (102), as flags de fila/bypass (101/103) e as flags
+       booleanas (104) já validavam, mas os outros três z.enum de
+       src/config/env.ts — PROSPECTING_PROVIDER_MODE (free/hybrid),
+       CNPJ_PROVIDER (brasilapi) e SWARM_AUTONOMY_MODE
+       (supervised/full) — fora do enum (ex. "paid", "receitaws",
+       "auto", caixa errada) renderizavam e o zod derrubava web e
+       worker no boot. Com existingConfigMap o conteúdo é do operador
+       e não é validável no render (dormente); ausente segue no
+       default da app. */ -}}
+{{- $enums := dict "PROSPECTING_PROVIDER_MODE" (list "free" "hybrid") "CNPJ_PROVIDER" (list "brasilapi") "SWARM_AUTONOMY_MODE" (list "supervised" "full") }}
+{{- range $enumKey, $enumValues := $enums }}
+{{- if hasKey $env $enumKey }}
+{{- $enumValue := toString (index $env $enumKey) }}
+{{- if not (has $enumValue $enumValues) }}
+{{- fail (printf "env.enums env.%s fora do enum da app (%q): a app só aceita %s (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $enumKey $enumValue (join "/" $enumValues)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Numéricas do ConfigMap gerenciado (FIX-KUBERNETES-106): enums e
+       flags (101-105) já validavam, mas as 28 variáveis
+       z.coerce.number de src/config/env.ts — 22 inteiras positivas
+       (rate limits, retenções, QDRANT_PORT, SMTP_PORT e afins), 3
+       orçamentos positivos com decimal e 3 inteiras com faixa
+       (SDR_CALL_WINDOW_START 0-23, SDR_CALL_WINDOW_END 1-24,
+       SWARM_AUTONOMOUS_MIN_SCORE 0-100), mais a janela SDR
+       início<fim do refine — fora da forma/faixa (ex. "abc", 0,
+       "587.5", "-10", janela invertida) renderizavam e o zod
+       derrubava web e worker no boot. Valor numérico YAML vale: o
+       ConfigMap cita o valor e a app coage a string; vazio coage
+       para 0 na app e é tratado igual aqui. Com existingConfigMap
+       o conteúdo é do operador e não é validável no render
+       (dormente); ausente segue no default da app (na janela, o
+       default do outro lado entra na comparação). */ -}}
+{{- $numericPattern := "^[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?$" }}
+{{- range $numKey := list "API_RATE_LIMIT_MAX" "AI_RATE_LIMIT_MAX" "AUTH_RATE_LIMIT_MAX" "BUG_REPORT_RATE_LIMIT_MAX" "PUBLIC_LEAD_RATE_LIMIT_MAX" "EXPORT_RATE_LIMIT_MAX" "PUBLIC_BOOKING_RATE_LIMIT_MAX" "LANDING_LEAD_RETENTION_IDLE_DAYS" "LANDING_LEAD_RETENTION_AFTER_DEMO_DAYS" "QDRANT_PORT" "SDR_MAX_CALLS_PER_RUN" "SDR_MAX_ATTEMPTS_PER_LEAD" "SDR_RETRY_COOLDOWN_HOURS" "SWARM_SCHEDULER_MAX_LEADS_PER_RUN" "SWARM_NEW_LEAD_GRACE_MINUTES" "SWARM_STALE_PIPELINE_HOURS" "SWARM_STALE_PROPOSAL_HOURS" "SWARM_RECOMMENDATION_COOLDOWN_HOURS" "SMTP_PORT" "BITRIX_EXTRACTION_RETENTION_DAYS" "AGENT_MEMORY_RETENTION_DAYS" "KNOWLEDGE_RERANK_CANDIDATES" }}
+{{- if hasKey $env $numKey }}
+{{- $numValue := trim (toString (index $env $numKey)) }}
+{{- if eq $numValue "" }}{{ $numValue = "0" }}{{ end }}
+{{- if not (regexMatch $numericPattern $numValue) }}
+{{- fail (printf "env.numericas env.%s fora da forma numérica da app (%q): a app exige inteiro maior que zero (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $numKey $numValue) }}
+{{- end }}
+{{- $numParsed := float64 $numValue }}
+{{- if or (ne (floor $numParsed) $numParsed) (le $numParsed 0.0) }}
+{{- fail (printf "env.numericas env.%s fora da faixa da app (%q): a app exige inteiro maior que zero (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $numKey $numValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $numKey := list "AI_MONTHLY_BUDGET_USD" "AI_DEFAULT_MONTHLY_BUDGET_USD" "AI_DEFAULT_ORG_MONTHLY_BUDGET_USD" }}
+{{- if hasKey $env $numKey }}
+{{- $numValue := trim (toString (index $env $numKey)) }}
+{{- if eq $numValue "" }}{{ $numValue = "0" }}{{ end }}
+{{- if not (regexMatch $numericPattern $numValue) }}
+{{- fail (printf "env.numericas env.%s fora da forma numérica da app (%q): a app exige número maior que zero (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $numKey $numValue) }}
+{{- end }}
+{{- if le (float64 $numValue) 0.0 }}
+{{- fail (printf "env.numericas env.%s fora da faixa da app (%q): a app exige número maior que zero (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $numKey $numValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $sdrWindowStart := 9.0 }}
+{{- $sdrWindowEnd := 18.0 }}
+{{- $ranged := dict "SDR_CALL_WINDOW_START" (list 0 23) "SDR_CALL_WINDOW_END" (list 1 24) "SWARM_AUTONOMOUS_MIN_SCORE" (list 0 100) }}
+{{- range $numKey, $numRange := $ranged }}
+{{- if hasKey $env $numKey }}
+{{- $numValue := trim (toString (index $env $numKey)) }}
+{{- if eq $numValue "" }}{{ $numValue = "0" }}{{ end }}
+{{- if not (regexMatch $numericPattern $numValue) }}
+{{- fail (printf "env.numericas env.%s fora da forma numérica da app (%q): a app exige inteiro entre %d e %d (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $numKey $numValue (index $numRange 0) (index $numRange 1)) }}
+{{- end }}
+{{- $numParsed := float64 $numValue }}
+{{- if or (ne (floor $numParsed) $numParsed) (lt $numParsed (float64 (index $numRange 0))) (gt $numParsed (float64 (index $numRange 1))) }}
+{{- fail (printf "env.numericas env.%s fora da faixa da app (%q): a app exige inteiro entre %d e %d (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $numKey $numValue (index $numRange 0) (index $numRange 1)) }}
+{{- end }}
+{{- if eq $numKey "SDR_CALL_WINDOW_START" }}{{ $sdrWindowStart = $numParsed }}{{ end }}
+{{- if eq $numKey "SDR_CALL_WINDOW_END" }}{{ $sdrWindowEnd = $numParsed }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if ge $sdrWindowStart $sdrWindowEnd }}
+{{- fail (printf "env.numericas env.SDR_CALL_WINDOW_START (%v) precisa ser menor que env.SDR_CALL_WINDOW_END (%v): janela invertida nunca roda e a app derruba no boot (src/config/env.ts); corrija os valores ou use existingConfigMap" $sdrWindowStart $sdrWindowEnd) }}
+{{- end }}
+{{- /* URLs do ConfigMap gerenciado (FIX-KUBERNETES-107): enums, flags
+       e numéricas (101-106) já validavam, mas as cinco variáveis
+       z.string().url() de src/config/env.ts — FLOWISE_URL e
+       OPENWEBUI_URL (com default local) e N8N_WEBHOOK_URL,
+       BIRTH_VOICES_URL e PUBLIC_BASE_URL (opcionais) — fora do
+       formato de URL absoluta (sem scheme, vazia, com espaço, só
+       "//host" ou "https://" sem host) renderizavam e o zod
+       derrubava web e worker no boot. Exige scheme://host sem
+       espaço (forma que esses serviços HTTP usam); com
+       existingConfigMap o conteúdo é do operador e não é
+       validável no render (dormente); ausente segue no default ou
+       na ausência opcional da app. */ -}}
+{{- range $urlKey := list "FLOWISE_URL" "OPENWEBUI_URL" "N8N_WEBHOOK_URL" "BIRTH_VOICES_URL" "PUBLIC_BASE_URL" }}
+{{- if hasKey $env $urlKey }}
+{{- $urlValue := trim (toString (index $env $urlKey)) }}
+{{- if not (regexMatch "^[A-Za-z][A-Za-z0-9+.-]*://[^/\\s?#]+([^\\s]*)$" $urlValue) }}
+{{- fail (printf "env.urls env.%s fora do formato de URL absoluta da app (%q): a app exige URL válida com scheme://host, sem espaço (src/config/env.ts) e derruba no boot; corrija o valor ou use existingConfigMap" $urlKey $urlValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Mínimos de string do ConfigMap gerenciado (FIX-KUBERNETES-108):
+       enums, flags, numéricas e URLs (101-107) já validavam, mas as
+       três variáveis z.string().min() de src/config/env.ts —
+       LANDING_LEAD_ORGANIZATION_ID (min 1),
+       PUBLIC_LEAD_IP_HASH_SECRET (min 16) e PLATFORM_OPERATOR_TOKEN
+       (min 16, com preprocess que trata vazio/só espaços como não
+       configurado) — presentes abaixo do mínimo (ex. organização
+       vazia, segredo/token curto) renderizavam e o zod derrubava
+       web e worker no boot. A mensagem não ecoa o valor (segredo).
+       Com existingConfigMap o conteúdo é do operador e não é
+       validável no render (dormente); ausente segue opcional na
+       app e token vazio segue não configurado. */ -}}
+{{- $minimums := dict "LANDING_LEAD_ORGANIZATION_ID" 1 "PUBLIC_LEAD_IP_HASH_SECRET" 16 "PLATFORM_OPERATOR_TOKEN" 16 }}
+{{- range $minKey, $minLen := $minimums }}
+{{- if hasKey $env $minKey }}
+{{- $minValue := toString (index $env $minKey) }}
+{{- if and (lt (len $minValue) $minLen) (not (and (eq $minKey "PLATFORM_OPERATOR_TOKEN") (eq (trim $minValue) ""))) }}
+{{- fail (printf "env.minimos env.%s abaixo do mínimo da app: a app exige ao menos %d caracteres quando presente (src/config/env.ts) e derruba no boot; corrija o valor, remova a chave ou use existingConfigMap" $minKey $minLen) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Segredos fracos em produção no ConfigMap gerenciado
+       (FIX-KUBERNETES-109): os mínimos do zod (108) já validavam, mas
+       as travas de boot de src/config/env.ts só em production —
+       BETTER_AUTH_SECRET presente vazio/curto (<32) ou placeholder,
+       PLATFORM_OPERATOR_TOKEN presente curto (<32, acima do mínimo
+       16 do zod) ou placeholder e os seis segredos de webhook
+       presentes curtos (<16) ou placeholder — renderizavam e a app
+       abortava a inicialização em crashloop, sem sinal no render.
+       A mensagem não ecoa o valor (segredo). Só valida com
+       NODE_ENV=production conhecido do ConfigMap gerenciado; com
+       existingConfigMap o conteúdo é do operador e não é validável
+       no render (dormente), fraco fora de production segue
+       tolerado pela app, token vazio/só espaços e webhook vazio
+       seguem não configurados e ausente segue como antes. */ -}}
+{{- if eq $nodeEnv "production" }}
+{{- $prodSecretMinimums := dict "BETTER_AUTH_SECRET" 32 "PLATFORM_OPERATOR_TOKEN" 32 "BIRTHHUB360_WEBHOOK_SECRET" 16 "BIRTH_VOICES_WEBHOOK_SECRET" 16 "THREECX_WEBHOOK_SECRET" 16 "CHATWOOT_WEBHOOK_SECRET" 16 "EMAIL_INBOUND_WEBHOOK_SECRET" 16 "SIGNATURE_INBOUND_WEBHOOK_SECRET" 16 }}
+{{- $blockedPlaceholders := list "replace-with-a-long-random-secret" "changeme" "secret" "admin" "password" "12345678" "123456" "test" "default" }}
+{{- range $secretKey, $secretMin := $prodSecretMinimums }}
+{{- if hasKey $env $secretKey }}
+{{- $secretValue := toString (index $env $secretKey) }}
+{{- $emptyAllowed := or (and (eq $secretKey "PLATFORM_OPERATOR_TOKEN") (eq (trim $secretValue) "")) (and (ne $secretKey "BETTER_AUTH_SECRET") (ne $secretKey "PLATFORM_OPERATOR_TOKEN") (eq $secretValue "")) }}
+{{- if and (not $emptyAllowed) (or (and (eq $secretKey "BETTER_AUTH_SECRET") (eq (trim $secretValue) "")) (lt (len $secretValue) $secretMin) (has (lower $secretValue) $blockedPlaceholders)) }}
+{{- fail (printf "env.segredosProducao env.%s fraco em production: a app exige ao menos %d caracteres e rejeita placeholders quando presente com NODE_ENV=production (src/config/env.ts) e aborta no boot; corrija o valor, remova a chave ou use existingConfigMap" $secretKey $secretMin) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Localhost com domínio público em produção no ConfigMap gerenciado
+       (FIX-KUBERNETES-110): segredos fracos (109) já validavam, mas a
+       trava ONDA 17 de src/config/env.ts — com domínio público
+       configurado (PRODUCTION_DOMAIN/DOMAIN diferente de localhost,
+       ou PUBLIC_BASE_URL/BETTER_AUTH_URL sem localhost/127.0.0.1) e
+       NODE_ENV=production, PUBLIC_BASE_URL, BETTER_AUTH_URL ou
+       ALLOWED_ORIGINS contendo localhost/127.0.0.1 aborta a
+       inicialização — renderizava e a app caía em crashloop, sem
+       sinal no render. Replica a semântica da app (substring, caixa
+       exata; PRODUCTION_DOMAIN vazio cai para DOMAIN). Com
+       existingConfigMap o conteúdo é do operador e não é validável
+       no render (dormente); localhost sem domínio público e fora de
+       production seguem tolerados pela app. */ -}}
+{{- if eq $nodeEnv "production" }}
+{{- $prodDomain := "" }}
+{{- if hasKey $env "PRODUCTION_DOMAIN" }}{{ $prodDomain = toString (index $env "PRODUCTION_DOMAIN") }}{{ end }}
+{{- if and (eq $prodDomain "") (hasKey $env "DOMAIN") }}{{ $prodDomain = toString (index $env "DOMAIN") }}{{ end }}
+{{- $publicBaseUrl := "" }}
+{{- if hasKey $env "PUBLIC_BASE_URL" }}{{ $publicBaseUrl = toString (index $env "PUBLIC_BASE_URL") }}{{ end }}
+{{- $betterAuthUrl := "" }}
+{{- if hasKey $env "BETTER_AUTH_URL" }}{{ $betterAuthUrl = toString (index $env "BETTER_AUTH_URL") }}{{ end }}
+{{- $allowedOrigins := "" }}
+{{- if hasKey $env "ALLOWED_ORIGINS" }}{{ $allowedOrigins = toString (index $env "ALLOWED_ORIGINS") }}{{ end }}
+{{- $hasPublicDomain := or (and (ne $prodDomain "") (ne $prodDomain "localhost")) (and (ne $publicBaseUrl "") (not (contains "localhost" $publicBaseUrl)) (not (contains "127.0.0.1" $publicBaseUrl))) (and (ne $betterAuthUrl "") (not (contains "localhost" $betterAuthUrl)) (not (contains "127.0.0.1" $betterAuthUrl))) }}
+{{- if $hasPublicDomain }}
+{{- if or (contains "localhost" $publicBaseUrl) (contains "127.0.0.1" $publicBaseUrl) }}
+{{- fail (printf "env.localhostProducao env.PUBLIC_BASE_URL contem localhost/127.0.0.1 (%q) com dominio publico configurado e NODE_ENV=production: a app aborta no boot (src/config/env.ts); corrija o valor ou use existingConfigMap" $publicBaseUrl) }}
+{{- end }}
+{{- if or (contains "localhost" $betterAuthUrl) (contains "127.0.0.1" $betterAuthUrl) }}
+{{- fail (printf "env.localhostProducao env.BETTER_AUTH_URL contem localhost/127.0.0.1 (%q) com dominio publico configurado e NODE_ENV=production: a app aborta no boot (src/config/env.ts); corrija o valor ou use existingConfigMap" $betterAuthUrl) }}
+{{- end }}
+{{- if or (contains "localhost" $allowedOrigins) (contains "127.0.0.1" $allowedOrigins) }}
+{{- fail (printf "env.localhostProducao env.ALLOWED_ORIGINS contem localhost/127.0.0.1 (%q) com dominio publico configurado e NODE_ENV=production: a app aborta no boot (src/config/env.ts); corrija o valor ou use existingConfigMap" $allowedOrigins) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Chaves cripto do ConfigMap gerenciado (FIX-KUBERNETES-111):
+       segredos fracos e localhost (109/110) já validavam, mas
+       CREDENTIALS_ENCRYPTION_KEY, CREDENTIALS_ENCRYPTION_KEY_PREVIOUS
+       e PII_BLIND_INDEX_KEY presentes fora de base64 de 32 bytes
+       (ex. o placeholder replace-with-openssl-rand-base64-32 do
+       .env.example, chave curta ou texto livre) renderizavam sem
+       erro e só quebravam no primeiro uso em runtime
+       (src/lib/crypto/secretFields.ts e piiIndex.ts exigem 32
+       bytes após decodificar base64, fail-closed). Forma aceita:
+       43 caracteres do alfabeto base64/base64url com padding
+       opcional (44 com "="), que é o que openssl rand -base64 32
+       gera e o Node decodifica para 32 bytes. A mensagem não ecoa
+       o valor (segredo). Com existingConfigMap o conteúdo é do
+       operador e não é validável no render (dormente); vazia ou
+       ausente segue não configurada (a obrigatoriedade em
+       production é do runtime no primeiro uso, não do boot). */ -}}
+{{- range $cryptoKey := list "CREDENTIALS_ENCRYPTION_KEY" "CREDENTIALS_ENCRYPTION_KEY_PREVIOUS" "PII_BLIND_INDEX_KEY" }}
+{{- if hasKey $env $cryptoKey }}
+{{- $cryptoValue := trim (toString (index $env $cryptoKey)) }}
+{{- if and (ne $cryptoValue "") (not (regexMatch "^[A-Za-z0-9+/_-]{43}=?$" $cryptoValue)) }}
+{{- fail (printf "env.chavesCripto env.%s fora de base64 de 32 bytes: a app exige chave de 32 bytes em base64 quando presente (src/lib/crypto/secretFields.ts e piiIndex.ts) e quebra no primeiro uso; gere com openssl rand -base64 32, remova a chave ou use existingConfigMap" $cryptoKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* URLs de conexão do ConfigMap gerenciado (FIX-KUBERNETES-112):
+       chaves cripto (111) já validavam, mas DATABASE_URL/DIRECT_URL
+       presentes fora de postgres:// ou postgresql:// com host (ex.
+       scheme mysql, sem scheme, placeholder) e REDIS_URL presente
+       fora de redis:// ou rediss:// com host (ex. http, sem host)
+       renderizavam sem erro: o zod de src/config/env.ts só exige
+       string/min(1), e a quebra só vinha no boot (pg.Pool em
+       src/lib/prisma.ts), na migração (prisma.config.ts passa a URL
+       ao Prisma CLI, provider postgresql) ou na fila (ioredis em
+       src/lib/queue/redis.ts, com REDIS_URL só de espaços virando
+       não configurada e o worker dedicado abortando). A mensagem
+       não ecoa o valor (credencial na URL). Com existingConfigMap
+       o conteúdo é do operador e não é validável no render
+       (dormente); vazia segue não configurada (a obrigatoriedade
+       de DATABASE_URL/REDIS_URL em secrets segue no fail-fast de
+       segredos acima). */ -}}
+{{- $connectionUrls := dict "DATABASE_URL" "^postgres(ql)?://[^/\\s?#]+([/?#]\\S*)?$" "DIRECT_URL" "^postgres(ql)?://[^/\\s?#]+([/?#]\\S*)?$" "REDIS_URL" "^rediss?://[^/\\s?#]+([/?#]\\S*)?$" }}
+{{- range $connKey, $connPattern := $connectionUrls }}
+{{- if hasKey $env $connKey }}
+{{- $connValue := trim (toString (index $env $connKey)) }}
+{{- if and (ne $connValue "") (not (regexMatch $connPattern $connValue)) }}
+{{- fail (printf "env.urlsConexao env.%s fora do formato de URL de conexão da app: DATABASE_URL/DIRECT_URL exigem postgres:// ou postgresql:// com host e REDIS_URL exige redis:// ou rediss:// com host, sem espaço (prisma.config.ts, src/lib/prisma.ts e src/lib/queue/redis.ts), e o valor quebra no boot, na migração ou na fila; corrija o valor, remova a chave ou use existingConfigMap" $connKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* URLs de serviço restantes do ConfigMap gerenciado
+       (FIX-KUBERNETES-113): as URLs z.string().url() (107) e as de
+       conexão (112) já validavam, mas as outras seis URLs de serviço
+       lidas pela app — BETTER_AUTH_URL (baseURL do Better Auth em
+       src/lib/auth.ts), LITELLM_URL (default do chart, gateway de IA),
+       OLLAMA_BASE_URL, MEILI_HOST (cliente Meilisearch em
+       src/lib/search/index.ts), BITRIX24_WEBHOOK_URL (fallback global
+       Bitrix) e VAULT_ADDR — são z.string().optional() ou lidas de
+       process.env, então presente fora de scheme://host (sem scheme,
+       com espaço, "http://" sem host) renderizava sem erro e só
+       quebrava no uso em runtime (fetch/baseURL/cliente com URL
+       inválida), sem sinal no render. A mensagem não ecoa o valor
+       (o webhook Bitrix leva token no caminho). Com
+       existingConfigMap o conteúdo é do operador e não é validável
+       no render (dormente); vazia ou ausente segue não configurada
+       (fallback da app), diferente das z.string().url() da 107. */ -}}
+{{- range $svcKey := list "BETTER_AUTH_URL" "LITELLM_URL" "OLLAMA_BASE_URL" "MEILI_HOST" "BITRIX24_WEBHOOK_URL" "VAULT_ADDR" }}
+{{- if hasKey $env $svcKey }}
+{{- $svcValue := trim (toString (index $env $svcKey)) }}
+{{- if and (ne $svcValue "") (not (regexMatch "^[A-Za-z][A-Za-z0-9+.-]*://[^/\\s?#]+([^\\s]*)$" $svcValue)) }}
+{{- fail (printf "env.urlsServico env.%s fora do formato de URL de serviço da app: a app exige URL absoluta com scheme://host, sem espaço, quando presente (src/lib/auth.ts, gateway de IA, src/lib/search/index.ts e fallback Bitrix), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingConfigMap" $svcKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Endereços host/host:porta do ConfigMap gerenciado
+       (FIX-KUBERNETES-114): as URLs (107/112/113) já validavam, mas
+       os endereços sem scheme lidos pela app — TEMPORAL_ADDRESS
+       (default do chart, host:porta do cliente Temporal em
+       src/features/temporal-workers/), QDRANT_HOST e SMTP_HOST
+       (host puro, porta em QDRANT_PORT/SMTP_PORT), COOKIE_DOMAIN
+       (domínio do cookie cross-subdomain em src/lib/auth.ts, ponto
+       inicial opcional) e PRODUCTION_DOMAIN/DOMAIN (domínio público
+       da trava ONDA 17) — são z.string() livre em src/config/env.ts,
+       então presente com scheme, espaço, caminho ou porta errada
+       renderizava sem erro e só quebrava no uso em runtime
+       (conexão Temporal, cliente Qdrant, transporte SMTP, cookie
+       rejeitado pelo browser), sem sinal no render. A mensagem não
+       ecoa o valor. Com existingConfigMap o conteúdo é do operador
+       e não é validável no render (dormente); vazia ou ausente
+       segue não configurada (fallback da app). */ -}}
+{{- $hostPatterns := dict "TEMPORAL_ADDRESS" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9][0-9]|6[0-4][0-9][0-9][0-9]|[1-5][0-9][0-9][0-9][0-9]|[1-9][0-9]?[0-9]?[0-9]?)$" "QDRANT_HOST" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "SMTP_HOST" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "COOKIE_DOMAIN" "^\\.?[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "PRODUCTION_DOMAIN" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "DOMAIN" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" }}
+{{- range $hostKey, $hostPattern := $hostPatterns }}
+{{- if hasKey $env $hostKey }}
+{{- $hostValue := trim (toString (index $env $hostKey)) }}
+{{- if and (ne $hostValue "") (not (regexMatch $hostPattern $hostValue)) }}
+{{- fail (printf "env.enderecosHost env.%s fora do formato de endereço host da app: TEMPORAL_ADDRESS exige host:porta (porta 1-65535), QDRANT_HOST/SMTP_HOST exigem host puro sem scheme/porta e COOKIE_DOMAIN/PRODUCTION_DOMAIN/DOMAIN exigem domínio sem scheme/caminho, sem espaço, quando presente (src/config/env.ts), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingConfigMap" $hostKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Origens de ALLOWED_ORIGINS do ConfigMap gerenciado
+       (FIX-KUBERNETES-115): os enderecos host (114) ja validavam,
+       mas cada entrada de ALLOWED_ORIGINS e comparada por string
+       exata com o header Origin do browser (scheme://host[:porta],
+       sem barra final) no CORS fora de producao e no csrfGuard
+       (src/bootstrap/security.ts, src/shared/security/csrfGuard.ts),
+       entao entrada sem scheme, com barra final/caminho/query,
+       wildcard, maiusculas ou porta fora da faixa renderizava sem
+       erro e nunca casava: CORS/CSRF rejeitavam o frontend real em
+       silencio, sem sinal no render. chrome-extension://<id> e
+       capacitor://localhost sao origens legitimas da app e passam.
+       A mensagem nao ecoa o valor. Com existingConfigMap o conteudo
+       e do operador e nao e validavel no render (dormente); vazia
+       ou ausente segue nao configurada (a obrigatoriedade em
+       production e decisao a parte, como na 110). */ -}}
+{{- if hasKey $env "ALLOWED_ORIGINS" }}
+{{- range $originEntry := splitList "," (toString (index $env "ALLOWED_ORIGINS")) }}
+{{- $originValue := trim $originEntry }}
+{{- if and (ne $originValue "") (not (regexMatch "^[a-z][a-z0-9+.-]*://([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*|\\[[0-9a-f:]+\\])(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9][0-9]|6[0-4][0-9][0-9][0-9]|[1-5][0-9][0-9][0-9][0-9]|[1-9][0-9]?[0-9]?[0-9]?))?$" $originValue)) }}
+{{- fail (printf "env.origensPermitidas env.ALLOWED_ORIGINS com entrada fora da forma exata de origem da app: cada origem exige scheme://host[:porta] em minusculas, sem barra final, caminho, query ou wildcard (src/bootstrap/security.ts e src/shared/security/csrfGuard.ts comparam por string exata com o header Origin), e a entrada nunca casa em runtime; corrija o valor, remova a chave ou use existingConfigMap") }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Fuso horario do ConfigMap gerenciado (FIX-KUBERNETES-116):
+       as origens (115) ja validavam, mas SDR_CALL_TIMEZONE e
+       z.string() livre em src/config/env.ts (default
+       America/Sao_Paulo so quando ausente), entao presente fora do
+       formato IANA (sem area, com espaco, GMT-3, vazio) renderizava
+       sem erro e o Intl.DateTimeFormat lancava RangeError no uso em
+       runtime (janela de discagem SDR/cadencia/swarm), sem sinal no
+       render. Area/Cidade, nomes unicos IANA (UTC, EST5EDT etc.) e
+       offset +-HH:MM passam; a forma nao prova que a cidade existe.
+       A mensagem nao ecoa o valor. Com existingConfigMap o conteudo
+       e do operador e nao e validavel no render (dormente). */ -}}
+{{- if hasKey $env "SDR_CALL_TIMEZONE" }}
+{{- if not (regexMatch "^([A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z][A-Za-z0-9_+-]*)+|(?i:UTC|UCT|GMT|GMT0|Greenwich|Universal|Zulu|EST|MST|HST|EST5EDT|CST6CDT|MST7MDT|PST8PDT|WET|CET|MET|EET|Iceland|Jamaica|Navajo|Poland|Singapore|Turkey)|[+-][0-9][0-9](:[0-9][0-9])?)$" (toString (index $env "SDR_CALL_TIMEZONE"))) }}
+{{- fail (printf "env.fusoHorario env.SDR_CALL_TIMEZONE fora do formato de fuso horario IANA da app: a app exige Area/Cidade (ex. America/Sao_Paulo), nome unico IANA (ex. UTC) ou offset +-HH:MM, sem espaco, quando presente (src/config/env.ts e Intl.DateTimeFormat da janela de discagem), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingConfigMap") }}
+{{- end }}
+{{- end }}
+{{- /* Limite do corpo JSON do ConfigMap gerenciado (FIX-KUBERNETES-117):
+       o fuso horario (116) ja validava, mas JSON_BODY_LIMIT e
+       z.string() livre em src/config/env.ts (default 2mb so quando
+       ausente) e vai direto ao express.json em server.ts: presente
+       fora do formato da lib bytes (abc, vazio) faz o body-parser
+       lancar no boot, e unidade incompleta (2m) vira 2 bytes em
+       silencio, zero/negativo rejeita todo corpo com 413. Numero
+       maior que zero com unidade completa opcional b/kb/mb/gb/tb/pb
+       (caixa livre, espaco opcional, decimal) passa, como a lib
+       aceita. A mensagem nao ecoa o valor. Com existingConfigMap o
+       conteudo e do operador e nao e validavel no render
+       (dormente). */ -}}
+{{- if hasKey $env "JSON_BODY_LIMIT" }}
+{{- if not (regexMatch "^([1-9][0-9]*(\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*) ?(?i:b|kb|mb|gb|tb|pb)?$" (toString (index $env "JSON_BODY_LIMIT"))) }}
+{{- fail (printf "env.limiteCorpoJson env.JSON_BODY_LIMIT fora do formato de limite de corpo da app: a app exige numero maior que zero com unidade completa opcional b/kb/mb/gb/tb/pb (ex. 2mb, 512kb, 1.5 MB), sem sinal, quando presente (src/config/env.ts e express.json em server.ts), e o valor derruba no boot ou rejeita todo corpo; corrija o valor, remova a chave ou use existingConfigMap") }}
+{{- end }}
+{{- end }}
+{{- /* Listas de organizacoes do ConfigMap gerenciado (FIX-KUBERNETES-118):
+       o limite de corpo (117) ja validava, mas as quatro listas de
+       organizacoes de src/config/env.ts sao z.string() livre e a app
+       compara cada entrada por string exata com o id da organizacao
+       (coldCall.service.ts, swarmScheduler.service.ts,
+       aiPiiConsent.service.ts e bitrix/service/settings.ts): ALL
+       maiusculo, curinga misturado na lista (*,org-1), separador
+       ponto-e-virgula, id com espaco e curinga na allowlist Bitrix
+       (que nao tem curinga) renderizavam sem erro e nunca casavam,
+       desligando a trava em silencio. Vazio segue ninguem
+       (fail-closed), * ou all exatos valem nas tres listas com
+       curinga, e ids separados por virgula (trim por entrada, como
+       a app) passam. A mensagem nao ecoa o valor. Com
+       existingConfigMap o conteudo e do operador e nao e validavel
+       no render (dormente). */ -}}
+{{- $orgLists := dict "SDR_COLD_CALL_ORGANIZATIONS" true "SWARM_SCHEDULER_ORGANIZATIONS" true "AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS" true "BITRIX24_WEBHOOK_URL_ORG_ALLOWLIST" false }}
+{{- range $orgKey, $orgWildcard := $orgLists }}
+{{- if hasKey $env $orgKey }}
+{{- $orgValue := trim (toString (index $env $orgKey)) }}
+{{- if and (ne $orgValue "") (not (and $orgWildcard (or (eq $orgValue "*") (eq $orgValue "all")))) }}
+{{- $orgCount := 0 }}
+{{- range $orgEntry := splitList "," $orgValue }}
+{{- $orgId := trim $orgEntry }}
+{{- if ne $orgId "" }}
+{{- $orgCount = add $orgCount 1 }}
+{{- if or (eq (lower $orgId) "all") (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_-]*$" $orgId)) }}
+{{- fail (printf "env.listasOrganizacoes env.%s fora da sintaxe de lista de organizacoes da app: use vazio (ninguem), * ou all exatos onde a app aceita curinga, ou ids separados por virgula sem espaco interno, ponto-e-virgula ou curinga misturado (a app compara cada entrada por string exata com o id da organizacao e a entrada nunca casa); corrija o valor, remova a chave ou use existingConfigMap" $orgKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if eq $orgCount 0 }}
+{{- fail (printf "env.listasOrganizacoes env.%s fora da sintaxe de lista de organizacoes da app: use vazio (ninguem), * ou all exatos onde a app aceita curinga, ou ids separados por virgula sem espaco interno, ponto-e-virgula ou curinga misturado (a app compara cada entrada por string exata com o id da organizacao e a entrada nunca casa); corrija o valor, remova a chave ou use existingConfigMap" $orgKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Enderecos de email do ConfigMap gerenciado (FIX-KUBERNETES-119):
+       as listas de organizacoes (118) ja validavam, mas SMTP_FROM e
+       LEAD_CAPTURE_EMAIL sao z.string() livre em src/config/env.ts e
+       viram remetente do mailer (src/lib/email/mailer.ts),
+       destinatario da captura de lead (leadCapture.routes.ts) e
+       organizador do convite ICS (ORGANIZER:mailto: em
+       meetingInvite.ts): presente sem arroba, com nome de exibicao,
+       com espaco ou com dominio sem ponto renderizava sem erro e so
+       quebrava no envio/convite em runtime, sem sinal no render.
+       E-mail puro local@dominio.tld passa; vazio segue nao
+       configurado (fallback SMTP_USER). SMTP_USER fica fora: e
+       usuario de autenticacao SMTP, nem sempre e-mail. A mensagem
+       nao ecoa o valor. Com existingConfigMap o conteudo e do
+       operador e nao e validavel no render (dormente). */ -}}
+{{- range $emailKey := list "SMTP_FROM" "LEAD_CAPTURE_EMAIL" }}
+{{- if hasKey $env $emailKey }}
+{{- $emailValue := toString (index $env $emailKey) }}
+{{- if and (ne $emailValue "") (not (regexMatch "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)+$" $emailValue)) }}
+{{- fail (printf "env.enderecosEmail env.%s fora do formato de endereco de email da app: a app exige e-mail puro local@dominio.tld, sem nome de exibicao, espaco ou dominio sem ponto, quando presente (src/config/env.ts, src/lib/email/mailer.ts e ORGANIZER:mailto: do convite ICS), e o valor quebra no envio em runtime; corrija o valor, remova a chave ou use existingConfigMap" $emailKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Identidade de release do ConfigMap gerenciado (FIX-KUBERNETES-120):
+       os enderecos de email (119) ja validavam, mas COMMIT_SHA,
+       BUILD_VERSION e DEPLOY_TIMESTAMP sao z.string() livre em
+       src/config/env.ts (defaults unknown/1.0.0/unknown so quando
+       ausentes) e sao a correlacao de release exposta nos health
+       checks (src/bootstrap/healthchecks.ts): presente vazio, com
+       espaco, COMMIT_SHA nao hexadecimal, BUILD_VERSION fora de
+       semver ou DEPLOY_TIMESTAMP fora de ISO 8601 (inclusive data
+       impossivel) renderizava sem erro e a correlacao nascia
+       quebrada em silencio, sem sinal no render. unknown passa em
+       COMMIT_SHA/DEPLOY_TIMESTAMP (default documentado), SHA
+       hexadecimal de 7 a 64, semver com v opcional e
+       prerelease/build e ISO 8601 com fuso passam; presente vazio
+       falha. A mensagem nao ecoa o valor. Com existingConfigMap o
+       conteudo e do operador e nao e validavel no render
+       (dormente). */ -}}
+{{- $releaseFormats := dict "COMMIT_SHA" "^(unknown|[0-9a-fA-F]{7,64})$" "BUILD_VERSION" "^v?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$" "DEPLOY_TIMESTAMP" "^(unknown|[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9]))$" }}
+{{- range $releaseKey, $releaseRegex := $releaseFormats }}
+{{- if hasKey $env $releaseKey }}
+{{- if not (regexMatch $releaseRegex (toString (index $env $releaseKey))) }}
+{{- fail (printf "env.identidadeRelease env.%s fora do formato de identidade de release da app: COMMIT_SHA exige unknown ou SHA hexadecimal de 7 a 64, BUILD_VERSION exige semver (ex. 1.2.3, v1.2.3-rc.1) e DEPLOY_TIMESTAMP exige unknown ou ISO 8601 com fuso (ex. 2026-12-20T21:07:00-03:00), sem espaco e nao vazio quando presente (src/config/env.ts e health checks), e o valor quebra a correlacao de release em silencio; corrija o valor, remova a chave ou use existingConfigMap" $releaseKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Segredos opcionais restantes do ConfigMap gerenciado
+       (FIX-KUBERNETES-121): a identidade de release (120) ja
+       validava, mas os 9 segredos opcionais restantes de
+       src/config/env.ts (GOOGLE_CLIENT_SECRET, MEILI_MASTER_KEY,
+       INFISICAL_TOKEN, FLOWISE_SECRET_KEY, OPENWEBUI_SECRET,
+       GEMINI_API_KEY, QDRANT_API_KEY, BIRTH_VOICES_API_KEY e
+       SMTP_PASS) sao z.string() livre sem minimo: presente com
+       placeholder conhecido do .env.example
+       (change-this-flowise-secret, change-this-openwebui-secret,
+       replace-with-*, changeme e afins) ou so espacos renderizava
+       sem erro e a integracao nascia configurada com segredo
+       publico/quebrado, falhando so na autenticacao em runtime,
+       sem sinal no render. Sem minimo inventado (a app nao exige);
+       vazio segue nao configurado e valor real passa. A mensagem
+       nao ecoa o valor. Com existingConfigMap o conteudo e do
+       operador e nao e validavel no render (dormente). */ -}}
+{{- range $optSecretKey := list "GOOGLE_CLIENT_SECRET" "MEILI_MASTER_KEY" "INFISICAL_TOKEN" "FLOWISE_SECRET_KEY" "OPENWEBUI_SECRET" "GEMINI_API_KEY" "QDRANT_API_KEY" "BIRTH_VOICES_API_KEY" "SMTP_PASS" }}
+{{- if hasKey $env $optSecretKey }}
+{{- $optSecretValue := toString (index $env $optSecretKey) }}
+{{- if and (ne $optSecretValue "") (or (eq (trim $optSecretValue) "") (regexMatch "^(?i)(change-this[-_].*|replace-with[-_].*|changeme|change-me|your[-_].*|placeholder|example[-_].*|test|default|secret|password|admin|12345678?)$" (trim $optSecretValue))) }}
+{{- fail (printf "env.segredosOpcionais env.%s com placeholder ou so espacos: segredo opcional presente exige valor real, sem placeholder conhecido do .env.example (change-this-*, replace-with-*, changeme) nem so espacos (src/config/env.ts), e o valor quebra a integracao em runtime; corrija o valor, remova a chave ou use existingConfigMap" $optSecretKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Identificadores livres restantes do ConfigMap gerenciado
+       (FIX-KUBERNETES-122): os segredos opcionais (121) ja
+       validavam, mas HOST, TEMPORAL_NAMESPACE,
+       KNOWLEDGE_RERANK_MODEL, BIRTH_VOICES_AGENT_ID,
+       GOOGLE_CLIENT_ID e SMTP_USER sao z.string() livre em
+       src/config/env.ts e sao identificador/endereco sem espaco
+       legitimo (bind, namespace Temporal, nome de modelo, id de
+       agente/cliente OAuth e usuario SMTP): presente com espaco
+       interno, nas bordas ou so espacos renderizava sem erro e
+       quebrava so no uso em runtime, sem sinal no render. HOST
+       e KNOWLEDGE_RERANK_MODEL presentes vazios tambem falham:
+       o default da app so vale ausente. TEMPORAL_NAMESPACE
+       vazio passa (a app cai para default) e os opcionais
+       vazios seguem nao configurados.
+       BITRIX_EXTRACTION_STORAGE_DIR fica fora: caminho pode ter
+       espaco legitimo. A mensagem nao ecoa o valor. Com
+       existingConfigMap o conteudo e do operador e nao e
+       validavel no render (dormente). */ -}}
+{{- range $freeIdKey := list "HOST" "TEMPORAL_NAMESPACE" "KNOWLEDGE_RERANK_MODEL" "BIRTH_VOICES_AGENT_ID" "GOOGLE_CLIENT_ID" "SMTP_USER" }}
+{{- if hasKey $env $freeIdKey }}
+{{- $freeIdValue := toString (index $env $freeIdKey) }}
+{{- if or (regexMatch "\\s" $freeIdValue) (and (eq $freeIdValue "") (or (eq $freeIdKey "HOST") (eq $freeIdKey "KNOWLEDGE_RERANK_MODEL"))) }}
+{{- fail (printf "env.identificadoresLivres env.%s fora da forma de identificador da app: HOST, TEMPORAL_NAMESPACE, KNOWLEDGE_RERANK_MODEL, BIRTH_VOICES_AGENT_ID, GOOGLE_CLIENT_ID e SMTP_USER nao aceitam espaco interno, nas bordas ou so espacos, e HOST/KNOWLEDGE_RERANK_MODEL presentes vazios tambem falham porque o default so vale ausente (src/config/env.ts), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingConfigMap" $freeIdKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Caminho de armazenamento do ConfigMap gerenciado
+       (FIX-KUBERNETES-123): BITRIX_EXTRACTION_STORAGE_DIR e a
+       unica variavel de caminho de src/config/env.ts
+       (z.string().default('./data/bitrix-extractions')) e ficou
+       fora dos identificadores livres (122) porque caminho pode
+       ter espaco interno legitimo; mas presente vazio, so
+       espacos, com espaco nas bordas ou tab/quebra de linha
+       renderizava sem erro e a extracao gravava em diretorio
+       errado ou quebrava no uso em runtime, sem sinal no
+       render. O default so vale ausente. Espaco interno passa.
+       A mensagem nao ecoa o valor. Com existingConfigMap o
+       conteudo e do operador e nao e validavel no render
+       (dormente). */ -}}
+{{- if hasKey $env "BITRIX_EXTRACTION_STORAGE_DIR" }}
+{{- $storageDirValue := toString (index $env "BITRIX_EXTRACTION_STORAGE_DIR") }}
+{{- if or (eq (trim $storageDirValue) "") (regexMatch "^\\s|\\s$|[\\r\\n\\t]" $storageDirValue) }}
+{{- fail "env.caminhoArmazenamento env.BITRIX_EXTRACTION_STORAGE_DIR fora da forma de caminho da app: presente exige caminho nao vazio, sem so espacos, espaco nas bordas ou tab/quebra de linha, e o default ./data/bitrix-extractions so vale ausente (src/config/env.ts), e o valor grava em diretorio errado ou quebra no uso em runtime; corrija o valor, remova a chave ou use existingConfigMap" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Mínimos de string do Secret gerenciado (FIX-KUBERNETES-108):
+       as mesmas três variáveis z.string().min() de src/config/env.ts
+       moram normalmente em secrets (token/sal), e presente abaixo do
+       mínimo renderizava e o zod derrubava web e worker no boot. A
+       mensagem não ecoa o valor (segredo). Com existingSecret o
+       conteúdo é do operador e não é validável no render
+       (dormente); ausente segue opcional na app e
+       PLATFORM_OPERATOR_TOKEN vazio/só espaços segue não
+       configurado (preprocess). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $managedSecrets := .Values.secrets | default dict }}
+{{- $secretMinimums := dict "LANDING_LEAD_ORGANIZATION_ID" 1 "PUBLIC_LEAD_IP_HASH_SECRET" 16 "PLATFORM_OPERATOR_TOKEN" 16 }}
+{{- range $minKey, $minLen := $secretMinimums }}
+{{- if hasKey $managedSecrets $minKey }}
+{{- $minValue := toString (index $managedSecrets $minKey) }}
+{{- if and (lt (len $minValue) $minLen) (not (and (eq $minKey "PLATFORM_OPERATOR_TOKEN") (eq (trim $minValue) ""))) }}
+{{- fail (printf "secrets.minimos secrets.%s abaixo do mínimo da app: a app exige ao menos %d caracteres quando presente (src/config/env.ts) e derruba no boot; corrija o valor, remova a chave ou use existingSecret" $minKey $minLen) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Segredos fracos em produção no Secret gerenciado
+       (FIX-KUBERNETES-109): as mesmas travas de boot de
+       src/config/env.ts só em production moram normalmente em
+       secrets (BETTER_AUTH_SECRET, token de operador e segredos de
+       webhook), e presente fraco renderizava e a app abortava a
+       inicialização. A mensagem não ecoa o valor (segredo). Só
+       valida com NODE_ENV=production conhecido do ConfigMap
+       gerenciado; com existingSecret ou existingConfigMap o
+       conteúdo é do operador e não é validável no render
+       (dormente), fraco fora de production segue tolerado, token
+       vazio/só espaços e webhook vazio seguem não configurados e
+       ausente segue como antes. */ -}}
+{{- if and (not .Values.existingSecret) (not .Values.existingConfigMap) }}
+{{- $envForProdSecrets := .Values.env | default dict }}
+{{- if and (hasKey $envForProdSecrets "NODE_ENV") (eq (toString (index $envForProdSecrets "NODE_ENV")) "production") }}
+{{- $prodManagedSecrets := .Values.secrets | default dict }}
+{{- $prodSecretMinimums := dict "BETTER_AUTH_SECRET" 32 "PLATFORM_OPERATOR_TOKEN" 32 "BIRTHHUB360_WEBHOOK_SECRET" 16 "BIRTH_VOICES_WEBHOOK_SECRET" 16 "THREECX_WEBHOOK_SECRET" 16 "CHATWOOT_WEBHOOK_SECRET" 16 "EMAIL_INBOUND_WEBHOOK_SECRET" 16 "SIGNATURE_INBOUND_WEBHOOK_SECRET" 16 }}
+{{- $blockedPlaceholders := list "replace-with-a-long-random-secret" "changeme" "secret" "admin" "password" "12345678" "123456" "test" "default" }}
+{{- range $secretKey, $secretMin := $prodSecretMinimums }}
+{{- if hasKey $prodManagedSecrets $secretKey }}
+{{- $secretValue := toString (index $prodManagedSecrets $secretKey) }}
+{{- $emptyAllowed := or (and (eq $secretKey "PLATFORM_OPERATOR_TOKEN") (eq (trim $secretValue) "")) (and (ne $secretKey "BETTER_AUTH_SECRET") (ne $secretKey "PLATFORM_OPERATOR_TOKEN") (eq $secretValue "")) }}
+{{- if and (not $emptyAllowed) (or (and (eq $secretKey "BETTER_AUTH_SECRET") (eq (trim $secretValue) "")) (lt (len $secretValue) $secretMin) (has (lower $secretValue) $blockedPlaceholders)) }}
+{{- fail (printf "secrets.segredosProducao secrets.%s fraco em production: a app exige ao menos %d caracteres e rejeita placeholders quando presente com NODE_ENV=production (src/config/env.ts) e aborta no boot; corrija o valor, remova a chave ou use existingSecret" $secretKey $secretMin) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Chaves cripto do Secret gerenciado (FIX-KUBERNETES-111): as
+       mesmas três chaves de 32 bytes em base64 moram normalmente em
+       secrets, e presente fora da forma renderizava e só quebrava
+       no primeiro uso em runtime (src/lib/crypto/secretFields.ts e
+       piiIndex.ts). A mensagem não ecoa o valor (segredo). Com
+       existingSecret o conteúdo é do operador e não é validável no
+       render (dormente); vazia ou ausente segue não configurada. */ -}}
+{{- if not .Values.existingSecret }}
+{{- $cryptoManagedSecrets := .Values.secrets | default dict }}
+{{- range $cryptoKey := list "CREDENTIALS_ENCRYPTION_KEY" "CREDENTIALS_ENCRYPTION_KEY_PREVIOUS" "PII_BLIND_INDEX_KEY" }}
+{{- if hasKey $cryptoManagedSecrets $cryptoKey }}
+{{- $cryptoValue := trim (toString (index $cryptoManagedSecrets $cryptoKey)) }}
+{{- if and (ne $cryptoValue "") (not (regexMatch "^[A-Za-z0-9+/_-]{43}=?$" $cryptoValue)) }}
+{{- fail (printf "secrets.chavesCripto secrets.%s fora de base64 de 32 bytes: a app exige chave de 32 bytes em base64 quando presente (src/lib/crypto/secretFields.ts e piiIndex.ts) e quebra no primeiro uso; gere com openssl rand -base64 32, remova a chave ou use existingSecret" $cryptoKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* URLs de conexão do Secret gerenciado (FIX-KUBERNETES-112): as
+       mesmas três URLs moram normalmente em secrets (DATABASE_URL e
+       REDIS_URL são obrigatórias ali sem existingSecret), e presente
+       fora do scheme/host da app renderizava e só quebrava no boot,
+       na migração ou na fila. A mensagem não ecoa o valor
+       (credencial na URL). Com existingSecret o conteúdo é do
+       operador e não é validável no render (dormente); vazia segue
+       não configurada (a obrigatoriedade segue no fail-fast de
+       segredos acima). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $connManagedSecrets := .Values.secrets | default dict }}
+{{- $secretConnectionUrls := dict "DATABASE_URL" "^postgres(ql)?://[^/\\s?#]+([/?#]\\S*)?$" "DIRECT_URL" "^postgres(ql)?://[^/\\s?#]+([/?#]\\S*)?$" "REDIS_URL" "^rediss?://[^/\\s?#]+([/?#]\\S*)?$" }}
+{{- range $connKey, $connPattern := $secretConnectionUrls }}
+{{- if hasKey $connManagedSecrets $connKey }}
+{{- $connValue := trim (toString (index $connManagedSecrets $connKey)) }}
+{{- if and (ne $connValue "") (not (regexMatch $connPattern $connValue)) }}
+{{- fail (printf "secrets.urlsConexao secrets.%s fora do formato de URL de conexão da app: DATABASE_URL/DIRECT_URL exigem postgres:// ou postgresql:// com host e REDIS_URL exige redis:// ou rediss:// com host, sem espaço (prisma.config.ts, src/lib/prisma.ts e src/lib/queue/redis.ts), e o valor quebra no boot, na migração ou na fila; corrija o valor, remova a chave ou use existingSecret" $connKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* URLs de serviço restantes do Secret gerenciado
+       (FIX-KUBERNETES-113): as mesmas seis URLs moram em secrets
+       quando o operador as trata como credencial (o webhook Bitrix
+       leva token no caminho), e presente fora de scheme://host
+       renderizava e só quebrava no uso em runtime. A mensagem não
+       ecoa o valor. Com existingSecret o conteúdo é do operador e
+       não é validável no render (dormente); vazia ou ausente segue
+       não configurada. */ -}}
+{{- if not .Values.existingSecret }}
+{{- $svcManagedSecrets := .Values.secrets | default dict }}
+{{- range $svcKey := list "BETTER_AUTH_URL" "LITELLM_URL" "OLLAMA_BASE_URL" "MEILI_HOST" "BITRIX24_WEBHOOK_URL" "VAULT_ADDR" }}
+{{- if hasKey $svcManagedSecrets $svcKey }}
+{{- $svcValue := trim (toString (index $svcManagedSecrets $svcKey)) }}
+{{- if and (ne $svcValue "") (not (regexMatch "^[A-Za-z][A-Za-z0-9+.-]*://[^/\\s?#]+([^\\s]*)$" $svcValue)) }}
+{{- fail (printf "secrets.urlsServico secrets.%s fora do formato de URL de serviço da app: a app exige URL absoluta com scheme://host, sem espaço, quando presente (src/lib/auth.ts, gateway de IA, src/lib/search/index.ts e fallback Bitrix), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingSecret" $svcKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Endereços host/host:porta do Secret gerenciado
+       (FIX-KUBERNETES-114): os mesmos endereços moram em secrets
+       quando o operador os trata como credencial (ex. SMTP_HOST),
+       e presente com scheme, espaço, caminho ou porta errada
+       renderizava e só quebrava no uso em runtime. A mensagem não
+       ecoa o valor. Com existingSecret o conteúdo é do operador e
+       não é validável no render (dormente); vazia ou ausente segue
+       não configurada. */ -}}
+{{- if not .Values.existingSecret }}
+{{- $hostManagedSecrets := .Values.secrets | default dict }}
+{{- $secretHostPatterns := dict "TEMPORAL_ADDRESS" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9][0-9]|6[0-4][0-9][0-9][0-9]|[1-5][0-9][0-9][0-9][0-9]|[1-9][0-9]?[0-9]?[0-9]?)$" "QDRANT_HOST" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "SMTP_HOST" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "COOKIE_DOMAIN" "^\\.?[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "PRODUCTION_DOMAIN" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" "DOMAIN" "^[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)*$" }}
+{{- range $hostKey, $hostPattern := $secretHostPatterns }}
+{{- if hasKey $hostManagedSecrets $hostKey }}
+{{- $hostValue := trim (toString (index $hostManagedSecrets $hostKey)) }}
+{{- if and (ne $hostValue "") (not (regexMatch $hostPattern $hostValue)) }}
+{{- fail (printf "secrets.enderecosHost secrets.%s fora do formato de endereço host da app: TEMPORAL_ADDRESS exige host:porta (porta 1-65535), QDRANT_HOST/SMTP_HOST exigem host puro sem scheme/porta e COOKIE_DOMAIN/PRODUCTION_DOMAIN/DOMAIN exigem domínio sem scheme/caminho, sem espaço, quando presente (src/config/env.ts), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingSecret" $hostKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Origens de ALLOWED_ORIGINS do Secret gerenciado
+       (FIX-KUBERNETES-115): a mesma lista mora em secrets quando o
+       operador a trata como credencial, e entrada fora da forma
+       exata de origem renderizava e nunca casava com o header
+       Origin em runtime. A mensagem nao ecoa o valor. Com
+       existingSecret o conteudo e do operador e nao e validavel no
+       render (dormente); vazia ou ausente segue nao configurada. */ -}}
+{{- if not .Values.existingSecret }}
+{{- $originManagedSecrets := .Values.secrets | default dict }}
+{{- if hasKey $originManagedSecrets "ALLOWED_ORIGINS" }}
+{{- range $originEntry := splitList "," (toString (index $originManagedSecrets "ALLOWED_ORIGINS")) }}
+{{- $originValue := trim $originEntry }}
+{{- if and (ne $originValue "") (not (regexMatch "^[a-z][a-z0-9+.-]*://([a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*|\\[[0-9a-f:]+\\])(:(6553[0-5]|655[0-2][0-9]|65[0-4][0-9][0-9]|6[0-4][0-9][0-9][0-9]|[1-5][0-9][0-9][0-9][0-9]|[1-9][0-9]?[0-9]?[0-9]?))?$" $originValue)) }}
+{{- fail (printf "secrets.origensPermitidas secrets.ALLOWED_ORIGINS com entrada fora da forma exata de origem da app: cada origem exige scheme://host[:porta] em minusculas, sem barra final, caminho, query ou wildcard (src/bootstrap/security.ts e src/shared/security/csrfGuard.ts comparam por string exata com o header Origin), e a entrada nunca casa em runtime; corrija o valor, remova a chave ou use existingSecret") }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Fuso horario do Secret gerenciado (FIX-KUBERNETES-116): a
+       mesma chave mora em secrets quando o operador a trata como
+       credencial, e presente fora do formato IANA renderizava e o
+       Intl.DateTimeFormat lancava RangeError no uso em runtime. A
+       mensagem nao ecoa o valor. Com existingSecret o conteudo e do
+       operador e nao e validavel no render (dormente). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $tzManagedSecrets := .Values.secrets | default dict }}
+{{- if hasKey $tzManagedSecrets "SDR_CALL_TIMEZONE" }}
+{{- if not (regexMatch "^([A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z][A-Za-z0-9_+-]*)+|(?i:UTC|UCT|GMT|GMT0|Greenwich|Universal|Zulu|EST|MST|HST|EST5EDT|CST6CDT|MST7MDT|PST8PDT|WET|CET|MET|EET|Iceland|Jamaica|Navajo|Poland|Singapore|Turkey)|[+-][0-9][0-9](:[0-9][0-9])?)$" (toString (index $tzManagedSecrets "SDR_CALL_TIMEZONE"))) }}
+{{- fail (printf "secrets.fusoHorario secrets.SDR_CALL_TIMEZONE fora do formato de fuso horario IANA da app: a app exige Area/Cidade (ex. America/Sao_Paulo), nome unico IANA (ex. UTC) ou offset +-HH:MM, sem espaco, quando presente (src/config/env.ts e Intl.DateTimeFormat da janela de discagem), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingSecret") }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Limite do corpo JSON do Secret gerenciado (FIX-KUBERNETES-117): a
+       mesma chave mora em secrets quando o operador a trata como
+       credencial, e presente fora do formato da lib bytes derruba no
+       boot ou rejeita todo corpo. A mensagem nao ecoa o valor. Com
+       existingSecret o conteudo e do operador e nao e validavel no
+       render (dormente). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $bodyLimitManagedSecrets := .Values.secrets | default dict }}
+{{- if hasKey $bodyLimitManagedSecrets "JSON_BODY_LIMIT" }}
+{{- if not (regexMatch "^([1-9][0-9]*(\\.[0-9]+)?|0\\.[0-9]*[1-9][0-9]*) ?(?i:b|kb|mb|gb|tb|pb)?$" (toString (index $bodyLimitManagedSecrets "JSON_BODY_LIMIT"))) }}
+{{- fail (printf "secrets.limiteCorpoJson secrets.JSON_BODY_LIMIT fora do formato de limite de corpo da app: a app exige numero maior que zero com unidade completa opcional b/kb/mb/gb/tb/pb (ex. 2mb, 512kb, 1.5 MB), sem sinal, quando presente (src/config/env.ts e express.json em server.ts), e o valor derruba no boot ou rejeita todo corpo; corrija o valor, remova a chave ou use existingSecret") }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Listas de organizacoes do Secret gerenciado (FIX-KUBERNETES-118):
+       as mesmas quatro listas moram em secrets quando o operador as
+       trata como credencial, e fora da sintaxe exata da app
+       renderizavam e nunca casavam com o id da organizacao. A
+       mensagem nao ecoa o valor. Com existingSecret o conteudo e do
+       operador e nao e validavel no render (dormente). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $orgManagedSecrets := .Values.secrets | default dict }}
+{{- $orgSecretLists := dict "SDR_COLD_CALL_ORGANIZATIONS" true "SWARM_SCHEDULER_ORGANIZATIONS" true "AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS" true "BITRIX24_WEBHOOK_URL_ORG_ALLOWLIST" false }}
+{{- range $orgKey, $orgWildcard := $orgSecretLists }}
+{{- if hasKey $orgManagedSecrets $orgKey }}
+{{- $orgValue := trim (toString (index $orgManagedSecrets $orgKey)) }}
+{{- if and (ne $orgValue "") (not (and $orgWildcard (or (eq $orgValue "*") (eq $orgValue "all")))) }}
+{{- $orgCount := 0 }}
+{{- range $orgEntry := splitList "," $orgValue }}
+{{- $orgId := trim $orgEntry }}
+{{- if ne $orgId "" }}
+{{- $orgCount = add $orgCount 1 }}
+{{- if or (eq (lower $orgId) "all") (not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_-]*$" $orgId)) }}
+{{- fail (printf "secrets.listasOrganizacoes secrets.%s fora da sintaxe de lista de organizacoes da app: use vazio (ninguem), * ou all exatos onde a app aceita curinga, ou ids separados por virgula sem espaco interno, ponto-e-virgula ou curinga misturado (a app compara cada entrada por string exata com o id da organizacao e a entrada nunca casa); corrija o valor, remova a chave ou use existingSecret" $orgKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if eq $orgCount 0 }}
+{{- fail (printf "secrets.listasOrganizacoes secrets.%s fora da sintaxe de lista de organizacoes da app: use vazio (ninguem), * ou all exatos onde a app aceita curinga, ou ids separados por virgula sem espaco interno, ponto-e-virgula ou curinga misturado (a app compara cada entrada por string exata com o id da organizacao e a entrada nunca casa); corrija o valor, remova a chave ou use existingSecret" $orgKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Enderecos de email do Secret gerenciado (FIX-KUBERNETES-119):
+       os mesmos dois enderecos moram em secrets quando o operador os
+       trata como credencial, e fora do formato de e-mail puro
+       renderizavam e quebravam no envio/convite em runtime. A
+       mensagem nao ecoa o valor. Com existingSecret o conteudo e do
+       operador e nao e validavel no render (dormente); vazio segue
+       nao configurado. */ -}}
+{{- if not .Values.existingSecret }}
+{{- $emailManagedSecrets := .Values.secrets | default dict }}
+{{- range $emailKey := list "SMTP_FROM" "LEAD_CAPTURE_EMAIL" }}
+{{- if hasKey $emailManagedSecrets $emailKey }}
+{{- $emailValue := toString (index $emailManagedSecrets $emailKey) }}
+{{- if and (ne $emailValue "") (not (regexMatch "^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?(\\.[A-Za-z0-9]([-A-Za-z0-9]*[A-Za-z0-9])?)+$" $emailValue)) }}
+{{- fail (printf "secrets.enderecosEmail secrets.%s fora do formato de endereco de email da app: a app exige e-mail puro local@dominio.tld, sem nome de exibicao, espaco ou dominio sem ponto, quando presente (src/config/env.ts, src/lib/email/mailer.ts e ORGANIZER:mailto: do convite ICS), e o valor quebra no envio em runtime; corrija o valor, remova a chave ou use existingSecret" $emailKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Identidade de release do Secret gerenciado (FIX-KUBERNETES-120):
+       as mesmas tres variaveis moram em secrets quando o operador as
+       trata como credencial, e fora do formato renderizavam e
+       quebravam a correlacao de release em silencio. A mensagem nao
+       ecoa o valor. Com existingSecret o conteudo e do operador e
+       nao e validavel no render (dormente). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $releaseManagedSecrets := .Values.secrets | default dict }}
+{{- $releaseSecretFormats := dict "COMMIT_SHA" "^(unknown|[0-9a-fA-F]{7,64})$" "BUILD_VERSION" "^v?(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?(\\+[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$" "DEPLOY_TIMESTAMP" "^(unknown|[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]+)?(Z|[+-]([01][0-9]|2[0-3]):[0-5][0-9]))$" }}
+{{- range $releaseKey, $releaseRegex := $releaseSecretFormats }}
+{{- if hasKey $releaseManagedSecrets $releaseKey }}
+{{- if not (regexMatch $releaseRegex (toString (index $releaseManagedSecrets $releaseKey))) }}
+{{- fail (printf "secrets.identidadeRelease secrets.%s fora do formato de identidade de release da app: COMMIT_SHA exige unknown ou SHA hexadecimal de 7 a 64, BUILD_VERSION exige semver (ex. 1.2.3, v1.2.3-rc.1) e DEPLOY_TIMESTAMP exige unknown ou ISO 8601 com fuso (ex. 2026-12-20T21:07:00-03:00), sem espaco e nao vazio quando presente (src/config/env.ts e health checks), e o valor quebra a correlacao de release em silencio; corrija o valor, remova a chave ou use existingSecret" $releaseKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Segredos opcionais restantes do Secret gerenciado
+       (FIX-KUBERNETES-121): os mesmos 9 segredos moram em secrets
+       quando o operador os trata como credencial, e placeholder
+       conhecido ou so espacos renderizavam e quebravam a
+       integracao em runtime. A mensagem nao ecoa o valor. Com
+       existingSecret o conteudo e do operador e nao e validavel
+       no render (dormente); vazio segue nao configurado. */ -}}
+{{- if not .Values.existingSecret }}
+{{- $optManagedSecrets := .Values.secrets | default dict }}
+{{- range $optSecretKey := list "GOOGLE_CLIENT_SECRET" "MEILI_MASTER_KEY" "INFISICAL_TOKEN" "FLOWISE_SECRET_KEY" "OPENWEBUI_SECRET" "GEMINI_API_KEY" "QDRANT_API_KEY" "BIRTH_VOICES_API_KEY" "SMTP_PASS" }}
+{{- if hasKey $optManagedSecrets $optSecretKey }}
+{{- $optSecretValue := toString (index $optManagedSecrets $optSecretKey) }}
+{{- if and (ne $optSecretValue "") (or (eq (trim $optSecretValue) "") (regexMatch "^(?i)(change-this[-_].*|replace-with[-_].*|changeme|change-me|your[-_].*|placeholder|example[-_].*|test|default|secret|password|admin|12345678?)$" (trim $optSecretValue))) }}
+{{- fail (printf "secrets.segredosOpcionais secrets.%s com placeholder ou so espacos: segredo opcional presente exige valor real, sem placeholder conhecido do .env.example (change-this-*, replace-with-*, changeme) nem so espacos (src/config/env.ts), e o valor quebra a integracao em runtime; corrija o valor, remova a chave ou use existingSecret" $optSecretKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Identificadores livres restantes do Secret gerenciado
+       (FIX-KUBERNETES-122): os mesmos identificadores moram em
+       secrets quando o operador os trata como credencial, e
+       espaco ou vazio indevido renderizavam e quebravam no uso
+       em runtime. A mensagem nao ecoa o valor. Com
+       existingSecret o conteudo e do operador e nao e validavel
+       no render (dormente). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $freeIdManagedSecrets := .Values.secrets | default dict }}
+{{- range $freeIdKey := list "HOST" "TEMPORAL_NAMESPACE" "KNOWLEDGE_RERANK_MODEL" "BIRTH_VOICES_AGENT_ID" "GOOGLE_CLIENT_ID" "SMTP_USER" }}
+{{- if hasKey $freeIdManagedSecrets $freeIdKey }}
+{{- $freeIdValue := toString (index $freeIdManagedSecrets $freeIdKey) }}
+{{- if or (regexMatch "\\s" $freeIdValue) (and (eq $freeIdValue "") (or (eq $freeIdKey "HOST") (eq $freeIdKey "KNOWLEDGE_RERANK_MODEL"))) }}
+{{- fail (printf "secrets.identificadoresLivres secrets.%s fora da forma de identificador da app: HOST, TEMPORAL_NAMESPACE, KNOWLEDGE_RERANK_MODEL, BIRTH_VOICES_AGENT_ID, GOOGLE_CLIENT_ID e SMTP_USER nao aceitam espaco interno, nas bordas ou so espacos, e HOST/KNOWLEDGE_RERANK_MODEL presentes vazios tambem falham porque o default so vale ausente (src/config/env.ts), e o valor quebra no uso em runtime; corrija o valor, remova a chave ou use existingSecret" $freeIdKey) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Caminho de armazenamento do Secret gerenciado
+       (FIX-KUBERNETES-123): a mesma variavel mora em secrets
+       quando o operador a trata como credencial, e vazio, so
+       espacos, espaco nas bordas ou tab/quebra de linha
+       renderizavam e gravavam em diretorio errado ou quebravam
+       no uso em runtime. Espaco interno passa. A mensagem nao
+       ecoa o valor. Com existingSecret o conteudo e do
+       operador e nao e validavel no render (dormente). */ -}}
+{{- if not .Values.existingSecret }}
+{{- $storageManagedSecrets := .Values.secrets | default dict }}
+{{- if hasKey $storageManagedSecrets "BITRIX_EXTRACTION_STORAGE_DIR" }}
+{{- $storageDirValue := toString (index $storageManagedSecrets "BITRIX_EXTRACTION_STORAGE_DIR") }}
+{{- if or (eq (trim $storageDirValue) "") (regexMatch "^\\s|\\s$|[\\r\\n\\t]" $storageDirValue) }}
+{{- fail "secrets.caminhoArmazenamento secrets.BITRIX_EXTRACTION_STORAGE_DIR fora da forma de caminho da app: presente exige caminho nao vazio, sem so espacos, espaco nas bordas ou tab/quebra de linha, e o default ./data/bitrix-extractions so vale ausente (src/config/env.ts), e o valor grava em diretorio errado ou quebra no uso em runtime; corrija o valor, remova a chave ou use existingSecret" }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Ingress ligado com host placeholder/TLS sem secret nasce quebrado e
+       com ssl-redirect vira loop; falhar no render, não no cluster.
+       Formato do ingress do operador (FIX-KUBERNETES-85): o schema só
+       exigia string/lista, então host com scheme/maiúsculas/underscore/
+       porta (ex. "https://app.example.com/"), className e secretName
+       fora do formato, path sem barra ou sem pathType e hosts/paths
+       vazios renderizavam e só quebravam no apply (host/nome/path
+       inválidos) ou nasciam sem rota nenhuma. Host é DNS-1123 com
+       wildcard opcional ("*.example.com"); className/secretName são
+       nomes DNS-1123; path Exact/Prefix começa com "/" (o Kubernetes
+       exige), ImplementationSpecific fica com o controlador. Ingress
+       desligado não valida: valor dormente não quebra nada.
+       FIX-KUBERNETES-135: a isenção do ImplementationSpecific deixava
+       path vazio, sem barra inicial ou com espaço/#/? renderizar — o
+       Kubernetes exige path absoluto sem query/fragmento em qualquer
+       pathType e rejeita só no apply (regex do nginx com parênteses
+       segue válido, só espaço/#/? falham). */ -}}
+{{- if .Values.ingress.enabled }}
+{{- $hostRegex := "^(\\*\\.)?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" -}}
+{{- if and .Values.ingress.className (not (regexMatch $dns1123 .Values.ingress.className)) }}
+{{- fail (printf "ingress.className fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço, ou deixe vazio para a classe default" .Values.ingress.className) }}
+{{- end }}
+{{- /* Classe do ingress divergente (FIX-KUBERNETES-130): os defaults
+       trazem a classe duas vezes — ingress.className (spec.ingressClassName)
+       e a annotation legada kubernetes.io/ingress.class, ambas nginx.
+       Trocar só className (ex. traefik) deixava a annotation nginx no
+       render: conforme o controlador, a annotation legada é ignorada ou
+       continua casando o controlador antigo, e a classe pretendida fica
+       mascarada sem sinal. Annotation de classe fora do formato de nome
+       (ex. "NGINX Ingress") também renderizava e nenhum controlador
+       casava. Iguais, só uma das duas e ingress desligado passam. */ -}}
+{{- $ingressAnnotations := .Values.ingress.annotations | default dict }}
+{{- if hasKey $ingressAnnotations "kubernetes.io/ingress.class" }}
+{{- $annotationClass := toString (index $ingressAnnotations "kubernetes.io/ingress.class") }}
+{{- if not (regexMatch $dns1123 $annotationClass) }}
+{{- fail (printf "ingress.classe annotation kubernetes.io/ingress.class fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço, ou remova a annotation e use ingress.className" $annotationClass) }}
+{{- end }}
+{{- if and .Values.ingress.className (ne .Values.ingress.className $annotationClass) }}
+{{- fail (printf "ingress.classe ingress.className %q divergente da annotation kubernetes.io/ingress.class %q: as duas nomeiam a classe do Ingress e a divergência mascara o controlador pretendido; alinhe as duas ou remova a annotation legada" .Values.ingress.className $annotationClass) }}
+{{- end }}
+{{- end }}
+{{- /* Annotations nginx dos defaults (FIX-KUBERNETES-131): ssl-redirect,
+       limit-rps e limit-connections nascem nos defaults, mas o valor era
+       livre — ssl-redirect/force-ssl-redirect (FIX-KUBERNETES-136) fora
+       de true/false e limite nao numerico,
+       zero ou negativo renderizavam. FIX-KUBERNETES-137: limit-rpm e
+       limit-burst-multiplier do operador, mesma familia de rate limit,
+       tambem nao eram validados e valor fora de inteiro positivo era
+       ignorado pelo controlador (limite por minuto/burst desligado).
+       FIX-KUBERNETES-138: proxy-connect-timeout, proxy-read-timeout e
+       proxy-send-timeout do operador tambem nao eram validados e valor
+       fora de inteiro positivo (segundos) era ignorado pelo controlador,
+       valendo o timeout default em silencio.
+       FIX-KUBERNETES-139: proxy-body-size, proxy-buffer-size e
+       client-body-buffer-size do operador tambem nao eram validados e
+       tamanho fora da forma do nginx (inteiro com sufixo k/m/g opcional;
+       proxy-body-size 0 desliga o limite) renderizava — o controlador
+       ignorava ou rejeitava a config e valia o default (corpo 1m, 413
+       em upload) em silencio.
+       FIX-KUBERNETES-140: proxy-next-upstream, proxy-next-upstream-tries
+       e proxy-next-upstream-timeout do operador tambem nao eram validados
+       e retry fora da forma (token fora do enum do nginx, tries/timeout
+       fora de inteiro maior ou igual a zero; 0 = sem limite/todos os
+       upstreams) renderizava — o controlador ignorava a annotation e o
+       retry pretendido ficava desligado ou no default em silencio.
+       FIX-KUBERNETES-141: backend-protocol, proxy-http-version e
+       proxy-request-buffering do operador tambem nao eram validados e
+       protocolo fora do enum (HTTP/HTTPS/GRPC/GRPCS/AJP/FCGI), versao
+       fora de 1.0/1.1 e buffering fora de on/off renderizavam — o
+       controlador ignorava a annotation e valia HTTP/1.1 com buffering
+       ligado em silencio.
+       FIX-KUBERNETES-142: use-regex, from-to-www-redirect e
+       enable-cors do operador tambem nao eram validados e booleano
+       fora de true/false renderizava — o controlador ignorava a
+       annotation e regex de path, redirect www e CORS ficavam
+       desligados em silencio.
+       FIX-KUBERNETES-143: canary, ssl-passthrough e
+       service-upstream do operador, mesma familia booleana, tambem
+       nao eram validados e booleano fora de true/false renderizava
+       — o controlador ignorava a annotation e canary, passthrough
+       TLS e upstream por Service ficavam desligados em silencio.
+       FIX-KUBERNETES-144: enable-opentelemetry, enable-modsecurity e
+       enable-owasp-core-rules do operador, mesma familia booleana,
+       tambem nao eram validados e booleano fora de true/false
+       renderizava — o controlador ignorava a annotation e tracing,
+       ModSecurity e OWASP Core Rules ficavam desligados em silencio.
+       FIX-KUBERNETES-149: grpc-backend, use-geoip e use-geoip2 do
+       operador, mesma familia booleana, tambem nao eram validados e
+       booleano fora de true/false renderizava — o controlador
+       ignorava a annotation e backend gRPC, GeoIP e GeoIP2 ficavam
+       desligados em silencio.
+       FIX-KUBERNETES-150: limit-rate, limit-rate-after e
+       canary-weight do operador tambem nao eram validados e valor
+       fora de inteiro maior ou igual a zero (limit-rate 0 desliga o
+       limite de banda; canary-weight acima de 100, fora da faixa do
+       peso padrao) renderizava — o controlador ignorava a
+       annotation e o limite de banda ou o peso do canary pretendido
+       ficava desligado ou no default em silencio.
+       FIX-KUBERNETES-151: load-balance, affinity-mode e
+       affinity-canary-behavior do operador tambem nao eram
+       validados e valor fora do enum renderizava — o controlador
+       ignorava a annotation e o algoritmo de balanceamento, o modo
+       de afinidade ou o comportamento de afinidade do canary
+       pretendido ficava no default (round_robin/persistent/legacy)
+       em silencio.
+       FIX-KUBERNETES-152: auth-type, session-cookie-samesite e
+       proxy-cookie-samesite do operador tambem nao eram validados
+       e valor fora do enum renderizava — o controlador ignorava a
+       annotation e a autenticacao basica/digest ou o SameSite dos
+       cookies de sessao/proxy pretendido nao aplicava em silencio.
+       FIX-KUBERNETES-153: affinity, affinity-cookie-samesite e
+       affinity-cookie-secure do operador tambem nao eram validados
+       e valor fora do enum/booleano renderizava — o controlador
+       ignorava a annotation e a afinidade por cookie, o SameSite
+       ou o secure do cookie de afinidade pretendido nao aplicava
+       em silencio.
+       FIX-KUBERNETES-154: cors-max-age, session-cookie-expires e
+       session-cookie-max-age do operador tambem nao eram validados
+       e valor fora de inteiro maior ou igual a zero (segundos)
+       renderizava — o controlador ignorava a annotation e o tempo
+       de cache do preflight CORS ou a expiracao do cookie de
+       sessao pretendido ficava no default em silencio.
+       FIX-KUBERNETES-155: affinity-cookie-expires,
+       affinity-cookie-max-age e canary-weight-total do operador
+       tambem nao eram validados e valor fora de inteiro maior ou
+       igual a zero (segundos; canary-weight-total exige positivo)
+       renderizava — o controlador ignorava a annotation e a
+       expiracao do cookie de afinidade ou o total do peso do
+       canary pretendido ficava no default em silencio.
+       FIX-KUBERNETES-156: proxy-buffering, proxy-ssl-verify e
+       proxy-ssl-server-name do operador tambem nao eram validados
+       e valor fora de on/off renderizava — o controlador ignorava
+       a annotation e o buffering da resposta, a verificacao do
+       certificado do backend HTTPS ou o SNI pretendido ficava
+       desligado/default em silencio.
+       FIX-KUBERNETES-157: proxy-ssl-session-reuse,
+       auth-tls-verify-client e opentelemetry-trust-incoming-span
+       do operador tambem nao eram validados e valor fora de
+       on/off, do enum on/off/optional/optional_no_ca ou de
+       true/false renderizava — o controlador ignorava a
+       annotation e o reuso de sessao TLS do backend, a
+       verificacao de certificado de cliente (mTLS) ou a
+       confianca no span de tracing recebido pretendido ficava
+       desligado/default em silencio.
+       FIX-KUBERNETES-158: modsecurity-transaction-id,
+       auth-tls-verify-depth e auth-tls-error-page do operador
+       tambem nao eram validados e valor fora de nome de variavel
+       nginx, de inteiro maior ou igual a zero ou de caminho
+       absoluto renderizava — o controlador ignorava a
+       annotation e o id de transacao do ModSecurity, a
+       profundidade da cadeia mTLS ou a pagina de erro mTLS
+       pretendido ficava no default em silencio.
+       FIX-KUBERNETES-159: auth-keepalive-share-vars,
+       http2-push-preload e mirror-request-body do operador
+       tambem nao eram validados e valor fora de true/false ou
+       de on/off renderizava — o controlador ignorava a
+       annotation e o compartilhamento de variaveis no keepalive
+       da autenticacao externa, o preload HTTP/2 ou o envio do
+       corpo na requisicao espelhada pretendido ficava
+       desligado/default em silencio.
+       FIX-KUBERNETES-163: affinity-cookie-conditional-samesite-none,
+       session-cookie-conditional-samesite-none e influxdb-port do
+       operador tambem nao eram validados e valor fora de true/false
+       ou de porta de 1 a 65535 renderizava — o controlador ignorava
+       a annotation e o SameSite=None condicional dos cookies de
+       afinidade/sessao ou a porta do InfluxDB pretendido ficava
+       desligado/default (8086) em silencio.
+       FIX-KUBERNETES-164: allowlist-source-range,
+       denylist-source-range e limit-whitelist do operador tambem
+       nao eram validados e valor fora de lista de CIDR renderizava
+       — o controlador ignorava a annotation e a restricao de
+       origem (allowlist/denylist) ou a isencao do rate limit
+       pretendida ficava desligada em silencio.
+       FIX-KUBERNETES-165: affinity-cookie-name,
+       session-cookie-name e canary-by-cookie do operador tambem
+       nao eram validados e valor fora da forma de nome de cookie
+       (token sem espaco nem separadores) renderizava — o
+       controlador ignorava a annotation e o nome do cookie de
+       afinidade/sessao ou do cookie do canary pretendido ficava
+       no default/desligado em silencio.
+       FIX-KUBERNETES-166: affinity-cookie-path,
+       session-cookie-path e app-root do operador tambem nao eram
+       validados e valor fora da forma de caminho absoluto (sem
+       barra inicial, com espaco, separador, # ou ?) renderizava —
+       o controlador ignorava a annotation e o caminho do cookie
+       de afinidade/sessao ou o app-root pretendido ficava no
+       default/desligado em silencio.
+       FIX-KUBERNETES-167: cors-allow-methods, cors-allow-headers
+       e custom-http-errors do operador tambem nao eram validados
+       e valor fora de lista de metodos HTTP, de lista de nomes de
+       header ou de lista de codigos de erro 4xx/5xx separados por
+       virgula renderizava — o controlador ignorava a annotation e
+       os metodos/headers CORS ou a pagina de erro customizada
+       pretendidos ficavam no default/desligados em silencio.
+       e o controlador nginx ignorava a
+       annotation (rate limit de borda desligado em silencio) ou
+       rejeitava a config. So valida annotation presente com ingress
+       ligado; ausente, valida e ingress desligado passam. */ -}}
+{{- range $redirectKey := list "nginx.ingress.kubernetes.io/ssl-redirect" "nginx.ingress.kubernetes.io/force-ssl-redirect" }}
+{{- if hasKey $ingressAnnotations $redirectKey }}
+{{- $sslRedirect := toString (index $ingressAnnotations $redirectKey) }}
+{{- if not (or (eq $sslRedirect "true") (eq $sslRedirect "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de true/false (%q): o controlador nginx ignora valor fora do booleano e o redirect pretendido nao aplica; use true ou false ou remova a annotation" $redirectKey $sslRedirect) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $limitKey := list "nginx.ingress.kubernetes.io/limit-rps" "nginx.ingress.kubernetes.io/limit-connections" "nginx.ingress.kubernetes.io/limit-rpm" "nginx.ingress.kubernetes.io/limit-burst-multiplier" }}
+{{- if hasKey $ingressAnnotations $limitKey }}
+{{- $limitValue := toString (index $ingressAnnotations $limitKey) }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $limitValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de inteiro positivo (%q): o controlador nginx ignora limite nao numerico, zero ou negativo e o rate limit de borda fica desligado em silencio; use inteiro maior que zero ou remova a annotation" $limitKey $limitValue) }}
+{{- end }}
+{{- end }}
+{{- range $timeoutKey := list "nginx.ingress.kubernetes.io/proxy-connect-timeout" "nginx.ingress.kubernetes.io/proxy-read-timeout" "nginx.ingress.kubernetes.io/proxy-send-timeout" }}
+{{- if hasKey $ingressAnnotations $timeoutKey }}
+{{- $timeoutValue := toString (index $ingressAnnotations $timeoutKey) }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $timeoutValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de inteiro positivo (%q): o controlador nginx ignora timeout nao numerico, zero ou negativo e vale o timeout default em silencio; use inteiro maior que zero (segundos) ou remova a annotation" $timeoutKey $timeoutValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $rateKey := list "nginx.ingress.kubernetes.io/limit-rate" "nginx.ingress.kubernetes.io/limit-rate-after" }}
+{{- if hasKey $ingressAnnotations $rateKey }}
+{{- $rateValue := toString (index $ingressAnnotations $rateKey) }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*)$" $rateValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de inteiro maior ou igual a zero (%q): o controlador nginx ignora limite de banda nao numerico, negativo ou decimal e o rate limit de banda fica desligado em silencio (0 desliga o limite); use inteiro maior ou igual a zero ou remova a annotation" $rateKey $rateValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight" }}
+{{- $canaryWeight := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight") }}
+{{- if not (regexMatch "^([0-9]|[1-9][0-9]|100)$" $canaryWeight) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-weight fora de inteiro de 0 a 100 (%q): o controlador nginx ignora peso de canary nao numerico, negativo, decimal ou acima de 100 e o peso pretendido nao aplica em silencio; use inteiro de 0 a 100 ou remova a annotation" $canaryWeight) }}
+{{- end }}
+{{- end }}
+{{- range $sizeKey := list "nginx.ingress.kubernetes.io/proxy-body-size" "nginx.ingress.kubernetes.io/proxy-buffer-size" "nginx.ingress.kubernetes.io/client-body-buffer-size" }}
+{{- if hasKey $ingressAnnotations $sizeKey }}
+{{- $sizeValue := toString (index $ingressAnnotations $sizeKey) }}
+{{- $sizePattern := "^[1-9][0-9]*[kKmMgG]?$" }}
+{{- if eq $sizeKey "nginx.ingress.kubernetes.io/proxy-body-size" }}
+{{- $sizePattern = "^(0|[1-9][0-9]*[kKmMgG]?)$" }}
+{{- end }}
+{{- if not (regexMatch $sizePattern $sizeValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma de tamanho do nginx (%q): o controlador ignora ou rejeita tamanho fora de inteiro com sufixo k/m/g opcional e vale o default em silencio (corpo 1m responde 413 em upload); use ex. 512k, 10m, 1g ou remova a annotation" $sizeKey $sizeValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $retryKey := list "nginx.ingress.kubernetes.io/proxy-next-upstream-tries" "nginx.ingress.kubernetes.io/proxy-next-upstream-timeout" }}
+{{- if hasKey $ingressAnnotations $retryKey }}
+{{- $retryValue := toString (index $ingressAnnotations $retryKey) }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*)$" $retryValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de inteiro maior ou igual a zero (%q): o controlador nginx ignora retry nao numerico, negativo ou decimal e vale o default em silencio (0 = sem limite); use inteiro maior ou igual a zero ou remova a annotation" $retryKey $retryValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-next-upstream" }}
+{{- $nextUpstream := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-next-upstream") }}
+{{- if not (regexMatch "^(error|timeout|invalid_header|http_500|http_502|http_503|http_504|http_403|http_404|http_429|non_idempotent|off)( (error|timeout|invalid_header|http_500|http_502|http_503|http_504|http_403|http_404|http_429|non_idempotent|off))*$" $nextUpstream) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-next-upstream fora do enum do nginx (%q): o controlador ignora token fora de error/timeout/invalid_header/http_500/http_502/http_503/http_504/http_403/http_404/http_429/non_idempotent/off e o retry pretendido fica desligado em silencio; use tokens separados por um espaco ou remova a annotation" $nextUpstream) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/backend-protocol" }}
+{{- $backendProtocol := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/backend-protocol") }}
+{{- if not (regexMatch "^(HTTP|HTTPS|GRPC|GRPCS|AJP|FCGI)$" $backendProtocol) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/backend-protocol fora do enum do nginx (%q): o controlador ignora protocolo fora de HTTP/HTTPS/GRPC/GRPCS/AJP/FCGI (maiusculas) e vale HTTP em silencio; use um valor do enum ou remova a annotation" $backendProtocol) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-http-version" }}
+{{- $proxyHttpVersion := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-http-version") }}
+{{- if not (regexMatch "^(1\\.0|1\\.1)$" $proxyHttpVersion) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-http-version fora de 1.0/1.1 (%q): o controlador ignora versao fora de 1.0 ou 1.1 e vale 1.1 em silencio; use 1.0 ou 1.1 ou remova a annotation" $proxyHttpVersion) }}
+{{- end }}
+{{- end }}
+{{- range $boolKey := list "nginx.ingress.kubernetes.io/use-regex" "nginx.ingress.kubernetes.io/from-to-www-redirect" "nginx.ingress.kubernetes.io/enable-cors" "nginx.ingress.kubernetes.io/canary" "nginx.ingress.kubernetes.io/ssl-passthrough" "nginx.ingress.kubernetes.io/service-upstream" "nginx.ingress.kubernetes.io/enable-opentelemetry" "nginx.ingress.kubernetes.io/enable-modsecurity" "nginx.ingress.kubernetes.io/enable-owasp-core-rules" "nginx.ingress.kubernetes.io/cors-allow-credentials" "nginx.ingress.kubernetes.io/use-forwarded-headers" "nginx.ingress.kubernetes.io/use-port-in-redirects" "nginx.ingress.kubernetes.io/preserve-trailing-slash" "nginx.ingress.kubernetes.io/enable-influxdb" "nginx.ingress.kubernetes.io/enable-opentracing" "nginx.ingress.kubernetes.io/ssl-prefer-server-ciphers" "nginx.ingress.kubernetes.io/ssl-session-tickets" "nginx.ingress.kubernetes.io/ssl-early-data" "nginx.ingress.kubernetes.io/enable-access-log" "nginx.ingress.kubernetes.io/session-cookie-secure" "nginx.ingress.kubernetes.io/session-cookie-change-on-failure" "nginx.ingress.kubernetes.io/grpc-backend" "nginx.ingress.kubernetes.io/use-geoip" "nginx.ingress.kubernetes.io/use-geoip2" "nginx.ingress.kubernetes.io/affinity-cookie-secure" "nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span" }}
+{{- if hasKey $ingressAnnotations $boolKey }}
+{{- $boolValue := toString (index $ingressAnnotations $boolKey) }}
+{{- if not (or (eq $boolValue "true") (eq $boolValue "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de true/false (%q): o controlador nginx ignora valor fora do booleano e regex de path, redirect www, CORS, canary, passthrough TLS, upstream por Service, tracing, ModSecurity, OWASP Core Rules, credenciais CORS, headers forwarded, porta no redirect, barra final preservada, InfluxDB, OpenTracing, preferencia de cifra do servidor, tickets de sessao TLS, early data TLS, log de acesso, cookie de sessao secure ou troca do cookie de sessao em falha, backend gRPC, GeoIP, GeoIP2, secure do cookie de afinidade ou confianca no span de tracing recebido pretendido nao aplica em silencio; use true ou false ou remova a annotation" $boolKey $boolValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $onOffKey := list "nginx.ingress.kubernetes.io/proxy-request-buffering" "nginx.ingress.kubernetes.io/proxy-buffering" "nginx.ingress.kubernetes.io/proxy-ssl-verify" "nginx.ingress.kubernetes.io/proxy-ssl-server-name" "nginx.ingress.kubernetes.io/proxy-ssl-session-reuse" }}
+{{- if hasKey $ingressAnnotations $onOffKey }}
+{{- $onOffValue := toString (index $ingressAnnotations $onOffKey) }}
+{{- if not (regexMatch "^(on|off)$" $onOffValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de on/off (%q): o controlador ignora valor fora de on/off e o buffering da requisicao/resposta, a verificacao do certificado do backend HTTPS, o SNI ou o reuso de sessao TLS do backend pretendido fica no default em silencio; use on ou off ou remova a annotation" $onOffKey $onOffValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-client" }}
+{{- $authTlsVerify := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-client") }}
+{{- if not (regexMatch "^(on|off|optional|optional_no_ca)$" $authTlsVerify) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-verify-client fora do enum do nginx (%q): o controlador ignora modo fora de on/off/optional/optional_no_ca e a verificacao de certificado de cliente (mTLS) pretendida fica desligada em silencio; use um valor do enum ou remova a annotation" $authTlsVerify) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/load-balance" }}
+{{- $loadBalance := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/load-balance") }}
+{{- if not (regexMatch "^(round_robin|least_conn|ewma)$" $loadBalance) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/load-balance fora do enum do nginx (%q): o controlador ignora algoritmo fora de round_robin/least_conn/ewma e vale round_robin em silencio; use um valor do enum ou remova a annotation" $loadBalance) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-mode" }}
+{{- $affinityMode := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-mode") }}
+{{- if not (regexMatch "^(persistent|balanced)$" $affinityMode) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-mode fora do enum do nginx (%q): o controlador ignora modo fora de persistent/balanced e vale persistent em silencio; use persistent ou balanced ou remova a annotation" $affinityMode) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-canary-behavior" }}
+{{- $affinityCanary := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-canary-behavior") }}
+{{- if not (regexMatch "^(legacy|sticky)$" $affinityCanary) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-canary-behavior fora do enum do nginx (%q): o controlador ignora comportamento fora de legacy/sticky e vale legacy em silencio; use legacy ou sticky ou remova a annotation" $affinityCanary) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-type" }}
+{{- $authType := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-type") }}
+{{- if not (regexMatch "^(basic|digest)$" $authType) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-type fora do enum do nginx (%q): o controlador ignora tipo fora de basic/digest e a autenticacao pretendida nao aplica em silencio; use basic ou digest ou remova a annotation" $authType) }}
+{{- end }}
+{{- end }}
+{{- range $sameSiteKey := list "nginx.ingress.kubernetes.io/session-cookie-samesite" "nginx.ingress.kubernetes.io/proxy-cookie-samesite" "nginx.ingress.kubernetes.io/affinity-cookie-samesite" }}
+{{- if hasKey $ingressAnnotations $sameSiteKey }}
+{{- $sameSiteValue := toString (index $ingressAnnotations $sameSiteKey) }}
+{{- if not (regexMatch "^(Lax|Strict|None)$" $sameSiteValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora do enum do nginx (%q): o controlador ignora SameSite fora de Lax/Strict/None (caixa exata) e o cookie de sessao/proxy/afinidade pretendido fica sem o atributo em silencio; use Lax, Strict ou None ou remova a annotation" $sameSiteKey $sameSiteValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity" }}
+{{- $affinity := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/affinity") }}
+{{- if not (eq $affinity "cookie") }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity fora do enum do nginx (%q): o controlador ignora afinidade fora de cookie e a sessao fixa pretendida nao aplica em silencio; use cookie ou remova a annotation" $affinity) }}
+{{- end }}
+{{- end }}
+{{- range $ageKey := list "nginx.ingress.kubernetes.io/cors-max-age" "nginx.ingress.kubernetes.io/session-cookie-expires" "nginx.ingress.kubernetes.io/session-cookie-max-age" "nginx.ingress.kubernetes.io/affinity-cookie-expires" "nginx.ingress.kubernetes.io/affinity-cookie-max-age" }}
+{{- if hasKey $ingressAnnotations $ageKey }}
+{{- $ageValue := toString (index $ingressAnnotations $ageKey) }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*)$" $ageValue) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de inteiro maior ou igual a zero (%q): o controlador nginx ignora tempo nao numerico, negativo ou decimal e o cache do preflight CORS ou a expiracao do cookie de sessao/afinidade pretendido fica no default em silencio; use inteiro maior ou igual a zero (segundos) ou remova a annotation" $ageKey $ageValue) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $boolKey159 := list "nginx.ingress.kubernetes.io/auth-keepalive-share-vars" "nginx.ingress.kubernetes.io/http2-push-preload" }}
+{{- if hasKey $ingressAnnotations $boolKey159 }}
+{{- $boolValue159 := toString (index $ingressAnnotations $boolKey159) }}
+{{- if not (or (eq $boolValue159 "true") (eq $boolValue159 "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de true/false (%q): o controlador nginx ignora valor fora do booleano e o compartilhamento de variaveis no keepalive da autenticacao externa ou o preload HTTP/2 pretendido fica desligado em silencio; use true ou false ou remova a annotation" $boolKey159 $boolValue159) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-request-body" }}
+{{- $mirrorBody := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-request-body") }}
+{{- if not (or (eq $mirrorBody "on") (eq $mirrorBody "off")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/mirror-request-body fora de on/off (%q): o controlador nginx ignora valor fora de on/off e o envio do corpo na requisicao espelhada vale o default em silencio; use on ou off ou remova a annotation" $mirrorBody) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-transaction-id" }}
+{{- $modsecTxId := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-transaction-id") }}
+{{- if not (regexMatch "^\\$[a-zA-Z_][a-zA-Z0-9_]*$" $modsecTxId) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/modsecurity-transaction-id fora da forma de variavel do nginx (%q): o controlador ignora id de transacao fora de $nome e o ModSecurity usa o id gerado em silencio; use ex. $request_id ou remova a annotation" $modsecTxId) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-depth" }}
+{{- $authTlsDepth := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-depth") }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*)$" $authTlsDepth) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-verify-depth fora de inteiro maior ou igual a zero (%q): o controlador ignora profundidade nao numerica, negativa ou decimal e vale a profundidade default 1 da cadeia mTLS em silencio; use inteiro maior ou igual a zero ou remova a annotation" $authTlsDepth) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-error-page" }}
+{{- $authTlsErrorPage := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-error-page") }}
+{{- if or (not (hasPrefix "/" $authTlsErrorPage)) (regexMatch "[[:space:]#?]" $authTlsErrorPage) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-error-page fora da forma de caminho (%q): o controlador ignora pagina de erro mTLS fora de caminho absoluto sem espaco, # ou ? e vale a pagina default em silencio; use ex. /error.html ou remova a annotation" $authTlsErrorPage) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight-total" }}
+{{- $canaryWeightTotal := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight-total") }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $canaryWeightTotal) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-weight-total fora de inteiro positivo (%q): o controlador nginx ignora total nao numerico, zero, negativo ou decimal e o peso do canary pretendido fica no total default 100 em silencio; use inteiro maior que zero ou remova a annotation" $canaryWeightTotal) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-global-auth" }}
+{{- $globalAuth := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-global-auth") }}
+{{- if not (or (eq $globalAuth "true") (eq $globalAuth "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/enable-global-auth fora de true/false (%q): o controlador nginx ignora valor fora do booleano e a autenticacao global externa pretendida fica desligada em silencio; use true ou false ou remova a annotation" $globalAuth) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret-type" }}
+{{- $authSecretType := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret-type") }}
+{{- if not (or (eq $authSecretType "auth-file") (eq $authSecretType "auth-map")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-secret-type fora do enum do nginx (%q): o controlador ignora tipo fora de auth-file/auth-map e a autenticacao basic/digest pretendida nao aplica em silencio; use auth-file ou auth-map ou remova a annotation" $authSecretType) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/satisfy" }}
+{{- $satisfy := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/satisfy") }}
+{{- if not (or (eq $satisfy "any") (eq $satisfy "all")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/satisfy fora do enum do nginx (%q): o controlador ignora modo fora de any/all e vale all em silencio, exigindo autenticacao e allowlist juntas; use any ou all ou remova a annotation" $satisfy) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect-code" }}
+{{- $permanentRedirectCode := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect-code") }}
+{{- if not (or (eq $permanentRedirectCode "301") (eq $permanentRedirectCode "302") (eq $permanentRedirectCode "307") (eq $permanentRedirectCode "308")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/permanent-redirect-code fora do enum do nginx (%q): o controlador ignora codigo fora de 301/302/307/308 e vale o codigo default 308 em silencio; use um valor do enum ou remova a annotation" $permanentRedirectCode) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify-depth" }}
+{{- $proxySslDepth := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify-depth") }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*)$" $proxySslDepth) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-verify-depth fora de inteiro maior ou igual a zero (%q): o controlador ignora profundidade nao numerica, negativa ou decimal e vale a profundidade default 1 da cadeia do backend HTTPS em silencio; use inteiro maior ou igual a zero ou remova a annotation" $proxySslDepth) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream" }}
+{{- $authTlsPassCert := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream") }}
+{{- if not (or (eq $authTlsPassCert "true") (eq $authTlsPassCert "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream fora de true/false (%q): o controlador nginx ignora valor fora do booleano e o certificado de cliente pretendido nao e repassado ao upstream em silencio; use true ou false ou remova a annotation" $authTlsPassCert) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive" }}
+{{- $authKeepalive := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive") }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*)$" $authKeepalive) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive fora de inteiro maior ou igual a zero (%q): o controlador ignora numero de conexoes keepalive nao numerico, negativo ou decimal e vale o default 0 (keepalive desligado) para o auth-url em silencio; use inteiro maior ou igual a zero ou remova a annotation" $authKeepalive) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-requests" }}
+{{- $authKeepaliveRequests := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-requests") }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $authKeepaliveRequests) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-requests fora de inteiro positivo (%q): o controlador ignora maximo de requisicoes por conexao keepalive nao numerico, zero, negativo ou decimal e vale o default 1000 em silencio; use inteiro maior que zero ou remova a annotation" $authKeepaliveRequests) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-timeout" }}
+{{- $authKeepaliveTimeout := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-timeout") }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $authKeepaliveTimeout) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-timeout fora de inteiro positivo (%q): o controlador ignora timeout keepalive nao numerico, zero, negativo ou decimal e vale o default 60 segundos em silencio; use inteiro maior que zero (segundos) ou remova a annotation" $authKeepaliveTimeout) }}
+{{- end }}
+{{- end }}
+{{- range $boolKey163 := list "nginx.ingress.kubernetes.io/affinity-cookie-conditional-samesite-none" "nginx.ingress.kubernetes.io/session-cookie-conditional-samesite-none" }}
+{{- if hasKey $ingressAnnotations $boolKey163 }}
+{{- $boolValue163 := toString (index $ingressAnnotations $boolKey163) }}
+{{- if not (or (eq $boolValue163 "true") (eq $boolValue163 "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de true/false (%q): o controlador nginx ignora valor fora do booleano e o SameSite=None condicional do cookie de afinidade/sessao pretendido fica desligado em silencio; use true ou false ou remova a annotation" $boolKey163 $boolValue163) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-port" }}
+{{- $influxdbPort := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-port") }}
+{{- if not (regexMatch "^([1-9][0-9]{0,3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])$" $influxdbPort) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-port fora de porta de 1 a 65535 (%q): o controlador ignora porta nao numerica, zero, negativa, decimal ou acima de 65535 e vale a porta default 8086 do InfluxDB em silencio; use inteiro de 1 a 65535 ou remova a annotation" $influxdbPort) }}
+{{- end }}
+{{- end }}
+{{- range $cidrKey164 := list "nginx.ingress.kubernetes.io/allowlist-source-range" "nginx.ingress.kubernetes.io/denylist-source-range" "nginx.ingress.kubernetes.io/limit-whitelist" }}
+{{- if hasKey $ingressAnnotations $cidrKey164 }}
+{{- $cidrValue164 := toString (index $ingressAnnotations $cidrKey164) }}
+{{- range $cidrToken164 := splitList "," $cidrValue164 }}
+{{- $cidrToken164 = trim $cidrToken164 }}
+{{- if not (or (regexMatch "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(3[0-2]|[12][0-9]|[0-9])$" $cidrToken164) (regexMatch "^[0-9a-fA-F:]*:[0-9a-fA-F:]+/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$" $cidrToken164)) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora de lista de CIDR (%q): o controlador ignora faixa de origem fora da forma CIDR IPv4/IPv6 separada por virgula e a restricao de origem ou isencao do rate limit pretendida fica desligada em silencio; use ex. 10.0.0.0/24,192.168.0.0/16 ou remova a annotation" $cidrKey164 $cidrValue164) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $cookieNameKey165 := list "nginx.ingress.kubernetes.io/affinity-cookie-name" "nginx.ingress.kubernetes.io/session-cookie-name" "nginx.ingress.kubernetes.io/canary-by-cookie" }}
+{{- if hasKey $ingressAnnotations $cookieNameKey165 }}
+{{- $cookieNameValue165 := toString (index $ingressAnnotations $cookieNameKey165) }}
+{{- if not (regexMatch "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+$" $cookieNameValue165) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma de nome de cookie (%q): o controlador ignora nome de cookie com espaco, separador ou vazio e o cookie de afinidade/sessao ou do canary pretendido fica no default/desligado em silencio; use ex. ingress_cookie ou remova a annotation" $cookieNameKey165 $cookieNameValue165) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $cookiePathKey166 := list "nginx.ingress.kubernetes.io/affinity-cookie-path" "nginx.ingress.kubernetes.io/session-cookie-path" "nginx.ingress.kubernetes.io/app-root" }}
+{{- if hasKey $ingressAnnotations $cookiePathKey166 }}
+{{- $cookiePathValue166 := toString (index $ingressAnnotations $cookiePathKey166) }}
+{{- if or (not (hasPrefix "/" $cookiePathValue166)) (regexMatch "[[:space:]#?;]" $cookiePathValue166) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma de caminho (%q): o controlador ignora caminho sem barra inicial, com espaco, separador, # ou ? e o caminho do cookie de afinidade/sessao ou o app-root pretendido fica no default/desligado em silencio; use ex. /app ou remova a annotation" $cookiePathKey166 $cookiePathValue166) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-methods" }}
+{{- $corsMethods167 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-methods") }}
+{{- if not (regexMatch "^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)(, ?(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS))*$" $corsMethods167) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-methods fora de lista de metodos HTTP (%q): o controlador ignora metodo fora do enum ou lista malformada e os metodos CORS pretendidos ficam no default em silencio; use ex. GET, POST, OPTIONS ou remova a annotation" $corsMethods167) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-headers" }}
+{{- $corsHeaders167 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-headers") }}
+{{- if not (regexMatch "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(, ?[!#$%&'*+\\-.^_`|~0-9A-Za-z]+)*$" $corsHeaders167) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-headers fora de lista de nomes de header (%q): o controlador ignora nome de header com espaco, separador ou vazio e os headers CORS pretendidos ficam no default em silencio; use ex. X-Custom-Header, Authorization ou remova a annotation" $corsHeaders167) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/custom-http-errors" }}
+{{- $customErrors167 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/custom-http-errors") }}
+{{- if not (regexMatch "^[45][0-9][0-9](, ?[45][0-9][0-9])*$" $customErrors167) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/custom-http-errors fora de lista de codigos 4xx/5xx (%q): o controlador ignora codigo fora da faixa ou lista malformada e a pagina de erro customizada pretendida fica desligada em silencio; use ex. 404,503 ou remova a annotation" $customErrors167) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Annotations nginx com classe nao-nginx (FIX-KUBERNETES-132/134): os
+       defaults trazem classe nginx e as tres annotations nginx; trocar
+       a classe (className e/ou annotation legada, alinhadas na 130)
+       para outro controlador mantendo as annotations renderizava e o
+       controlador novo ignorava ssl-redirect/limit-rps/limit-connections
+       em silencio — redirect e rate limit de borda desligados sem sinal.
+       A 134 generaliza: qualquer annotation nginx.ingress.kubernetes.io/*
+       do operador (auth-url, rewrite-target, proxy-body-size...) com
+       classe nao-nginx tambem era ignorada em silencio, pois a trava da
+       132 so conhecia as tres dos defaults. Classe vazia (default do
+       cluster, pode ser nginx) e classe nginx passam; ingress desligado
+       nao valida. */ -}}
+{{- $ingressClass := .Values.ingress.className | default "" }}
+{{- if and (not $ingressClass) (hasKey $ingressAnnotations "kubernetes.io/ingress.class") }}
+{{- $ingressClass = toString (index $ingressAnnotations "kubernetes.io/ingress.class") }}
+{{- end }}
+{{- if and $ingressClass (ne $ingressClass "nginx") }}
+{{- range $nginxKey, $_ := $ingressAnnotations }}
+{{- if hasPrefix "nginx.ingress.kubernetes.io/" $nginxKey }}
+{{- fail (printf "ingress.annotationsNginx annotation %s presente com classe de ingress %q (nao-nginx): o controlador dessa classe ignora a annotation nginx e o comportamento pretendido fica desligado em silencio; remova as annotations nginx ou volte a classe para nginx" $nginxKey $ingressClass) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not .Values.ingress.hosts }}
+{{- fail "ingress.hosts vazio com ingress.enabled=true: defina ao menos um host real ou desligue o ingress (sem host o Ingress nasce sem rota)" }}
+{{- end }}
+{{- range .Values.ingress.hosts }}
+{{- if or (not .host) (gt (len .host) 253) (not (regexMatch $hostRegex .host)) }}
+{{- fail (printf "ingress.hosts fora do formato de host (%q): use só minúsculas [a-z0-9.-] com wildcard opcional \"*.\" (máx. 253), sem scheme/maiúsculas/underscore/porta/espaço/barra" .host) }}
+{{- end }}
+{{- if hasSuffix ".local" .host }}
+{{- fail (printf "ingress.enabled com host placeholder %q: defina host real ou desligue o ingress" .host) }}
+{{- end }}
+{{- if not .paths }}
+{{- fail (printf "ingress.hosts paths vazio para o host %q: defina ao menos um path ou remova o host" .host) }}
+{{- end }}
+{{- range .paths }}
+{{- if not .pathType }}
+{{- fail (printf "ingress.hosts pathType ausente no path %q: defina pathType Exact, Prefix ou ImplementationSpecific (campo obrigatório no networking.k8s.io/v1)" .path) }}
+{{- end }}
+{{- if or (not .path) (not (hasPrefix "/" (toString .path))) (regexMatch "[[:space:]#?]" (toString .path)) }}
+{{- fail (printf "ingress.hosts path inválido (%q) para pathType %s: path de qualquer pathType (inclusive ImplementationSpecific) começa com \"/\" e não leva espaço, \"#\" nem \"?\"" .path .pathType) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range .Values.ingress.tls }}
+{{- if not .secretName }}
+{{- fail "ingress.tls sem secretName: defina o secret TLS existente ou remova o bloco tls" }}
+{{- end }}
+{{- if not (regexMatch $dns1123 .secretName) }}
+{{- fail (printf "ingress.tls secretName fora do formato de nome Kubernetes (%q): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico (máx. 253), sem maiúsculas/underscore/espaço" .secretName) }}
+{{- end }}
+{{- range .hosts }}
+{{- if or (not .) (gt (len .) 253) (not (regexMatch $hostRegex .)) }}
+{{- fail (printf "ingress.tls host fora do formato de host (%q): use só minúsculas [a-z0-9.-] com wildcard opcional \"*.\" (máx. 253), sem scheme/maiúsculas/underscore/porta/espaço/barra" .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Duplicidade/órfão no ingress (FIX-KUBERNETES-124): o formato de
+       cada host/path/TLS já era validado (FIX-KUBERNETES-85), mas host
+       repetido em ingress.hosts, mesmo host+path+pathType repetido,
+       host TLS repetido em dois blocos (dois secretName para o mesmo
+       host: o controlador escolhe um e o outro é ignorado) e host TLS
+       sem regra correspondente em ingress.hosts (o certificado nunca
+       casa a rota e o host serve o certificado default do controlador)
+       renderizavam sem erro. Wildcard casa nos dois sentidos
+       (*.example.com cobre app.example.com e regra wildcard cobre TLS
+       concreto); mesmo path em hosts diferentes e bloco TLS sem hosts
+       passam. Ingress desligado não valida. */ -}}
+{{- $seenHosts := dict }}
+{{- $seenRoutes := dict }}
+{{- range .Values.ingress.hosts }}
+{{- if hasKey $seenHosts .host }}
+{{- fail (printf "ingress.duplicados host %q repetido em ingress.hosts: junte os paths numa regra só ou remova a repetida (regra duplicada mascara path pretendido)" .host) }}
+{{- end }}
+{{- $_ := set $seenHosts .host true }}
+{{- $routeHost := .host }}
+{{- range .paths }}
+{{- $route := printf "%s|%s|%s" $routeHost (toString .path) (toString .pathType) }}
+{{- if hasKey $seenRoutes $route }}
+{{- fail (printf "ingress.duplicados rota %q repetida em ingress.hosts: mesmo host, path e pathType duas vezes; remova a repetida ou corrija o path pretendido" $route) }}
+{{- end }}
+{{- $_ := set $seenRoutes $route true }}
+{{- end }}
+{{- end }}
+{{- $seenTlsHosts := dict }}
+{{- range .Values.ingress.tls }}
+{{- range .hosts }}
+{{- if hasKey $seenTlsHosts . }}
+{{- fail (printf "ingress.duplicados host TLS %q repetido em ingress.tls: dois secretName para o mesmo host e o controlador usa só um; deixe um bloco por host" .) }}
+{{- end }}
+{{- $_ := set $seenTlsHosts . true }}
+{{- $tlsHost := . }}
+{{- $matched := false }}
+{{- range $.Values.ingress.hosts }}
+{{- if eq .host $tlsHost }}{{ $matched = true }}{{ end }}
+{{- if and (hasPrefix "*." $tlsHost) (hasSuffix (trimPrefix "*" $tlsHost) .host) (ne .host (trimPrefix "*." $tlsHost)) }}{{ $matched = true }}{{ end }}
+{{- if and (hasPrefix "*." .host) (hasSuffix (trimPrefix "*" .host) $tlsHost) (ne $tlsHost (trimPrefix "*." .host)) }}{{ $matched = true }}{{ end }}
+{{- end }}
+{{- if not $matched }}
+{{- fail (printf "ingress.duplicados host TLS %q sem regra em ingress.hosts: o certificado nunca casa a rota e o host da regra serve o certificado default; adicione a regra ou remova o host do bloco TLS" $tlsHost) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* ssl-redirect sem TLS (FIX-KUBERNETES-133): a forma (131) e a
+       classe (132) ja validavam, mas ssl-redirect=true (default do
+       chart) com ingress.tls vazio ou sem cobrir algum host da regra
+       renderizava e o controlador nginx so redireciona HTTP para
+       HTTPS quando TLS esta habilitado para o host: sem certificado
+       casando a regra, o redirect pretendido nao aplica e o HTTP
+       segue servido em silencio. FIX-KUBERNETES-136: force-ssl-redirect
+       nem era validado — forma fora de true/false era ignorada e true sem
+       TLS redirecionava para HTTPS servindo o certificado default.
+       TLS wildcard cobre host concreto;
+       bloco TLS sem hosts cobre todos; ssl-redirect false/ausente e
+       ingress desligado passam. */ -}}
+{{- $redirectTrueKey := "" }}
+{{- range $redirectKey := list "nginx.ingress.kubernetes.io/ssl-redirect" "nginx.ingress.kubernetes.io/force-ssl-redirect" }}
+{{- if and (hasKey $ingressAnnotations $redirectKey) (eq (toString (index $ingressAnnotations $redirectKey)) "true") }}
+{{- $redirectTrueKey = $redirectKey }}
+{{- end }}
+{{- end }}
+{{- if $redirectTrueKey }}
+{{- range .Values.ingress.hosts }}
+{{- $ruleHost := .host }}
+{{- $tlsCovered := false }}
+{{- range $.Values.ingress.tls }}
+{{- if not .hosts }}{{ $tlsCovered = true }}{{ end }}
+{{- range .hosts }}
+{{- if eq . $ruleHost }}{{ $tlsCovered = true }}{{ end }}
+{{- if and (hasPrefix "*." .) (hasSuffix (trimPrefix "*" .) $ruleHost) (ne $ruleHost (trimPrefix "*." .)) }}{{ $tlsCovered = true }}{{ end }}
+{{- end }}
+{{- end }}
+{{- if not $tlsCovered }}
+{{- fail (printf "ingress.annotationsNginx %s=true sem TLS cobrindo o host %q: sem certificado casando a regra o redirect para HTTPS nao aplica (ssl-redirect) ou cai no certificado default do controlador (force-ssl-redirect, FIX-KUBERNETES-136); defina ingress.tls com secretName cobrindo o host ou desligue o redirect" $redirectTrueKey $ruleHost) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* ExternalName sem externalName e com selector é rejeitado pelo
+       Kubernetes só no apply; o chart não suporta esse type (Service roteia
+       para os pods web). O schema já barra; isto é defesa em profundidade
+       com mensagem nomeando o caminho. */ -}}
+{{- if eq .Values.service.type "ExternalName" }}
+{{- fail "service.type=ExternalName não suportado: o chart não tem service.externalName e o Service roteia para os pods web via selector; use ClusterIP, NodePort ou LoadBalancer" }}
+{{- end }}
+{{- /* Strategy do Deployment web/worker (FIX-KUBERNETES-86): o schema só
+       exigia >=0 ou percentual, então maxUnavailable e maxSurge ambos
+       zero (0 ou "0%") e maxUnavailable percentual acima de 100
+       renderizavam e o Kubernetes rejeitava só no apply (rollout que
+       nunca avança / indisponibilidade maior que o total). Só valida
+       quando a strategy está em uso (web sem blueGreen ou worker
+       ligado) e o type é RollingUpdate; Recreate omite o bloco
+       rollingUpdate nos templates. */ -}}
+{{- if and (eq .Values.strategy.type "RollingUpdate") (or (not .Values.blueGreen.enabled) .Values.worker.enabled) }}
+{{- $maxUnavailable := toString .Values.strategy.rollingUpdate.maxUnavailable }}
+{{- $maxSurge := toString .Values.strategy.rollingUpdate.maxSurge }}
+{{- if and (hasSuffix "%" $maxUnavailable) (gt (int (trimSuffix "%" $maxUnavailable)) 100) }}
+{{- fail (printf "strategy.rollingUpdate.maxUnavailable percentual acima de 100%% (%q): indisponibilidade não passa do total de réplicas; use 0-100%% ou inteiro" $maxUnavailable) }}
+{{- end }}
+{{- if and (eq (int (trimSuffix "%" $maxUnavailable)) 0) (eq (int (trimSuffix "%" $maxSurge)) 0) }}
+{{- fail (printf "strategy.rollingUpdate.maxUnavailable e maxSurge ambos zero (%q/%q): o rollout nunca avança; suba maxSurge ou maxUnavailable" $maxUnavailable $maxSurge) }}
+{{- end }}
+{{- end }}
+{{- /* Cast int: --set numérico chega int64 e gt int×int64 quebra o render
+       com "incompatible types" em vez da mensagem fail-fast. */ -}}
+{{- if and .Values.autoscaling.enabled (gt (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas)) }}
+{{- fail "autoscaling.minReplicas maior que maxReplicas" }}
+{{- end }}
+{{- if and .Values.worker.enabled .Values.worker.autoscaling.enabled (gt (int .Values.worker.autoscaling.minReplicas) (int .Values.worker.autoscaling.maxReplicas)) }}
+{{- fail "worker.autoscaling.minReplicas maior que worker.autoscaling.maxReplicas" }}
+{{- end }}
+{{- /* HPA sem métrica: os templates só emitem métrica com target truthy
+       (0/null = desligado, faixa 0-100 no schema). Com os dois targets
+       zerados e autoscaling ligado, o HPA renderizava com metrics vazio e
+       o Kubernetes rejeitava só no apply. Falhar no render nomeando o
+       caminho; autoscaling desligado com targets zerados segue válido. */ -}}
+{{- if .Values.autoscaling.enabled }}
+{{- if and (not (.Values.autoscaling.targetCPUUtilizationPercentage | default 0)) (not (.Values.autoscaling.targetMemoryUtilizationPercentage | default 0)) }}
+{{- fail "autoscaling.enabled=true sem métrica ativa: defina autoscaling.targetCPUUtilizationPercentage e/ou autoscaling.targetMemoryUtilizationPercentage entre 1-100 (0/null desliga a métrica) ou desligue autoscaling.enabled" }}
+{{- end }}
+{{- end }}
+{{- if and .Values.worker.enabled .Values.worker.autoscaling.enabled }}
+{{- if and (not (.Values.worker.autoscaling.targetCPUUtilizationPercentage | default 0)) (not (.Values.worker.autoscaling.targetMemoryUtilizationPercentage | default 0)) }}
+{{- fail "worker.autoscaling.enabled=true sem métrica ativa: defina worker.autoscaling.targetCPUUtilizationPercentage e/ou worker.autoscaling.targetMemoryUtilizationPercentage entre 1-100 (0/null desliga a métrica) ou desligue worker.autoscaling.enabled" }}
+{{- end }}
+{{- end }}
+{{- /* PDB com minAvailable >= réplicas efetivas bloqueia drain/upgrade para
+       sempre (eviction nunca permitida) — erro clássico ao reduzir para 1. */ -}}
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- $webReplicas := .Values.replicaCount }}
+{{- if .Values.autoscaling.enabled }}{{ $webReplicas = .Values.autoscaling.minReplicas }}{{ end }}
+{{- if ge (int .Values.podDisruptionBudget.minAvailable) (int $webReplicas) }}
+{{- fail (printf "podDisruptionBudget.minAvailable (%d) >= réplicas web efetivas (%d): drain ficaria bloqueado; reduza minAvailable ou suba réplicas" (int .Values.podDisruptionBudget.minAvailable) (int $webReplicas)) }}
+{{- end }}
+{{- if .Values.worker.enabled }}
+{{- $workerReplicas := .Values.worker.replicaCount }}
+{{- if .Values.worker.autoscaling.enabled }}{{ $workerReplicas = .Values.worker.autoscaling.minReplicas }}{{ end }}
+{{- if ge (int .Values.podDisruptionBudget.workerMinAvailable) (int $workerReplicas) }}
+{{- fail (printf "podDisruptionBudget.workerMinAvailable (%d) >= réplicas worker efetivas (%d): drain ficaria bloqueado" (int .Values.podDisruptionBudget.workerMinAvailable) (int $workerReplicas)) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Portas web/worker: fonte única em env.PORT/WORKER_HEALTH_PORT
+       (helpers webPort/workerPort). Sem isto, porta inválida ou igual nas
+       duas renderizava e só quebrava no cluster (probe/Service sem destino,
+       ou web e worker disputando a mesma porta no mesmo pod network ns
+       quando co-localizados via NetworkPolicy). */ -}}
+{{- $webPortRaw := index .Values.env "PORT" -}}
+{{- $workerPortRaw := index .Values.env "WORKER_HEALTH_PORT" -}}
+{{- if not (regexMatch "^[0-9]+$" (toString $webPortRaw)) }}
+{{- fail (printf "env.PORT (%v) inválida: deve ser porta numérica 1-65535" $webPortRaw) }}
+{{- end }}
+{{- if not (regexMatch "^[0-9]+$" (toString $workerPortRaw)) }}
+{{- fail (printf "env.WORKER_HEALTH_PORT (%v) inválida: deve ser porta numérica 1-65535" $workerPortRaw) }}
+{{- end }}
+{{- $webPort := int $webPortRaw -}}
+{{- $workerPort := int $workerPortRaw -}}
+{{- if or (lt $webPort 1) (gt $webPort 65535) }}
+{{- fail (printf "env.PORT (%d) fora da faixa 1-65535" $webPort) }}
+{{- end }}
+{{- if or (lt $workerPort 1) (gt $workerPort 65535) }}
+{{- fail (printf "env.WORKER_HEALTH_PORT (%d) fora da faixa 1-65535" $workerPort) }}
+{{- end }}
+{{- if eq $webPort $workerPort }}
+{{- fail (printf "env.PORT e env.WORKER_HEALTH_PORT iguais (%d): web e worker precisam de portas distintas" $webPort) }}
+{{- end }}
+{{- /* Resources do operador (FIX-KUBERNETES-87): o schema só exige
+       string/number nos mapas limits/requests (campo livre), então
+       quantidade fora do formato Kubernetes (ex. "banana", "512MB" —
+       MB não é sufixo válido) e requests maior que o limit do mesmo
+       recurso renderizavam e só quebravam no apply/criação do pod
+       (quantidade não parseável / request acima do limit), sem sinal
+       no render — na web, no worker e no Job hook de migração.
+       Valida formato de quantidade (decimal/binário/exponente, sem
+       sinal) e requests <= limits por recurso, comparando unidades
+       distintas (1000m == 1, 1024Mi == 1Gi). Bloco dormente (worker/
+       migrations desligados) não valida, como o ingress desligado. */ -}}
+{{- $resourceBlocks := dict "resources" .Values.resources -}}
+{{- if .Values.worker.enabled }}{{- $_ := set $resourceBlocks "worker.resources" .Values.worker.resources -}}{{- end -}}
+{{- if .Values.migrations.enabled }}{{- $_ := set $resourceBlocks "migrations.resources" .Values.migrations.resources -}}{{- end -}}
+{{- $quantityRegex := "^\\+?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+|n|u|m|k|M|G|T|P|E|Ki|Mi|Gi|Ti|Pi|Ei)?$" -}}
+{{- $multipliers := dict "n" "1e-9" "u" "1e-6" "m" "1e-3" "k" "1e3" "M" "1e6" "G" "1e9" "T" "1e12" "P" "1e15" "E" "1e18" "Ki" "1024" "Mi" "1048576" "Gi" "1073741824" "Ti" "1099511627776" "Pi" "1125899906842624" "Ei" "1152921504606846976" -}}
+{{- $parsed := dict -}}
+{{- range $blockName, $block := $resourceBlocks }}
+{{- /* Estrutura/claims (FIX-KUBERNETES-95): resources é campo livre
+       (additionalProperties: true), então chave com caixa errada ou
+       inventada (ex. "limit"/"request" no singular) era descartada
+       pelo Kubernetes sem sinal e o pod subia sem o limite pedido.
+       E claims não-vazio referencia pod.spec.resourceClaims, que o
+       chart não renderiza nem expõe em values: o kubelet rejeitaria
+       o pod por claim inexistente, sem sinal no render. Estrutura
+       fechada em limits/requests/claims e claims só vazio, nos três
+       blocos ativos (dormente não valida, como acima). */ -}}
+{{- range $key, $_ := $block | default dict }}
+{{- if not (has $key (list "limits" "requests" "claims")) }}
+{{- fail (printf "resources.estrutura chave desconhecida %q em %s: use só limits, requests e claims (caixa exata); chave desconhecida é descartada pelo Kubernetes e o limite some sem sinal" $key $blockName) }}
+{{- end }}
+{{- end }}
+{{- if index ($block | default dict) "claims" }}
+{{- fail (printf "resources.claims não-vazio em %s não suportado: o chart não renderiza pod.spec.resourceClaims e o kubelet rejeitaria o pod por claim inexistente; remova claims ou aguarde suporte a DRA no chart" $blockName) }}
+{{- end }}
+{{- range $side := list "limits" "requests" }}
+{{- range $key, $value := (index $block $side | default dict) }}
+{{- $raw := toString $value }}
+{{- if not (regexMatch $quantityRegex $raw) }}
+{{- fail (printf "resources.limits/requests quantidade fora do formato Kubernetes em %s.%s.%s (%q): use quantidade válida (ex. 500m, 0.5, 1, 512Mi, 1Gi, 2G), sem sinal negativo, espaço ou sufixo inventado como MB" $blockName $side $key $raw) }}
+{{- end }}
+{{- $amount := 0.0 }}
+{{- if regexMatch "^\\+?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$" $raw }}
+{{- $amount = float64 $raw }}
+{{- else }}
+{{- $suffix := regexReplaceAll "^[+0-9.]+(.*)$" $raw "$1" }}
+{{- $amount = mulf (float64 (trimSuffix $suffix $raw)) (float64 (index $multipliers $suffix)) }}
+{{- end }}
+{{- $_ := set $parsed (printf "%s|%s|%s" $blockName $side $key) $amount }}
+{{- end }}
+{{- end }}
+{{- range $key, $value := (index $block "requests" | default dict) }}
+{{- $limitKey := printf "%s|limits|%s" $blockName $key }}
+{{- if hasKey $parsed $limitKey }}
+{{- $request := index $parsed (printf "%s|requests|%s" $blockName $key) }}
+{{- $limit := index $parsed $limitKey }}
+{{- if gt (subf $request $limit) (mulf $limit 0.000000001) }}
+{{- fail (printf "resources.requests maior que o limit em %s.requests.%s (%q > %q): o Kubernetes rejeita o pod; reduza o request ou suba o limit" $blockName $key (toString $value) (toString (index (index $block "limits") $key))) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* HPA sem request da métrica (FIX-KUBERNETES-100): a utilização
+       do HPA é percentual do request do container, então target de
+       CPU/memória ativo com requests.cpu/requests.memory ausente ou
+       zero renderizava e o HPA nascia com a métrica desconhecida
+       (<unknown>), sem escalar nunca e sem sinal no render — na web
+       (autoscaling ligado por padrão) e no worker. Só a métrica
+       ativa exige o request: target zerado (métrica desligada) e
+       HPA desligado seguem válidos sem request. Reusa as
+       quantidades já parseadas acima ($parsed). */ -}}
+{{- $hpaBlocks := list }}
+{{- if .Values.autoscaling.enabled }}
+{{- $hpaBlocks = append $hpaBlocks (dict "name" "autoscaling" "block" "resources" "autoscaling" .Values.autoscaling) }}
+{{- end }}
+{{- if and .Values.worker.enabled .Values.worker.autoscaling.enabled }}
+{{- $hpaBlocks = append $hpaBlocks (dict "name" "worker.autoscaling" "block" "worker.resources" "autoscaling" .Values.worker.autoscaling) }}
+{{- end }}
+{{- range $hpaBlocks }}
+{{- $hpaName := index . "name" }}
+{{- $hpaBlock := index . "block" }}
+{{- $hpa := index . "autoscaling" }}
+{{- range $metric := list (dict "resource" "cpu" "target" "targetCPUUtilizationPercentage") (dict "resource" "memory" "target" "targetMemoryUtilizationPercentage") }}
+{{- $resource := index $metric "resource" }}
+{{- $target := index $metric "target" }}
+{{- if index $hpa $target }}
+{{- $requestKey := printf "%s|requests|%s" $hpaBlock $resource }}
+{{- if or (not (hasKey $parsed $requestKey)) (le (index $parsed $requestKey | default 0.0) 0.0) }}
+{{- if eq $hpaName "worker.autoscaling" }}
+{{- fail (printf "worker.autoscaling.requests ausente ou zero para %s com worker.autoscaling.%s ativo (%d): a utilização do HPA é percentual do request e sem request a métrica fica desconhecida e o HPA não escala; defina worker.resources.requests.%s maior que zero ou zere o target" $resource $target (int (index $hpa $target)) $resource) }}
+{{- else }}
+{{- fail (printf "autoscaling.requests ausente ou zero para %s com autoscaling.%s ativo (%d): a utilização do HPA é percentual do request e sem request a métrica fica desconhecida e o HPA não escala; defina resources.requests.%s maior que zero ou zere o target" $resource $target (int (index $hpa $target)) $resource) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Topology spread do operador (FIX-KUBERNETES-88/92): campo livre
+       no schema (itens additionalProperties: true), então regra com
+       maxSkew zero/ausente/string, topologyKey fora do formato de
+       label key (ex. "kubernetes io/host name") ou whenUnsatisfiable
+       fora do enum (ex. "scheduleanyway" em minúsculas) renderizava
+       e só quebrava no apply (maxSkew deve ser inteiro > 0,
+       topologyKey é label key e whenUnsatisfiable é
+       DoNotSchedule/ScheduleAnyway), sem sinal no render — na web
+       (Deployment/Rollout; a regra do worker é fixa no template).
+       Lista vazia segue válida (operador desliga o spread). Campos
+       opcionais idem: chave desconhecida ou com caixa errada (ex.
+       "minDomain", descartada pelo Kubernetes sem sinal e o spread
+       agenda sem o piso pedido), minDomains zero/string,
+       nodeAffinityPolicy/nodeTaintsPolicy fora do enum Honor/Ignore,
+       matchLabelKeys fora do formato de label key e labelSelector
+       com chave desconhecida, operator fora do enum ou values
+       conforme o operator errado renderizavam sem sinal. Expressão
+       idêntica repetida no mesmo labelSelector do spread
+       (FIX-KUBERNETES-128) também renderizava sem erro. */ -}}
+{{- $spreadLabelKeyRegex := "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" }}
+{{- $spreadLabelValueRegex := "^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$" }}
+{{- range .Values.topologySpreadConstraints }}
+{{- if not (kindIs "map" .) }}
+{{- fail "topologySpreadConstraints.estrutura item deve ser objeto com maxSkew, topologyKey e whenUnsatisfiable" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "labelSelector" "matchLabelKeys" "maxSkew" "minDomains" "nodeAffinityPolicy" "nodeTaintsPolicy" "topologyKey" "whenUnsatisfiable")) }}
+{{- fail (printf "topologySpreadConstraints.estrutura chave desconhecida %q: use só labelSelector, matchLabelKeys, maxSkew, minDomains, nodeAffinityPolicy, nodeTaintsPolicy, topologyKey e whenUnsatisfiable (caixa exata); chave desconhecida é descartada pelo Kubernetes e a regra muda sem sinal" $key) }}
+{{- end }}
+{{- end }}
+{{- $maxSkew := index . "maxSkew" }}
+{{- if not (has (kindOf $maxSkew) (list "int" "int64" "float64")) }}
+{{- fail (printf "topologySpreadConstraints.maxSkew inválido (%v): deve ser inteiro maior que zero (ex. 1), sem string/ausente" $maxSkew) }}
+{{- end }}
+{{- if not (regexMatch "^[1-9][0-9]*$" (toString $maxSkew)) }}
+{{- fail (printf "topologySpreadConstraints.maxSkew inválido (%v): deve ser inteiro maior que zero (ex. 1)" $maxSkew) }}
+{{- end }}
+{{- $topologyKey := toString (index . "topologyKey") }}
+{{- if not (regexMatch "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" $topologyKey) }}
+{{- fail (printf "topologySpreadConstraints.topologyKey fora do formato de label key (%q): use [prefixo/]nome (ex. kubernetes.io/hostname, topology.kubernetes.io/zone), sem espaço/maiúsculas no prefixo" $topologyKey) }}
+{{- end }}
+{{- $whenUnsatisfiable := toString (index . "whenUnsatisfiable") }}
+{{- if not (has $whenUnsatisfiable (list "DoNotSchedule" "ScheduleAnyway")) }}
+{{- fail (printf "topologySpreadConstraints.whenUnsatisfiable fora do enum (%q): use DoNotSchedule ou ScheduleAnyway (caixa exata)" $whenUnsatisfiable) }}
+{{- end }}
+{{- if hasKey . "minDomains" }}
+{{- $minDomains := index . "minDomains" }}
+{{- if or (not (has (kindOf $minDomains) (list "int" "int64" "float64"))) (not (regexMatch "^[1-9][0-9]*$" (toString $minDomains))) }}
+{{- fail (printf "topologySpreadConstraints.minDomains inválido (%v): deve ser inteiro maior que zero (ex. 2), sem string/zero/fração" $minDomains) }}
+{{- end }}
+{{- end }}
+{{- if hasKey . "nodeAffinityPolicy" }}
+{{- $nodeAffinityPolicy := toString (index . "nodeAffinityPolicy") }}
+{{- if not (has $nodeAffinityPolicy (list "Honor" "Ignore")) }}
+{{- fail (printf "topologySpreadConstraints.nodeAffinityPolicy fora do enum (%q): use Honor ou Ignore (caixa exata)" $nodeAffinityPolicy) }}
+{{- end }}
+{{- end }}
+{{- if hasKey . "nodeTaintsPolicy" }}
+{{- $nodeTaintsPolicy := toString (index . "nodeTaintsPolicy") }}
+{{- if not (has $nodeTaintsPolicy (list "Honor" "Ignore")) }}
+{{- fail (printf "topologySpreadConstraints.nodeTaintsPolicy fora do enum (%q): use Honor ou Ignore (caixa exata)" $nodeTaintsPolicy) }}
+{{- end }}
+{{- end }}
+{{- $matchLabelKeys := index . "matchLabelKeys" }}
+{{- if $matchLabelKeys }}
+{{- if not (kindIs "slice" $matchLabelKeys) }}
+{{- fail "topologySpreadConstraints.matchLabelKeys deve ser lista de label keys" }}
+{{- end }}
+{{- $seenMatchLabelKeys := dict }}
+{{- range $matchLabelKeys }}
+{{- if or (not (kindIs "string" .)) (not (regexMatch $spreadLabelKeyRegex .)) }}
+{{- fail (printf "topologySpreadConstraints.matchLabelKeys fora do formato de label key (%v): use [prefixo/]nome (ex. app.kubernetes.io/instance), sem espaço/maiúsculas no prefixo" .) }}
+{{- end }}
+{{- if hasKey $seenMatchLabelKeys . }}
+{{- fail (printf "topologySpreadConstraints.matchLabelKeys label key %q repetida: a segunda entrada é morta e mascara a key pretendida; remova a repetida ou corrija a key" .) }}
+{{- end }}
+{{- $_ := set $seenMatchLabelKeys . true }}
+{{- end }}
+{{- end }}
+{{- $spreadSelector := index . "labelSelector" }}
+{{- if $spreadSelector }}
+{{- if not (kindIs "map" $spreadSelector) }}
+{{- fail "topologySpreadConstraints.estrutura labelSelector deve ser objeto com matchLabels e/ou matchExpressions" }}
+{{- end }}
+{{- range $key, $_ := $spreadSelector }}
+{{- if not (has $key (list "matchLabels" "matchExpressions")) }}
+{{- fail (printf "topologySpreadConstraints.estrutura chave desconhecida %q em labelSelector: use só matchLabels e matchExpressions (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $spreadMatchLabels := index $spreadSelector "matchLabels" }}
+{{- if $spreadMatchLabels }}
+{{- if not (kindIs "map" $spreadMatchLabels) }}
+{{- fail "topologySpreadConstraints.estrutura matchLabels de labelSelector deve ser mapa de label key para label value" }}
+{{- end }}
+{{- range $key, $value := $spreadMatchLabels }}
+{{- if not (regexMatch $spreadLabelKeyRegex $key) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector matchLabels fora do formato de label key (%q): use [prefixo/]nome (ex. app.kubernetes.io/component), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- if or (not (kindIs "string" $value)) (not (regexMatch $spreadLabelValueRegex $value)) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector matchLabels fora do formato de label value (%v): use só [A-Za-z0-9-_.] começando e terminando em alfanumérico (máx. 63), sem espaço/barra" $value) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $spreadExprs := index $spreadSelector "matchExpressions" }}
+{{- if $spreadExprs }}
+{{- if not (kindIs "slice" $spreadExprs) }}
+{{- fail "topologySpreadConstraints.estrutura matchExpressions de labelSelector deve ser lista de expressões com key, operator e values" }}
+{{- end }}
+{{- $seenSpreadExprs := dict }}
+{{- range $spreadExprs }}
+{{- if not (kindIs "map" .) }}
+{{- fail "topologySpreadConstraints.estrutura expressão de labelSelector deve ser objeto com key, operator e values" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "key" "operator" "values")) }}
+{{- fail (printf "topologySpreadConstraints.estrutura chave desconhecida %q em expressão de labelSelector: use só key, operator e values (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $operator := toString (index . "operator" | default "") }}
+{{- if not (has $operator (list "In" "NotIn" "Exists" "DoesNotExist")) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector operator fora do enum (%q): use In, NotIn, Exists ou DoesNotExist (caixa exata)" $operator) }}
+{{- end }}
+{{- $key := toString (index . "key" | default "") }}
+{{- if not (regexMatch $spreadLabelKeyRegex $key) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector key fora do formato de label key (%q): use [prefixo/]nome, sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- $values := index . "values" }}
+{{- $count := 0 }}
+{{- if $values }}
+{{- if not (kindIs "slice" $values) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector values deve ser lista de strings para operator %s (key %q)" $operator $key) }}
+{{- end }}
+{{- $count = len $values }}
+{{- end }}
+{{- if and (has $operator (list "In" "NotIn")) (lt $count 1) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector values vazio para operator %s (key %q): In/NotIn exige ao menos um value" $operator $key) }}
+{{- end }}
+{{- if and (has $operator (list "Exists" "DoesNotExist")) (gt $count 0) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector values preenchido para operator %s (key %q): Exists/DoesNotExist não leva values" $operator $key) }}
+{{- end }}
+{{- $seenSpreadValues := dict }}
+{{- range $values }}
+{{- if or (not (kindIs "string" .)) (not (regexMatch $spreadLabelValueRegex .)) }}
+{{- fail (printf "topologySpreadConstraints.labelSelector values fora do formato de label value (%v): use só [A-Za-z0-9-_.] começando e terminando em alfanumérico (máx. 63), sem espaço/barra" .) }}
+{{- end }}
+{{- if hasKey $seenSpreadValues . }}
+{{- fail (printf "topologySpreadConstraints.labelSelector values value %q repetido para operator %s (key %q): a segunda entrada é morta e mascara o value pretendido; remova a repetida ou corrija o value" . $operator $key) }}
+{{- end }}
+{{- $_ := set $seenSpreadValues . true }}
+{{- end }}
+{{- $spreadValueStrings := list }}
+{{- range $values }}{{ $spreadValueStrings = append $spreadValueStrings (toString .) }}{{ end }}
+{{- $spreadExpr := printf "%s|%s|%s" $key $operator (join "," (sortAlpha $spreadValueStrings)) }}
+{{- if hasKey $seenSpreadExprs $spreadExpr }}
+{{- fail (printf "topologySpreadConstraints.labelSelector expressão %q repetida no mesmo labelSelector: a segunda entrada é morta e mascara a expressão pretendida; remova a repetida ou corrija key/operator/values" $spreadExpr) }}
+{{- end }}
+{{- $_ := set $seenSpreadExprs $spreadExpr true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Tolerations do operador (FIX-KUBERNETES-89): campo livre no schema
+       (itens additionalProperties: true), então operator/effect fora do
+       enum (ex. "equal"/"noschedule" em minúsculas, como o operador
+       copia de documentação), key fora do formato de label key, key
+       vazia sem operator Exists, value preenchido com Exists e
+       tolerationSeconds sem NoExecute ou negativo renderizavam e só
+       quebravam no apply (enums com caixa exata, key é label key,
+       Exists não leva value e tolerationSeconds só vale com
+       NoExecute), sem sinal no render — nos três workloads e nos
+       Jobs de hook de migração e limpeza. Duplicidade nas listas de
+       agendamento (FIX-KUBERNETES-127): matchLabelKeys e values de
+       expressão do topologySpreadConstraints, toleration idêntica
+       repetida, namespaces de podAffinityTerm e values de expressão
+       de affinity repetidos também renderizavam sem erro — a segunda
+       entrada é morta e mascara a pretendida. Operator/effect vazios
+       seguem válidos (default Equal / casa com todos os efeitos). */ -}}
+{{- $seenTolerations := dict }}
+{{- range .Values.tolerations }}
+{{- $operator := toString (index . "operator" | default "") }}
+{{- if not (has $operator (list "" "Equal" "Exists")) }}
+{{- fail (printf "tolerations.operator fora do enum (%q): use Equal ou Exists (caixa exata), ou omita para o default Equal" $operator) }}
+{{- end }}
+{{- $effect := toString (index . "effect" | default "") }}
+{{- if not (has $effect (list "" "NoSchedule" "PreferNoSchedule" "NoExecute")) }}
+{{- fail (printf "tolerations.effect fora do enum (%q): use NoSchedule, PreferNoSchedule ou NoExecute (caixa exata), ou omita para casar com todos os efeitos" $effect) }}
+{{- end }}
+{{- $key := toString (index . "key" | default "") }}
+{{- if and (not $key) (ne $operator "Exists") }}
+{{- fail "tolerations.key vazia exige tolerations.operator Exists (key vazia com Equal não casa com taint nenhum); defina a key ou use Exists" }}
+{{- end }}
+{{- if and $key (not (regexMatch "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" $key)) }}
+{{- fail (printf "tolerations.key fora do formato de label key (%q): use [prefixo/]nome (ex. dedicated, node.kubernetes.io/not-ready), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- $value := toString (index . "value" | default "") }}
+{{- if and (eq $operator "Exists") $value }}
+{{- fail (printf "tolerations.value preenchido (%q) com operator Exists: Exists casa com qualquer value e o Kubernetes rejeita value junto; remova o value ou use Equal" $value) }}
+{{- end }}
+{{- if and $value (not (regexMatch "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" $value)) }}
+{{- fail (printf "tolerations.value fora do formato de label value (%q): use só [A-Za-z0-9-_.] começando e terminando em alfanumérico (máx. 63), sem espaço/barra" $value) }}
+{{- end }}
+{{- if hasKey . "tolerationSeconds" }}
+{{- $seconds := index . "tolerationSeconds" }}
+{{- if ne $effect "NoExecute" }}
+{{- fail (printf "tolerations.tolerationSeconds (%v) só vale com effect NoExecute (effect atual %q); remova tolerationSeconds ou use NoExecute" $seconds $effect) }}
+{{- end }}
+{{- if not (regexMatch "^[0-9]+$" (toString $seconds)) }}
+{{- fail (printf "tolerations.tolerationSeconds inválido (%v): deve ser inteiro maior ou igual a zero" $seconds) }}
+{{- end }}
+{{- end }}
+{{- $toleration := printf "%s|%s|%s|%s|%s" $key $operator $value $effect (toString (index . "tolerationSeconds" | default "")) }}
+{{- if hasKey $seenTolerations $toleration }}
+{{- fail (printf "tolerations.duplicada toleration %q repetida: a segunda entrada é morta e mascara a toleration pretendida; remova a repetida ou corrija key/operator/value/effect" $toleration) }}
+{{- end }}
+{{- $_ := set $seenTolerations $toleration true }}
+{{- end }}
+{{- /* Affinity do operador (FIX-KUBERNETES-90): campo livre no schema
+       (additionalProperties: true), então chave desconhecida ou com caixa
+       errada (ex. "nodeaffinity", descartada pelo Kubernetes sem sinal),
+       operator fora do enum (ex. "in" em minúsculas), In/NotIn sem
+       values, Exists/DoesNotExist com values, Gt/Lt sem inteiro único,
+       key fora do formato de label key, weight fora de 1-100 e
+       podAffinityTerm sem topologyKey renderizavam e só quebravam no
+       apply — ou pior, a regra sumia e o pod agendava sem a restrição
+       pedida — sem sinal no render, nos três workloads e nos Jobs de
+       hook que herdam affinity. matchExpressions de nodeAffinity aceita
+       Gt/Lt; labelSelector só In/NotIn/Exists/DoesNotExist e
+       matchFields só In/NotIn. Expressao identica repetida no mesmo
+       termo/seletor (FIX-KUBERNETES-128) também renderizava sem
+       erro; a mesma expressao em termos diferentes (OU) passa. */ -}}
+{{- $affinity := .Values.affinity | default dict }}
+{{- $labelKeyRegex := "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" }}
+{{- $labelValueRegex := "^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$" }}
+{{- range $section, $_ := $affinity }}
+{{- if not (has $section (list "nodeAffinity" "podAffinity" "podAntiAffinity")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q: use só nodeAffinity, podAffinity ou podAntiAffinity (caixa exata); chave desconhecida é descartada pelo Kubernetes e a regra some sem sinal" $section) }}
+{{- end }}
+{{- end }}
+{{- $affinityExprs := list }}
+{{- $affinityLabelSelectors := list }}
+{{- $affinityWeights := list }}
+{{- $affinityPodTerms := list }}
+{{- $nodeAffinity := index $affinity "nodeAffinity" }}
+{{- if $nodeAffinity }}
+{{- if not (kindIs "map" $nodeAffinity) }}
+{{- fail "affinity.estrutura nodeAffinity deve ser objeto com requiredDuringSchedulingIgnoredDuringExecution e/ou preferredDuringSchedulingIgnoredDuringExecution" }}
+{{- end }}
+{{- range $key, $_ := $nodeAffinity }}
+{{- if not (has $key (list "requiredDuringSchedulingIgnoredDuringExecution" "preferredDuringSchedulingIgnoredDuringExecution")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em nodeAffinity: use só requiredDuringSchedulingIgnoredDuringExecution ou preferredDuringSchedulingIgnoredDuringExecution (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $nodeTerms := list }}
+{{- $nodeRequired := index $nodeAffinity "requiredDuringSchedulingIgnoredDuringExecution" }}
+{{- if $nodeRequired }}
+{{- if not (kindIs "map" $nodeRequired) }}
+{{- fail "affinity.estrutura nodeAffinity requiredDuringSchedulingIgnoredDuringExecution deve ser objeto com nodeSelectorTerms" }}
+{{- end }}
+{{- range $key, $_ := $nodeRequired }}
+{{- if ne $key "nodeSelectorTerms" }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em nodeAffinity required: use só nodeSelectorTerms (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $terms := index $nodeRequired "nodeSelectorTerms" }}
+{{- if $terms }}
+{{- if not (kindIs "slice" $terms) }}
+{{- fail "affinity.estrutura nodeSelectorTerms deve ser lista de termos com matchExpressions/matchFields" }}
+{{- end }}
+{{- range $terms }}{{ $nodeTerms = append $nodeTerms . }}{{ end }}
+{{- end }}
+{{- end }}
+{{- $nodePreferred := index $nodeAffinity "preferredDuringSchedulingIgnoredDuringExecution" }}
+{{- if $nodePreferred }}
+{{- if not (kindIs "slice" $nodePreferred) }}
+{{- fail "affinity.estrutura nodeAffinity preferredDuringSchedulingIgnoredDuringExecution deve ser lista de itens com weight e preference" }}
+{{- end }}
+{{- range $nodePreferred }}
+{{- if not (kindIs "map" .) }}
+{{- fail "affinity.estrutura item de nodeAffinity preferred deve ser objeto com weight e preference" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "weight" "preference")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em item de nodeAffinity preferred: use só weight e preference (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $affinityWeights = append $affinityWeights (index . "weight") }}
+{{- $nodeTerms = append $nodeTerms (index . "preference" | default dict) }}
+{{- end }}
+{{- end }}
+{{- $nodeTermIndex := 0 }}
+{{- range $nodeTerms }}
+{{- if not (kindIs "map" .) }}
+{{- fail "affinity.estrutura termo de nodeAffinity deve ser objeto com matchExpressions e/ou matchFields" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "matchExpressions" "matchFields")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em termo de nodeAffinity: use só matchExpressions e matchFields (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $term := . }}
+{{- range $field, $kind := dict "matchExpressions" "node" "matchFields" "field" }}
+{{- $exprs := index $term $field }}
+{{- if $exprs }}
+{{- if not (kindIs "slice" $exprs) }}
+{{- fail (printf "affinity.estrutura %s de nodeAffinity deve ser lista de expressões com key, operator e values" $field) }}
+{{- end }}
+{{- range $exprs }}{{ $affinityExprs = append $affinityExprs (dict "expr" . "kind" $kind "group" (printf "node-%d-%s" $nodeTermIndex $field)) }}{{ end }}
+{{- end }}
+{{- end }}
+{{- $nodeTermIndex = add $nodeTermIndex 1 }}
+{{- end }}
+{{- end }}
+{{- range $section := list "podAffinity" "podAntiAffinity" }}
+{{- $podAffinity := index $affinity $section }}
+{{- if $podAffinity }}
+{{- if not (kindIs "map" $podAffinity) }}
+{{- fail (printf "affinity.estrutura %s deve ser objeto com requiredDuringSchedulingIgnoredDuringExecution e/ou preferredDuringSchedulingIgnoredDuringExecution" $section) }}
+{{- end }}
+{{- range $key, $_ := $podAffinity }}
+{{- if not (has $key (list "requiredDuringSchedulingIgnoredDuringExecution" "preferredDuringSchedulingIgnoredDuringExecution")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em %s: use só requiredDuringSchedulingIgnoredDuringExecution ou preferredDuringSchedulingIgnoredDuringExecution (caixa exata)" $key $section) }}
+{{- end }}
+{{- end }}
+{{- $podRequired := index $podAffinity "requiredDuringSchedulingIgnoredDuringExecution" }}
+{{- if $podRequired }}
+{{- if not (kindIs "slice" $podRequired) }}
+{{- fail (printf "affinity.estrutura %s requiredDuringSchedulingIgnoredDuringExecution deve ser lista de podAffinityTerm" $section) }}
+{{- end }}
+{{- range $podRequired }}{{ $affinityPodTerms = append $affinityPodTerms . }}{{ end }}
+{{- end }}
+{{- $podPreferred := index $podAffinity "preferredDuringSchedulingIgnoredDuringExecution" }}
+{{- if $podPreferred }}
+{{- if not (kindIs "slice" $podPreferred) }}
+{{- fail (printf "affinity.estrutura %s preferredDuringSchedulingIgnoredDuringExecution deve ser lista de itens com weight e podAffinityTerm" $section) }}
+{{- end }}
+{{- range $podPreferred }}
+{{- if not (kindIs "map" .) }}
+{{- fail (printf "affinity.estrutura item de %s preferred deve ser objeto com weight e podAffinityTerm" $section) }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "weight" "podAffinityTerm")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em item de %s preferred: use só weight e podAffinityTerm (caixa exata)" $key $section) }}
+{{- end }}
+{{- end }}
+{{- $affinityWeights = append $affinityWeights (index . "weight") }}
+{{- $affinityPodTerms = append $affinityPodTerms (index . "podAffinityTerm" | default dict) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $affinityPodTerms }}
+{{- if not (kindIs "map" .) }}
+{{- fail "affinity.estrutura podAffinityTerm deve ser objeto com topologyKey e labelSelector" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "labelSelector" "namespaces" "namespaceSelector" "topologyKey")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em podAffinityTerm: use só labelSelector, namespaces, namespaceSelector e topologyKey (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $topologyKey := toString (index . "topologyKey" | default "") }}
+{{- if not (regexMatch $labelKeyRegex $topologyKey) }}
+{{- fail (printf "affinity.topologyKey ausente ou fora do formato de label key (%q): podAffinityTerm exige topologyKey [prefixo/]nome (ex. kubernetes.io/hostname, topology.kubernetes.io/zone), sem espaço/maiúsculas no prefixo" $topologyKey) }}
+{{- end }}
+{{- $namespaces := index . "namespaces" }}
+{{- if $namespaces }}
+{{- if not (kindIs "slice" $namespaces) }}
+{{- fail "affinity.estrutura namespaces de podAffinityTerm deve ser lista de nomes de namespace" }}
+{{- end }}
+{{- $seenNamespaces := dict }}
+{{- range $namespaces }}
+{{- if or (not (kindIs "string" .)) (not (regexMatch $dns1123 .)) }}
+{{- fail (printf "affinity.estrutura namespaces com nome fora do formato de namespace (%v): use só minúsculas [a-z0-9.-], começando e terminando em alfanumérico" .) }}
+{{- end }}
+{{- if hasKey $seenNamespaces . }}
+{{- fail (printf "affinity.namespaces namespace %q repetido em podAffinityTerm: a segunda entrada é morta e mascara o namespace pretendido; remova a repetida ou corrija o nome" .) }}
+{{- end }}
+{{- $_ := set $seenNamespaces . true }}
+{{- end }}
+{{- end }}
+{{- $podTerm := . }}
+{{- range $field := list "labelSelector" "namespaceSelector" }}
+{{- $selector := index $podTerm $field }}
+{{- if $selector }}{{ $affinityLabelSelectors = append $affinityLabelSelectors $selector }}{{ end }}
+{{- end }}
+{{- end }}
+{{- $selectorIndex := 0 }}
+{{- range $affinityLabelSelectors }}
+{{- if not (kindIs "map" .) }}
+{{- fail "affinity.estrutura labelSelector deve ser objeto com matchLabels e/ou matchExpressions" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "matchLabels" "matchExpressions")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em labelSelector: use só matchLabels e matchExpressions (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $matchLabels := index . "matchLabels" }}
+{{- if $matchLabels }}
+{{- if not (kindIs "map" $matchLabels) }}
+{{- fail "affinity.estrutura matchLabels deve ser mapa de label key para label value" }}
+{{- end }}
+{{- range $key, $value := $matchLabels }}
+{{- if not (regexMatch $labelKeyRegex $key) }}
+{{- fail (printf "affinity.key de matchLabels fora do formato de label key (%q): use [prefixo/]nome (ex. app, app.kubernetes.io/name), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- if or (not (kindIs "string" $value)) (not (regexMatch $labelValueRegex $value)) }}
+{{- fail (printf "affinity.values de matchLabels fora do formato de label value (%v): use só [A-Za-z0-9-_.] começando e terminando em alfanumérico (máx. 63), sem espaço/barra" $value) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $exprs := index . "matchExpressions" }}
+{{- if $exprs }}
+{{- if not (kindIs "slice" $exprs) }}
+{{- fail "affinity.estrutura matchExpressions de labelSelector deve ser lista de expressões com key, operator e values" }}
+{{- end }}
+{{- range $exprs }}{{ $affinityExprs = append $affinityExprs (dict "expr" . "kind" "label" "group" (printf "label-%d" $selectorIndex)) }}{{ end }}
+{{- end }}
+{{- $selectorIndex = add $selectorIndex 1 }}
+{{- end }}
+{{- range $affinityWeights }}
+{{- if or (not (has (kindOf .) (list "int" "int64" "float64"))) (not (regexMatch "^[0-9]+$" (toString .))) (lt (int .) 1) (gt (int .) 100) }}
+{{- fail (printf "affinity.weight inválido (%v): weight de preferred deve ser inteiro entre 1 e 100" .) }}
+{{- end }}
+{{- end }}
+{{- $seenAffinityExprs := dict }}
+{{- range $affinityExprs }}
+{{- $expr := index . "expr" }}
+{{- $kind := index . "kind" }}
+{{- if not (kindIs "map" $expr) }}
+{{- fail "affinity.estrutura expressão de affinity deve ser objeto com key, operator e values" }}
+{{- end }}
+{{- range $key, $_ := $expr }}
+{{- if not (has $key (list "key" "operator" "values")) }}
+{{- fail (printf "affinity.estrutura chave desconhecida %q em expressão de affinity: use só key, operator e values (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $operator := toString (index $expr "operator" | default "") }}
+{{- $allowed := list "In" "NotIn" "Exists" "DoesNotExist" }}
+{{- if eq $kind "node" }}{{ $allowed = list "In" "NotIn" "Exists" "DoesNotExist" "Gt" "Lt" }}{{ end }}
+{{- if eq $kind "field" }}{{ $allowed = list "In" "NotIn" }}{{ end }}
+{{- if not (has $operator $allowed) }}
+{{- fail (printf "affinity.operator fora do enum (%q): use %s (caixa exata)" $operator (join ", " $allowed)) }}
+{{- end }}
+{{- $key := toString (index $expr "key" | default "") }}
+{{- if not (regexMatch $labelKeyRegex $key) }}
+{{- fail (printf "affinity.key fora do formato de label key (%q): use [prefixo/]nome (ex. kubernetes.io/os, topology.kubernetes.io/zone), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- $values := index $expr "values" }}
+{{- $count := 0 }}
+{{- if $values }}
+{{- if not (kindIs "slice" $values) }}
+{{- fail (printf "affinity.values deve ser lista de strings para operator %s (key %q)" $operator $key) }}
+{{- end }}
+{{- $count = len $values }}
+{{- end }}
+{{- if and (has $operator (list "In" "NotIn")) (lt $count 1) }}
+{{- fail (printf "affinity.values vazio para operator %s (key %q): In/NotIn exige ao menos um value" $operator $key) }}
+{{- end }}
+{{- if and (has $operator (list "Exists" "DoesNotExist")) (gt $count 0) }}
+{{- fail (printf "affinity.values preenchido para operator %s (key %q): Exists/DoesNotExist não leva values" $operator $key) }}
+{{- end }}
+{{- if and (has $operator (list "Gt" "Lt")) (ne $count 1) }}
+{{- fail (printf "affinity.values com %d itens para operator %s (key %q): Gt/Lt exige exatamente um value inteiro" $count $operator $key) }}
+{{- end }}
+{{- $seenAffinityValues := dict }}
+{{- range $values }}
+{{- if not (kindIs "string" .) }}
+{{- fail (printf "affinity.values com item não-string (%v) para operator %s (key %q): values é lista de strings" . $operator $key) }}
+{{- end }}
+{{- if hasKey $seenAffinityValues . }}
+{{- fail (printf "affinity.values value %q repetido para operator %s (key %q): a segunda entrada é morta e mascara o value pretendido; remova a repetida ou corrija o value" . $operator $key) }}
+{{- end }}
+{{- $_ := set $seenAffinityValues . true }}
+{{- if has $operator (list "Gt" "Lt") }}
+{{- if not (regexMatch "^-?[0-9]+$" .) }}
+{{- fail (printf "affinity.values não inteiro (%q) para operator %s (key %q): Gt/Lt compara inteiro" . $operator $key) }}
+{{- end }}
+{{- else if not (regexMatch $labelValueRegex .) }}
+{{- fail (printf "affinity.values fora do formato de label value (%q) para operator %s (key %q): use só [A-Za-z0-9-_.] começando e terminando em alfanumérico (máx. 63), sem espaço/barra" . $operator $key) }}
+{{- end }}
+{{- end }}
+{{- $affinityValueStrings := list }}
+{{- range $values }}{{ $affinityValueStrings = append $affinityValueStrings (toString .) }}{{ end }}
+{{- $affinityExprIdentity := printf "%s|%s|%s|%s" (toString (index . "group")) $key $operator (join "," (sortAlpha $affinityValueStrings)) }}
+{{- if hasKey $seenAffinityExprs $affinityExprIdentity }}
+{{- fail (printf "affinity.expressao expressão %q repetida no mesmo termo/seletor: a segunda entrada é morta e mascara a expressão pretendida; remova a repetida ou corrija key/operator/values" (printf "%s|%s|%s" $key $operator (join "," (sortAlpha $affinityValueStrings)))) }}
+{{- end }}
+{{- $_ := set $seenAffinityExprs $affinityExprIdentity true }}
+{{- end }}
+{{- /* Security contexts do operador (FIX-KUBERNETES-91): campos livres
+       no schema (additionalProperties: true), então chave desconhecida
+       ou com caixa errada (ex. "runAsNonroot" — descartada pelo
+       Kubernetes sem sinal, o container sobe sem a proteção pedida),
+       tipo errado, seccompProfile/appArmorProfile/procMount/
+       fsGroupChangePolicy fora do enum, capabilities fora do formato,
+       sysctls sem value e runAsNonRoot com runAsUser 0 renderizavam e
+       só quebravam no apply/criação do pod — ou nem quebravam, no caso
+       da chave descartada — sem sinal no render, nos três workloads e
+       nos Jobs de hook que herdam os dois contexts. Estrutura fechada
+       com caixa exata nos dois blocos (container e pod); o conflito
+       runAsNonRoot x runAsUser 0 usa o valor efetivo (container vence
+       o pod). */ -}}
+{{- $scBlocks := list (dict "name" "securityContext" "ctx" (.Values.securityContext | default dict) "kind" "container") (dict "name" "podSecurityContext" "ctx" (.Values.podSecurityContext | default dict) "kind" "pod") }}
+{{- range $scBlocks }}
+{{- $name := index . "name" }}
+{{- $ctx := index . "ctx" }}
+{{- $kind := index . "kind" }}
+{{- if not (kindIs "map" $ctx) }}
+{{- fail (printf "securityContexts.estrutura %s deve ser objeto com as chaves do security context do Kubernetes" $name) }}
+{{- end }}
+{{- $allowed := list "appArmorProfile" "runAsGroup" "runAsNonRoot" "runAsUser" "seLinuxOptions" "seccompProfile" "windowsOptions" }}
+{{- if eq $kind "container" }}{{ $allowed = concat $allowed (list "allowPrivilegeEscalation" "capabilities" "privileged" "procMount" "readOnlyRootFilesystem") }}{{ end }}
+{{- if eq $kind "pod" }}{{ $allowed = concat $allowed (list "fsGroup" "fsGroupChangePolicy" "supplementalGroups" "sysctls") }}{{ end }}
+{{- range $key, $_ := $ctx }}
+{{- if not (has $key $allowed) }}
+{{- fail (printf "securityContexts.estrutura chave desconhecida %q em %s: use só %s (caixa exata); chave desconhecida é descartada pelo Kubernetes e a proteção some sem sinal" $key $name (join ", " $allowed)) }}
+{{- end }}
+{{- end }}
+{{- range $field := list "allowPrivilegeEscalation" "privileged" "readOnlyRootFilesystem" "runAsNonRoot" }}
+{{- if and (hasKey $ctx $field) (not (kindIs "bool" (index $ctx $field))) }}
+{{- fail (printf "securityContexts.estrutura %s.%s deve ser booleano true/false, sem string/número" $name $field) }}
+{{- end }}
+{{- end }}
+{{- range $field := list "fsGroup" "runAsGroup" "runAsUser" }}
+{{- if hasKey $ctx $field }}
+{{- $value := index $ctx $field }}
+{{- if or (not (has (kindOf $value) (list "int" "int64" "float64"))) (not (regexMatch "^[0-9]+$" (toString $value))) }}
+{{- fail (printf "securityContexts.estrutura %s.%s inválido (%v): deve ser inteiro maior ou igual a zero (uid/gid), sem string/negativo/fração" $name $field $value) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $supplementalGroups := index $ctx "supplementalGroups" }}
+{{- if $supplementalGroups }}
+{{- if not (kindIs "slice" $supplementalGroups) }}
+{{- fail "securityContexts.estrutura podSecurityContext.supplementalGroups deve ser lista de gid inteiros" }}
+{{- end }}
+{{- range $supplementalGroups }}
+{{- if or (not (has (kindOf .) (list "int" "int64" "float64"))) (not (regexMatch "^[0-9]+$" (toString .))) }}
+{{- fail (printf "securityContexts.estrutura podSecurityContext.supplementalGroups com gid inválido (%v): deve ser inteiro maior ou igual a zero" .) }}
+{{- end }}
+{{- end }}
+{{- /* Listas internas duplicadas (FIX-KUBERNETES-126): gid repetido em
+       supplementalGroups, capability repetida no mesmo lado ou presente
+       em add e drop ao mesmo tempo e sysctl com name repetido
+       renderizavam sem erro — a entrada repetida é morta e mascara a
+       pretendida, add+drop da mesma capability é contraditório e o
+       Kubernetes rejeita sysctl duplicado no apply. ALL num lado com
+       capability específica no outro (drop ALL + add NET_BIND_SERVICE)
+       é o padrão válido e passa. */ -}}
+{{- $seenGroups := dict }}
+{{- range $supplementalGroups }}
+{{- $gid := toString . }}
+{{- if hasKey $seenGroups $gid }}
+{{- fail (printf "securityContexts.estrutura podSecurityContext.supplementalGroups gid %s repetido: a segunda entrada é morta e mascara o gid pretendido; remova a repetida ou corrija o gid" $gid) }}
+{{- end }}
+{{- $_ := set $seenGroups $gid true }}
+{{- end }}
+{{- end }}
+{{- $capabilities := index $ctx "capabilities" }}
+{{- if $capabilities }}
+{{- if not (kindIs "map" $capabilities) }}
+{{- fail "securityContexts.capabilities deve ser objeto com add e/ou drop" }}
+{{- end }}
+{{- range $key, $_ := $capabilities }}
+{{- if not (has $key (list "add" "drop")) }}
+{{- fail (printf "securityContexts.capabilities chave desconhecida %q: use só add e drop (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- range $side := list "add" "drop" }}
+{{- $caps := index $capabilities $side }}
+{{- if $caps }}
+{{- if not (kindIs "slice" $caps) }}
+{{- fail (printf "securityContexts.capabilities %s deve ser lista de capabilities (ex. ALL, NET_BIND_SERVICE)" $side) }}
+{{- end }}
+{{- range $caps }}
+{{- if or (not (kindIs "string" .)) (not (regexMatch "^[A-Z][A-Z0-9_]*$" .)) }}
+{{- fail (printf "securityContexts.capabilities capability fora do formato em %s (%v): use nome em maiúsculas (ex. ALL, SYS_ADMIN, NET_BIND_SERVICE), sem minúsculas/espaço" $side .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $capsAdd := index $capabilities "add" | default list }}
+{{- $capsDrop := index $capabilities "drop" | default list }}
+{{- range $sideCaps := list (dict "side" "add" "caps" $capsAdd) (dict "side" "drop" "caps" $capsDrop) }}
+{{- $seenCaps := dict }}
+{{- range index $sideCaps "caps" }}
+{{- if hasKey $seenCaps . }}
+{{- fail (printf "securityContexts.capabilities capability %q repetida em %s: a segunda entrada é morta e mascara a capability pretendida; remova a repetida ou corrija o nome" . (index $sideCaps "side")) }}
+{{- end }}
+{{- $_ := set $seenCaps . true }}
+{{- end }}
+{{- end }}
+{{- range $capsAdd }}
+{{- if has . $capsDrop }}
+{{- fail (printf "securityContexts.capabilities capability %q presente em add e drop ao mesmo tempo: a combinação é contraditória e o efeito final mascara a intenção; deixe a capability em um só lado" .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (eq (index $ctx "privileged" | default false) true) (hasKey $ctx "allowPrivilegeEscalation") (eq (index $ctx "allowPrivilegeEscalation") false) }}
+{{- fail "securityContexts.privileged true com allowPrivilegeEscalation false: o Kubernetes rejeita a combinação (privileged implica escalação); remova allowPrivilegeEscalation ou desligue privileged" }}
+{{- end }}
+{{- $procMount := toString (index $ctx "procMount" | default "") }}
+{{- if and $procMount (not (has $procMount (list "Default" "Unmasked"))) }}
+{{- fail (printf "securityContexts.procMount fora do enum (%q): use Default ou Unmasked (caixa exata), ou omita para o default" $procMount) }}
+{{- end }}
+{{- $fsGroupChangePolicy := toString (index $ctx "fsGroupChangePolicy" | default "") }}
+{{- if and $fsGroupChangePolicy (not (has $fsGroupChangePolicy (list "OnRootMismatch" "Always"))) }}
+{{- fail (printf "securityContexts.fsGroupChangePolicy fora do enum (%q): use OnRootMismatch ou Always (caixa exata), ou omita para o default" $fsGroupChangePolicy) }}
+{{- end }}
+{{- $seccomp := index $ctx "seccompProfile" }}
+{{- if $seccomp }}
+{{- if not (kindIs "map" $seccomp) }}
+{{- fail (printf "securityContexts.seccompProfile %s.seccompProfile deve ser objeto com type e localhostProfile" $name) }}
+{{- end }}
+{{- range $key, $_ := $seccomp }}
+{{- if not (has $key (list "type" "localhostProfile")) }}
+{{- fail (printf "securityContexts.seccompProfile chave desconhecida %q em %s.seccompProfile: use só type e localhostProfile (caixa exata)" $key $name) }}
+{{- end }}
+{{- end }}
+{{- $seccompType := toString (index $seccomp "type" | default "") }}
+{{- if not (has $seccompType (list "RuntimeDefault" "Localhost" "Unconfined")) }}
+{{- fail (printf "securityContexts.seccompProfile type fora do enum em %s (%q): use RuntimeDefault, Localhost ou Unconfined (caixa exata)" $name $seccompType) }}
+{{- end }}
+{{- $localhostProfile := toString (index $seccomp "localhostProfile" | default "") }}
+{{- if and (eq $seccompType "Localhost") (not $localhostProfile) }}
+{{- fail (printf "securityContexts.seccompProfile type Localhost sem localhostProfile em %s: defina o caminho do perfil no nó ou use RuntimeDefault" $name) }}
+{{- end }}
+{{- if and (ne $seccompType "Localhost") $localhostProfile }}
+{{- fail (printf "securityContexts.seccompProfile localhostProfile (%q) só vale com type Localhost em %s (type atual %q)" $localhostProfile $name $seccompType) }}
+{{- end }}
+{{- end }}
+{{- $appArmor := index $ctx "appArmorProfile" }}
+{{- if $appArmor }}
+{{- if not (kindIs "map" $appArmor) }}
+{{- fail (printf "securityContexts.appArmorProfile %s.appArmorProfile deve ser objeto com type e localhostRef" $name) }}
+{{- end }}
+{{- range $key, $_ := $appArmor }}
+{{- if not (has $key (list "type" "localhostRef")) }}
+{{- fail (printf "securityContexts.appArmorProfile chave desconhecida %q em %s.appArmorProfile: use só type e localhostRef (caixa exata)" $key $name) }}
+{{- end }}
+{{- end }}
+{{- $appArmorType := toString (index $appArmor "type" | default "") }}
+{{- if not (has $appArmorType (list "RuntimeDefault" "Localhost" "Unconfined")) }}
+{{- fail (printf "securityContexts.appArmorProfile type fora do enum em %s (%q): use RuntimeDefault, Localhost ou Unconfined (caixa exata)" $name $appArmorType) }}
+{{- end }}
+{{- $localhostRef := toString (index $appArmor "localhostRef" | default "") }}
+{{- if and (eq $appArmorType "Localhost") (not $localhostRef) }}
+{{- fail (printf "securityContexts.appArmorProfile type Localhost sem localhostRef em %s: defina o perfil carregado no nó ou use RuntimeDefault" $name) }}
+{{- end }}
+{{- if and (ne $appArmorType "Localhost") $localhostRef }}
+{{- fail (printf "securityContexts.appArmorProfile localhostRef (%q) só vale com type Localhost em %s (type atual %q)" $localhostRef $name $appArmorType) }}
+{{- end }}
+{{- end }}
+{{- $seLinux := index $ctx "seLinuxOptions" }}
+{{- if $seLinux }}
+{{- if not (kindIs "map" $seLinux) }}
+{{- fail (printf "securityContexts.estrutura %s.seLinuxOptions deve ser objeto com user, role, type e level" $name) }}
+{{- end }}
+{{- range $key, $value := $seLinux }}
+{{- if not (has $key (list "user" "role" "type" "level")) }}
+{{- fail (printf "securityContexts.estrutura chave desconhecida %q em %s.seLinuxOptions: use só user, role, type e level (caixa exata)" $key $name) }}
+{{- end }}
+{{- if not (kindIs "string" $value) }}
+{{- fail (printf "securityContexts.estrutura %s.seLinuxOptions.%s deve ser string" $name $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $windows := index $ctx "windowsOptions" }}
+{{- if $windows }}
+{{- if not (kindIs "map" $windows) }}
+{{- fail (printf "securityContexts.estrutura %s.windowsOptions deve ser objeto com gmsaCredentialSpecName, gmsaCredentialSpec, runAsUserName e hostProcess" $name) }}
+{{- end }}
+{{- range $key, $value := $windows }}
+{{- if not (has $key (list "gmsaCredentialSpecName" "gmsaCredentialSpec" "runAsUserName" "hostProcess")) }}
+{{- fail (printf "securityContexts.estrutura chave desconhecida %q em %s.windowsOptions: use só gmsaCredentialSpecName, gmsaCredentialSpec, runAsUserName e hostProcess (caixa exata)" $key $name) }}
+{{- end }}
+{{- if and (eq $key "hostProcess") (not (kindIs "bool" $value)) }}
+{{- fail (printf "securityContexts.estrutura %s.windowsOptions.hostProcess deve ser booleano true/false" $name) }}
+{{- end }}
+{{- if and (ne $key "hostProcess") (not (kindIs "string" $value)) }}
+{{- fail (printf "securityContexts.estrutura %s.windowsOptions.%s deve ser string" $name $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $sysctls := index $ctx "sysctls" }}
+{{- if $sysctls }}
+{{- if not (kindIs "slice" $sysctls) }}
+{{- fail "securityContexts.sysctls deve ser lista de itens com name e value" }}
+{{- end }}
+{{- range $sysctls }}
+{{- if not (kindIs "map" .) }}
+{{- fail "securityContexts.sysctls item deve ser objeto com name e value" }}
+{{- end }}
+{{- range $key, $_ := . }}
+{{- if not (has $key (list "name" "value")) }}
+{{- fail (printf "securityContexts.sysctls chave desconhecida %q: use só name e value (caixa exata)" $key) }}
+{{- end }}
+{{- end }}
+{{- $sysctlName := toString (index . "name" | default "") }}
+{{- if not (regexMatch "^[a-z][a-z0-9_.-]*(/[a-z0-9_.-]+)?$" $sysctlName) }}
+{{- fail (printf "securityContexts.sysctls name fora do formato (%q): use nome de sysctl em minúsculas (ex. net.core.somaxconn, kernel.shm_rmid_forced), sem espaço/maiúsculas" $sysctlName) }}
+{{- end }}
+{{- if or (not (hasKey . "value")) (not (kindIs "string" (index . "value"))) }}
+{{- fail (printf "securityContexts.sysctls sem value string para %q: defina value (ex. \"1024\") ou remova o sysctl" $sysctlName) }}
+{{- end }}
+{{- end }}
+{{- $seenSysctls := dict }}
+{{- range $sysctls }}
+{{- $sysctlName := toString (index . "name" | default "") }}
+{{- if hasKey $seenSysctls $sysctlName }}
+{{- fail (printf "securityContexts.sysctls name %q repetido: o Kubernetes rejeita sysctl duplicado no apply e o segundo value mascara o pretendido; deixe um item por name" $sysctlName) }}
+{{- end }}
+{{- $_ := set $seenSysctls $sysctlName true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $containerCtx := .Values.securityContext | default dict }}
+{{- $podCtx := .Values.podSecurityContext | default dict }}
+{{- $effectiveNonRoot := index $podCtx "runAsNonRoot" }}
+{{- if hasKey $containerCtx "runAsNonRoot" }}{{ $effectiveNonRoot = index $containerCtx "runAsNonRoot" }}{{ end }}
+{{- $effectiveUser := index $podCtx "runAsUser" }}
+{{- if hasKey $containerCtx "runAsUser" }}{{ $effectiveUser = index $containerCtx "runAsUser" }}{{ end }}
+{{- if and (eq $effectiveNonRoot true) (not (kindIs "invalid" $effectiveUser)) }}
+{{- if eq (int $effectiveUser) 0 }}
+{{- fail "securityContexts.runAsNonRoot true com runAsUser efetivo 0 (container vence o pod): o kubelet rejeita o container; defina runAsUser maior que zero ou desligue runAsNonRoot" }}
+{{- end }}
+{{- end }}
+{{- /* FIX-KUBERNETES-93: nodeSelector e annotations do operador são
+       mapas livres (stringMap no schema: só o tipo string do value é
+       conferido). Chave fora do formato de label/annotation key
+       (prefixo com maiúsculas, espaço no nome — ex. "Exemplo.com/pool",
+       "meu time/owner") e value de nodeSelector fora do formato de
+       label value (ex. "gpu nodes") renderizavam sem erro e só
+       quebravam no apply, em todos os workloads e Jobs de hook que
+       herdam nodeSelector/podAnnotations. Annotation key segue o
+       mesmo qualified name da label key ([prefixo/]nome); o value da
+       annotation é livre (espaço e vazio são válidos), só o do
+       nodeSelector é label value (vazio válido). */ -}}
+{{- $mapLabelKeyRegex := "^([a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$" }}
+{{- $mapLabelValueRegex := "^([A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$" }}
+{{- range $key, $value := .Values.nodeSelector | default dict }}
+{{- if not (regexMatch $mapLabelKeyRegex $key) }}
+{{- fail (printf "nodeSelector.key fora do formato de label key (%q): use [prefixo/]nome (ex. kubernetes.io/os, pool), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- if not (regexMatch $mapLabelValueRegex (toString $value)) }}
+{{- fail (printf "nodeSelector.value fora do formato de label value (%v) para a key %q: use só [A-Za-z0-9-_.] começando e terminando em alfanumérico (máx. 63), sem espaço/barra, ou vazio" $value $key) }}
+{{- end }}
+{{- end }}
+{{- range $key, $_ := .Values.podAnnotations | default dict }}
+{{- if not (regexMatch $mapLabelKeyRegex $key) }}
+{{- fail (printf "podAnnotations.key fora do formato de annotation key (%q): use [prefixo/]nome (ex. exemplo.com/owner), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- /* FIX-KUBERNETES-96: checksum/config e checksum/secret são emitidas
+       pelos templates dos workloads (deployment/rollout/worker) antes de
+       podAnnotations; a mesma chave no mapa do operador duplicava a chave
+       no YAML do pod template e o valor manual anulava o checksum real —
+       girar ConfigMap/Secret gerenciado deixava de rolar os pods, sem
+       sinal no render. Reservada só enquanto o checksum correspondente
+       é emitido: com existingConfigMap/existingSecret ele é omitido e a
+       chave do operador é annotation comum. */ -}}
+{{- if or (and (eq $key "checksum/config") (not $.Values.existingConfigMap)) (and (eq $key "checksum/secret") (not $.Values.existingSecret)) }}
+{{- fail (printf "podAnnotations.checksum chave reservada %q: os templates já emitem o checksum real de config/secret e a chave duplicada anularia a rolagem dos pods ao girar o recurso gerenciado; remova a chave ou use existingConfigMap/existingSecret" $key) }}
+{{- end }}
+{{- end }}
+{{- range $key, $_ := .Values.serviceAccount.annotations | default dict }}
+{{- if not (regexMatch $mapLabelKeyRegex $key) }}
+{{- fail (printf "serviceAccount.annotations chave fora do formato de annotation key (%q): use [prefixo/]nome (ex. eks.amazonaws.com/role-arn), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- end }}
+{{- range $key, $_ := .Values.ingress.annotations | default dict }}
+{{- if not (regexMatch $mapLabelKeyRegex $key) }}
+{{- fail (printf "ingress.annotations chave fora do formato de annotation key (%q): use [prefixo/]nome (ex. nginx.ingress.kubernetes.io/limit-rps), sem espaço/maiúsculas no prefixo" $key) }}
+{{- end }}
+{{- end }}
+{{- /* FIX-KUBERNETES-94: chaves de env/secrets viram data do
+       ConfigMap/Secret gerenciados e são consumidas via envFrom. O
+       schema só conferia o tipo do value, então chave fora do nome de
+       variável de ambiente (hífen, ponto, espaço, dígito inicial —
+       ex. "DATABASE-URL", "redis.url") renderizava sem erro: com
+       espaço quebrava no apply e com hífen/ponto o kubelet pula a
+       chave em silêncio no envFrom (InvalidEnvironmentVariableNames)
+       e a app sobe sem a variável. Nome válido: [A-Za-z_][A-Za-z0-9_]*.
+       Com existingConfigMap/existingSecret o mapa é dormente (o chart
+       não renderiza nem lê o recurso do operador) e não valida. */ -}}
+{{- $envKeyRegex := "^[A-Za-z_][A-Za-z0-9_]*$" }}
+{{- if not .Values.existingConfigMap }}
+{{- range $key, $_ := .Values.env | default dict }}
+{{- if not (regexMatch $envKeyRegex $key) }}
+{{- fail (printf "env.key fora do formato de nome de variável de ambiente (%q): use só [A-Za-z0-9_] começando por letra ou underscore (ex. DATABASE_URL); chave com hífen/ponto é pulada em silêncio no envFrom" $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if not .Values.existingSecret }}
+{{- range $key, $_ := .Values.secrets | default dict }}
+{{- if not (regexMatch $envKeyRegex $key) }}
+{{- fail (printf "secrets.key fora do formato de nome de variável de ambiente (%q): use só [A-Za-z0-9_] começando por letra ou underscore (ex. DATABASE_URL); chave com hífen/ponto é pulada em silêncio no envFrom" $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* FIX-KUBERNETES-99: a mesma chave em env e secrets (ambos
+       gerenciados) entra duas vezes no envFrom dos workloads e da
+       migração — ConfigMap primeiro, Secret depois, e no envFrom a
+       última fonte vence. O valor de env era sombreado em silêncio:
+       PORT/WORKER_HEALTH_PORT em secrets faziam a app escutar outra
+       porta que a derivada de env (containerPort/targetPort), e
+       DATABASE_URL em env virava placeholder morto. Com
+       existingConfigMap/existingSecret o conteúdo externo não é
+       lido pelo chart e a duplicidade não é validável no render
+       (mesmo espírito dormente da FIX-KUBERNETES-94). */ -}}
+{{- if and (not .Values.existingConfigMap) (not .Values.existingSecret) }}
+{{- $secretsMap := .Values.secrets | default dict }}
+{{- range $key, $_ := .Values.env | default dict }}
+{{- if hasKey $secretsMap $key }}
+{{- fail (printf "env.secrets.duplicada chave %q presente em env e secrets: no envFrom a última fonte (Secret) vence e o valor de env é sombreado em silêncio (PORT em secrets diverge da porta derivada de env); deixe a chave em um só mapa" $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- /* Itens inteiros duplicados (FIX-KUBERNETES-129): as listas
+       internas e as expressões já eram validadas (126-128), mas a
+       constraint de topologySpreadConstraints inteira repetida e o
+       item preferred de affinity idêntico repetido (mesmo weight e
+       mesmo termo/preference, em nodeAffinity, podAffinity e
+       podAntiAffinity) renderizavam sem erro — a segunda entrada é
+       morta e mascara a pretendida. Constraints distintas e
+       preferred com weight ou termo distinto passam; required com
+       termos iguais segue passando (OU, FIX-KUBERNETES-128). */ -}}
+{{- $seenSpreadConstraints := dict }}
+{{- range .Values.topologySpreadConstraints | default list }}
+{{- $constraint := toJson . }}
+{{- if hasKey $seenSpreadConstraints $constraint }}
+{{- fail (printf "topologySpreadConstraints.duplicada constraint %q repetida: a segunda entrada é morta e mascara a constraint pretendida; remova a repetida ou corrija topologyKey/maxSkew/labelSelector" $constraint) }}
+{{- end }}
+{{- $_ := set $seenSpreadConstraints $constraint true }}
+{{- end }}
+{{- $affinityDup := .Values.affinity | default dict }}
+{{- range $section := list "nodeAffinity" "podAffinity" "podAntiAffinity" }}
+{{- $sectionValue := index $affinityDup $section }}
+{{- if kindIs "map" $sectionValue }}
+{{- $preferred := index $sectionValue "preferredDuringSchedulingIgnoredDuringExecution" }}
+{{- if kindIs "slice" $preferred }}
+{{- $seenPreferred := dict }}
+{{- range $preferred }}
+{{- $item := toJson . }}
+{{- if hasKey $seenPreferred $item }}
+{{- fail (printf "affinity.preferida item preferred %q repetido em %s: mesmo weight e mesmo termo, a segunda entrada é morta e mascara a pretendida; remova a repetida ou corrija weight/termo" $item $section) }}
+{{- end }}
+{{- $_ := set $seenPreferred $item true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

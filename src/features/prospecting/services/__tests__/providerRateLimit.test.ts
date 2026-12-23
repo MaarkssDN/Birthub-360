@@ -55,6 +55,20 @@ describe('tryConsumeToken (núcleo puro)', () => {
     expect(tryConsumeToken(later.bucket, limitPerMinute, t0 + 1000).result.allowed).toBe(false);
   });
 
+  it('limite fracionário < 1/min permite 1 chamada e repõe na taxa configurada (não bloqueia para sempre)', () => {
+    // 0.5/min = 1 chamada a cada 2 minutos.
+    const first = tryConsumeToken(undefined, 0.5, 0);
+    expect(first.result.allowed).toBe(true);
+
+    const blocked = tryConsumeToken(first.bucket, 0.5, 0);
+    expect(blocked.result.allowed).toBe(false);
+    expect(blocked.result.retryAfterMs).toBe(120_000);
+
+    // Metade do caminho ainda não libera; no retryAfterMs prometido, libera.
+    expect(tryConsumeToken(blocked.bucket, 0.5, 60_000).result.allowed).toBe(false);
+    expect(tryConsumeToken(blocked.bucket, 0.5, 120_000).result.allowed).toBe(true);
+  });
+
   it('limite <= 0 (ou não finito) desativa o limite — sempre permite', () => {
     expect(tryConsumeToken(undefined, 0, 0).result.allowed).toBe(true);
     expect(tryConsumeToken(undefined, -5, 0).result.allowed).toBe(true);
@@ -108,6 +122,13 @@ describe('checkProviderRateLimit', () => {
     expect(checkProviderRateLimit('apollo', 1000, env).allowed).toBe(true);
   });
 
+  it('env fracionária < 1/min não bloqueia a primeira chamada para sempre', () => {
+    const env = { APOLLO_RATE_LIMIT_PER_MINUTE: '0.5' };
+    expect(checkProviderRateLimit('apollo', 0, env).allowed).toBe(true);
+    expect(checkProviderRateLimit('apollo', 0, env).allowed).toBe(false);
+    expect(checkProviderRateLimit('apollo', 120_000, env).allowed).toBe(true);
+  });
+
   it('mantém buckets independentes por provider — estourar o limite da Apollo não afeta o da Hunter', () => {
     const env = { APOLLO_RATE_LIMIT_PER_MINUTE: '1', HUNTER_RATE_LIMIT_PER_MINUTE: '1' };
     const providers: ProspectingRateLimitedProvider[] = ['apollo', 'hunter'];
@@ -115,5 +136,17 @@ describe('checkProviderRateLimit', () => {
     expect(checkProviderRateLimit(providers[0], 0, env).allowed).toBe(true);
     expect(checkProviderRateLimit(providers[0], 0, env).allowed).toBe(false);
     expect(checkProviderRateLimit(providers[1], 0, env).allowed).toBe(true);
+  });
+});
+
+describe('getRateLimitPerMinute — env fora da faixa sã (58 ELISA, 10ª frente)', () => {
+  it('limite fracionário < 1 é preservado com segurança (tryConsumeToken garante capacidade mínima 1)', () => {
+    expect(getRateLimitPerMinute('hunter', { HUNTER_RATE_LIMIT_PER_MINUTE: '0.5' })).toBe(0.5);
+  });
+
+  it('limite absurdo é limitado ao teto', () => {
+    expect(getRateLimitPerMinute('apollo', { APOLLO_RATE_LIMIT_PER_MINUTE: '999999' })).toBe(
+      10_000,
+    );
   });
 });

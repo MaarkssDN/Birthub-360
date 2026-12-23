@@ -2,6 +2,11 @@ import { Activity, ArrowRight, History, MessageCircle, User } from 'lucide-react
 import React, { useEffect, useState } from 'react';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import type { TimelineEvent } from '../../../types/index.js';
+import {
+  normalizeTimelineEvents,
+  normalizeTimelineLeadId,
+  timelineEventDateLabel,
+} from '../domain/activityTimelineSnapshot.js';
 
 interface TimelineProps {
   leadId: string;
@@ -13,12 +18,18 @@ export function Timeline({ leadId }: TimelineProps) {
 
   useEffect(() => {
     const fetchTimeline = async () => {
+      const cleanLeadId = normalizeTimelineLeadId(leadId);
+      if (!cleanLeadId) {
+        setEvents([]);
+        setLoading(false);
+        return;
+      }
       try {
         // In a real app, this would be a dedicated endpoint or included in the lead details
-        const res = await fetch(`/api/leads/${leadId}`);
+        const res = await fetch(`/api/leads/${encodeURIComponent(cleanLeadId)}`);
         if (res.ok) {
           const data = await res.json();
-          setEvents(data.timeline || []);
+          setEvents(normalizeTimelineEvents(Array.isArray(data.timeline) ? data.timeline : []));
         }
       } catch (error: any) {
         clientLogger.error({ err: error }, 'Error fetching timeline');
@@ -86,7 +97,7 @@ export function Timeline({ leadId }: TimelineProps) {
             <div>
               <p className="text-sm text-ink">{event.description}</p>
               <span className="text-xs text-ink-2 mt-1 block">
-                {new Date(event.createdAt).toLocaleString('pt-BR')}
+                {timelineEventDateLabel(event.createdAt)}
               </span>
             </div>
           </div>

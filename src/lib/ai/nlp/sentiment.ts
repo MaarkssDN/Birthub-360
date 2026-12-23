@@ -20,7 +20,7 @@ const PT_BR_NEGATIVE_SLANGS: readonly [RegExp, string][] = [
   [
     // Negação de satisfação: peso negativo sobrepõe o marcador positivo
     // embutido (ex.: "não gostei" casa "gostei" +1 e este padrão -2).
-    /\b(?:não\s+gostei|nao\s+gostei|não\s+foi\s+ótimo|nao\s+foi\s+otimo|insatisfeito|insatisfeita|decepcionado|decepcionada|frustrado|frustrada)\b/i,
+    /\b(?:não\s+gostei|nao\s+gostei|não\s+adorei|nao\s+adorei|não\s+estou\s+satisfeit[oa]|nao\s+estou\s+satisfeit[oa]|não\s+foi\s+ótimo|nao\s+foi\s+otimo|insatisfeito|insatisfeita|decepcionado|decepcionada|frustrado|frustrada)\b/i,
     'negacao_insatisfacao',
   ],
 ];

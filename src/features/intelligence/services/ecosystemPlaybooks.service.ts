@@ -144,6 +144,33 @@ export const ECOSYSTEM_PLAYBOOKS: EcosystemPlaybookDescriptor[] = [
   },
 ];
 
+/**
+ * Cópia de PDF/planilha/página ou eco de webhook/modelo traz id/rótulo em
+ * largura total ou com zero-width (`ｉｎｂｏｕｎｄ＿ｅｍａｉｌ＿ｒａｄａｒ`,
+ * `ｗｈａｔｓａｐｐ\u200B`): só o `trim()` da rota não casava o domínio —
+ * playbook caía em 404 falso, evento caía na cadeia errada (WhatsApp virava
+ * sequência de e-mail, Zoom virava Google Meet), tenant/lead rodavam em
+ * contexto fantasma e segmento/local/assunto só-invisível (truthy) vencia o
+ * padrão ou criava tarefa/alerta quebrado (FIX-PLAYBOOKS-40). NFKC dobra
+ * fullwidth/NBSP para ASCII e zero-width/BOM/hífen suave são removidos;
+ * acento/caixa preservados. Conteúdo/transcrição são texto livre: grafia
+ * preservada, só o invisível sai. Só-invisível vale como ausente.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim()
+    : '';
+}
+function cleanCopyFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(INVISIBLE_COPY_CHARS, '').trim() : '';
+}
+function requireCopyText(value: unknown, label: string): string {
+  const cleaned = cleanCopyText(value);
+  if (!cleaned) throw new AppError(`${label} é obrigatório.`, 400);
+  return cleaned;
+}
+
 async function safeInvokeTool(
   stepNumber: number,
   title: string,
@@ -196,6 +223,18 @@ export async function runEcosystemPlaybook(
   } = {},
 ): Promise<PlaybookExecutionReport> {
   const startTime = Date.now();
+  // Identidade/rótulo copiados casam a forma limpa antes de qualquer
+  // ferramenta; tenant/usuário só-invisível não roda em contexto fantasma e
+  // segmento/local/lead/transcrição só-invisível vale como ausente (padrão).
+  organizationId = requireCopyText(organizationId, 'organizationId');
+  userId = requireCopyText(userId, 'userId');
+  playbookId = cleanCopyText(playbookId) as PlaybookId;
+  params = {
+    segment: cleanCopyText(params.segment) || undefined,
+    location: cleanCopyText(params.location) || undefined,
+    leadId: cleanCopyText(params.leadId) || undefined,
+    transcript: cleanCopyFreeText(params.transcript) || undefined,
+  };
   const descriptor = ECOSYSTEM_PLAYBOOKS.find((p) => p.id === playbookId);
   if (!descriptor) {
     throw new AppError(`Playbook desconhecido: ${playbookId}`, 404);
@@ -678,6 +717,56 @@ export async function ingestEcosystemEvent(
   event: InboundEcosystemEventInput,
 ): Promise<InboundEcosystemEventReport> {
   const start = Date.now();
+  // Plataforma/tipo copiados casam o domínio na forma limpa — variante não
+  // cai na cadeia errada; assunto é rótulo, conteúdo é texto livre e
+  // remetente/lead só-invisível vale como ausente. Assunto/conteúdo sem
+  // conteúdo real é erro visível, sem disparar tarefa/alerta quebrado.
+  organizationId = requireCopyText(organizationId, 'organizationId');
+  userId = requireCopyText(userId, 'userId');
+  const sourcePlatform = cleanCopyText(event.sourcePlatform);
+  const eventType = cleanCopyText(event.eventType);
+  const SOURCE_PLATFORMS = [
+    'outlook_m365',
+    'gmail',
+    'imap_email',
+    'whatsapp',
+    'telegram',
+    'teams',
+    'slack',
+    'trello',
+    'monday',
+    'notion',
+    'bitrix24',
+    'hubspot',
+    'pipedrive',
+    'rdstation',
+    'calendly',
+    'zoom',
+  ];
+  const EVENT_TYPES = [
+    'inbound_message',
+    'task_or_card_update',
+    'meeting_completed',
+    'crm_deal_stage_change',
+  ];
+  if (!SOURCE_PLATFORMS.includes(sourcePlatform)) {
+    throw new AppError(`Plataforma de origem desconhecida: ${sourcePlatform}`, 400);
+  }
+  if (!EVENT_TYPES.includes(eventType)) {
+    throw new AppError(`Tipo de evento desconhecido: ${eventType}`, 400);
+  }
+  event = {
+    sourcePlatform: sourcePlatform as InboundEcosystemEventInput['sourcePlatform'],
+    eventType: eventType as InboundEcosystemEventInput['eventType'],
+    sender: cleanCopyText(event.sender) || undefined,
+    subjectOrTitle: requireCopyText(event.subjectOrTitle, 'subjectOrTitle'),
+    content: (() => {
+      const content = cleanCopyFreeText(event.content);
+      if (!content) throw new AppError('content é obrigatório.', 400);
+      return content;
+    })(),
+    leadId: cleanCopyText(event.leadId) || undefined,
+  };
   return runWithContext({ organizationId, userId }, async () => {
     const actionsTriggered: PlaybookStepResult[] = [];
 

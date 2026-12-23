@@ -46,20 +46,20 @@ export function ChangePasswordGate() {
       return;
     }
 
-    const clearResult = await authClient.updateUser({ mustChangePassword: false });
-    if (clearResult?.error) {
-      setError(
-        'Senha trocada, mas não consegui liberar o acesso automaticamente. Recarregue a página.',
-      );
-      setIsSubmitting(false);
-      return;
-    }
+    // DEM-20261211-005: a flag mustChangePassword agora é limpa pelo SERVIDOR ao concluir a
+    // troca de senha (hook de /change-password em src/lib/auth.ts); o campo é input:false e o
+    // updateUser do cliente não pode mais zerá-la.
 
     // Best-effort: e-mail de boas-vindas nunca deve atrasar ou bloquear a entrada no app —
     // se falhar (SMTP fora do ar, etc.), o usuário já trocou a senha e precisa continuar.
     fetch('/api/auth-extra/welcome-email', { method: 'POST', credentials: 'include' }).catch(
       () => {},
     );
+
+    // Garante invalidação do cookie cache da sessão antes do redirect, evitando loop 403.
+    await authClient
+      .getSession({ query: { disableCookieCache: true } })
+      .catch(() => undefined);
 
     window.location.href = '/app';
   };

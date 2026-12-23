@@ -10,6 +10,7 @@
  * - Multi-tenant estrito por organizationId.
  */
 
+import { logger } from '../../../lib/logger.js';
 import type {
   CollectiveAggregatedWorkload,
   MicroTrainingSession,
@@ -17,7 +18,6 @@ import type {
   WorkloadPreferences,
   WorkloadRecommendation,
 } from '../../../shared/contracts/workloadWellbeing.contract.js';
-import { logger } from '../../../lib/logger.js';
 
 export interface CalendarEventSummary {
   id: string;
@@ -25,6 +25,27 @@ export interface CalendarEventSummary {
   startTime: string; // ISO 8601
   endTime: string; // ISO 8601
   isCommercialMeeting: boolean;
+}
+
+// FIX-AGENDA-50: cópia de PDF/planilha/página traz identidade/rótulo em
+// largura total ou com zero-width. Sem limpar, org/vendedor em variante
+// caíam em preferência fantasma (opt-out desligado) e data/horário
+// fullwidth viravam NaN na carga.
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .trim()
+    : '';
+}
+
+function requireCopyText(value: unknown, field: string): string {
+  const cleaned = cleanCopyText(value);
+  if (!cleaned) {
+    throw new Error(`${field} é obrigatório`);
+  }
+  return cleaned;
 }
 
 export class WorkloadWellbeingService {
@@ -45,7 +66,9 @@ export class WorkloadWellbeingService {
   /**
    * Obtém ou inicializa preferências de bem-estar com opt-in voluntário.
    */
-  public getOrCreatePreferences(orgId: string, sellerId: string): WorkloadPreferences {
+  public getOrCreatePreferences(orgIdInput: string, sellerIdInput: string): WorkloadPreferences {
+    const orgId = requireCopyText(orgIdInput, 'organizationId');
+    const sellerId = requireCopyText(sellerIdInput, 'sellerId');
     const key = this.getPrefKey(orgId, sellerId);
     let pref = this.preferences.get(key);
     if (!pref) {
@@ -74,11 +97,11 @@ export class WorkloadWellbeingService {
     const updated: WorkloadPreferences = {
       ...current,
       ...updates,
-      sellerId,
-      organizationId: orgId,
+      sellerId: current.sellerId,
+      organizationId: current.organizationId,
       updatedAt: new Date().toISOString(),
     };
-    this.preferences.set(this.getPrefKey(orgId, sellerId), updated);
+    this.preferences.set(this.getPrefKey(current.organizationId, current.sellerId), updated);
     return updated;
   }
 
@@ -86,13 +109,23 @@ export class WorkloadWellbeingService {
    * Avalia a carga horária objetiva do dia (duração de reuniões, intervalos, acúmulo).
    */
   public calculateDailyWorkloadMetrics(
-    orgId: string,
-    sellerId: string,
-    date: string,
-    events: CalendarEventSummary[],
+    orgIdInput: string,
+    sellerIdInput: string,
+    dateInput: string,
+    eventsInput: CalendarEventSummary[],
     pendingTasksCount = 0,
     urgentTasksCount = 0,
   ): WorkloadObjectiveMetrics {
+    const orgId = requireCopyText(orgIdInput, 'organizationId');
+    const sellerId = requireCopyText(sellerIdInput, 'sellerId');
+    const date = requireCopyText(dateInput, 'date');
+    const events = (eventsInput ?? []).map((event) => ({
+      ...event,
+      id: cleanCopyText(event.id),
+      title: cleanCopyText(event.title),
+      startTime: cleanCopyText(event.startTime),
+      endTime: cleanCopyText(event.endTime),
+    }));
     if (!events || events.length === 0) {
       return {
         sellerId,
@@ -170,11 +203,24 @@ export class WorkloadWellbeingService {
    * Gera recomendações voluntárias de organização operacional de agenda.
    */
   public generateRecommendations(
-    orgId: string,
-    sellerId: string,
+    orgIdInput: string,
+    sellerIdInput: string,
     metrics: WorkloadObjectiveMetrics,
-    upcomingMeeting?: CalendarEventSummary,
+    upcomingMeetingInput?: CalendarEventSummary,
   ): WorkloadRecommendation[] {
+    const orgId = cleanCopyText(orgIdInput);
+    const sellerId = cleanCopyText(sellerIdInput);
+    // Sem identidade real não há como respeitar o opt-out: fail-closed.
+    if (!orgId || !sellerId) {
+      return [];
+    }
+    const upcomingMeeting = upcomingMeetingInput
+      ? {
+          ...upcomingMeetingInput,
+          id: cleanCopyText(upcomingMeetingInput.id),
+          title: cleanCopyText(upcomingMeetingInput.title),
+        }
+      : undefined;
     const pref = this.getOrCreatePreferences(orgId, sellerId);
 
     // Se o vendedor optou por desligar recursos de bem-estar, retorna vazio
@@ -244,11 +290,15 @@ export class WorkloadWellbeingService {
    * Cria uma sessão de microtreinamento pedagógico rápido (alvo de 3 minutos).
    */
   public createMicroTrainingSession(
-    orgId: string,
-    sellerId: string,
-    exerciseType: MicroTrainingSession['exerciseType'],
-    targetAccountName?: string,
+    orgIdInput: string,
+    sellerIdInput: string,
+    exerciseTypeInput: MicroTrainingSession['exerciseType'],
+    targetAccountNameInput?: string,
   ): MicroTrainingSession {
+    const orgId = requireCopyText(orgIdInput, 'organizationId');
+    const sellerId = requireCopyText(sellerIdInput, 'sellerId');
+    const exerciseType = cleanCopyText(exerciseTypeInput) as MicroTrainingSession['exerciseType'];
+    const targetAccountName = cleanCopyText(targetAccountNameInput) || undefined;
     const trainingId = `mt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
     const exercisesConfig: Record<
@@ -300,6 +350,9 @@ export class WorkloadWellbeingService {
     };
 
     const config = exercisesConfig[exerciseType];
+    if (!config) {
+      throw new Error(`exerciseType inválido: ${exerciseType || '(vazio)'}`);
+    }
 
     const session: MicroTrainingSession = {
       trainingId,
@@ -325,10 +378,12 @@ export class WorkloadWellbeingService {
    * Conclui a sessão de microtreinamento com feedback do vendedor.
    */
   public completeMicroTraining(
-    trainingId: string,
-    orgId: string,
+    trainingIdInput: string,
+    orgIdInput: string,
     sellerRating?: number,
   ): MicroTrainingSession {
+    const trainingId = cleanCopyText(trainingIdInput);
+    const orgId = cleanCopyText(orgIdInput);
     const session = this.microTrainings.get(trainingId);
     if (!session || session.organizationId !== orgId) {
       throw new Error(`Micro-training session ${trainingId} not found for organization`);
@@ -345,9 +400,25 @@ export class WorkloadWellbeingService {
    * Gera relatório agregado anônimo de carga operacional para gestores (Sem scores individuais de bem-estar).
    */
   public getCollectiveAggregatedWorkload(
-    orgId: string,
-    metricsList: WorkloadObjectiveMetrics[],
+    orgIdInput: string,
+    metricsListInput: WorkloadObjectiveMetrics[],
   ): CollectiveAggregatedWorkload {
+    const orgId = cleanCopyText(orgIdInput);
+    // Só métricas deste tenant e um registro por vendedor: o mesmo
+    // vendedor em grafias distintas não infla a amostra anonimizada.
+    const bySeller = new Map<string, WorkloadObjectiveMetrics>();
+    for (const metrics of metricsListInput ?? []) {
+      if (cleanCopyText(metrics.organizationId) !== orgId) continue;
+      const sellerId = cleanCopyText(metrics.sellerId);
+      if (!sellerId || bySeller.has(sellerId)) continue;
+      bySeller.set(sellerId, {
+        ...metrics,
+        organizationId: orgId,
+        sellerId,
+        date: cleanCopyText(metrics.date),
+      });
+    }
+    const metricsList = [...bySeller.values()];
     // Exigência ética: mínimo de 5 participantes para evitar reidentificação
     const sampleSize = metricsList.length;
     if (sampleSize < 5) {

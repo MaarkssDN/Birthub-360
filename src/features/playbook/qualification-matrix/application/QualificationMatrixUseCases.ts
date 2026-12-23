@@ -1,4 +1,5 @@
 import { BaseUseCases } from '../../../../shared/application/BaseUseCases.js';
+import { cleanMatrixCopyText } from '../../brandFilter.js';
 import {
   type QualificationMatrixItemInput,
   qualificationMatrixItemSchema,
@@ -7,6 +8,18 @@ import type {
   QualificationMatrixItem,
   QualificationMatrixItemRepository,
 } from '../domain/QualificationMatrixItem.js';
+
+// Campos máquina/rótulo da escrita: cópia fullwidth/invisível casa a forma
+// limpa antes do schema (FIX-PLAYBOOKS-32); texto livre segue como veio.
+const COPY_FIELDS = ['brand', 'segment', 'persona', 'framework', 'questionCategory'] as const;
+
+function cleanCopyFields<T extends Record<string, unknown>>(data: T): T {
+  const cleaned = { ...data };
+  for (const field of COPY_FIELDS) {
+    if (field in cleaned) cleaned[field] = cleanMatrixCopyText(cleaned[field]) as never;
+  }
+  return cleaned;
+}
 
 export class QualificationMatrixUseCases extends BaseUseCases<
   QualificationMatrixItem,
@@ -25,12 +38,12 @@ export class QualificationMatrixUseCases extends BaseUseCases<
   // usePlaybookMatrixData.ts, consumido pelo Chatbook) — só QualificationMatrixPage passa um
   // `limit` menor (paginação real de UI).
   async findItems(organizationId: string, brand?: string, page: number = 1, limit: number = 200) {
-    return this.findAll(organizationId, brand, page, limit);
+    return this.findAll(cleanMatrixCopyText(organizationId) as string, brand, page, limit);
   }
 
   async createItem(organizationId: string, data: QualificationMatrixItemInput) {
-    const validated = qualificationMatrixItemSchema.parse(data);
-    return this.create(organizationId, validated);
+    const validated = qualificationMatrixItemSchema.parse(cleanCopyFields(data));
+    return this.create(cleanMatrixCopyText(organizationId) as string, validated);
   }
 
   async updateItem(
@@ -38,11 +51,18 @@ export class QualificationMatrixUseCases extends BaseUseCases<
     id: string,
     data: Partial<QualificationMatrixItemInput>,
   ) {
-    const validated = qualificationMatrixItemSchema.partial().parse(data);
-    return this.update(organizationId, id, validated);
+    const validated = qualificationMatrixItemSchema.partial().parse(cleanCopyFields(data));
+    return this.update(
+      cleanMatrixCopyText(organizationId) as string,
+      cleanMatrixCopyText(id) as string,
+      validated,
+    );
   }
 
   async deleteItem(organizationId: string, id: string) {
-    return this.delete(organizationId, id);
+    return this.delete(
+      cleanMatrixCopyText(organizationId) as string,
+      cleanMatrixCopyText(id) as string,
+    );
   }
 }

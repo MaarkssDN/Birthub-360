@@ -62,6 +62,16 @@ export function buildEvidence(params: {
   };
 }
 
+// Campo só com espaços não é dado confirmado: provider que devolve
+// "   " em razao_social/email não confirmou nada. Sem este corte, o
+// valor em branco virava evidência 'verified'/'unverified' e creditava
+// ponto no Data Quality Score (scoring.ts) por um campo vazio.
+function hasEvidenceValue(value: unknown): boolean {
+  if (value === undefined || value === null) return false;
+  if (typeof value === 'string' && value.trim() === '') return false;
+  return true;
+}
+
 /**
  * Monta as evidências dos campos de CNPJ que uma fonte oficial (Receita
  * Federal via BrasilAPI/Minha Receita) confirmou para este lead. Só gera
@@ -87,7 +97,7 @@ export function buildCnpjEvidence(
   ];
 
   return fields
-    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .filter(([, value]) => hasEvidenceValue(value))
     .map(([field, value]) =>
       buildEvidence({
         field,
@@ -124,7 +134,7 @@ export function buildDecisionMakerEvidence(
   ];
 
   return fields
-    .filter(([, value]) => value !== undefined && value !== null && value !== '')
+    .filter(([, value]) => hasEvidenceValue(value))
     .map(([field, value]) =>
       buildEvidence({
         field,

@@ -1594,19 +1594,18 @@ html.light .b360-adaptive-landing .b360-suggestion-box p,
 html:not(.dark) .b360-adaptive-landing .b360-integration-card,
 html.light .b360-adaptive-landing .b360-integration-card,
 [data-theme="light"] .b360-adaptive-landing .b360-integration-card {
-  background:
-    radial-gradient(circle at 85% 10%, rgba(56, 189, 248, 0.12), transparent 60%),
-    linear-gradient(160deg, #0d1a32 0%, #071122 100%);
-  background-color: #0d1a32;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  box-shadow: 0 4px 18px -2px rgba(15, 23, 42, 0.05);
+  background: #ffffff;
+  background-image: none;
+  background-color: #ffffff;
+  border: 1px solid rgba(14, 116, 144, 0.18);
+  box-shadow: 0 8px 24px -16px rgba(15, 23, 42, 0.12);
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-integration-card:hover,
 html.light .b360-adaptive-landing .b360-integration-card:hover,
 [data-theme="light"] .b360-adaptive-landing .b360-integration-card:hover {
-  border-color: #0284c7;
-  box-shadow: 0 12px 30px -4px rgba(2, 132, 199, 0.15);
+  border-color: #0e7490;
+  box-shadow: 0 12px 30px -12px rgba(14, 116, 144, 0.22);
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-integration-title img,
@@ -1619,13 +1618,13 @@ html.light .b360-adaptive-landing .b360-integration-title img,
 html:not(.dark) .b360-adaptive-landing .b360-integration-title h3,
 html.light .b360-adaptive-landing .b360-integration-title h3,
 [data-theme="light"] .b360-adaptive-landing .b360-integration-title h3 {
-  color: #38bdf8;
+  color: #0e7490;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-integration-card p,
 html.light .b360-adaptive-landing .b360-integration-card p,
 [data-theme="light"] .b360-adaptive-landing .b360-integration-card p {
-  color: #94a3b8;
+  color: #334155;
 }
 
 /* Status Pills Light Mode (WCAG 2.2 AA Contrast >= 4.5:1) */

@@ -35,14 +35,21 @@ describe('bootstrap/security', () => {
       ]);
     });
 
-    it('faz parse da lista CSV configurada, removendo espaços e entradas vazias', async () => {
+    it('faz parse da lista CSV configurada, removendo espaços, vazias e duplicadas', async () => {
       const mod = await loadSecurityModule({
         ALLOWED_ORIGINS: 'https://app.birthhub360.com.br, https://app.birthhub360.com.br,',
       });
-      expect(mod.ALLOWED_ORIGINS).toEqual([
-        'https://app.birthhub360.com.br',
-        'https://app.birthhub360.com.br',
-      ]);
+      // FIX-AUTH-16: parse compartilhado normaliza e deduplica.
+      expect(mod.ALLOWED_ORIGINS).toEqual(['https://app.birthhub360.com.br']);
+    });
+
+    it('falha ao carregar com ALLOWED_ORIGINS inválida em produção (FIX-AUTH-16)', async () => {
+      await expect(
+        loadSecurityModule({ NODE_ENV: 'production', ALLOWED_ORIGINS: 'https://*.example.com' }),
+      ).rejects.toThrow(/ALLOWED_ORIGINS/);
+      await expect(
+        loadSecurityModule({ NODE_ENV: 'production', ALLOWED_ORIGINS: 'http://app.example.com' }),
+      ).rejects.toThrow(/ALLOWED_ORIGINS/);
     });
   });
 
@@ -190,6 +197,30 @@ describe('bootstrap/security', () => {
 
       expect(res.headers['access-control-allow-origin']).toBeUndefined();
       expect(res.headers['access-control-allow-credentials']).toBeUndefined();
+    });
+
+    // FIX-AUTH-16: sem fallback por hostname — mesmo host com scheme ou porta
+    // diferentes do listado é rejeitado, mesmo com credentials:true em jogo.
+    it('rejeita mesmo host com scheme/porta diferentes do listado em produção', async () => {
+      vi.doMock('../../../src/config/env.js', () => ({
+        env: {
+          NODE_ENV: 'production',
+          ALLOWED_ORIGINS: 'https://app.example.com',
+          TRUST_PROXY: true,
+        },
+      }));
+      const { applySecurityMiddleware } = await import('../../../src/bootstrap/security.js');
+      const app = express();
+      applySecurityMiddleware(app);
+      app.get('/ping', (_req, res) => res.status(200).json({ ok: true }));
+
+      const httpSameHost = await request(app).get('/ping').set('Origin', 'http://app.example.com');
+      expect(httpSameHost.headers['access-control-allow-origin']).toBeUndefined();
+
+      const otherPort = await request(app)
+        .get('/ping')
+        .set('Origin', 'https://app.example.com:8443');
+      expect(otherPort.headers['access-control-allow-origin']).toBeUndefined();
     });
 
     it('continua permitindo `http://localhost:*`/ALLOWED_ORIGINS configurada normalmente em produção', async () => {

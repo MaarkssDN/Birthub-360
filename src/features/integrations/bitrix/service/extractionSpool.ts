@@ -53,19 +53,25 @@ function spoolFilePath(organizationId: string, runId: string, entity: string): s
 }
 
 /**
- * Abos o spool JSONL de uma entidade ('w' — trunca). Chamada uma vez por TENTATIVA de extração
- * da entidade: uma retentativa recomeça do zero, então o conteúdo da tentativa anterior é
- * descartado (nunca duplica registros no arquivo final).
+ * Abre o spool JSONL de uma entidade. Por padrão trunca ('w'); com `options.append`, retoma o
+ * spool do segmento anterior sem truncar — usado só quando o cursor já avançou além das
+ * páginas gravadas, para a retomada não duplicar registros no arquivo final.
  */
 export async function openEntitySpoolWriter(
   organizationId: string,
   runId: string,
   entity: string,
+  /**
+   * Retomada por cursor: `append` reabre o spool existente sem truncar (segmento anterior já
+   * gravado e cursor já avançado além dele) e `initialRowCount` preserva a contagem real.
+   * Sem `append`, comportamento original: trunca e recomeça do zero.
+   */
+  options?: { append?: boolean; initialRowCount?: number },
 ): Promise<EntitySpoolWriter> {
   const filePath = spoolFilePath(organizationId, runId, entity);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const handle = await fs.open(filePath, 'w');
-  let rowCount = 0;
+  const handle = await fs.open(filePath, options?.append ? 'a' : 'w');
+  let rowCount = options?.append ? (options.initialRowCount ?? 0) : 0;
   let closed = false;
 
   return {
@@ -110,11 +116,7 @@ export async function* iterateSpoolRows(
         if (!line.trim()) continue;
         try {
           yield JSON.parse(line) as Record<string, unknown>;
-        } catch {
-          // Linha corrompida no spool (escrita interrompida por crash) — pula em vez de
-          // derrubar a geração do arquivo inteiro; o spool é derivado, a fonte é o Bitrix.
-          continue;
-        }
+        } catch {}
       }
     }
     if (buffer.trim()) {

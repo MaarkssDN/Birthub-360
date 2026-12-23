@@ -1,10 +1,12 @@
 import { Building2, Globe, Mail, Phone, User } from 'lucide-react';
 import type { Lead } from '../../../types/index.js';
+import { normalizeLeadCompanyProfile, normalizeLeadContactProfile } from './leadProfileCopy.js';
 
 type LeadCompany = NonNullable<Lead['company']>;
 type LeadContact = NonNullable<Lead['contact']>;
 
-export function LeadCompanySection({ company }: { company: LeadCompany }) {
+export function LeadCompanySection({ company: rawCompany }: { company: LeadCompany }) {
+  const company = normalizeLeadCompanyProfile(rawCompany);
   return (
     <section className="space-y-4">
       <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2 flex items-center gap-2">
@@ -33,9 +35,7 @@ export function LeadCompanySection({ company }: { company: LeadCompany }) {
           <div>
             <span className="text-[10px] text-ink-2 font-medium block">Website</span>
             <a
-              href={
-                company.website.startsWith('http') ? company.website : `https://${company.website}`
-              }
+              href={company.websiteHref ?? undefined}
               target="_blank"
               rel="noreferrer"
               className="text-xs font-semibold text-brand-ink dark:text-brand hover:underline flex items-center gap-1"
@@ -103,7 +103,8 @@ export function LeadCompanySection({ company }: { company: LeadCompany }) {
   );
 }
 
-export function LeadContactSection({ contact }: { contact: LeadContact }) {
+export function LeadContactSection({ contact: rawContact }: { contact: LeadContact }) {
+  const contact = normalizeLeadContactProfile(rawContact);
   return (
     <section className="space-y-4">
       <h3 className="text-xs font-bold uppercase tracking-wider text-ink-2 flex items-center gap-2">

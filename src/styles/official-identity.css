@@ -146,7 +146,11 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     var(--shadow-card);
   color: var(--ink);
-  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    border-color var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    box-shadow var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    background-color var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1)),
+    transform var(--dur-base, 240ms) var(--ease-out-expo, cubic-bezier(0.16, 1, 0.3, 1));
 }
 .bh-platform-card:not(.bh-landing-card):hover {
   border-color: var(--line-strong);
@@ -392,16 +396,12 @@ html:not(.dark) .text-\[\#ef4444\] {
   box-shadow: 0 0 20px rgba(255, 193, 7, 0.45);
 }
 
-/* Gradientes Oficiais em Texto e Fundo */
+/* Destaques Oficiais de Texto (alto contraste WCAG AA) */
 .text-gradient-brand {
-  background: var(--grad-brand);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--brand, #00d4ff);
 }
 .text-gradient-cta {
-  background: var(--grad-cta);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--brand-2, #ff2d9b);
 }
 
 /* Anel de Órbita Cônico 360° (Catálogo #30) */
@@ -479,11 +479,19 @@ html:not(.dark) .text-\[\#ef4444\] {
   font-weight: 800;
   border-radius: var(--radius-pill);
   box-shadow: 0 4px 18px rgba(0, 212, 255, 0.4);
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    filter var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow var(--dur-base, 240ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .btn-neon-cta:hover {
   filter: brightness(1.1);
   transform: translateY(-1px);
+}
+.btn-neon-cta:focus-visible,
+.btn-vancouver-outline:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .btn-vancouver-outline {
@@ -491,12 +499,24 @@ html:not(.dark) .text-\[\#ef4444\] {
   color: var(--color-heading-cyan);
   background: transparent;
   border-radius: var(--radius-pill);
-  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    background-color var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow var(--dur-base, 240ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--dur-fast, 160ms) var(--ease-enter, cubic-bezier(0.22, 1, 0.36, 1));
 }
 .btn-vancouver-outline:hover {
   background: rgba(0, 212, 255, 0.12);
   box-shadow: 0 0 16px rgba(0, 212, 255, 0.25);
   transform: translateY(-1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-neon-cta,
+  .btn-vancouver-outline,
+  .btn-neon-cta:hover,
+  .btn-vancouver-outline:hover {
+    transition: none;
+    transform: none;
+  }
 }
 
 /* Override títulos e subtítulos dentro de cards para nunca usar branco ou preto */

@@ -1,4 +1,17 @@
-import type { CadenceChannel } from './optOut.js';
+import { type CadenceChannel, normalizeOptOutChannel } from './optOut.js';
+
+/**
+ * FIX-CADENCIAS-47: artefato de cópia (fullwidth/zero-width/BOM) em
+ * tenant/lead/canal/e-mail consultava fantasma — contagem zero e a trava
+ * anti-spam furada. Variante casa a forma limpa; só-invisível é ausente.
+ */
+export function cleanRateLimitCopyText(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
 
 /**
  * Rate limit de cadência — auditoria transversal do Agente 17: o módulo já tinha opt-out
@@ -75,8 +88,9 @@ export const DEFAULT_RATE_LIMIT_POLICY: CadenceRateLimitPolicy = {
  * domínio por um dado ruim do que travar uma cadência inteira por engano de parsing.
  */
 export function extractEmailDomain(email: string | null | undefined): string | null {
-  if (!email) return null;
-  const trimmed = email.trim().toLowerCase();
+  const cleaned = cleanRateLimitCopyText(email);
+  if (!cleaned) return null;
+  const trimmed = cleaned.toLowerCase();
   const at = trimmed.lastIndexOf('@');
   if (at <= 0 || at === trimmed.length - 1) return null;
   return trimmed.slice(at + 1);
@@ -127,7 +141,12 @@ export function isChannelSpacingLimited(
   now: Date,
   policy: CadenceRateLimitPolicy = DEFAULT_RATE_LIMIT_POLICY,
 ): boolean {
-  if (!lastTouch || lastTouch.channel === candidateChannel) return false;
+  if (!lastTouch) return false;
+  const candidate = normalizeOptOutChannel(candidateChannel);
+  const last = normalizeOptOutChannel(lastTouch.channel);
+  // Mesmo canal em variante não espaça; canal irreconhecível não prova ser o
+  // mesmo — fail-closed como canal diferente.
+  if (candidate !== null && candidate === last) return false;
   const elapsedMinutes = (now.getTime() - lastTouch.attemptedAt.getTime()) / 60_000;
   return elapsedMinutes < policy.minMinutesBetweenChannelTouches;
 }
@@ -158,8 +177,9 @@ export function decideRateLimitBlock(
   if (isChannelSpacingLimited(input.channel, input.lastTouch, input.now, policy)) {
     return 'channel-spacing';
   }
+  const channel = normalizeOptOutChannel(input.channel);
   if (
-    input.channel === 'email' &&
+    (channel === 'email' || channel === null) &&
     input.domainCheck &&
     isDomainRateLimited(
       input.domainCheck.distinctRecipientsToday,

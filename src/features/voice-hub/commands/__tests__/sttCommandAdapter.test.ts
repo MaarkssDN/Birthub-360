@@ -5,6 +5,7 @@ import {
   createDomainVoiceCommandExecutors,
   createSttVoiceCommandAdapter,
   extractSttTranscript,
+  getProductionVoiceCommandAdapter,
   mapSystemRoleToVoiceRole,
   resolveVoiceActorFromSession,
 } from '../stt-adapter.js';
@@ -415,14 +416,52 @@ describe('createSttVoiceCommandAdapter — pipeline ponta a ponta', () => {
 // ---------------------------------------------------------------------------
 
 describe('createDomainVoiceCommandExecutors — binding honesto', () => {
-  it('vincula SOMENTE create_lead — demais tipos ficam executor_not_bound', () => {
+  it('vincula 4 executores reais — só generic_action fica executor_not_bound', () => {
     const executors = createDomainVoiceCommandExecutors();
 
-    expect(Object.keys(executors)).toEqual(['create_lead']);
-    expect(executors.update_deal_stage).toBeUndefined();
-    expect(executors.schedule_meeting).toBeUndefined();
-    expect(executors.log_activity).toBeUndefined();
+    expect(Object.keys(executors).sort()).toEqual([
+      'create_lead',
+      'log_activity',
+      'schedule_meeting',
+      'update_deal_stage',
+    ]);
     expect(executors.generic_action).toBeUndefined();
+  });
+
+  it('update_deal_stage rejeita estágio fora da allowlist antes do container', async () => {
+    const executors = createDomainVoiceCommandExecutors();
+    await expect(
+      executors.update_deal_stage!.mutate(ORG, {
+        type: 'update_deal_stage',
+        organizationId: ORG,
+        userId: 'u1',
+        parameters: { dealId: 'lead-1', stage: 'quase fechado' },
+      }),
+    ).rejects.toThrow(/não reconhecido/);
+  });
+
+  it('log_activity/schedule_meeting sem leadId falham honestamente antes do container', async () => {
+    const executors = createDomainVoiceCommandExecutors();
+    await expect(
+      executors.log_activity!.mutate(ORG, {
+        type: 'log_activity',
+        organizationId: ORG,
+        userId: 'u1',
+        parameters: { description: 'liguei' },
+      }),
+    ).rejects.toThrow(/leadId/);
+    await expect(
+      executors.schedule_meeting!.mutate(ORG, {
+        type: 'schedule_meeting',
+        organizationId: ORG,
+        userId: 'u1',
+        parameters: { dateTime: 'amanhã', leadId: 'lead-1' },
+      }),
+    ).rejects.toThrow(/não interpretável/);
+  });
+
+  it('adapter de produção é singleton compartilhado', () => {
+    expect(getProductionVoiceCommandAdapter()).toBe(getProductionVoiceCommandAdapter());
   });
 
   it('mutate de create_lead falha honestamente quando LeadUseCases não está no container', async () => {

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Sidebar } from './Sidebar.js';
 
 const mockSetTheme = vi.fn();
@@ -87,6 +88,110 @@ describe('Sidebar', () => {
     expect(screen.getByText('admin')).toBeInTheDocument();
   });
 
+  it('recents do servidor não são sobrescritos antes do GET inicial resolver', async () => {
+    let resolveGet: (v: unknown) => void = () => undefined;
+    const getPromise = new Promise((resolve) => {
+      resolveGet = resolve;
+    });
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      init?.method === 'PUT'
+        ? Promise.resolve({ ok: true, json: async () => ({}) })
+        : getPromise,
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    renderSidebar();
+    // Antes do GET resolver, nenhum PUT de recentRoutes pode sair.
+    expect(
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
+    ).toHaveLength(0);
+    resolveGet({
+      ok: true,
+      json: async () => ({ settings: { recentRoutes: ['/dashboard/agents'] } }),
+    });
+    await waitFor(() => {
+      const put = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
+      );
+      expect(put).toBeDefined();
+      expect(JSON.parse((put![1] as RequestInit).body as string)).toEqual({
+        settings: { recentRoutes: ['/dashboard', '/dashboard/agents'] },
+      });
+    });
+  });
+
+  it('settings com tipos inesperados não quebram a Sidebar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          settings: { favorites: 'não-array', recentRoutes: ['/dashboard/agents', '/dashboard/agents', '/dashboard/agents x', 42, '/DASHBOARD/agents', '/dashboard/agents?tab=x', '/dashboard/agents#x', '/dashboard/agents?tab=x', '/dashboard/agents', null] },
+        }),
+      }),
+    );
+    renderSidebar();
+    expect(await screen.findByText('Agent Registry')).toBeInTheDocument();
+  });
+
+  it('favoritos duplicados do servidor aparecem uma única vez', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [' /dashboard/agents ', '/dashboard/agents', '/dashboard/agents'], recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    // Um na seção Favoritos e um no Workspace, sem duplicata.
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(2));
+  });
+
+  it('favorito fora do dashboard não entra na seção Favoritos', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: ['/dashboard/agents x', '', 'https://externo.example', '/DASHBOARD/agents', '/dashboardx', '/dashboard/agents#x', '/dashboard/agents?tab=x', `/dashboard/${'x'.repeat(200)}`, '/dashboard/agents'], recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(2));
+  });
+
+  it('favoritos acima do limite são cortados', async () => {
+    const favorites = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes acima do limite são cortados', async () => {
+    const recentRoutes = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('favoritos acima do limite com duplicado são cortados e deduplicados', async () => {
+    const favorites = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents', '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
+  it('recentes acima do limite com duplicado são cortados e deduplicados', async () => {
+    const recentRoutes = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents', '/dashboard/agents'];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ settings: { favorites: [], recentRoutes } }),
+    }));
+    renderSidebar();
+    await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
+  });
+
   it('dispatches the open-command-palette event when the search trigger is clicked', async () => {
     const user = userEvent.setup();
     const handler = vi.fn();
@@ -126,6 +231,42 @@ describe('Sidebar', () => {
 
     await user.click(starButton!);
 
-    expect(mockShowToast).toHaveBeenCalledWith('Item removido dos favoritos', 'info');
+    // Success is only declared after the PUT persistence resolves ok.
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith('Item removido dos favoritos', 'info'),
+    );
+  });
+
+  it('favorite persistence failure reverts and declares error, never success', async () => {
+    const user = userEvent.setup();
+    // GET settings ok; PUT favorites fails with HTTP 500 (fetch still resolves).
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockImplementation((_url: string, init?: RequestInit) =>
+          Promise.resolve(
+            init?.method === 'PUT'
+              ? { ok: false, status: 500, json: async () => ({}) }
+              : { ok: true, json: async () => ({ settings: {} }) },
+          ),
+        ),
+    );
+    renderSidebar();
+
+    const favoriteLink = screen.getAllByText('Visão Geral')[0].closest('a');
+    const starButton = favoriteLink!.querySelector('button');
+    await user.click(starButton!);
+
+    await waitFor(() =>
+      expect(mockShowToast).toHaveBeenCalledWith(
+        'Não foi possível salvar os favoritos. Tente novamente.',
+        'error',
+      ),
+    );
+    expect(mockShowToast).not.toHaveBeenCalledWith('Item removido dos favoritos', 'info');
+    expect(mockShowToast).not.toHaveBeenCalledWith('Item adicionado aos favoritos!', 'success');
+    // Reverted: the favorite is back in the Favoritos section.
+    expect(screen.getAllByText('Visão Geral').length).toBeGreaterThanOrEqual(2);
   });
 });

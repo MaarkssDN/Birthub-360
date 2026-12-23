@@ -22,13 +22,58 @@ const FORBIDDEN_PLACEHOLDER_OWNERS = new Set([
   'enxame de ia birth hub 360',
   'enxame de ia birthhub 360',
   'enxame de ia do hub',
+  'vendedor',
   'vendedor 1',
   'vendedor padrão',
   'vendedor genérico',
 ]);
 
+/**
+ * Chave de comparação do owner (lembretes/iCal e guard de placeholder):
+ * caixa, acento e espaçamento variam entre o cadastro da atividade e o
+ * nome do usuário autenticado. Cópia de PDF/planilha/página também traz
+ * caractere invisível (zero-width/BOM/hífen suave) e largura total
+ * (fullwidth/NBSP) — sem dobrar/remover, o dono real não casava consigo
+ * mesmo e lembretes/feed voltavam vazios, e o placeholder passava no
+ * guard com a mesma variação cosmética. Nenhum desses caracteres é
+ * válido num nome/e-mail, então a presença é sempre artefato de cópia.
+ * Pontuação é preservada: "maria.silva@" e "maria-silva@" são caixas
+ * distintas e não podem colidir na chave.
+ */
+export function normalizeOwnerKey(owner: string): string {
+  return owner
+    .normalize('NFKC')
+    .replace(/[\u00ad\u200b-\u200d\ufeff]/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+/**
+ * Guard ainda trata separador/pontuação de borda como variação cosmética
+ * do placeholder ("vendedor-padrão", "Vendedor 1.", "(vendedor)"): a
+ * lista existe para bloquear o nome fabricado, não a grafia exata dele.
+ * Só no guard — na chave de lembretes/iCal a pontuação distingue donos.
+ */
+function ownerGuardKey(owner: string): string {
+  return normalizeOwnerKey(owner)
+    .replace(/[._\-/]+/g, ' ')
+    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const FORBIDDEN_PLACEHOLDER_OWNER_KEYS = new Set(
+  [...FORBIDDEN_PLACEHOLDER_OWNERS].map(ownerGuardKey),
+);
+
 export function assertRealOwner(owner: string): void {
-  if (FORBIDDEN_PLACEHOLDER_OWNERS.has(owner.trim().toLowerCase())) {
+  // Só-espaços/só-invisível: a chave normalizada é vazia e não está na
+  // lista de placeholders — sem esta trava, gravava responsável em
+  // branco (some de lembretes/iCal) para chamador fora do schema zod.
+  if (!ownerGuardKey(owner) || FORBIDDEN_PLACEHOLDER_OWNER_KEYS.has(ownerGuardKey(owner))) {
     throw new AppError(
       `"${owner}" não é um responsável real — informe a pessoa de fato responsável por esta atividade, sem usar um nome de preenchimento.`,
       422,

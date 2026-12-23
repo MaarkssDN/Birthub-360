@@ -1,0 +1,63 @@
+name: Promptfoo Evals (report-only)
+
+# Suíte Promptfoo (79 Mina) em modo report-only: provider echo, casos sintéticos,
+# sem segredo e sem custo. Falha aqui NÃO bloqueia merge (continue-on-error);
+# o objetivo é coletar sinal por 10 runs antes de qualquer decisão de gate
+# (pedido §15 / DEC-20261214-0008). Promover a bloqueante exige decisão nova.
+
+on:
+  pull_request:
+    paths:
+      - 'tests/evals/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/promptfoo-evals.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tests/evals/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/promptfoo-evals.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promptfoo-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  promptfoo-evals:
+    name: Promptfoo evals (report-only)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          # promptfoo@0.128.0 exige node ^22.22.2 || ^24.15.0 || >=26
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies (sem scripts; eval não precisa do Prisma)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Run Promptfoo evals (echo, sintético, report-only)
+        env:
+          PROMPTFOO_DISABLE_TELEMETRY: '1'
+        run: npx --yes promptfoo@0.128.0 eval -c tests/evals/promptfoo.config.yaml --no-cache -o promptfoo-results.json
+
+      - name: Upload Promptfoo results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: promptfoo-results
+          path: promptfoo-results.json
+          if-no-files-found: ignore
+          retention-days: 14

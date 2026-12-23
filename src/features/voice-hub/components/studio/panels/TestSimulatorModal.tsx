@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { X, Mic, MicOff, PhoneOff, User, Bot, Loader2, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Bot, Loader2, Mic, MicOff, PhoneOff, User, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clientLogger as logger } from '../../../../../lib/clientLogger.js';
-import { useStudioStore } from '../../../store/useStudioStore.js';
 import { validationEngine } from '../../../../../lib/studio/ValidationEngine.js';
+import { useStudioStore } from '../../../store/useStudioStore.js';
 
 interface Recognition {
   continuous: boolean;
@@ -223,7 +223,10 @@ export function TestSimulatorModal({ onClose }: TestSimulatorModalProps) {
     }
 
     if (!('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
-      alert('Seu navegador não suporta reconhecimento de voz.');
+      setMessages((prev) => [
+        ...prev,
+        { role: 'agent', text: 'Seu navegador não suporta reconhecimento de voz.' },
+      ]);
       return;
     }
 

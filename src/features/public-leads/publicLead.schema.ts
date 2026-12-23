@@ -5,8 +5,24 @@ import {
   LANDING_LEAD_EQUIPE_VALUES,
 } from '../../shared/contracts/publicLead.constants.js';
 
+/**
+ * Artefato de cópia (PDF/planilha/autofill): NFKC dobra fullwidth/NBSP para
+ * ASCII e zero-width/BOM/hífen suave saem. Só-invisível vira '' (ausente).
+ */
+export function cleanCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanCopyValue(value: unknown): unknown {
+  return typeof value === 'string' ? cleanCopyText(value) : value;
+}
+
 export function digitsOnly(value: string): string {
-  return value.replace(/\D/g, '');
+  return cleanCopyText(value).replace(/\D/g, '');
 }
 
 /**
@@ -34,32 +50,47 @@ export function normalizeBrWhatsapp(raw: string): string {
 
 export function isHoneypotFilled(website: unknown): boolean {
   if (website == null) return false;
-  if (typeof website === 'string') return website.trim().length > 0;
+  if (typeof website === 'string') return cleanCopyText(website).length > 0;
   return true;
 }
 
 export const publicLeadSchema = z.object({
-  nome: z.string({ error: 'required' }).trim().min(2, 'required').max(200, 'invalid'),
-  email: z
-    .string({ error: 'required' })
-    .trim()
-    .email('invalid')
-    .max(320, 'invalid')
-    .transform((value) => value.toLowerCase()),
-  whatsapp: z.preprocess(
-    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
-    z
-      .string()
-      .trim()
-      .max(40, 'invalid')
-      .refine(isValidBrWhatsapp, 'invalid')
-      .transform(normalizeBrWhatsapp)
-      .optional(),
+  nome: z.preprocess(
+    cleanCopyValue,
+    z.string({ error: 'required' }).trim().min(2, 'required').max(200, 'invalid'),
   ),
-  equipe: z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' }),
+  email: z.preprocess(
+    cleanCopyValue,
+    z
+      .string({ error: 'required' })
+      .trim()
+      .email('invalid')
+      .max(320, 'invalid')
+      .transform((value) => value.toLowerCase()),
+  ),
+  whatsapp: z.preprocess((value) => {
+    const cleaned = cleanCopyValue(value);
+    return typeof cleaned === 'string' && cleaned === '' ? undefined : cleaned;
+  }, z
+    .string()
+    .trim()
+    .max(40, 'invalid')
+    .refine(isValidBrWhatsapp, 'invalid')
+    .transform(normalizeBrWhatsapp)
+    .optional()),
+  equipe: z.preprocess((value) => {
+    const cleaned = cleanCopyValue(value);
+    return cleaned === '50+' ? '51+' : cleaned;
+  }, z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' })),
   consent: z.literal(true, { error: 'required' }),
-  consentTextVersion: z.literal(LANDING_DEMO_CONSENT_VERSION, { error: 'stale' }),
-  purpose: z.enum(LANDING_DEMO_CONSENT_PURPOSES, { error: 'invalid' }),
+  consentTextVersion: z.preprocess(
+    cleanCopyValue,
+    z.literal(LANDING_DEMO_CONSENT_VERSION, { error: 'stale' }),
+  ),
+  purpose: z.preprocess(
+    cleanCopyValue,
+    z.enum(LANDING_DEMO_CONSENT_PURPOSES, { error: 'invalid' }),
+  ),
   // Honeypot: o schema aceita qualquer valor para não vazar o campo na validação;
   // a rota recusa preenchimento antes de persistir, respondendo o mesmo 202 genérico.
   website: z.unknown().optional(),

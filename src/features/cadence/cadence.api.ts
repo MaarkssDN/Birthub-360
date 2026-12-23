@@ -89,6 +89,9 @@ export interface CadenceTouchInput {
   channel: CadenceChannel;
   delayHoursFromPrevious: number;
   maxAttempts?: number;
+  /** Desvio adaptativo ao esgotar tentativas por falha de canal — ver `CadenceTouch.fallbackTouchOrder`. */
+  fallbackTouchOrder?: number | null;
+  stepTitle?: string;
   /** Sem sistema de template ainda — este é o conteúdo final da mensagem em si. */
   templateRef?: string;
 }

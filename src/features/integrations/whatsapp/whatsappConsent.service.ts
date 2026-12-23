@@ -30,6 +30,40 @@ const WHATSAPP_OPT_IN_CHAIN_PURPOSE = 'WHATSAPP_OPT_IN';
 
 const CUSTOM_FIELDS_KEY = 'whatsappOptIn';
 
+/**
+ * Artefato de cópia (importação/IA/manual) não é outro tenant/contato/lead:
+ * largura total dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem —
+ * sem isso a revogação/consulta do opt-in consultava fantasma e o envio
+ * automatizado não enxergava o consentimento real (R626-2). Só-invisível
+ * vale como ausente.
+ */
+function cleanCopyId(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+/** Chaves de `customFields` gravadas na variante contam como a chave limpa. */
+function cleanCopyRecord(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object') return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    const cleaned = cleanCopyId(key);
+    if (cleaned && !(cleaned in out)) out[cleaned] = entry;
+  }
+  return out;
+}
+
+function normalizeSubject(subject: WhatsAppConsentSubject): WhatsAppConsentSubject {
+  return {
+    contactId: cleanCopyId(subject.contactId),
+    leadId: cleanCopyId(subject.leadId),
+    phoneE164: subject.phoneE164 ? toE164BR(subject.phoneE164) : null,
+  };
+}
+
 export interface WhatsAppConsentSubject {
   contactId?: string | null;
   leadId?: string | null;
@@ -57,17 +91,17 @@ interface StoredOptIn {
 }
 
 function readOptIn(customFields: unknown): StoredOptIn | null {
-  if (!customFields || typeof customFields !== 'object') return null;
-  const value = (customFields as Record<string, unknown>)[CUSTOM_FIELDS_KEY];
+  const value = cleanCopyRecord(customFields)[CUSTOM_FIELDS_KEY];
   if (!value || typeof value !== 'object') return null;
-  return value as StoredOptIn;
+  return cleanCopyRecord(value) as StoredOptIn;
 }
 
 /** Consentimento ativo = grant registrado e nunca revogado. */
 export function isWhatsAppOptInActive(customFields: unknown): boolean {
   const record = readOptIn(customFields);
-  if (!record || typeof record.grantedAt !== 'string' || !record.grantedAt) return false;
-  return typeof record.revokedAt !== 'string' || !record.revokedAt;
+  if (!record || typeof record.grantedAt !== 'string' || !cleanCopyId(record.grantedAt))
+    return false;
+  return typeof record.revokedAt !== 'string' || !cleanCopyId(record.revokedAt);
 }
 
 /**
@@ -77,9 +111,13 @@ export function isWhatsAppOptInActive(customFields: unknown): boolean {
  * resolve contato de outro tenant.
  */
 async function resolveContactId(
-  organizationId: string,
-  subject: WhatsAppConsentSubject,
+  rawOrganizationId: string,
+  rawSubject: WhatsAppConsentSubject,
 ): Promise<string | null> {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  // Sem tenant real não há resolução: nunca consultar tenant fantasma.
+  if (!organizationId) return null;
+  const subject = normalizeSubject(rawSubject);
   // Import dinâmico de propósito: `lib/prisma` instancia Pool/valida env no module load e este
   // módulo é importado por `whatsapp.service.ts`, carregado por testes de unidade que não
   // exercitam estes caminhos — mesmo padrão do import dinâmico em `whatsapp.service.ts`.
@@ -117,9 +155,11 @@ async function resolveContactId(
  * Fail-closed: sem contato resolvível ou sem grant ativo, devolve `false` — o caller bloqueia.
  */
 export async function hasWhatsAppOptIn(
-  organizationId: string,
+  rawOrganizationId: string,
   subject: WhatsAppConsentSubject,
 ): Promise<boolean> {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  if (!organizationId) return false;
   const contactId = await resolveContactId(organizationId, subject);
   if (!contactId) return false;
 
@@ -178,9 +218,16 @@ async function appendConsentAudit(
  * prova nem quebra a cadeia com eventos CONSENT redundantes.
  */
 export async function recordWhatsAppOptIn(
-  organizationId: string,
-  input: RecordWhatsAppOptInInput,
+  rawOrganizationId: string,
+  rawInput: RecordWhatsAppOptInInput,
 ): Promise<WhatsAppConsentResult> {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  if (!organizationId) return { recorded: false, contactId: null, reason: 'contact_not_found' };
+  const input: RecordWhatsAppOptInInput = {
+    ...normalizeSubject(rawInput),
+    source: cleanCopyId(rawInput.source),
+    grantedByUserId: cleanCopyId(rawInput.grantedByUserId),
+  };
   const contactId = await resolveContactId(organizationId, input);
   if (!contactId) {
     logger.warn(
@@ -199,11 +246,11 @@ export async function recordWhatsAppOptIn(
     return { recorded: false, contactId: null, reason: 'contact_not_found' };
   }
 
-  const existing = (contact.customFields as Record<string, unknown> | null) ?? {};
+  const existing = cleanCopyRecord(contact.customFields);
   const now = new Date().toISOString();
 
   await prisma.contact.update({
-    where: { id: contactId },
+    where: { id: contactId, organizationId },
     data: {
       customFields: {
         ...existing,
@@ -252,9 +299,12 @@ export async function recordWhatsAppOptIn(
  * (nada a revogar — não é erro).
  */
 export async function revokeWhatsAppOptIn(
-  organizationId: string,
-  subject: WhatsAppConsentSubject,
+  rawOrganizationId: string,
+  rawSubject: WhatsAppConsentSubject,
 ): Promise<WhatsAppConsentResult> {
+  const organizationId = cleanCopyId(rawOrganizationId);
+  if (!organizationId) return { recorded: false, contactId: null, reason: 'contact_not_found' };
+  const subject = normalizeSubject(rawSubject);
   const contactId = await resolveContactId(organizationId, subject);
   if (!contactId) {
     return { recorded: false, contactId: null, reason: 'contact_not_found' };
@@ -273,10 +323,10 @@ export async function revokeWhatsAppOptIn(
     return { recorded: false, contactId, reason: 'not_found' };
   }
 
-  const existing = (contact.customFields as Record<string, unknown> | null) ?? {};
+  const existing = cleanCopyRecord(contact.customFields);
   const previous = readOptIn(contact.customFields) ?? {};
   await prisma.contact.update({
-    where: { id: contactId },
+    where: { id: contactId, organizationId },
     data: {
       customFields: {
         ...existing,

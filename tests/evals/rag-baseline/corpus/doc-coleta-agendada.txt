@@ -1,0 +1,3 @@
+Coleta agendada sintética fictícia.
+A janela de coleta exemplo é das 14h às 17h em dias úteis.
+Cancelamento da coleta deve ocorrer com 2 horas de antecedência mínima.

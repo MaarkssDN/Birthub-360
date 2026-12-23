@@ -22,6 +22,12 @@ async function trySignIn(email: string, password: string) {
   }
 }
 
+/** Status + corpo que quem chama enxerga — base da comparação anti-enumeração. */
+function errorShape(error: unknown) {
+  const e = error as { status?: unknown; body?: { message?: unknown; code?: unknown } };
+  return { status: e.status, message: e.body?.message, code: e.body?.code };
+}
+
 describe('Bloqueio de conta por tentativas de login malsucedidas', () => {
   const createdUserIds: string[] = [];
   const createdOrgIds: string[] = [];
@@ -58,6 +64,32 @@ describe('Bloqueio de conta por tentativas de login malsucedidas', () => {
     // limite).
     const withCorrectPassword = await trySignIn(email, TEST_PASSWORD);
     expect(withCorrectPassword.ok).toBe(false);
+
+    // FIX-AUTH-12: conta bloqueada responde igual a senha errada e a conta
+    // inexistente (status + corpo), sem vazar existência/bloqueio.
+    const lockedShape = errorShape(
+      (withCorrectPassword as { error: unknown }).error,
+    );
+    const wrongPassword = await trySignIn(uniqueEmail('lockout-shape'), 'qualquer-senha');
+    const nonexistent = await trySignIn(uniqueEmail('nao-existe-shape'), 'qualquer-senha');
+    expect(lockedShape).toEqual({
+      status: 'UNAUTHORIZED',
+      message: 'Invalid email or password',
+      code: 'INVALID_EMAIL_OR_PASSWORD',
+    });
+    expect(errorShape((nonexistent as { error: unknown }).error)).toEqual(lockedShape);
+    expect(wrongPassword.ok).toBe(false);
+
+    // Tentativas durante o bloqueio não recontam nem empurram lockedUntil.
+    await trySignIn(email, 'outra-senha-errada');
+    await trySignIn(email, TEST_PASSWORD);
+    const afterLockedAttempts = await withRlsBypass(() =>
+      prisma.user.findUniqueOrThrow({ where: { id: signUp.user.id } }),
+    );
+    expect(afterLockedAttempts.failedLoginAttempts).toBe(MAX_ATTEMPTS);
+    expect(afterLockedAttempts.lockedUntil!.getTime()).toBe(
+      userAfterAttempts.lockedUntil!.getTime(),
+    );
   }, 30_000);
 
   it('login bem-sucedido antes de atingir o limite zera o contador de tentativas', async () => {

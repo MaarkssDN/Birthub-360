@@ -126,9 +126,17 @@ describe('Universal Ecosystem & Capability Tool Registry', () => {
     );
 
     const parsed = JSON.parse(String(raw));
-    expect(parsed.success).toBe(true);
+    // Verdade de estado: sem gateway configurado, push/relógio NÃO foram entregues
+    // nem enfileirados — sucesso parcial, nunca success/queued hardcoded.
+    expect(parsed.success).toBe(false);
+    expect(parsed.partial).toBe(true);
     expect(parsed.deliveries.in_app_popup.delivered).toBe(true);
-    expect(parsed.deliveries.mobile_push.queuedForMobileApp).toBe(true);
+    expect(parsed.deliveries.mobile_push.delivered).toBe(false);
+    expect(parsed.deliveries.mobile_push.queuedForMobileApp).toBe(false);
+    expect(parsed.deliveries.mobile_push.deliveryState).toBe(
+      'not_dispatched_gateway_not_configured',
+    );
+    expect(parsed.deliveries.smartwatch_wrist.queuedForWearable).toBe(false);
     expect(parsed.deliveries.smartwatch_wrist.glanceText).toContain('CFO TransLog');
   });
 

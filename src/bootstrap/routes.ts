@@ -2,7 +2,14 @@ import type { Express } from 'express';
 import { activityRoutes } from '../features/activities/routes/activity.routes.js';
 import { analyticsRoutes } from '../features/analytics/routes/analytics.routes.js';
 import { eventsRoutes } from '../features/analytics/routes/events.routes.js';
+import { apiKeyAuth, apiKeyAuthByMethod } from '../features/api-keys/apiKey.middleware.js';
 import { apiKeyRoutes } from '../features/api-keys/apiKey.routes.js';
+import {
+  apiKeyV1ContactRoutes,
+  apiKeyV1DealRoutes,
+  apiKeyV1LeadRoutes,
+  apiKeyV1ReportRoutes,
+} from '../features/api-keys/apiKeyV1.routes.js';
 import { attachmentRoutes } from '../features/attachments/routes/attachment.routes.js';
 import { authExtraRoutes } from '../features/auth/routes/auth-extra.routes.js';
 import { automationRoutes } from '../features/automations/routes/automation.routes.js';
@@ -35,7 +42,10 @@ import { externalCrmRoutes } from '../features/integrations/shared/externalCrm.r
 import { slackRoutes } from '../features/integrations/slack/slack.routes.js';
 import { stripeRoutes } from '../features/integrations/stripe/stripe.routes.js';
 import { threecxRoutes } from '../features/integrations/threecx/threecx.routes.js';
-import { whatsappRoutes } from '../features/integrations/whatsapp/whatsapp.routes.js';
+import {
+  evolutionWebhookRoutes,
+  whatsappRoutes,
+} from '../features/integrations/whatsapp/whatsapp.routes.js';
 import { agentRoutes } from '../features/intelligence/routes/agent.routes.js';
 import { commercialAgentRoutes } from '../features/intelligence/routes/commercial-agent.routes.js';
 import { intelligenceRoutes } from '../features/intelligence/routes/intelligence.routes.js';
@@ -73,14 +83,15 @@ import { salesOrchestrationRoutes } from '../features/sales-orchestration/server
 import { pillarSettingsRoutes } from '../features/settings/routes/pillarSettings.routes.js';
 import { socialSellingRoutes } from '../features/social-selling/server/socialSelling.routes.js';
 import { teamRoutes } from '../features/team/routes/team.routes.js';
+import { voiceCommandRoutes } from '../features/voice-hub/commands/voice-command.routes.js';
 import { COMMERCIAL_INTELLIGENCE_ROLES, COPILOTO_IA_ROLES } from '../lib/auth/authorization.js';
-import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
-import { requireTenant } from '../shared/middlewares/authorization.js';
-import { idempotencyKeyMiddleware } from '../shared/middlewares/idempotencyKey.js';
 import {
   apiNotFoundOrMethodNotAllowed,
   unsupportedMethodGuard,
 } from '../shared/http/methodNotAllowed.js';
+import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
+import { requireTenant } from '../shared/middlewares/authorization.js';
+import { idempotencyKeyMiddleware } from '../shared/middlewares/idempotencyKey.js';
 import { requireRole } from '../shared/middlewares/requireRole.js';
 import { unavailableLegacyModule } from './legacyModuleGate.js';
 
@@ -220,12 +231,18 @@ export function mountFeatureRoutes(app: Express): void {
   );
   // Coaching semanal por IA (Piloto 007) — cada vendedor só gera o próprio, sem restrição de papel.
   app.use('/api/gamification', authenticateToken, requireTenant, gamificationRoutes);
+  // Webhook da Evolution API (Blueprint 45 Onda 1): quem chama é o container da Evolution
+  // (rede interna), sem sessão de usuário — autenticação própria por segredo em header +
+  // validação de tenant no handler. Montado ANTES do mount autenticado abaixo; só expõe
+  // POST /api/whatsapp/evolution/webhook.
+  app.use('/api/whatsapp', evolutionWebhookRoutes);
   app.use('/api/whatsapp', authenticateToken, requireTenant, whatsappRoutes);
   app.use('/api/integrations/birth-voice', authenticateToken, requireTenant, birthVoiceRoutes);
   app.use('/api/integrations/3cx', authenticateToken, requireTenant, threecxRoutes);
 
   // Imported legacy modules do not yet share the canonical identity and tenant data model.
   // Never execute their routers against the shared database before those adapters are verified.
+  app.use('/api/voice-commands', authenticateToken, requireTenant, voiceCommandRoutes);
   app.use('/api/voice-hub', authenticateToken, requireTenant, unavailableLegacyModule('voice-hub'));
   app.use('/api/outbound', authenticateToken, requireTenant, unavailableLegacyModule('outbound'));
   app.use(
@@ -273,6 +290,24 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/auth-extra', authenticateToken, requireTenant, authExtraRoutes);
   // Gestão de API keys do tenant — só ADMIN cria/lista/revoga (MEL-07).
   app.use('/api/api-keys', authenticateToken, requireTenant, requireRole(['ADMIN']), apiKeyRoutes);
+  // Superfície máquina-a-máquina /api/v1 (L2+L3 leitura, L4 escrita):
+  // cada mount declara o escopo por método; ativação controlada por kill
+  // switch global + flag por organização, ambas desligadas por padrão
+  // (apiKey.activation.ts) — montar não ativa.
+  app.use(
+    '/api/v1/leads',
+    apiKeyAuthByMethod({ GET: 'leads:read', POST: 'leads:write', PUT: 'leads:write' }),
+    requireTenant,
+    apiKeyV1LeadRoutes,
+  );
+  app.use('/api/v1/contacts', apiKeyAuth('contacts:read'), requireTenant, apiKeyV1ContactRoutes);
+  app.use(
+    '/api/v1/deals',
+    apiKeyAuthByMethod({ GET: 'deals:read', POST: 'deals:write', PUT: 'deals:write' }),
+    requireTenant,
+    apiKeyV1DealRoutes,
+  );
+  app.use('/api/v1/reports', apiKeyAuth('reports:read'), requireTenant, apiKeyV1ReportRoutes);
   app.use('/api/agent', requireTenant, agentRoutes);
   app.use('/api/cadence', authenticateToken, requireTenant, cadenceRoutes);
   app.use('/api/calendar/booking-links', privateBookingRouter);

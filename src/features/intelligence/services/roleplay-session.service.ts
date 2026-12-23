@@ -62,6 +62,30 @@ export interface RoleplaySessionHistoryItem {
  *  assistant-history.service.ts: teto fixo para não devolver a tabela inteira do usuário. */
 const HISTORY_LIMIT = 20;
 
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060\ufeff\u00ad]/g;
+export function cleanRoleplayCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim()
+    : '';
+}
+function cleanFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.normalize('NFKC').replace(INVISIBLE, '').trim() : '';
+}
+function requireText(value: unknown, field: string): string {
+  const clean = cleanRoleplayCopyText(value);
+  if (!clean) throw new Error(`${field} é obrigatório`);
+  return clean;
+}
+function domain<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
+  const clean = cleanRoleplayCopyText(value).toLowerCase() as T;
+  if (!allowed.includes(clean)) throw new Error(`${field} inválido`);
+  return clean;
+}
+function cleanList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map(cleanFreeText).filter(Boolean))];
+}
+
 /**
  * Parecer técnico de fim de ligação do Roleplay (chamado por
  * POST /api/intelligence/roleplay/finish, consumido por RoleplayHub.finishCall no frontend): chama
@@ -84,32 +108,71 @@ const HISTORY_LIMIT = 20;
 export async function finishRoleplaySession(
   input: RoleplayFinishInput,
 ): Promise<RoleplaySessionEvaluation> {
-  const evaluation = await generateRoleplayEvaluation({
+  const organizationId = requireText(input.organizationId, 'organizationId');
+  const userId = requireText(input.userId, 'userId');
+  const brand = domain(input.brand, ['geral'] as const, 'brand');
+  const brandName = cleanFreeText(input.brandName);
+  const brandDescription = cleanFreeText(input.brandDescription);
+  if (!brandName || !brandDescription)
+    throw new Error('brandName/brandDescription são obrigatórios');
+  const personaId = requireText(input.personaId, 'personaId');
+  const personaLabel = cleanFreeText(input.personaLabel) || 'Persona sem nome';
+  const personaKey = domain(
+    input.personaKey,
+    ['skeptical_cfo', 'strict_buyer', 'tech_director'] as const,
+    'personaKey',
+  );
+  const difficulty = domain(input.difficulty, ['facil', 'medio', 'dificil'] as const, 'difficulty');
+  const transcript = (input.transcript ?? [])
+    .map((message) => {
+      const senderClean = cleanRoleplayCopyText(message?.sender).toLowerCase();
+      const sender =
+        senderClean === 'user' || senderClean === 'sdr'
+          ? ('user' as const)
+          : senderClean === 'bot' || senderClean === 'buyer'
+            ? ('bot' as const)
+            : null;
+      const text = cleanFreeText(message?.text);
+      return sender && text ? { sender, text } : null;
+    })
+    .filter((m): m is RoleplayFinishTranscriptMessage => m !== null);
+  if (!transcript.length) throw new Error('transcript é obrigatório');
+  const turnEvaluations = (input.turnEvaluations ?? [])
+    .map((turn) => ({ ...turn, feedback: cleanFreeText(turn?.feedback) }))
+    .filter((turn) => turn.feedback);
+
+  const rawEvaluation = await generateRoleplayEvaluation({
     kind: 'roleplay_evaluation',
-    brand: { name: input.brandName, description: input.brandDescription },
+    brand: { name: brandName, description: brandDescription },
     inputs: {
-      persona: input.personaKey,
-      difficulty: input.difficulty,
-      transcript: input.transcript.map((message) => ({
+      persona: personaKey,
+      difficulty,
+      transcript: transcript.map((message) => ({
         sender: message.sender === 'user' ? 'sdr' : 'buyer',
         text: message.text,
       })),
     },
   });
+  const evaluation = {
+    ...rawEvaluation,
+    strengths: cleanList(rawEvaluation.strengths),
+    improvements: cleanList(rawEvaluation.improvements),
+    summary: cleanFreeText(rawEvaluation.summary) || 'Sem resumo da avaliação.',
+  };
 
   let sessionId: string | null = null;
   try {
     const session = await prisma.roleplaySession.create({
       data: {
-        organizationId: input.organizationId,
-        userId: input.userId,
-        brand: input.brand,
-        personaId: input.personaId,
-        personaLabel: input.personaLabel,
-        difficulty: input.difficulty,
+        organizationId,
+        userId,
+        brand,
+        personaId,
+        personaLabel,
+        difficulty,
         durationSeconds: input.durationSeconds,
-        transcript: input.transcript as unknown as Prisma.InputJsonValue,
-        turnEvaluations: input.turnEvaluations as unknown as Prisma.InputJsonValue,
+        transcript: transcript as unknown as Prisma.InputJsonValue,
+        turnEvaluations: turnEvaluations as unknown as Prisma.InputJsonValue,
         overallScore: evaluation.overallScore,
         clarityScore: evaluation.clarityScore,
         objectionHandlingScore: evaluation.objectionHandlingScore,
@@ -119,10 +182,10 @@ export async function finishRoleplaySession(
         summary: evaluation.summary,
       },
     });
-    sessionId = session.id;
+    sessionId = cleanRoleplayCopyText(session.id) || session.id;
   } catch (err: any) {
     logger.warn(
-      { err, organizationId: input.organizationId, userId: input.userId },
+      { err, organizationId, userId },
       'Falha ao persistir sessão de roleplay (o parecer técnico já foi entregue ao usuário).',
     );
   }
@@ -138,28 +201,43 @@ export async function finishRoleplaySession(
  * um documento de equipe, e cada marca tem personas/playbook distintos.
  */
 export async function listRoleplaySessions(
-  organizationId: string,
-  userId: string,
-  brand: PlaybookKey,
+  organizationIdInput: string,
+  userIdInput: string,
+  brandInput: PlaybookKey,
 ): Promise<RoleplaySessionHistoryItem[]> {
+  const organizationId = cleanRoleplayCopyText(organizationIdInput);
+  const userId = cleanRoleplayCopyText(userIdInput);
+  const brand = cleanRoleplayCopyText(brandInput).toLowerCase();
+  if (!organizationId || !userId || brand !== 'geral') return [];
   const rows = await prisma.roleplaySession.findMany({
     where: { organizationId, userId, brand },
     orderBy: { createdAt: 'desc' },
     take: HISTORY_LIMIT,
   });
-  return rows.map((row) => ({
-    id: row.id,
-    personaId: row.personaId,
-    personaLabel: row.personaLabel,
-    difficulty: row.difficulty as 'facil' | 'medio' | 'dificil',
-    durationSeconds: row.durationSeconds,
-    overallScore: row.overallScore,
-    clarityScore: row.clarityScore,
-    objectionHandlingScore: row.objectionHandlingScore,
-    closingScore: row.closingScore,
-    strengths: row.strengths as string[],
-    improvements: row.improvements as string[],
-    summary: row.summary,
-    createdAt: row.createdAt,
-  }));
+  const seen = new Set<string>();
+  const items: RoleplaySessionHistoryItem[] = [];
+  for (const row of rows) {
+    const id = cleanRoleplayCopyText(row.id) || row.id;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const difficultyClean = cleanRoleplayCopyText(row.difficulty).toLowerCase();
+    items.push({
+      id,
+      personaId: cleanRoleplayCopyText(row.personaId) || row.personaId,
+      personaLabel: cleanFreeText(row.personaLabel) || 'Persona sem nome',
+      difficulty: (['facil', 'medio', 'dificil'].includes(difficultyClean)
+        ? difficultyClean
+        : 'medio') as 'facil' | 'medio' | 'dificil',
+      durationSeconds: row.durationSeconds,
+      overallScore: row.overallScore,
+      clarityScore: row.clarityScore,
+      objectionHandlingScore: row.objectionHandlingScore,
+      closingScore: row.closingScore,
+      strengths: cleanList(row.strengths),
+      improvements: cleanList(row.improvements),
+      summary: cleanFreeText(row.summary) || 'Sem resumo da avaliação.',
+      createdAt: row.createdAt,
+    });
+  }
+  return items;
 }

@@ -42,12 +42,22 @@ export function sendForbiddenResponse(
   requiredRoles: readonly string[],
   userRole?: string,
 ): void {
+  // FIX-AUTH-83: lista malformada já nega em hasRequiredRole (FIX-AUTH-76),
+  // mas o envelope chamava requiredRoles.join direto — null/string/objeto
+  // virava TypeError (500) em vez do 403 fail-closed, inclusive no ramo de
+  // tenant ausente. Só array de strings entra no envelope; userRole
+  // não-string (inclusive objeto com toString que lança) vira ANÔNIMO.
+  const safeRequiredRoles: readonly string[] = Array.isArray(requiredRoles)
+    ? requiredRoles.filter((role): role is string => typeof role === 'string')
+    : [];
+  const safeUserRole =
+    typeof userRole === 'string' && userRole.length > 0 ? userRole : undefined;
   const payload: ForbiddenErrorResponse = {
     success: false,
     code: 'FORBIDDEN',
-    error: `Acesso negado. Nível de permissão insuficiente. Necessário: [${requiredRoles.join(', ')}]. Seu cargo: ${userRole || 'ANÔNIMO'}.`,
-    requiredRoles,
-    userRole,
+    error: `Acesso negado. Nível de permissão insuficiente. Necessário: [${safeRequiredRoles.join(', ')}]. Seu cargo: ${safeUserRole || 'ANÔNIMO'}.`,
+    requiredRoles: safeRequiredRoles,
+    userRole: safeUserRole,
   };
   res.status(403).json(payload);
 }
@@ -73,7 +83,9 @@ export function enforceRole(allowedRoles: readonly Role[]) {
     // pode depender exclusivamente de `requireTenant`/`authenticateToken` upstream para garantir
     // o vínculo de tenant. Um `req.user` sem `organizationId` (mount futuro sem o middleware
     // canônico, ou contexto de autenticação parcial) nunca deve passar na checagem de papel.
-    if (!authReq.user.organizationId) {
+    // FIX-AUTH-70: só espaços ou não-string também é tenant ausente.
+    const organizationId: unknown = authReq.user.organizationId;
+    if (typeof organizationId !== 'string' || organizationId.trim().length === 0) {
       sendForbiddenResponse(res, allowedRoles, authReq.user.role);
       return;
     }

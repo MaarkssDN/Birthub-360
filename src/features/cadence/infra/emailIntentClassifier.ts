@@ -28,27 +28,50 @@ const EXTRACTION_SYSTEM_PROMPT = `Você é um analista de conversas comerciais B
 {"intent": "alta_intencao_compra"|"duvida_tecnica"|"objecao_preco"|"objecao_outro"|"sem_interesse"|"neutro", "urgency": "alta"|"media"|"baixa", "objections": string[], "budgetMentioned": boolean, "nextStep": string|null, "summary": string, "confidence": number}
 "objections" só objeções REALMENTE ditas pelo cliente (frase curta, em português). "nextStep" é o próximo passo combinado (reunião, envio de proposta, retorno em data) ou null se nada foi combinado. "summary" tem 1-2 frases citando algo real da conversa — nunca genérico. "confidence" é de 0 a 1: sua confiança nesta leitura.`;
 
+/**
+ * FIX-CADENCIAS-51 — artefato de cópia na saída da IA (fullwidth/zero-width): `sem_interesse`
+ * em variante caía fora do vocabulário e virava `null`, perdendo justamente o sinal de recusa
+ * que deve frear a cadência; só-invisível passava como objeção/próximo passo/resumo em branco
+ * (`trim()` não remove zero-width). NFKC dobra fullwidth/NBSP e o invisível é removido antes
+ * de qualquer casamento — fora do vocabulário/só-invisível segue `null`, sem inventar sinal.
+ */
+function cleanCopyText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
 function parseModelOutput(raw: string): IntentClassificationResult {
   const parsed = cleanAndParseJson<Record<string, unknown>>(raw);
+  const intent = cleanCopyText(parsed.intent);
+  const urgency = cleanCopyText(parsed.urgency);
+  const budget = cleanCopyText(parsed.budgetMentioned);
+  const confidenceText = cleanCopyText(parsed.confidence);
+  const confidence =
+    typeof parsed.confidence === 'number'
+      ? parsed.confidence
+      : confidenceText !== null && /^[-+]?\d+(?:[.,]\d+)?$/.test(confidenceText)
+        ? Number(confidenceText.replace(',', '.'))
+        : null;
   return {
-    intent:
-      typeof parsed.intent === 'string' && ALLOWED_INTENTS.has(parsed.intent)
-        ? parsed.intent
-        : null,
-    urgency:
-      typeof parsed.urgency === 'string' && ALLOWED_URGENCY.has(parsed.urgency)
-        ? parsed.urgency
-        : null,
+    intent: intent !== null && ALLOWED_INTENTS.has(intent) ? intent : null,
+    urgency: urgency !== null && ALLOWED_URGENCY.has(urgency) ? urgency : null,
     objections: Array.isArray(parsed.objections)
-      ? parsed.objections.filter((o: unknown): o is string => typeof o === 'string').slice(0, 10)
+      ? parsed.objections
+          .map((o: unknown) => cleanCopyText(o))
+          .filter((o): o is string => o !== null)
+          .slice(0, 10)
       : [],
-    budgetMentioned: parsed.budgetMentioned === true,
-    nextStep:
-      typeof parsed.nextStep === 'string' && parsed.nextStep.trim() ? parsed.nextStep.trim() : null,
-    summary:
-      typeof parsed.summary === 'string' && parsed.summary.trim() ? parsed.summary.trim() : null,
+    budgetMentioned: parsed.budgetMentioned === true || budget === 'true',
+    nextStep: cleanCopyText(parsed.nextStep),
+    summary: cleanCopyText(parsed.summary),
     confidence:
-      typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : null,
+      confidence !== null && Number.isFinite(confidence)
+        ? Math.max(0, Math.min(1, confidence))
+        : null,
     raw: parsed,
   };
 }

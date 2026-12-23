@@ -9,8 +9,8 @@ interface MetricItem {
 const METRICS: MetricItem[] = [
   { value: '50+', label: 'Conectores & APIs', detail: 'Bitrix24 via REST/Webhooks e CRMs' },
   { value: '360°', label: 'Visão do Cliente', detail: 'Da prospecção ao fechamento' },
-  { value: '10x', label: 'Velocidade de Decisão', detail: 'Diagnósticos e IA assistida' },
-  { value: '99.9%', label: 'Disponibilidade', detail: 'Arquitetura resiliente e segura' },
+  { value: 'IA', label: 'Diagnóstico Assistido', detail: 'Resumo e sentimento de conversas' },
+  { value: 'RLS', label: 'Isolamento Multi-Tenant', detail: 'Row-Level Security por organização' },
 ];
 
 export function MetricsBar(): React.ReactElement {
@@ -20,7 +20,7 @@ export function MetricsBar(): React.ReactElement {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
           {METRICS.map((metric) => (
             <div key={metric.label} className="space-y-1">
-              <div className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-brand to-amber-300">
+              <div className="text-3xl sm:text-4xl font-black text-brand tabular-nums">
                 {metric.value}
               </div>
               <div className="text-sm font-semibold text-white/90">{metric.label}</div>

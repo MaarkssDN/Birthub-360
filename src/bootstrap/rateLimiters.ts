@@ -113,6 +113,27 @@ export function applyRateLimiters(app: Express): void {
   });
   app.use('/api/bug-reports', authenticateToken, bugReportLimiter);
 
+  // Comandos de voz executam mutações CRM reais (criar lead, mover estágio):
+  // cota dedicada por organização+usuário, bem abaixo do apiLimiter genérico.
+  const voiceCommandLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const user = (req as AuthRequest).user;
+      return user?.organizationId && user?.id
+        ? `${user.organizationId}:${user.id}`
+        : ipKeyGenerator(req.ip || 'unknown');
+    },
+    store: redisStoreOrMemory(),
+    message: {
+      status: 'rate_limited',
+      reason: 'Muitos comandos de voz. Tente novamente em 15 minutos.',
+    },
+  });
+  app.use('/api/voice-commands', authenticateToken, voiceCommandLimiter);
+
   // Rate limiting dedicado da captura pública de lead da landing — por IP, bem mais
   // apertado que o apiLimiter genérico (cada POST pode gravar Company/Contact/Lead +
   // prova de consentimento). Montado sem authenticateToken de propósito: a rota é pública.

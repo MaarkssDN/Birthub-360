@@ -1,87 +1,44 @@
 import { Link } from 'react-router-dom';
-
-import { type HeroVariant } from '@/lib/analytics/conversionTelemetry';
-
+import { BRAND } from '@/config/brand';
+import type { HeroVariant } from '@/lib/analytics/conversionTelemetry';
 import { B360FloatingNodes } from '../../components/CinematicFX.js';
 
-// Extraído verbatim de ../Landing360.tsx (DEM-20261210-HOTSPOTS-MODULARIZACAO).
-// Refatoração mecânica: JSX/estado movidos sem alteração de conteúdo, ordem ou props.
-/** Sticky Action Bar + Footer Institucional + Dock de Auditoria A/B. */
-import { BH360LogoMark } from './landing360.data.js';
 interface Landing360FooterProps {
   showStickyBar: boolean;
   abVariant: HeroVariant;
   handleGoToLogin: () => void;
-  handleSwitchAbVariant: (variant: HeroVariant) => void;
+  handleSwitchAbVariant?: (variant: HeroVariant) => void;
   handleOpenModal: (title: string, desc: string, pillarNum?: string) => void;
-}
-
-interface AbExperimentDockProps {
-  abVariant: HeroVariant;
-  handleSwitchAbVariant: (variant: HeroVariant) => void;
-}
-
-/** Dock de Controle e Auditoria de Teste A/B (extraído: era renderizado em dois lugares idênticos). */
-function AbExperimentDock({ abVariant, handleSwitchAbVariant }: AbExperimentDockProps) {
-  return (
-    <div className="flex items-center justify-center py-3 border-t border-slate-800/60 mb-4">
-      <div className="b360-ab-pill-dock" role="group" aria-label="Controle de Experimento A/B">
-        <span className="font-mono text-[10px]">🧪 Experimento A/B:</span>
-        <button
-          type="button"
-          className={`b360-ab-toggle-btn ${abVariant === 'A' ? 'active' : ''}`}
-          onClick={() => handleSwitchAbVariant('A')}
-          title="Variante A: Foco em Aceleração de Pipeline e Produtividade"
-        >
-          Variante A (Aceleração)
-        </button>
-        <button
-          type="button"
-          className={`b360-ab-toggle-btn ${abVariant === 'B' ? 'active' : ''}`}
-          onClick={() => handleSwitchAbVariant('B')}
-          title="Variante B: Foco em Multiplicação de Receita e Conversão"
-        >
-          Variante B (Multiplicação)
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export function Landing360Footer({
   showStickyBar,
-  abVariant,
   handleGoToLogin,
-  handleSwitchAbVariant,
   handleOpenModal,
 }: Landing360FooterProps) {
   return (
     <>
       {showStickyBar && (
-        <aside className="b360-sticky-bar" aria-label="Ações rápidas de conversão">
+        <aside className="b360-sticky-bar" aria-label="Ações rápidas">
           <div className="hidden sm:flex items-center gap-2">
-            <BH360LogoMark size={20} />
-            <span className="text-xs font-bold text-slate-200">
-              Birth Hub <strong className="text-[#FF2D9B]">360°</strong>
+            <img src={BRAND.logos.icon} alt="" aria-hidden="true" width={32} height={32} />
+            <span className="text-xs font-bold text-[#0E7490] dark:text-[#00D4FF]">
+              {BRAND.name}
             </span>
           </div>
-          <span className="hidden md:inline text-xs text-slate-300">
-            {abVariant === 'B'
-              ? 'Multiplique as vendas do seu time'
-              : 'Revenue Intelligence para o time comercial'}
-          </span>
           <a href="#demonstracao" className="b360-sticky-cta-btn">
-            Agendar Demonstração Gratuita →
+            Solicitar demonstração →
           </a>
           <button
             type="button"
             onClick={handleGoToLogin}
-            className="text-xs font-mono text-slate-300 hover:text-[#00D4FF] underline"
+            className="text-xs font-mono text-[#5F56AA] dark:text-[#67E8F9] hover:text-[#FF2D9B] underline whitespace-nowrap"
           >
             Entrar
           </button>
         </aside>
       )}
+
       {/* Footer Institucional */}
       <footer className="b360-footer">
         <B360FloatingNodes variant="footer" />
@@ -89,18 +46,20 @@ export function Landing360Footer({
           <div className="b360-footer-grid">
             <div className="b360-footer-col brand">
               <div className="flex items-center gap-2.5 mb-3">
-                <BH360LogoMark size={32} />
-                <span className="font-display font-extrabold text-lg b360-footer-wordmark">
-                  Birth Hub <strong className="text-[#FF2D9B]">360°</strong>
-                </span>
+                <img
+                  src={BRAND.logos.horizontal}
+                  alt={BRAND.name}
+                  width={168}
+                  height={36}
+                  className="h-9 w-auto"
+                />
               </div>
-              <p className="text-xs text-slate-400 leading-relaxed mb-4 max-w-sm">
-                O sistema operacional definitivo para operações de receita enterprise unificando
-                CRM, telemetria e inteligência artificial.
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed mb-4 max-w-sm">
+                Dados que conectam. Inteligência que decide. Execução que acontece.
               </p>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono bg-slate-800/60 border border-slate-700/60 text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF]" />
-                <span>Isolamento Multi-Tenant por RLS</span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono bg-slate-200/80 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700/60 text-[#0E7490] dark:text-[#67E8F9]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#00D4FF]" aria-hidden="true" />
+                <span>Isolamento multi-tenant (PostgreSQL RLS)</span>
               </div>
             </div>
 
@@ -154,22 +113,22 @@ export function Landing360Footer({
               <h4>Conectividade</h4>
               <ul>
                 <li>
-                  <span>Bitrix24 (API Oficial)</span>
+                  <span>Bitrix24 (conector disponível)</span>
                 </li>
                 <li>
-                  <span>WhatsApp Business API</span>
+                  <span>WhatsApp API (conector disponível)</span>
                 </li>
                 <li>
-                  <span>VoiceHub Telefonia em Nuvem</span>
+                  <span>VoiceHub Telefonia (conector disponível)</span>
                 </li>
                 <li>
-                  <span>Webhooks & Open REST API</span>
+                  <span>Webhooks & REST API</span>
                 </li>
               </ul>
             </div>
 
             <div className="b360-footer-col">
-              <h4>Governança</h4>
+              <h4>Privacidade e Acesso</h4>
               <ul>
                 <li>
                   <Link to="/privacy" className="hover:text-[#00D4FF] transition-colors">
@@ -177,29 +136,30 @@ export function Landing360Footer({
                   </Link>
                 </li>
                 <li>
-                  <span>Direitos do Titular (LGPD Art. 18)</span>
+                  <Link to="/privacy" className="hover:text-[#00D4FF] transition-colors">
+                    Direitos do Titular (LGPD, Art. 18)
+                  </Link>
                 </li>
                 <li>
-                  <span>Sessão Segura HttpOnly</span>
+                  <span>Sessões HttpOnly e controle por papel (RBAC)</span>
                 </li>
                 <li>
-                  <span>Auditoria de Logs & RBAC</span>
+                  <button
+                    type="button"
+                    onClick={handleGoToLogin}
+                    className="hover:text-[#00D4FF] transition-colors"
+                  >
+                    Entrar na plataforma
+                  </button>
                 </li>
               </ul>
             </div>
           </div>
-          <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
-          <AbExperimentDock abVariant={abVariant} handleSwitchAbVariant={handleSwitchAbVariant} />
 
           <div className="b360-footer-bottom">
-            <span>© 2026 Birth Hub 360° · Todos os direitos reservados.</span>
-            <div className="flex items-center gap-3 text-xs text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span>Arquitetura Enterprise</span>
-              </span>
-              <span>·</span>
-              <span>Versão 2.4 Enterprise</span>
+            <span>© 2026 {BRAND.name} · Todos os direitos reservados.</span>
+            <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+              <span>Demonstrações na página utilizam dados simulados</span>
             </div>
           </div>
         </div>
