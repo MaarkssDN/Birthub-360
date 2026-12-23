@@ -173,14 +173,12 @@ export function SwarmDashboard() {
     abortRef.current = controller;
 
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('/api/agent/swarm/stream', {
         method: 'POST',
         credentials: 'include',
         signal: controller.signal,
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ mission: missionText, leadId: leadId.trim() || undefined }),
       });

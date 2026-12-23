@@ -25,11 +25,9 @@ export async function apiFetch<T>(endpoint: string, options?: ApiRequestOptions)
         'Content-Type': 'application/json',
       };
 
-  // Check if there is an auth token in localStorage (if used)
-  const token = localStorage.getItem('token');
-  if (token) {
-    (defaultHeaders as Record<string, string>).Authorization = `Bearer ${token}`;
-  }
+  // FIX-AUTH-6-20261216 (Nera 96): nenhum token em localStorage — a autenticação é o
+  // cookie de sessão httpOnly (credentials: 'include' nas chamadas). O leitor legado
+  // enviava um Bearer morto (nada grava 'token') e manteria um token velho exposto a XSS.
 
   const controller = new AbortController();
   const timeoutMs = options?.timeoutMs ?? Number(import.meta.env.VITE_API_TIMEOUT_MS || 15_000);
@@ -97,10 +95,8 @@ export async function apiFetch<T>(endpoint: string, options?: ApiRequestOptions)
  * `credentials: 'include'` + Blob + link `<a download>` temporário.
  */
 export async function downloadFile(url: string, fallbackFilename: string): Promise<void> {
-  const token = localStorage.getItem('token');
   const response = await fetch(url, {
     credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
