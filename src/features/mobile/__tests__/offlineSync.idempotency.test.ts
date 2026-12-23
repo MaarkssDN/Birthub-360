@@ -87,6 +87,10 @@ describe('[85 · Bóris] Outbox idempotency — X-Idempotency-Key', () => {
         audioData: 'QUJD',
         audioMimeType: 'audio/webm',
         audioSizeBytes: 3,
+        leadId: 'lead-real-1',
+        durationMs: 1000,
+        recordedAt: new Date().toISOString(),
+        consentGrantedAt: new Date().toISOString(),
         consentGranted: true,
       });
       const generic = await service.enqueue({
@@ -161,6 +165,10 @@ describe('[85 · Bóris] Outbox idempotency — X-Idempotency-Key', () => {
             audioData: 'QUJD',
             audioMimeType: 'audio/webm',
             audioSizeBytes: 3,
+            leadId: 'lead-real-1',
+            durationMs: 1000,
+            recordedAt: new Date().toISOString(),
+            consentGrantedAt: new Date().toISOString(),
             consentGranted: true,
           }),
         mockResponse: { id: 'meeting_1' },
