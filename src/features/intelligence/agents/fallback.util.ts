@@ -1,34 +1,63 @@
 import type { BindToolsInput } from '@langchain/core/language_models/chat_models';
 import { ChatOpenAI } from '@langchain/openai';
 
+const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+const GROQ_FALLBACK_MODEL = 'openai/gpt-oss-20b';
+const OPENAI_FALLBACK_MODEL = 'gpt-4o-mini';
+
+/** Chave só com espaços é chave ausente — não pode passar no filtro de disponibilidade. */
+function envKey(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value ? value : undefined;
+}
+
+/**
+ * Modelos nativos da OpenAI (gpt-*, o1/o3/o4-*) não existem no Groq: mandá-los ao
+ * Groq como primário garantia uma falha (e retries) antes do fallback, e o fallback
+ * ainda trocava o modelo pedido por gpt-4o-mini em silêncio. `openai/gpt-oss-*` é
+ * modelo hospedado no Groq, não na OpenAI — o prefixo com barra decide.
+ */
+function isNativeOpenAiModel(modelName: string): boolean {
+  return /^(gpt-|o[134]-)/.test(modelName);
+}
+
+function groqCandidate(modelName: string): ChatOpenAI {
+  return new ChatOpenAI({
+    modelName,
+    temperature: 0,
+    apiKey: envKey('GROQ_API_KEY') || 'missing-key',
+    maxRetries: 3,
+    timeout: 30_000,
+    configuration: { baseURL: GROQ_BASE_URL },
+  });
+}
+
+function openAiCandidate(modelName: string): ChatOpenAI {
+  return new ChatOpenAI({
+    modelName,
+    temperature: 0,
+    apiKey: envKey('OPENAI_API_KEY') || 'missing-key',
+    maxRetries: 3,
+    timeout: 30_000,
+  });
+}
+
 function buildCandidates(modelName: string): ChatOpenAI[] {
-  const candidates = [
-    new ChatOpenAI({
-      modelName,
-      temperature: 0,
-      apiKey: process.env.GROQ_API_KEY || 'missing-key',
-      maxRetries: 3,
-      timeout: 30_000,
-      configuration: { baseURL: 'https://api.groq.com/openai/v1' },
-    }),
-    new ChatOpenAI({
-      modelName: 'gpt-4o-mini',
-      temperature: 0,
-      apiKey: process.env.OPENAI_API_KEY || 'missing-key',
-      maxRetries: 3,
-      timeout: 30_000,
-    }),
-  ];
+  const candidates = isNativeOpenAiModel(modelName)
+    ? [openAiCandidate(modelName), groqCandidate(GROQ_FALLBACK_MODEL)]
+    : [groqCandidate(modelName), openAiCandidate(OPENAI_FALLBACK_MODEL)];
 
   // Provedor local (Ollama) por último, só quando explicitamente configurado via
   // OLLAMA_BASE_URL — sem a env, comportamento idêntico ao anterior. Sem isso, os
   // especialistas do enxame não alcançavam o gateway local e falhavam sem chave
   // externa mesmo com modelo local no ar. Timeout maior: inferência em CPU é lenta.
-  const ollamaBaseUrl = process.env.OLLAMA_BASE_URL?.replace(/\/$/, '');
-  if (ollamaBaseUrl) {
+  // URL inválida/não-http é ignorada: montar candidato com baseURL quebrada só
+  // adiciona uma falha garantida ao fim da cadeia de fallback.
+  const ollamaBaseUrl = envKey('OLLAMA_BASE_URL')?.replace(/\/$/, '');
+  if (ollamaBaseUrl && /^https?:\/\//.test(ollamaBaseUrl)) {
     candidates.push(
       new ChatOpenAI({
-        modelName: process.env.OLLAMA_MODEL || 'local-llama3',
+        modelName: envKey('OLLAMA_MODEL') || 'local-llama3',
         temperature: 0,
         apiKey: 'ollama-local',
         maxRetries: 1,
@@ -48,7 +77,11 @@ function buildCandidates(modelName: string): ChatOpenAI[] {
  * uma execução perderia acesso às ferramentas do agente.
  */
 export function buildModelWithFallback(modelName: string, tools?: BindToolsInput[]) {
-  const candidates = buildCandidates(modelName);
+  const normalizedModelName = modelName?.trim();
+  if (!normalizedModelName) {
+    throw new Error('buildModelWithFallback: modelName vazio — nenhum modelo a executar.');
+  }
+  const candidates = buildCandidates(normalizedModelName);
   const available = candidates.filter((llm) => llm.apiKey !== 'missing-key');
 
   // Fail-fast: sem nenhuma chave configurada, o candidato "cru" chamaria Groq/OpenAI com
