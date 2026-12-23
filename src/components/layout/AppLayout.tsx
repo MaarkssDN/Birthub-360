@@ -1,5 +1,7 @@
-import { lazy, Suspense, useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext.js';
+import { hasSeenTour, migrateLegacyTourKey } from '../../features/onboarding/tourStorage.js';
 import {
   COMMERCIAL_INTELLIGENCE_ROLES,
   COPILOTO_IA_ROLES,
@@ -388,10 +390,15 @@ export function AppLayout() {
   // sendo renderizado incondicionalmente disparava esse import em toda montagem do MainLayout
   // (ou seja, em toda navegação autenticada), mesmo para quem já viu o tour — a checagem de
   // "já viu?" só existia dentro do próprio componente, tarde demais para evitar o fetch do chunk.
-  const [showOnboardingTour] = useState(
-    () =>
-      typeof window !== 'undefined' && !window.localStorage.getItem('@prospector:has_seen_tour'),
-  );
+  // "Já viu" é por usuário (tourStorage, Agente 37 Suri): só decide com a
+  // sessão resolvida e usuário conhecido — enquanto carrega, não monta o tour
+  // nem baixa o chunk, e não migra a chave legada sem dono para atribuir.
+  const { currentUser, isPending } = useAuth();
+  const tourUserId = !isPending && currentUser ? currentUser.id : null;
+  useEffect(() => {
+    if (tourUserId) migrateLegacyTourKey(tourUserId);
+  }, [tourUserId]);
+  const showOnboardingTour = tourUserId !== null && !hasSeenTour(tourUserId);
   const navigate = useNavigate();
   // CrmOverview dispara navegação entre tabs a partir de cards de atalho (ex.: KPI -> board de
   // leads); reaproveita a mesma URL de rota usada pelo Sidebar em vez de um mecanismo à parte.
@@ -682,9 +689,9 @@ export function AppLayout() {
           </Routes>
         </Suspense>
         {/* Gamification and Navigation Global Layers */}
-        {showOnboardingTour && (
+        {showOnboardingTour && tourUserId && (
           <Suspense fallback={null}>
-            <OnboardingTour />
+            <OnboardingTour userId={tourUserId} />
           </Suspense>
         )}
       </MainLayout>
