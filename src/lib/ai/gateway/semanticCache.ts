@@ -53,6 +53,21 @@ function isClientReady(client: any): boolean {
   return true;
 }
 
+const SAFE_ORGANIZATION_ID = /^[A-Za-z0-9._-]+$/;
+
+/**
+ * organizationId é segmento da chave e do padrão de invalidação:
+ * com ':' colide com outro tenant; com glob ('*') invalidateTenant
+ * apagaria o cache de TODOS os tenants. Fail-closed.
+ */
+function assertValidOrganizationId(organizationId: string): string {
+  const tenantId = organizationId?.trim() ?? '';
+  if (!SAFE_ORGANIZATION_ID.test(tenantId)) {
+    throw new Error('Tenancy violation: organizationId inválido para namespace de cache semântico');
+  }
+  return tenantId;
+}
+
 export class SemanticCacheService implements ISemanticCachePort {
   private localFallbackStore = new Map<string, { entry: SemanticCacheEntry; expiresAt: number }>();
   private localTenantKeys = new Map<string, Set<string>>();
@@ -123,8 +138,12 @@ export class SemanticCacheService implements ISemanticCachePort {
     classification?: 'PUBLIC' | 'INTERNAL' | 'CONFIDENTIAL';
     ttlSeconds?: number;
   }): number {
-    if (params.ttlSeconds && params.ttlSeconds > 0) {
-      return params.ttlSeconds;
+    if (params.ttlSeconds !== undefined) {
+      if (!Number.isFinite(params.ttlSeconds) || params.ttlSeconds <= 0) {
+        throw new Error('[SemanticCache] ttlSeconds deve ser finito e positivo.');
+      }
+      // EX do Redis exige inteiro; fracionário cairia só no fallback local.
+      return Math.max(1, Math.floor(params.ttlSeconds));
     }
 
     const purposeLower = (params.purpose || '').toLowerCase();
@@ -164,15 +183,13 @@ export class SemanticCacheService implements ISemanticCachePort {
    * Conforme modelo de ameaças TH-03 (PII e isolamento).
    */
   generateKey(params: SemanticCacheKeyParams): string {
-    if (!params.organizationId || params.organizationId.trim() === '') {
-      throw new Error('Tenancy violation: Cache semântico exige organizationId na chave');
-    }
+    const tenantId = assertValidOrganizationId(params.organizationId);
 
     const normalizedPrompt = this.normalizePrompt(params.promptText);
     const promptHash = createHash('sha256').update(normalizedPrompt).digest('hex');
 
     const composite = [
-      params.organizationId.trim(),
+      tenantId,
       params.model?.trim() || 'default',
       params.promptVersion?.trim() || 'v1',
       params.knowledgeVersion ?? 1,
@@ -181,7 +198,7 @@ export class SemanticCacheService implements ISemanticCachePort {
     ].join(':');
 
     const compositeHash = createHash('sha256').update(composite).digest('hex');
-    return `${SEMANTIC_CACHE_KEY_PREFIX}:${params.organizationId.trim()}:${compositeHash}`;
+    return `${SEMANTIC_CACHE_KEY_PREFIX}:${tenantId}:${compositeHash}`;
   }
 
   /**
@@ -191,10 +208,7 @@ export class SemanticCacheService implements ISemanticCachePort {
   async get(params: SemanticCacheKeyParams): Promise<string | null> {
     const startTime = performance.now();
 
-    if (!params.organizationId || params.organizationId.trim() === '') {
-      throw new Error('Tenancy violation: Cache semântico exige organizationId na chave');
-    }
-
+    assertValidOrganizationId(params.organizationId);
     const key = this.generateKey(params);
 
     // 1. Tentar leitura do Redis
@@ -204,7 +218,24 @@ export class SemanticCacheService implements ISemanticCachePort {
         const rawData = await redis.get(key);
 
         if (rawData) {
-          const entry = JSON.parse(rawData) as SemanticCacheEntry;
+          let entry: SemanticCacheEntry;
+          try {
+            entry = JSON.parse(rawData) as SemanticCacheEntry;
+          } catch {
+            await redis.del(key).catch(() => undefined);
+            throw new Error('SemanticCache: entrada corrompida expulsa');
+          }
+          // Defesa em profundidade: entrada sem resposta, confidencial ou
+          // com métricas inválidas nunca é servida, mesmo sob a chave esperada.
+          if (
+            typeof entry.cachedResponse !== 'string' ||
+            entry.classification === 'CONFIDENTIAL' ||
+            !Number.isFinite(entry.tokensSaved) ||
+            !Number.isFinite(entry.costSavedUsd)
+          ) {
+            await redis.del(key).catch(() => undefined);
+            throw new Error('SemanticCache: entrada inválida expulsa');
+          }
           const latencyMs = Math.round((performance.now() - startTime) * 100) / 100;
           this.recordHit(entry, latencyMs);
 
@@ -274,8 +305,14 @@ export class SemanticCacheService implements ISemanticCachePort {
       ttlSeconds?: number;
     },
   ): Promise<void> {
-    if (!params.organizationId || params.organizationId.trim() === '') {
-      throw new Error('Tenancy violation: Cache semântico exige organizationId na chave');
+    assertValidOrganizationId(params.organizationId);
+    if (
+      !Number.isFinite(metadata.tokens) ||
+      metadata.tokens < 0 ||
+      !Number.isFinite(metadata.costUsd) ||
+      metadata.costUsd < 0
+    ) {
+      throw new Error('[SemanticCache] tokens/costUsd devem ser finitos e >= 0.');
     }
 
     // Proteção rigorosa de dados: CONFIDENTIAL é descartado de cache de inferência
@@ -333,12 +370,9 @@ export class SemanticCacheService implements ISemanticCachePort {
    * Usa SCAN no Redis para evitar travar o cluster, e deleta via pipeline/batch.
    */
   async invalidateTenant(organizationId: string): Promise<number> {
-    if (!organizationId || organizationId.trim() === '') {
-      throw new Error('Tenancy violation: organizationId é obrigatório para invalidação');
-    }
-
-    const tenantId = organizationId.trim();
+    const tenantId = assertValidOrganizationId(organizationId);
     let redisDeletedCount = 0;
+    let redisFailed = false;
 
     // 1. Invalidação no Redis
     try {
@@ -347,21 +381,18 @@ export class SemanticCacheService implements ISemanticCachePort {
         const pattern = `${SEMANTIC_CACHE_KEY_PREFIX}:${tenantId}:*`;
 
         let cursor = '0';
-        const keysToDelete: string[] = [];
-
         do {
           const [nextCursor, keys] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
           cursor = nextCursor;
+          // DEL em lotes durante o SCAN: nunca acumula todas as chaves do
+          // tenant em memória nem manda um DEL gigante único.
           if (keys && keys.length > 0) {
-            keysToDelete.push(...keys);
+            redisDeletedCount += await redis.del(...keys);
           }
         } while (cursor !== '0');
-
-        if (keysToDelete.length > 0) {
-          redisDeletedCount = await redis.del(...keysToDelete);
-        }
       }
     } catch (err) {
+      redisFailed = true;
       logger.warn(
         { err, organizationId: tenantId },
         'SemanticCache: Falha na invalidação do Redis; executando limpeza na memória local',
@@ -383,8 +414,10 @@ export class SemanticCacheService implements ISemanticCachePort {
     const deletedCount = Math.max(redisDeletedCount, localDeletedCount);
 
     logger.warn(
-      { organizationId: tenantId, invalidatedCount: deletedCount },
-      'SemanticCache: Invalidação em massa de cache do tenant concluída com sucesso',
+      { organizationId: tenantId, invalidatedCount: deletedCount, redisFailed },
+      redisFailed
+        ? 'SemanticCache: Invalidação parcial do tenant (Redis falhou; só memória local limpa)'
+        : 'SemanticCache: Invalidação em massa de cache do tenant concluída',
     );
 
     return deletedCount;
