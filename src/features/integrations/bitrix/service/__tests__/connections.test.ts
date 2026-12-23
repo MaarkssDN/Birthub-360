@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const bitrixConnectionMock = {
   findFirst: vi.fn(),
   create: vi.fn(),
+  updateMany: vi.fn(),
 };
 vi.mock('@/lib/prisma', () => ({
   prisma: { bitrixConnection: bitrixConnectionMock },
@@ -111,5 +112,46 @@ describe('testBitrixConnection — gap de auditoria: revalida SSRF mesmo para co
 
     expect(result.success).toBe(true);
     expect(fetchMock).toHaveBeenCalled();
+  });
+});
+
+
+describe('escritas de credencial — escopo de tenant na escrita, não só na leitura', () => {
+  it('regenerateWebhookSecret grava com id + organizationId e devolve o segredo uma vez', async () => {
+    bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1' });
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 1 });
+    const { regenerateWebhookSecret } = await import('../connections.js');
+
+    const result = await regenerateWebhookSecret('org-a', 'conn-1');
+
+    expect(result.webhookSecret).toMatch(/^[0-9a-f]{64}$/);
+    expect(bitrixConnectionMock.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'conn-1', organizationId: 'org-a' } }),
+    );
+  });
+
+  it('regenerateWebhookSecret falha fechado quando a escrita não atinge a conexão do tenant', async () => {
+    bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1' });
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 0 });
+    const { regenerateWebhookSecret } = await import('../connections.js');
+
+    await expect(regenerateWebhookSecret('org-a', 'conn-1')).rejects.toThrow(/não encontrada/i);
+  });
+
+  it('setInboundEventsEnabled grava com id + organizationId e falha fechado com count 0', async () => {
+    bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1', webhookSecret: 'x' });
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 1 });
+    const { setInboundEventsEnabled } = await import('../connections.js');
+
+    await setInboundEventsEnabled('org-a', 'conn-1', true);
+    expect(bitrixConnectionMock.updateMany).toHaveBeenCalledWith({
+      where: { id: 'conn-1', organizationId: 'org-a' },
+      data: { inboundEventsEnabled: true },
+    });
+
+    bitrixConnectionMock.updateMany.mockResolvedValue({ count: 0 });
+    await expect(setInboundEventsEnabled('org-b', 'conn-1', false)).rejects.toThrow(
+      /não encontrada/i,
+    );
   });
 });
