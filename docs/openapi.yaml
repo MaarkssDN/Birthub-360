@@ -6230,10 +6230,12 @@ paths:
   /agent/model-benchmark:
     get:
       tags: [Agent]
-      deprecated: true
-      summary: Benchmark de modelos do enxame (indisponível)
+      summary: Benchmark de modelos do enxame
       description: >-
-        Endpoint indisponível: falha sempre com 500 (PrismaClientValidationError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
+        Benchmark por modelo e papel a partir do `AILog` da organização do usuário autenticado
+        (filtra por `model`/`agentRole`, seleciona `latencyMs`/`cost`/`tokens`). Taxa de
+        sucesso/erro não é medida: `successRate`/`successfulExecutions`/`failedExecutions`
+        retornam `null`, nunca valor fabricado.
       responses:
         '200':
           description: OK
@@ -6241,35 +6243,17 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `getFullSwarmModelBenchmark` consulta `AILog` filtrando por `modelName` e selecionando `success`, `costUsd`, `promptTokens` e `completionTokens`, campos que não existem no modelo (ele tem `tokens`, `cost`, `latencyMs` e `model`), o que lança PrismaClientValidationError antes de qualquer retorno.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '501':
-          description: Planejado — não implementado; hoje responde 500.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - type: object
-                    required: [success]
-                    properties:
-                      success: { type: boolean, enum: [false] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/success-prediction:
     post:
       tags: [Agent]
-      summary: Prevê a probabilidade de sucesso de uma missão antes de executá-la (indisponível)
-      deprecated: true
+      summary: Prevê a probabilidade de sucesso de uma missão antes de executá-la
       description: >-
-        Predição escopada pela organização do usuário autenticado.
-        Status: falha sempre com 500 (PrismaClientValidationError) depois da validação do corpo; correção pendente do Agente 07.
+        Predição escopada pela organização do usuário autenticado, a partir do histórico de
+        30 dias do `AILog` (custo/latência). Resultado histórico de sucesso não é medido:
+        os ajustes por taxa histórica são pulados, nunca derivados de valor fabricado.
       requestBody:
         required: true
         content:
@@ -6293,13 +6277,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. Depois da validação do corpo (que responde 400), `predictMissionSuccess` chama primeiro `getHistoricalMissionData`, que seleciona `success` e `costUsd` em `AILog`, campos inexistentes no modelo (ele tem `cost` e `tokens`), o que lança PrismaClientValidationError.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -6308,10 +6285,11 @@ paths:
   /agent/proactive-alerts:
     get:
       tags: [Agent]
-      deprecated: true
-      summary: Alertas proativos de saúde dos agentes (indisponível)
+      summary: Alertas proativos de saúde dos agentes
       description: >-
-        Endpoint indisponível: falha sempre com 500 (PrismaClientValidationError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
+        Métricas de saúde por papel a partir do `AILog` da organização do usuário autenticado
+        (latência/custo). Taxa de erro não é medida: `errorRate` retorna `null` e nenhum alerta
+        de errorRate dispara com dado fabricado.
       responses:
         '200':
           description: OK
@@ -6319,34 +6297,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `checkAgentHealthAndCreateAlerts` chama `calculateAgentHealthMetrics` para o primeiro papel (SDR), que seleciona `success` e `costUsd` em `AILog`, campos inexistentes no modelo (ele tem `cost` e `tokens`); a PrismaClientValidationError ocorre antes de qualquer alerta ser criado.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '501':
-          description: Planejado — não implementado; hoje responde 500.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - type: object
-                    required: [success]
-                    properties:
-                      success: { type: boolean, enum: [false] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/prompt-ab-testing/experiments:
     get:
       tags: [Agent]
-      deprecated: true
-      summary: Experimentos de A/B testing de prompts (indisponível)
+      summary: Experimentos de A/B testing de prompts
       description: >-
-        Endpoint indisponível: falha sempre com 500 (TypeError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
+        Lista os experimentos `PromptExperiment` da organização do usuário autenticado,
+        mais recentes primeiro.
       responses:
         '200':
           description: OK
@@ -6354,35 +6314,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `listPromptExperiments` chama `prisma.promptExperiment.findMany`, mas não existe model `PromptExperiment` em `prisma/schema.prisma`; o client não tem esse delegate e a chamada lança TypeError (Cannot read properties of undefined (reading 'findMany')).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '501':
-          description: Planejado — não implementado; hoje responde 500.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - type: object
-                    required: [success]
-                    properties:
-                      success: { type: boolean, enum: [false] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/realtime-dashboard:
     get:
       tags: [Agent]
-      summary: Status em tempo real do enxame de agentes (indisponível)
-      deprecated: true
+      summary: Status em tempo real do enxame de agentes
       description: >-
-        Status em tempo real do enxame de agentes da organização do usuário autenticado.
-        Status: falha sempre com 500 (PrismaClientValidationError); correção pendente do Agente 07.
+        Status do enxame da organização do usuário autenticado a partir de `AgentMemory` e
+        `AILog` do dia (latência/custo por papel). Taxa de erro por agente não é medida:
+        `errorRate` retorna `null`. Execuções em andamento ainda não são rastreadas
+        (`currentExecutions` vazio).
       responses:
         '200':
           description: OK
@@ -6390,25 +6333,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DataEnvelope'
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. Depois da consulta (válida) a `AgentMemory`, `getSwarmRealtimeStatus` seleciona `costUsd` e `success` em `AILog`, campos inexistentes no modelo (ele tem `cost` e `tokens`), o que lança PrismaClientValidationError. Mesmo corrigido isso, a consulta seguinte filtra `AgentMemory` por `status: 'Running'`, valor fora do enum `AgentMemoryStatus` (só `Completed` e `Failed`), e também falharia.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
   /agent/audit-logs:
     get:
       tags: [Agent]
-      deprecated: true
-      summary: Logs de auditoria das ações do enxame (indisponível)
+      summary: Logs de auditoria das ações do enxame
       description: >-
-        Endpoint indisponível: falha sempre com 500 (TypeError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
-        Nota: a reativação exigirá requireRole(ADMIN, GESTOR), validação zod na query e os campos
-        definidos pelo Agente 21.
+        Logs `SwarmAuditLog` da organização do usuário autenticado, mais recentes primeiro,
+        com filtros opcionais por `agentType`, `action` e `result` (paginação fixa de 50).
+        Nota: ainda sem requireRole(ADMIN, GESTOR) nem validação zod na query — ressalva
+        registrada para o lote seguinte.
       parameters:
         - name: agentType
           in: query
@@ -6433,24 +6369,6 @@ paths:
                     properties:
                       logs: { type: array, items: { type: object } }
                       total: { type: integer }
-        '500':
-          description: >-
-            Comportamento atual e determinístico: falha sempre. `getSwarmAuditLogs` chama `prisma.swarmAuditLog.findMany`/`count`, mas não existe model `SwarmAuditLog` em `prisma/schema.prisma`; o client não tem esse delegate e a chamada lança TypeError (Cannot read properties of undefined (reading 'findMany')).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '501':
-          description: Planejado — não implementado; hoje responde 500.
-          content:
-            application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/ErrorResponse'
-                  - type: object
-                    required: [success]
-                    properties:
-                      success: { type: boolean, enum: [false] }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
