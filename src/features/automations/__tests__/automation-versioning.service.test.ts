@@ -13,6 +13,11 @@ import { diffAutomationSnapshots } from '../domain/AutomationVersion.js';
 // `InMemoryAutomationVersionStore` que já implementa a interface `AutomationVersionStore`
 // corretamente (usada em produção só até esta migration existir). A prova contra Postgres real
 // (RLS incluída) fica para um teste de integração dedicado, não para este arquivo.
+const auditLogCreateMock = vi.fn();
+vi.mock('../../../lib/prisma.js', () => ({
+  prisma: { auditLog: { create: (...args: unknown[]) => auditLogCreateMock(...args) } },
+}));
+
 vi.mock('../infra/PrismaAutomationVersionStore.js', async () => {
   const { InMemoryAutomationVersionStore } = await import(
     '../infra/InMemoryAutomationVersionStore.js'
@@ -191,5 +196,61 @@ describe('automationVersioningService.buildTimeline', () => {
       makeAutomation({ id: automationId }),
     );
     expect(timelineOrgB.history).toEqual([]);
+  });
+});
+
+describe('automationVersioningService.archiveHistoryBeforeDelete (G1)', () => {
+  // G1: AutomationVersion.automationId é onDelete Cascade — o delete físico da regra apaga
+  // todo o histórico junto. Sem invadir schema/migration (Pietro/Vera), a guarda de código
+  // arquiva o histórico completo no AuditLog (sem FK para Automation) ANTES do delete.
+  it('arquiva histórico completo + estado final no AuditLog do tenant', async () => {
+    auditLogCreateMock.mockReset().mockResolvedValue({});
+    const automationId = 'auto-archive';
+    await automationVersioningService.recordPriorState(
+      'org-1',
+      automationId,
+      makeAutomation({ id: automationId, name: 'v1' }),
+      { userId: 'user-1', email: 'a@birthhub360.com.br' },
+      'update',
+    );
+    await automationVersioningService.recordPriorState(
+      'org-1',
+      automationId,
+      makeAutomation({ id: automationId, name: 'v2' }),
+      { userId: 'user-2', email: 'b@birthhub360.com.br' },
+      'delete',
+    );
+
+    await automationVersioningService.archiveHistoryBeforeDelete(
+      'org-1',
+      makeAutomation({ id: automationId, name: 'v2' }),
+      { userId: 'user-2', email: 'b@birthhub360.com.br' },
+    );
+
+    expect(auditLogCreateMock).toHaveBeenCalledTimes(1);
+    const data = auditLogCreateMock.mock.calls[0][0].data;
+    expect(data.action).toBe('AUTOMATION_DELETED_HISTORY_ARCHIVE');
+    expect(data.entity).toBe('Automation');
+    expect(data.entityId).toBe(automationId);
+    expect(data.tenantId).toBe('org-1');
+    expect(data.actorId).toBe('user-2');
+    const details = JSON.parse(data.details);
+    expect(details.automationId).toBe(automationId);
+    expect(details.finalState.name).toBe('v2');
+    expect(details.historyTotal).toBe(2);
+    expect(details.history.map((h: { name: string }) => h.name)).toEqual(['v2', 'v1']);
+    expect(details.history[0].changeReason).toBe('delete');
+  });
+
+  it('propaga falha do arquivamento (fail-closed: delete não pode seguir)', async () => {
+    auditLogCreateMock.mockReset().mockRejectedValue(new Error('audit indisponível'));
+
+    await expect(
+      automationVersioningService.archiveHistoryBeforeDelete(
+        'org-1',
+        makeAutomation({ id: 'auto-archive-fail' }),
+        { userId: 'user-1', email: null },
+      ),
+    ).rejects.toThrow('audit indisponível');
   });
 });

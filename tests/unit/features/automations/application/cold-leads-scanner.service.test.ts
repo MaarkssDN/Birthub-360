@@ -40,6 +40,18 @@ vi.mock('../../../../../src/lib/queue/deadLetter.js', () => ({
   isFinalAttempt: (...args: unknown[]) => isFinalAttemptMock(...args),
 }));
 
+const renewMock = vi.fn();
+const releaseMock = vi.fn();
+vi.mock('../../../../../src/lib/queue/distributedLock.js', () => ({
+  acquireDistributedLock: vi.fn(async () => ({
+    runId: 'cold-run-1',
+    acquired: true,
+    reason: 'acquired',
+    renew: renewMock,
+    release: releaseMock,
+  })),
+}));
+
 const leadFindMany = vi.fn();
 vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
@@ -92,6 +104,8 @@ beforeEach(() => {
   queuesEnabledValue = false;
   redisConfiguredValue = false; // ambiente unitário sem Redis configurado: execução local permitida.
   searchChunks.mockResolvedValue([]);
+  renewMock.mockResolvedValue(true);
+  vi.useRealTimers();
 });
 
 describe('runColdLeadsScan — contexto de RLS por organização', () => {
@@ -126,6 +140,51 @@ describe('runColdLeadsScan — contexto de RLS por organização', () => {
     expect(result.organizations).toBe(2);
     expect(result.scanned).toBe(3);
     expect(searchChunks).toHaveBeenCalledTimes(3);
+  });
+
+  it('renova a trava a cada terço do TTL e libera ao concluir', async () => {
+    vi.useFakeTimers();
+    let resolveOrganizations!: (value: string[]) => void;
+    enabledOrganizations.mockImplementation(
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolveOrganizations = resolve;
+        }),
+    );
+
+    const scan = runColdLeadsScan();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(renewMock).toHaveBeenCalledTimes(1);
+    expect(renewMock).toHaveBeenCalledWith(30 * 60);
+
+    resolveOrganizations([]);
+    await scan;
+    expect(releaseMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+    expect(renewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborta sem buscar leads quando o heartbeat detecta perda de posse', async () => {
+    vi.useFakeTimers();
+    renewMock.mockResolvedValue(false);
+    let resolveOrganizations!: (value: string[]) => void;
+    enabledOrganizations.mockImplementation(
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolveOrganizations = resolve;
+        }),
+    );
+
+    const scan = runColdLeadsScan();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    resolveOrganizations(['org-1']);
+    const result = await scan;
+
+    expect(result.failures).toBe(1);
+    expect(leadFindMany).not.toHaveBeenCalled();
+    expect(searchChunks).not.toHaveBeenCalled();
+    expect(releaseMock).toHaveBeenCalledTimes(1);
   });
 
   it('sem organizações habilitadas: não busca lead nenhum', async () => {

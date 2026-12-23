@@ -5,6 +5,7 @@ import { prisma } from '../../../lib/prisma.js';
 import { acquireDistributedLock } from '../../../lib/queue/distributedLock.js';
 import type { LeadStatus } from '../../../lib/zod.js';
 import { automationEngine } from '../automation.engine.js';
+import { startScannerLockHeartbeat } from './scanner-lock-heartbeat.js';
 
 /**
  * Gatilho de estagnação: expande o motor de automação (Onda 7) além dos 3 gatilhos "em tempo real"
@@ -126,6 +127,10 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
   }
 
   logger.info({ runId }, 'Stagnation scan iniciada.');
+
+  const heartbeat = startScannerLockHeartbeat(lock, LOCK_TTL_SECONDS, 'stagnation scanner');
+  const assertLockOwnership = () => heartbeat.assertOwnership();
+
   let automationsEvaluated = 0;
   let leadsScanned = 0;
   let fired = 0;
@@ -149,6 +154,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
     );
 
     for (const { id: organizationId } of organizations) {
+      assertLockOwnership();
       const now = new Date();
       const scanFailures = await requestContext.run({ tenantId: organizationId }, async () => {
         const candidates = await prisma.automation.findMany({
@@ -157,6 +163,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
 
         let orgFailures = 0;
         for (const automation of candidates) {
+          assertLockOwnership();
           const stagnation = parseStagnationCondition(automation.conditions);
           if (!stagnation) continue;
           automationsEvaluated++;
@@ -200,6 +207,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
             leadsScanned += leads.length;
 
             for (const lead of leads) {
+              assertLockOwnership();
               const referenceDate = lead.lastInteraction ?? lead.createdAt;
               const streakKey = lead.lastInteraction ? lead.lastInteraction.toISOString() : 'never';
 
@@ -209,6 +217,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
                 continue;
               }
 
+              assertLockOwnership();
               const executed = await automationEngine.handle({
                 organizationId,
                 trigger: 'Lead estagnado',
@@ -226,6 +235,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
               fired += executed;
             }
           } catch (err: any) {
+            if (heartbeat.lost) throw err;
             orgFailures++;
             logger.error(
               { err, runId, organizationId, automationId: automation.id },
@@ -254,6 +264,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
     logger.error({ err: error, runId }, 'Stagnation scan falhou.');
     return { runId, automationsEvaluated, leadsScanned, fired, failures: failures + 1 };
   } finally {
+    heartbeat.stop();
     await lock.release();
   }
 }
@@ -261,6 +272,7 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
 import { type ConnectionOptions, Queue, Worker } from 'bullmq';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { SCHEDULER_SCAN_DEFAULTS } from '../../../lib/queue/queueDefaults.js';
 import { connection } from '../../../lib/queue/redis.js';
 
 export const STAGNATION_SCANNER_QUEUE_NAME = 'stagnation-scanner-queue';
@@ -300,6 +312,10 @@ export function createStagnationScannerWorker() {
 export async function scheduleStagnationScannerJob() {
   const queue = new Queue(STAGNATION_SCANNER_QUEUE_NAME, {
     connection: connection as ConnectionOptions,
+    // Retry curto em falha transitória (Redis/DB), mesmo padrão do cold-leads-scanner:
+    // sem isto, attempts=1 e a falha vira dead-letter de registro na 1ª tentativa,
+    // esperando o cron do dia seguinte (achado A6 da AUDIT-AUTOMACOES-20261215).
+    defaultJobOptions: SCHEDULER_SCAN_DEFAULTS,
   });
   registerQueueForMetrics(STAGNATION_SCANNER_QUEUE_NAME, queue);
 

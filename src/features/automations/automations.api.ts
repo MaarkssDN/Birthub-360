@@ -31,6 +31,8 @@ export interface Automation {
   lastRunAt: string | null;
   runCount: number;
   createdAt: string;
+  /** Instante da última alteração; devolvido no PUT como `expectedUpdatedAt`. */
+  updatedAt: string;
 }
 
 export interface AutomationDraft {
@@ -40,6 +42,8 @@ export interface AutomationDraft {
   conditions?: AutomationConditions | null;
   actionConfig?: Record<string, unknown>;
   enabled?: boolean;
+  confirmActivation?: boolean;
+  expectedUpdatedAt?: string;
 }
 
 export const TRIGGERS: AutomationTrigger[] = [
@@ -136,7 +140,7 @@ export interface StagnationScanResult {
 export const automationsApi = {
   list: () => api.get<Automation[]>('/api/automations'),
   create: (draft: AutomationDraft) => api.post<Automation>('/api/automations', draft),
-  update: (id: string, patch: Partial<AutomationDraft>) =>
+  update: (id: string, patch: Partial<AutomationDraft> & { expectedUpdatedAt: string }) =>
     api.put<Automation>(`/api/automations/${id}`, patch),
   remove: (id: string) => api.delete<void>(`/api/automations/${id}`),
   dryRun: (id: string, limit?: number) =>
