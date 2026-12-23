@@ -1,0 +1,4 @@
+# Testes e artefatos locais fora do pacote publicado do chart.
+tests/
+*.tgz
+.DS_Store

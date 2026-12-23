@@ -1,0 +1,56 @@
+suite: replicas fixo omitido com HPA ligado (FIX-KUBERNETES-15)
+templates:
+  - configmap.yaml
+  - secret.yaml
+  - deployment.yaml
+  - rollout.yaml
+  - worker-deployment.yaml
+set:
+  image.tag: abc123
+  secrets.DATABASE_URL: postgres://x
+  secrets.REDIS_URL: redis://x
+tests:
+  - it: web com HPA ligado (default) não renderiza spec.replicas
+    template: deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.replicas
+  - it: web com HPA desligado renderiza replicaCount
+    template: deployment.yaml
+    set:
+      autoscaling.enabled: false
+      replicaCount: 5
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 5
+  - it: rollout blue-green com HPA ligado não renderiza spec.replicas
+    template: rollout.yaml
+    set:
+      blueGreen.enabled: true
+    asserts:
+      - notExists:
+          path: spec.replicas
+  - it: rollout blue-green com HPA desligado renderiza replicaCount
+    template: rollout.yaml
+    set:
+      blueGreen.enabled: true
+      autoscaling.enabled: false
+      replicaCount: 4
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 4
+  - it: worker com HPA desligado (default) renderiza worker.replicaCount
+    template: worker-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+  - it: worker com HPA ligado não renderiza spec.replicas
+    template: worker-deployment.yaml
+    set:
+      worker.autoscaling.enabled: true
+    asserts:
+      - notExists:
+          path: spec.replicas

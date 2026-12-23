@@ -15,7 +15,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { ContextualTip } from '../../../components/ui/ContextualTip.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
@@ -71,6 +71,12 @@ export function CompanyList() {
   }, [inputValue]);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
+  const [searchParams] = useSearchParams();
+  // Deep link (push/notificação): ?company=<id> abre o detalhe direto, mesmo
+  // fora da página atual da lista (CompanyDetail busca por id, escopado ao tenant).
+  const [detailCompanyId, setDetailCompanyId] = useState<string | null>(() =>
+    searchParams.get('company'),
+  );
   const [viewMode, setViewMode] = useState<'list' | 'detail'>('list');
   const [layoutMode, setLayoutMode] = useState<'table' | 'grid'>('grid');
   const [enrichingId, setEnrichingId] = useState<string | null>(null);
@@ -379,13 +385,15 @@ export function CompanyList() {
     },
   ];
 
-  if (viewMode === 'detail' && selectedCompany) {
+  const detailId = viewMode === 'detail' && selectedCompany ? selectedCompany.id : detailCompanyId;
+  if (detailId) {
     return (
       <CompanyDetail
-        companyId={selectedCompany.id}
+        companyId={detailId}
         onBack={() => {
           setViewMode('list');
           setSelectedCompany(null);
+          setDetailCompanyId(null);
         }}
       />
     );

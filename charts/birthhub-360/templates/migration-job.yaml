@@ -38,6 +38,10 @@ spec:
   activeDeadlineSeconds: {{ .Values.migrations.activeDeadlineSeconds }}
   template:
     metadata:
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       labels:
         {{- include "birthhub-360.selectorLabels" . | nindent 8 }}
         app.kubernetes.io/component: migration
@@ -47,6 +51,8 @@ spec:
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      serviceAccountName: {{ include "birthhub-360.serviceAccountName" . }}
+      automountServiceAccountToken: false
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -58,9 +64,28 @@ spec:
           command: ["npx", "prisma", "migrate", "deploy"]
           envFrom:
             - configMapRef:
-                name: {{ include "birthhub-360.fullname" . }}-config
+                name: {{ include "birthhub-360.configName" . }}
             - secretRef:
-                name: {{ include "birthhub-360.fullname" . }}-secret
+                name: {{ include "birthhub-360.secretName" . }}
           resources:
             {{- toYaml .Values.migrations.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
 {{- end }}

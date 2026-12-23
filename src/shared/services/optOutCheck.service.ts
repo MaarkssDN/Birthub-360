@@ -107,6 +107,10 @@ const OPT_OUT_TERMS = [
   'remover meu número',
   'remover contato',
   'fim',
+  'pare',
+  'desinscrever',
+  'nao envie mais',
+  'não envie mais',
 ];
 
 export function isOptOutKeyword(rawText: string | null | undefined): boolean {

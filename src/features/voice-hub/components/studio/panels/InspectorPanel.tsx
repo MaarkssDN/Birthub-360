@@ -481,7 +481,7 @@ export function InspectorPanel({ selectedNode }: InspectorPanelProps) {
                 <div className="bg-white/5 p-3 border border-white/10 rounded-lg">
                   <div className="text-[9px] font-bold text-gray-500 uppercase">Invocations</div>
                   <div className="text-lg font-bold text-gray-200 font-mono mt-0.5">
-                    {(data.metrics?.invocations || 0).toLocaleString()}
+                    {(data.metrics?.invocations || 0).toLocaleString('pt-BR')}
                   </div>
                 </div>
                 <div className="bg-white/5 p-3 border border-white/10 rounded-lg">

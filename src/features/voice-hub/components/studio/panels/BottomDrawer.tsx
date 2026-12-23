@@ -1,22 +1,22 @@
+import {
+  AlertCircle,
+  BarChart2,
+  FastForward,
+  List,
+  Pause,
+  Play,
+  Plus,
+  Sparkles,
+  Square,
+  Terminal,
+  Trash2,
+  Variable,
+} from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import type React from 'react';
 import { useState } from 'react';
-import {
-  Play,
-  Pause,
-  Square,
-  AlertCircle,
-  List,
-  Terminal,
-  BarChart2,
-  Sparkles,
-  Variable,
-  Plus,
-  Trash2,
-  FastForward,
-} from 'lucide-react';
-import { useStudioStore } from '../../../store/useStudioStore.js';
 import { validationEngine } from '../../../../../lib/studio/ValidationEngine.js';
-import { motion, AnimatePresence } from 'motion/react';
+import { useStudioStore } from '../../../store/useStudioStore.js';
 import { ValidationIssuesList } from './ValidationIssuesList.js';
 
 export function BottomDrawer() {
@@ -182,10 +182,10 @@ export function BottomDrawer() {
               <div className="w-80 border-r border-white/5 p-4 flex flex-col min-h-0 bg-black/10">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-bold text-gray-300 uppercase tracking-wider">
-                    Debugger Playback
+                    Simulação do fluxo
                   </span>
                   <span className="text-[10px] font-mono text-gray-500">
-                    Speed: {simulationSpeedMs}ms
+                    Velocidade: {simulationSpeedMs}ms
                   </span>
                 </div>
 
@@ -197,7 +197,7 @@ export function BottomDrawer() {
                       onClick={startSimulation}
                       className="flex-1 py-2 px-3 bg-iris/90 hover:bg-iris text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(99,102,241,0.3)] border border-indigo-500/50 transition-all"
                     >
-                      <Play className="w-3.5 h-3.5 fill-current" /> Play Flow
+                      <Play className="w-3.5 h-3.5 fill-current" /> Executar fluxo
                     </button>
                   ) : (
                     <>
@@ -207,7 +207,7 @@ export function BottomDrawer() {
                           onClick={resumeSimulation}
                           className="flex-1 py-2 px-3 bg-emerald-600/90 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(16,185,129,0.3)] border border-emerald-500/50 transition-all"
                         >
-                          <Play className="w-3.5 h-3.5 fill-current" /> Resume
+                          <Play className="w-3.5 h-3.5 fill-current" /> Retomar
                         </button>
                       ) : (
                         <button
@@ -215,14 +215,15 @@ export function BottomDrawer() {
                           onClick={pauseSimulation}
                           className="flex-1 py-2 px-3 bg-amber-600/90 hover:bg-amber-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(245,158,11,0.3)] border border-amber-500/50 transition-all"
                         >
-                          <Pause className="w-3.5 h-3.5" /> Pause
+                          <Pause className="w-3.5 h-3.5" /> Pausar
                         </button>
                       )}
 
                       <button
                         type="button"
                         onClick={stepSimulationForward}
-                        title="Step Forward (Next Node)"
+                        title="Avançar simulação para o próximo nó"
+                        aria-label="Avançar simulação para o próximo nó"
                         className="p-2 bg-white/10 hover:bg-white/20 text-gray-300 rounded-lg text-xs font-semibold transition-all border border-white/5"
                       >
                         <FastForward className="w-3.5 h-3.5" />
@@ -233,7 +234,7 @@ export function BottomDrawer() {
                         onClick={stopSimulation}
                         className="py-2 px-3 bg-red-600/90 hover:bg-red-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 shadow-[0_0_15px_rgba(239,68,68,0.3)] border border-red-500/50 transition-all"
                       >
-                        <Square className="w-3.5 h-3.5 fill-current" /> Stop
+                        <Square className="w-3.5 h-3.5 fill-current" /> Parar
                       </button>
                     </>
                   )}
@@ -242,14 +243,14 @@ export function BottomDrawer() {
                 {/* Session Variables Head */}
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-gray-300 flex items-center gap-1">
-                    <Variable className="w-3.5 h-3.5 text-iris" /> Telemetry Variables
+                    <Variable className="w-3.5 h-3.5 text-iris" /> Variáveis da sessão
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowAddVar(!showAddVar)}
                     className="text-[10px] font-bold text-iris hover:bg-iris/20 px-1.5 py-0.5 rounded flex items-center gap-0.5 transition-colors border border-transparent hover:border-indigo-500/30"
                   >
-                    <Plus className="w-3 h-3" /> Add
+                    <Plus className="w-3 h-3" /> Adicionar
                   </button>
                 </div>
 

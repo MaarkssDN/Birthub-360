@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { Dialog } from '../../../components/ui/Dialog.js';
@@ -240,6 +241,16 @@ export function Calendar() {
   useEffect(() => {
     void load(reference);
   }, [load, reference]);
+
+  // Deep link (push/notificação): ?activity=<id> abre o detalhe se a atividade
+  // estiver no período carregado; fora dele, a aba abre sem fingir seleção.
+  const [searchParams] = useSearchParams();
+  const deepLinkActivityId = searchParams.get('activity');
+  useEffect(() => {
+    if (!deepLinkActivityId || selected) return;
+    const found = activities.find((a) => a.id === deepLinkActivityId);
+    if (found) setSelected(found);
+  }, [activities, deepLinkActivityId, selected]);
 
   const grid = useMemo(() => buildMonthGrid(reference), [reference]);
   const byDay = useMemo(() => groupByDay(activities), [activities]);

@@ -9,7 +9,7 @@ afterEach(() => {
 });
 
 describe('voiceCommandBus', () => {
-  it('dispara o handler do comando cuja keyword aparece no texto', () => {
+  it('dispara o handler do comando cuja keyword aparece no texto', async () => {
     const handler = vi.fn();
     voiceCommandBus.registerCommands('owner-a', [
       {
@@ -20,21 +20,21 @@ describe('voiceCommandBus', () => {
       },
     ]);
 
-    const result = voiceCommandBus.tryHandle('quero iniciar foco agora');
+    const result = await voiceCommandBus.tryHandle('quero iniciar foco agora');
 
     expect(handler).toHaveBeenCalledOnce();
     expect(result).toBe('Iniciou o foco');
   });
 
-  it('devolve null quando nenhum comando registrado bate com o texto', () => {
+  it('devolve null quando nenhum comando registrado bate com o texto', async () => {
     voiceCommandBus.registerCommands('owner-a', [
       { keywords: ['iniciar foco'], phrase: 'x', confirmationLabel: 'x', handler: vi.fn() },
     ]);
 
-    expect(voiceCommandBus.tryHandle('abrir o crm')).toBeNull();
+    expect(await voiceCommandBus.tryHandle('abrir o crm')).toBeNull();
   });
 
-  it('suporta múltiplos donos registrados ao mesmo tempo, sem um sobrescrever o outro', () => {
+  it('suporta múltiplos donos registrados ao mesmo tempo, sem um sobrescrever o outro', async () => {
     const handlerA = vi.fn();
     const handlerB = vi.fn();
     voiceCommandBus.registerCommands('owner-a', [
@@ -49,24 +49,24 @@ describe('voiceCommandBus', () => {
       { keywords: ['pausar'], phrase: 'pausar', confirmationLabel: 'Pausou', handler: handlerB },
     ]);
 
-    voiceCommandBus.tryHandle('pausar o timer');
+    await voiceCommandBus.tryHandle('pausar o timer');
 
     expect(handlerA).not.toHaveBeenCalled();
     expect(handlerB).toHaveBeenCalledOnce();
   });
 
-  it('registerCommands com [] remove os comandos daquele dono (equivalente a unregister)', () => {
+  it('registerCommands com [] remove os comandos daquele dono (equivalente a unregister)', async () => {
     const handler = vi.fn();
     voiceCommandBus.registerCommands('owner-a', [
       { keywords: ['sincronizar'], phrase: 'x', confirmationLabel: 'x', handler },
     ]);
     voiceCommandBus.registerCommands('owner-a', []);
 
-    expect(voiceCommandBus.tryHandle('sincronizar')).toBeNull();
+    expect(await voiceCommandBus.tryHandle('sincronizar')).toBeNull();
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('unregister remove só os comandos do dono indicado', () => {
+  it('unregister remove só os comandos do dono indicado', async () => {
     const handlerA = vi.fn();
     const handlerB = vi.fn();
     voiceCommandBus.registerCommands('owner-a', [
@@ -78,11 +78,11 @@ describe('voiceCommandBus', () => {
 
     voiceCommandBus.unregister('owner-a');
 
-    expect(voiceCommandBus.tryHandle('sincronizar')).toBeNull();
-    expect(voiceCommandBus.tryHandle('pausar')).toBe('y');
+    expect(await voiceCommandBus.tryHandle('sincronizar')).toBeNull();
+    expect(await voiceCommandBus.tryHandle('pausar')).toBe('y');
   });
 
-  it('getPhrases agrega as frases de exemplo de todos os donos ativos', () => {
+  it('getPhrases agrega as frases de exemplo de todos os donos ativos', async () => {
     voiceCommandBus.registerCommands('owner-a', [
       { keywords: ['x'], phrase: 'Dica A', confirmationLabel: 'Dica A', handler: vi.fn() },
     ]);
@@ -91,5 +91,12 @@ describe('voiceCommandBus', () => {
     ]);
 
     expect(voiceCommandBus.getPhrases()).toEqual(expect.arrayContaining(['Dica A', 'Dica B']));
+  });
+
+  it('handler assíncrono que retorna false não confirma sucesso', async () => {
+    voiceCommandBus.registerCommands('owner-a', [
+      { keywords: ['sincronizar'], phrase: 'x', confirmationLabel: 'Sincronizou', handler: async () => false },
+    ]);
+    expect(await voiceCommandBus.tryHandle('sincronizar')).toBeNull();
   });
 });
