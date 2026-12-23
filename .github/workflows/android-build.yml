@@ -7,13 +7,23 @@ on:
     paths:
       - 'android/**'
       - 'capacitor.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-build.yml'
+      - 'tests/unit/mobile/**'
+      - 'src/lib/navigationBus.ts'
 permissions:
   contents: read
+
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   gate:
     name: Android / quality gate
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
     - name: Checkout repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,8 +54,8 @@ jobs:
   android-build:
     name: Android / build APK
     runs-on: ubuntu-latest
-    if: github.event_name == 'workflow_dispatch'
     needs: gate
+    timeout-minutes: 30
 
     steps:
     - name: Checkout repository
@@ -62,6 +72,10 @@ jobs:
       with:
         distribution: 'zulu'
         java-version: '21'
+        cache: 'gradle'
+        cache-dependency-path: |
+          android/**/*.gradle
+          android/gradle/wrapper/gradle-wrapper.properties
 
     - name: Install dependencies
       run: npm ci
@@ -75,12 +89,19 @@ jobs:
     - name: Grant execute permission to gradlew
       run: chmod +x android/gradlew
 
-    - name: Build APK
+    # Verdade de estado: lint + unit tests + assembleDebug no PR e no dispatch.
+    # Release assinado NÃO roda aqui (sem secrets de assinatura neste workflow);
+    # assembleRelease sem ANDROID_KEY* gera artefato não assinado e não deve
+    # ser tratado como publicável.
+    - name: Lint, unit tests and build debug APK
       working-directory: ./android
-      run: ./gradlew assembleDebug --no-daemon
+      run: ./gradlew lintDebug testDebugUnitTest assembleDebug --no-daemon
 
     - name: Upload APK
+      if: github.event_name == 'workflow_dispatch'
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: birthhub360-android-apk
         path: android/app/build/outputs/apk/debug/app-debug.apk
+        if-no-files-found: error
+        retention-days: 14

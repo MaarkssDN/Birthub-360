@@ -148,6 +148,10 @@ export async function fetchWithProviderRetry(
         return res;
       }
       const delay = retryAfterMs ?? computeBackoffDelayMs(attempt, baseDelayMs, maxDelayMs);
+      const delay =
+        retryAfterMs !== null
+          ? Math.min(Math.max(retryAfterMs, 0), maxDelayMs)
+          : computeBackoffDelayMs(attempt, baseDelayMs, maxDelayMs);
       logger.warn(
         {
           provider: providerName,

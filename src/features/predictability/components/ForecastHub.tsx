@@ -70,7 +70,7 @@ export function ForecastHub() {
             <button
               type="button"
               onClick={() => setActiveTab('standard')}
-              className={`rounded-lg px-3 py-1.5 transition-all flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5 ${
                 activeTab === 'standard'
                   ? 'bg-brand text-on-brand shadow-sm font-bold'
                   : 'text-ink-2 hover:text-ink'
@@ -81,7 +81,7 @@ export function ForecastHub() {
             <button
               type="button"
               onClick={() => setActiveTab('predictiveOracle')}
-              className={`rounded-lg px-3 py-1.5 transition-all flex items-center gap-1.5 ${
+              className={`rounded-lg px-3 py-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center gap-1.5 ${
                 activeTab === 'predictiveOracle'
                   ? 'bg-brand text-on-brand shadow-sm font-bold'
                   : 'text-ink-2 hover:text-ink'
@@ -277,7 +277,7 @@ export function ForecastHub() {
                       <Info className="w-4 h-4 text-indigo-400" />
                       Fórmula Matemática do Forecast Total
                     </div>
-                    <div className="font-mono text-sm sm:text-base font-semibold px-4 py-3 rounded-lg bg-[var(--bg)] border border-[var(--line)] text-indigo-300 overflow-x-auto">
+                    <div className="font-mono text-sm sm:text-base font-semibold px-4 py-3 rounded-lg bg-[var(--bg)] border border-[var(--line)] text-indigo-300 overflow-x-auto" tabIndex={0} role="group" aria-label="Fórmula matemática do forecast total (área com rolagem)">
                       Forecast Total = Fechado + Commit + Best Case + Σ (Valor × Probabilidade)
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">

@@ -231,12 +231,67 @@ describe('runStagnationScan', () => {
     expect(result.automationsEvaluated).toBe(2);
   });
 
-  it('libera a trava distribuída mesmo quando a varredura falha', async () => {
+  it('libera a trava e relança quando a varredura falha (nunca sucesso silencioso)', async () => {
     organizationFindMany.mockRejectedValue(new Error('organização fora do ar'));
 
-    await runStagnationScan();
-
+    await expect(runStagnationScan()).rejects.toThrow('organização fora do ar');
     expect(releaseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('renova a trava a cada terço do TTL enquanto a varredura longa está em curso', async () => {
+    vi.useFakeTimers();
+    let resolveOrganizations!: (value: Array<{ id: string }>) => void;
+    organizationFindMany.mockImplementation(
+      () =>
+        new Promise<Array<{ id: string }>>((resolve) => {
+          resolveOrganizations = resolve;
+        }),
+    );
+
+    const scan = runStagnationScan();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+    expect(renewMock).toHaveBeenCalledTimes(1);
+    expect(renewMock).toHaveBeenCalledWith(30 * 60);
+
+    resolveOrganizations([]);
+    await scan;
+    expect(releaseMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+    expect(renewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborta sem disparar automações quando o heartbeat detecta perda de posse', async () => {
+    vi.useFakeTimers();
+    renewMock.mockResolvedValue(false);
+    let resolveOrganizations!: (value: Array<{ id: string }>) => void;
+    organizationFindMany.mockImplementation(
+      () =>
+        new Promise<Array<{ id: string }>>((resolve) => {
+          resolveOrganizations = resolve;
+        }),
+    );
+
+    const scan = runStagnationScan();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    resolveOrganizations([{ id: 'org-1' }]);
+    const result = await scan;
+
+    expect(result.failures).toBe(1);
+    expect(automationFindMany).not.toHaveBeenCalled();
+    expect(handleMock).not.toHaveBeenCalled();
+    expect(releaseMock).toHaveBeenCalledTimes(1);
+  it('falha ao listar automações de uma organização não aborta as demais', async () => {
+    organizationFindMany.mockResolvedValue([{ id: 'org-1' }, { id: 'org-2' }]);
+    automationFindMany
+      .mockRejectedValueOnce(new Error('db fora'))
+      .mockResolvedValueOnce([
+        { id: 'auto-1', conditions: { daysSinceLastInteraction: { gte: 1 } } },
+      ]);
+    leadFindMany.mockResolvedValue([]);
+    const result = await runStagnationScan();
+    expect(result.automationsEvaluated).toBe(1);
   });
 });
 

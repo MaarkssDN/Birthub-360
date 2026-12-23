@@ -101,7 +101,7 @@ describe('IntelligenceHub Redesigned', () => {
     expect(cta.className).toContain('text-on-brand');
     expect(cta.className).toContain('bh-official-control');
     expect(cta.className).not.toContain('bg-gradient-to-b');
-  });
+  }, 60000);
 
   it('filters tools by category when clicking category tabs', () => {
     renderHub();

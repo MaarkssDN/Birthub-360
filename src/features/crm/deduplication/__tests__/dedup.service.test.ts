@@ -515,6 +515,10 @@ describe('planContactMerge — conflito auditável e igualdade semântica', () =
 });
 
 describe('FIX-DEDUP-10 — fuzzy com ordem de tokens invertida', () => {
+  it('detecta "Silva Maria" como duplicata de "Maria Silva"', () => {
+    // FIX-DEDUP-54: a chave fonética ordena os tokens, então a ordem
+    // invertida casa por PHONETIC_NAME (score 0.9) antes do fuzzy —
+    // continua sem automerge, nome sozinho exige revisão.
   it('detecta "Silva Maria" como duplicata fuzzy de "Maria Silva"', () => {
     const matches = detectScoredDuplicates([
       contact({ id: 'c1', name: 'Maria Silva' }),
@@ -524,6 +528,7 @@ describe('FIX-DEDUP-10 — fuzzy com ordem de tokens invertida', () => {
     expect(matches[0]).toMatchObject({
       primaryId: 'c1',
       duplicateId: 'c2',
+      reasons: ['PHONETIC_NAME'],
       reasons: ['FUZZY_NAME'],
       autoMergeEligible: false,
     });

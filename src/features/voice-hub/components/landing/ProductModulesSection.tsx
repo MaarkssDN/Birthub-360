@@ -16,7 +16,7 @@ function ModuleCard({ icon: Icon, title, subtitle, features }: ModuleCardProps) 
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.4 }}
-      className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-6 lg:p-8 flex flex-col justify-between hover:border-brand/40 transition-all shadow-sm"
+      className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] p-6 lg:p-8 flex flex-col justify-between hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm"
     >
       <div className="space-y-4">
         <div className="w-12 h-12 rounded-xl bg-brand/10 border border-brand/20 flex items-center justify-center text-brand">

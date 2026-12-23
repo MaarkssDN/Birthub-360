@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { Bot, Sparkles, Send, X, Loader2, Copy, Check, AlertCircle } from 'lucide-react';
+import { AlertCircle, Bot, Check, Copy, Loader2, Send, Sparkles, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../../lib/api.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 
@@ -91,6 +91,7 @@ export function ContextualCopilot({
     try {
       const missionPayload = {
         mission: `[Contexto: ${context}] ${prompt}`,
+        context,
         leadId: leadId || undefined,
         sessionId: `copilot-${context.toLowerCase()}-${Date.now()}`,
       };
@@ -201,7 +202,7 @@ export function ContextualCopilot({
         ))}
 
         {loading && (
-          <div className="flex items-center gap-2 p-3 bg-surface border border-line rounded-2xl max-w-[80%] text-xs text-ink-2 animate-pulse">
+          <div className="flex items-center gap-2 p-3 bg-surface border border-line rounded-2xl max-w-[80%] text-xs text-ink-2 motion-safe:animate-pulse">
             <Loader2 size={16} className="animate-spin text-brand" />
             <span>Enxame de Agentes consultando ferramentas…</span>
           </div>
@@ -228,7 +229,7 @@ export function ContextualCopilot({
                 <button
                   type="button"
                   key={idx}
-                  className="text-left text-xs bg-surface text-ink p-2.5 rounded-xl hover:bg-surface-elevated hover:border-brand/40 transition-all border border-line flex items-center gap-2 shadow-xs cursor-pointer group"
+                  className="text-left text-xs bg-surface text-ink p-2.5 rounded-xl hover:bg-surface-elevated hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] border border-line flex items-center gap-2 shadow-xs cursor-pointer group"
                   onClick={() => handleSendMessage(suggestion)}
                 >
                   <Sparkles
@@ -254,7 +255,7 @@ export function ContextualCopilot({
         >
           <input
             type="text"
-            className="flex-1 pl-3.5 pr-10 py-2.5 bg-surface-2 border border-line rounded-xl text-xs sm:text-sm text-ink placeholder:text-ink-2 focus:ring-2 focus:ring-brand/40 focus:bg-surface focus:border-brand transition-all outline-none"
+            className="flex-1 pl-3.5 pr-10 py-2.5 bg-surface-2 border border-line rounded-xl text-xs sm:text-sm text-ink placeholder:text-ink-2 focus:ring-2 focus:ring-brand/40 focus:bg-surface focus:border-brand transition-[transform,opacity,background-color,border-color,box-shadow,color] outline-none"
             placeholder={`Instrua o enxame em ${context}...`}
             value={input}
             disabled={loading}

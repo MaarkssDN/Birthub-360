@@ -2,7 +2,11 @@ import { CheckCircle2, Loader2, Mail, Phone, Search, ShieldCheck, User } from 'l
 import { useState } from 'react';
 import { BRAND } from '../../../../../config/brand.js';
 import { api } from '../../../../../lib/api.js';
-import { getTelephoneLink, getWhatsAppLink } from '../../../../../shared/utils/contact-links.js';
+import {
+  getEmailLink,
+  getTelephoneLink,
+  getWhatsAppLink,
+} from '../../../../../shared/utils/contact-links.js';
 import type { HunterPersonContact } from '../../../services/hunter.service.js';
 import { normalizeCompanyDomain } from '../../../utils/domain.js';
 import { getDecisionMakerLinkedInLink } from '../../../utils/linkedin.js';
@@ -201,17 +205,19 @@ export function HunterTool({ configured }: { configured: boolean }) {
           </button>
           {verifyResult && (
             <p className="text-sm leading-[1.7] text-ink-2">
-              {verifyResult.email ? (
+              {verifyResult.email && getEmailLink(verifyResult.email) ? (
                 <>
                   E-mail encontrado:{' '}
                   <a
-                    href={`mailto:${verifyResult.email}`}
+                    href={getEmailLink(verifyResult.email)}
                     className="text-success-active dark:text-success hover:underline"
                   >
                     {verifyResult.email}
                   </a>
                   {verifyResult.score != null && ` (confiança ${verifyResult.score}%)`}
                 </>
+              ) : verifyResult.email ? (
+                <>E-mail encontrado: {verifyResult.email}</>
               ) : (
                 'Nenhum e-mail encontrado para este nome neste domínio.'
               )}
@@ -254,13 +260,18 @@ export function HunterTool({ configured }: { configured: boolean }) {
                   <p className="text-sm leading-[1.7] text-ink-2">{contact.title}</p>
                 )}
               </div>
-              {contact.email && (
+              {contact.email && getEmailLink(contact.email) && (
                 <a
-                  href={`mailto:${contact.email}`}
+                  href={getEmailLink(contact.email)}
                   className="flex items-center gap-1 text-xs text-success-active dark:text-success hover:underline"
                 >
                   <Mail size={12} /> {contact.email}
                 </a>
+              )}
+              {contact.email && !getEmailLink(contact.email) && (
+                <span className="flex items-center gap-1 text-xs text-ink-2">
+                  <Mail size={12} /> {contact.email}
+                </span>
               )}
               {getTelephoneLink(contact.phone) && (
                 <a
@@ -274,7 +285,7 @@ export function HunterTool({ configured }: { configured: boolean }) {
                 <a
                   href={getWhatsAppLink(contact.phone)}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="text-xs text-emerald-500 hover:underline"
                 >
                   WhatsApp
@@ -283,7 +294,7 @@ export function HunterTool({ configured }: { configured: boolean }) {
               <a
                 href={linkedIn.href}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-xs text-blue-500 hover:underline"
               >
                 {linkedIn.isDirectProfile ? 'Abrir perfil' : 'Buscar no LinkedIn'}

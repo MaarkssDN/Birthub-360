@@ -98,7 +98,7 @@ export function CompanyDedupPanel() {
               <LoadingState
                 variant="skeleton"
                 label="Carregando duplicados de empresas…"
-                skeleton={<ListSkeleton items={3} />}
+                skeleton={<ListSkeleton items={3} decorative />}
               />
             }
           >

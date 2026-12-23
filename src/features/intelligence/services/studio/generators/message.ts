@@ -1,10 +1,20 @@
 import type { StudioGenerationRequest } from '../schema.js';
 import { messageResultSchema } from '../schema.js';
 import { invokeStructured, jsonOnlyInstruction, SYSTEM_RULES } from '../shared.js';
+import { normalizeLeadOutreachRequest } from './leadOutreach.js';
 
 export async function generateMessage(
+  rawRequest: Extract<StudioGenerationRequest, { kind: 'message' }>,
+import {
+  invokeStructured,
+  jsonOnlyInstruction,
+  type StudioInvokeOptions,
+  SYSTEM_RULES,
+} from '../shared.js';
   request: Extract<StudioGenerationRequest, { kind: 'message' }>,
+  options?: StudioInvokeOptions,
 ) {
+  const request = normalizeLeadOutreachRequest(rawRequest);
   const prompt = `${SYSTEM_RULES}
 
 Crie uma mensagem curta de prospecção (estilo WhatsApp/SMS) para ${request.brand.name}, cuja solução é: ${request.brand.description}.
@@ -21,5 +31,6 @@ ${jsonOnlyInstruction('{"body":"string","followUpSuggestion":"string","icpAnalys
     messageResultSchema,
     '{"body":"string","followUpSuggestion":"string","icpAnalysis":"string"}',
     0.6,
+    options,
   );
 }

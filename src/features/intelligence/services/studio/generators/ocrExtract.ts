@@ -1,10 +1,20 @@
 import type { StudioGenerationRequest } from '../schema.js';
 import { ocrExtractResultSchema } from '../schema.js';
 import { invokeStructured, jsonOnlyInstruction, SYSTEM_RULES } from '../shared.js';
+import { normalizeOcrExtractRequest } from './contentBrief.js';
 
 export async function generateOcrExtract(
+  rawRequest: Extract<StudioGenerationRequest, { kind: 'ocr_extract' }>,
+import {
+  invokeStructured,
+  jsonOnlyInstruction,
+  type StudioInvokeOptions,
+  SYSTEM_RULES,
+} from '../shared.js';
   request: Extract<StudioGenerationRequest, { kind: 'ocr_extract' }>,
+  options?: StudioInvokeOptions,
 ) {
+  const request = normalizeOcrExtractRequest(rawRequest);
   const prompt = `${SYSTEM_RULES}
 
 Um usuário fotografou um cartão de visita, fachada ou documento de uma empresa e o texto abaixo foi extraído por
@@ -23,5 +33,6 @@ ${jsonOnlyInstruction('{"tradeName":"string ou null","segment":"string ou null",
     ocrExtractResultSchema,
     '{"tradeName":"string|null","segment":"string|null","location":"string|null","phone":"string|null","email":"string|null","website":"string|null","contactName":"string|null","contactRole":"string|null","confidence":"alta|media|baixa"}',
     0.2,
+    options,
   );
 }

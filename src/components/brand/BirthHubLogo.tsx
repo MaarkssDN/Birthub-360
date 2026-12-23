@@ -169,6 +169,8 @@ export function BirthHubOfficialEmblem({
 }) {
   return (
     <svg
+      role="img"
+      aria-label="Birth Hub 360°"
       viewBox="0 0 256 256"
       width={size}
       height={size}

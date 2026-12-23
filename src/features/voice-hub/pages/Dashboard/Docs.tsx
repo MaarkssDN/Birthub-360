@@ -29,7 +29,7 @@ export default function DesignSystemDocs() {
   ];
 
   return (
-    <div className="space-y-8 animate-slide-up text-left">
+    <div className="space-y-8 motion-safe:animate-slide-up text-left">
       <div>
         <div className="flex items-center gap-2 mb-2">
           <Badge variant="primary">Fase 1.2 — Infraestrutura</Badge>
@@ -46,12 +46,25 @@ export default function DesignSystemDocs() {
       </div>
 
       <Card className="p-1">
-        <Tabs tabs={docTabs} activeTab={activeTab} onChange={setActiveTab} />
+        <Tabs
+          tabs={docTabs}
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          aria-label="Seções da documentação do design system"
+          idPrefix="design-system-docs"
+        />
       </Card>
 
       {/* TAB 1: DESIGN TOKENS */}
       {activeTab === 'tokens' && (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-6 motion-safe:animate-fade-in">
+        <div
+          role="tabpanel"
+          id="design-system-docs-panel-tokens"
+          aria-labelledby="design-system-docs-tab-tokens"
+          tabIndex={0}
+          className="space-y-6 animate-fade-in"
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card className="space-y-4">
               <h3 className="font-bold text-slate-900 dark:text-white text-lg">Cores do Sistema</h3>
@@ -159,7 +172,14 @@ export default function DesignSystemDocs() {
 
       {/* TAB 2: COMPONENTES */}
       {activeTab === 'components' && (
-        <div className="space-y-8 animate-fade-in">
+        <div className="space-y-8 motion-safe:animate-fade-in">
+        <div
+          role="tabpanel"
+          id="design-system-docs-panel-components"
+          aria-labelledby="design-system-docs-tab-components"
+          tabIndex={0}
+          className="space-y-8 animate-fade-in"
+        >
           {/* Section Buttons */}
           <div className="space-y-4">
             <h3 className="text-lg font-bold text-slate-900 dark:text-white border-b pb-2 border-slate-200 dark:border-slate-700">
@@ -286,7 +306,14 @@ export default function DesignSystemDocs() {
 
       {/* TAB 3: PLAYGROUND INTERATIVO */}
       {activeTab === 'playground' && (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-6 motion-safe:animate-fade-in">
+        <div
+          role="tabpanel"
+          id="design-system-docs-panel-playground"
+          aria-labelledby="design-system-docs-tab-playground"
+          tabIndex={0}
+          className="space-y-6 animate-fade-in"
+        >
           <Card className="space-y-6">
             <h3 className="font-bold text-slate-900 dark:text-white text-lg">
               Teste Interativo de Inputs
@@ -356,7 +383,15 @@ export default function DesignSystemDocs() {
 
       {/* TAB 4: ARQUITETURA */}
       {activeTab === 'architecture' && (
-        <Card className="space-y-6 animate-fade-in">
+        <Card className="space-y-6 motion-safe:animate-fade-in">
+        <div
+          role="tabpanel"
+          id="design-system-docs-panel-architecture"
+          aria-labelledby="design-system-docs-tab-architecture"
+          tabIndex={0}
+          className="animate-fade-in"
+        >
+          <Card className="space-y-6">
           <div className="flex items-center gap-2 mb-2">
             <Layers className="h-5 w-5 text-brand" />
             <h3 className="font-bold text-slate-900 dark:text-white text-lg">
@@ -403,7 +438,8 @@ export default function DesignSystemDocs() {
               </div>
             </div>
           </div>
-        </Card>
+          </Card>
+        </div>
       )}
     </div>
   );

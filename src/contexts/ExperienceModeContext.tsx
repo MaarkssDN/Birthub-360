@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components */
 import { createContext, type ReactNode, useContext, useEffect, useState } from 'react';
+import { safeStorageGet } from '../lib/safeStorage.js';
 
 export type ExperienceMode = 'STANDARD' | 'IMMERSIVE' | 'REDUCED_MOTION';
 
@@ -18,7 +19,7 @@ const ExperienceModeContext = createContext<ExperienceModeContextType | undefine
 export function ExperienceModeProvider({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<ExperienceMode>(() => {
     if (typeof window === 'undefined') return 'STANDARD';
-    const saved = localStorage.getItem(STORAGE_KEY) as ExperienceMode | null;
+    const saved = safeStorageGet(STORAGE_KEY) as ExperienceMode | null;
     if (saved === 'STANDARD' || saved === 'IMMERSIVE' || saved === 'REDUCED_MOTION') {
       return saved;
     }

@@ -16,6 +16,20 @@
  * sequência inalterada em vez de lançar.
  */
 
+/**
+ * FIX-CADENCIAS-53: artefato de cópia (fullwidth/zero-width/BOM) no id colado
+ * na rota de deactivate consultava fantasma — 404 falso e a sequência seguia
+ * ativa/escolhível em novos runs. Variante casa a forma limpa gravada;
+ * só-invisível vale ausente (null, sem consultar nem desativar nada).
+ */
+function cleanCopyIdentifier(value: string): string | null {
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
 export interface CadenceSequenceRow {
   id: string;
   organizationId: string;
@@ -42,9 +56,12 @@ export interface CadenceSequenceRepository {
  */
 export async function deactivateCadenceSequence(
   repo: CadenceSequenceRepository,
-  organizationId: string,
-  id: string,
+  rawOrganizationId: string,
+  rawId: string,
 ): Promise<CadenceSequenceRow | null> {
+  const organizationId = cleanCopyIdentifier(rawOrganizationId);
+  const id = cleanCopyIdentifier(rawId);
+  if (!organizationId || !id) return null;
   const sequence = await repo.findById(organizationId, id);
   if (!sequence) return null;
   if (!sequence.active) return sequence; // idempotente — já encerrada

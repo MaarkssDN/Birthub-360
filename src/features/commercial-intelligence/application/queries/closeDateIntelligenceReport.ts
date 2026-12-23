@@ -22,6 +22,7 @@ import { FORECAST_RULES, FORECAST_RULES_VERSION } from '../forecastEngine.js';
 import { isDealOpen } from '../pipelineEligibility.js';
 import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
+import { cleanCopyValue } from '../shared/copyText.js';
 import { daysBetween, mean, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
 
@@ -33,8 +34,11 @@ function breakdown(
   for (const row of rows) {
     const raw = keyOf(row.deal);
     const keys = Array.isArray(raw) ? (raw.length > 0 ? raw : [null]) : [raw];
-    for (const key of keys) {
-      const label = key || 'Não informado';
+    // Artefato de cópia: mesmo dono/produto/etapa nas duas grafias é um grupo só
+    // (SKU repetido nas duas grafias conta uma vez por negócio); só-invisível
+    // vale ausente ('Não informado'), nunca grupo fantasma.
+    const labels = [...new Set(keys.map((key) => cleanCopyValue(key) ?? 'Não informado'))];
+    for (const label of labels) {
       const entry = map.get(label) ?? {
         label,
         dealsWithSlips: 0,

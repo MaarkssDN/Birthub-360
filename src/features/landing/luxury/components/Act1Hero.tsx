@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, Lock, Radio, Shield } from 'lucide-react';
 import { Suspense, lazy } from 'react';
 import { SoundFX } from '../../../../lib/soundEffects.js';
+import { Sigla } from '../../components/Sigla.js';
 import { MagneticButton } from './MagneticButton.js';
 import { SculpturalReveal } from './SculpturalReveal.js';
 
@@ -10,11 +11,7 @@ const BirthHubOrbit360 = lazy(() =>
   })),
 );
 
-interface Act1HeroProps {
-  onOpenPrivateAccess?: () => void;
-}
-
-export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
+export function Act1Hero() {
   return (
     <section className="relative min-h-[92vh] flex items-center justify-center pt-28 pb-16 overflow-hidden">
       {/* Luz ambiente de refração profunda */}
@@ -28,7 +25,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
             {/* HUD Badge de Telemetria */}
             <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-[#00D4FF]/25 backdrop-blur-md shadow-[0_0_20px_rgba(0,212,255,0.12)]">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00D4FF] opacity-75" />
+                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-[#00D4FF] opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-[#00D4FF]" />
               </span>
               <span className="font-mono text-xs font-semibold tracking-wider uppercase text-[#00D4FF]">
@@ -47,7 +44,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
             {/* Subtítulo de Autoridade */}
             <SculpturalReveal delay={0.22}>
               <p className="max-w-xl text-base sm:text-lg lg:text-xl text-[#9EADC8] font-normal leading-relaxed">
-                Conectando dados dispersos, IA preditiva, automação e orquestração de vendas em uma
+                Conectando dados comerciais, copiloto de IA, automação e cadências em uma
                 única central executiva. Menos fragmentação. Decisões cirúrgicas. Execução
                 assistida.
               </p>
@@ -56,19 +53,17 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
             {/* Ações Primárias (CTAs com Puxão Magnético) */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
               <MagneticButton
-                onClick={() => {
-                  SoundFX.play('confirm');
-                  onOpenPrivateAccess?.();
-                }}
+                href="#acesso"
+                onClick={() => SoundFX.play('confirm')}
                 className="lux-btn-primary group"
               >
                 <span>Solicitar Demonstração Executiva</span>
-                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-4 h-4 motion-safe:group-hover:translate-x-1 transition-transform" />
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" aria-hidden="true" />
               </MagneticButton>
 
               <a
                 href="#tese"
-                onPointerDown={() => SoundFX.play('focus')}
                 className="lux-btn-secondary"
               >
                 <span>Compreender a Arquitetura</span>
@@ -79,7 +74,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
             <div className="pt-6 sm:pt-8 border-t border-white/[0.08] grid grid-cols-3 gap-6 max-w-lg">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-mono text-[#9EADC8] mb-1">
-                  <Shield className="w-3.5 h-3.5 text-[#00D4FF]" />
+                  <Shield className="w-3.5 h-3.5 text-[#00D4FF]" aria-hidden="true" />
                   <span>Segurança</span>
                 </div>
                 <div className="font-bold text-sm sm:text-base text-[#F8F9FF]">
@@ -89,15 +84,15 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
 
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-mono text-[#9EADC8] mb-1">
-                  <Lock className="w-3.5 h-3.5 text-[#FFC107]" />
+                  <Lock className="w-3.5 h-3.5 text-[#FFC107]" aria-hidden="true" />
                   <span>Privacidade</span>
                 </div>
-                <div className="font-bold text-sm sm:text-base text-[#F8F9FF]">LGPD por design</div>
+                <div className="font-bold text-sm sm:text-base text-[#F8F9FF]"><Sigla sigla="LGPD" expansao="Lei Geral de Proteção de Dados" /> por design</div>
               </div>
 
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-mono text-[#9EADC8] mb-1">
-                  <Radio className="w-3.5 h-3.5 text-[#FF2D9B]" />
+                  <Radio className="w-3.5 h-3.5 text-[#FF2D9B]" aria-hidden="true" />
                   <span>Velocidade</span>
                 </div>
                 <div className="font-bold text-sm sm:text-base text-[#F8F9FF]">
@@ -114,7 +109,8 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
 
             <Suspense
               fallback={
-                <div className="h-[360px] w-[360px] rounded-full bg-[#14141A] border border-[#00D4FF]/20 flex items-center justify-center animate-pulse">
+                <div className="h-[360px] w-[360px] rounded-full bg-[#14141A] border border-[#00D4FF]/20 flex items-center justify-center motion-safe:animate-pulse">
+                <div role="status" aria-label="Carregando visual orbital" className="h-[360px] w-[360px] rounded-full bg-[#14141A] border border-[#00D4FF]/20 flex items-center justify-center motion-safe:animate-pulse">
                   <span className="font-serif italic text-4xl text-[#FFC107]">B</span>
                 </div>
               }
@@ -127,10 +123,11 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
 
       {/* Indicador sutil de rolagem */}
       <div className="absolute bottom-4 left-1/2 -translate-x-1/2 hidden md:flex flex-col items-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-        <span className="font-mono text-[10px] tracking-widest text-[#9EADC8] uppercase">
+        <span className="font-mono text-[11px] tracking-widest text-[#9EADC8] uppercase">
           Role para desconstruir
         </span>
-        <ChevronDown className="w-4 h-4 text-[#00D4FF] animate-bounce" />
+        <ChevronDown className="w-4 h-4 text-[#00D4FF] motion-safe:animate-bounce" />
+        <ChevronDown className="w-4 h-4 text-[#00D4FF] motion-safe:animate-bounce" aria-hidden="true" />
       </div>
     </section>
   );

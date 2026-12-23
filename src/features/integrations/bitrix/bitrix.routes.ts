@@ -202,11 +202,28 @@ function readCustomFieldCode(
   return { ok: true, code };
 }
 
-/** `?take=` numérico opcional; valor não-numérico vira undefined (padrão do serviço), nunca NaN na query. */
-function parseTake(raw: unknown): number | undefined {
-  if (typeof raw !== 'string' || raw === '') return undefined;
+/**
+ * Inteiro estrito de query string: só `-?dígitos` dentro do inteiro seguro. `Number(...)` cru
+ * aceitava fracionário (`1.5` → Prisma/Bitrix rejeitam), notação científica e array repetido
+ * (`?start=1&start=2` vira NaN) — inválido aqui vira undefined e o chamador aplica o padrão
+ * histórico da rota, mesmo critério de `clampQueryLimit`/`clampQueryPage` (shared/http).
+ */
+function parseStrictQueryInt(raw: unknown): number | undefined {
+  if (typeof raw !== 'string' || !/^-?\d+$/.test(raw)) return undefined;
   const value = Number(raw);
-  return Number.isFinite(value) ? value : undefined;
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+/** `?take=` positivo opcional; inválido/≤0 vira undefined (padrão do serviço, que aplica o teto). */
+function parseTake(raw: unknown): number | undefined {
+  const value = parseStrictQueryInt(raw);
+  return value !== undefined && value > 0 ? value : undefined;
+}
+
+/** `?start=` (offset Bitrix) opcional; ausente/inválido/negativo cai no padrão histórico 0. */
+function parseStart(raw: unknown): number {
+  const value = parseStrictQueryInt(raw);
+  return value !== undefined && value > 0 ? value : 0;
 }
 
 function requireConnectionId(req: Request, res: Response): string | null {
@@ -229,7 +246,7 @@ router.get('/leads', async (req: Request, res: Response, next: NextFunction): Pr
     if (!connectionId) return;
     const customField = readCustomFieldCode(req, res);
     if (!customField.ok) return;
-    const start = Number(req.query.start) || 0;
+    const start = parseStart(req.query.start);
     const scope = await resolveScopedAssignedById(
       req,
       organizationId,
@@ -307,6 +324,7 @@ router.post(
 
 router.get(
   '/deal-pipelines',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -322,6 +340,7 @@ router.get(
 
 router.get(
   '/deal-stages',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -342,6 +361,7 @@ router.get(
 
 router.get(
   '/lead-statuses',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -355,7 +375,7 @@ router.get(
   },
 );
 
-router.get('/users', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.get('/users', importRoles, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { organizationId } = (req as AuthRequest).user;
     const connectionId = requireConnectionId(req, res);
@@ -370,7 +390,7 @@ router.get('/users', async (req: Request, res: Response, next: NextFunction): Pr
 // Lista todos os campos (fixos + UF_CRM_* personalizados) de Lead ou Negócio deste portal — a
 // tela de importação usa isso para deixar a pessoa escolher, por nome, um campo para filtrar a
 // busca (ex.: "Segmento") sem precisar saber o código UF_CRM_ de cor.
-router.get('/fields', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+router.get('/fields', importRoles, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { organizationId } = (req as AuthRequest).user;
     const connectionId = requireConnectionId(req, res);
@@ -391,9 +411,9 @@ router.get('/deals', async (req: Request, res: Response, next: NextFunction): Pr
     if (!connectionId) return;
     const customField = readCustomFieldCode(req, res);
     if (!customField.ok) return;
-    const start = Number(req.query.start) || 0;
-    const month = req.query.month ? Number(req.query.month) : undefined;
-    const year = req.query.year ? Number(req.query.year) : undefined;
+    const start = parseStart(req.query.start);
+    const month = parseStrictQueryInt(req.query.month);
+    const year = parseStrictQueryInt(req.query.year);
     const scope = await resolveScopedAssignedById(
       req,
       organizationId,
@@ -416,11 +436,8 @@ router.get('/deals', async (req: Request, res: Response, next: NextFunction): Pr
       categoryId: req.query.categoryId ? String(req.query.categoryId) : undefined,
       stageId: req.query.stageId ? String(req.query.stageId) : undefined,
       assignedById: scope.assignedById,
-      month:
-        typeof month === 'number' && Number.isInteger(month) && month >= 1 && month <= 12
-          ? month
-          : undefined,
-      year: typeof year === 'number' && Number.isInteger(year) && year > 2000 ? year : undefined,
+      month: month !== undefined && month >= 1 && month <= 12 ? month : undefined,
+      year: year !== undefined && year > 2000 && year <= 9999 ? year : undefined,
       search: req.query.search ? String(req.query.search) : undefined,
       customFieldCode: customField.code,
       customFieldValue: req.query.customFieldValue ? String(req.query.customFieldValue) : undefined,
@@ -576,6 +593,7 @@ router.post(
 
 router.get(
   '/sync-rules',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -689,10 +707,10 @@ router.delete(
 // Histórico real de sincronização Bitrix24 (webhook de entrada + push/pull automático/manual) —
 // única fonte real por trás da tela "Webhooks & Monitor" (ver WebhookMonitor.tsx e o achado da
 // Onda 1/Roadmap v2 no comentário de topo de service/syncLogs.ts sobre a telemetria fabricada que
-// existia aqui antes). Aberta a qualquer papel autenticado, mesmo padrão de leitura de status das
-// outras integrações (ver `canManage` em Integrations.tsx: qualquer usuário pode VER status, só
-// conectar/desconectar/testar exige Gestor/Admin).
-router.get('/sync-logs', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+// existia aqui antes). Restrita a importRoles: o histórico expõe operação do portal do tenant,
+// papel somente-leitura (VISUALIZADOR) não precisa dele — mesmo padrão das demais leituras
+// que usam a credencial/configuração Bitrix.
+router.get('/sync-logs', importRoles, async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {
     const { organizationId } = (req as AuthRequest).user;
     const take = parseTake(req.query.take);

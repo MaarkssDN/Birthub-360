@@ -182,20 +182,36 @@ export async function findUnimportedBitrixLeadIds(
   maxPagesScanned = 20,
 ): Promise<{ ids: string[]; pagesExhausted: boolean; pagesScanned: number }> {
   const ids: string[] = [];
+  const seen = new Set<string>();
   let start: number | null = 0;
   let pagesScanned = 0;
+  let cursorStuck = false;
 
   while (start !== null && ids.length < limit && pagesScanned < maxPagesScanned) {
     const page = await listBitrixLeads(organizationId, connectionId, start, filters);
     pagesScanned++;
     for (const lead of page.leads) {
-      if (!lead.alreadyImported) ids.push(lead.id);
+      // Inserções concorrentes deslocam as páginas: sem dedup o mesmo ID entra duas vezes
+      // na seleção e consome vaga do limit (o import depois conta o segundo como skipped).
+      if (!lead.alreadyImported && !seen.has(lead.id)) {
+        seen.add(lead.id);
+        ids.push(lead.id);
+      }
       if (ids.length >= limit) break;
+    }
+    // Cursor que não avança releria a mesma página até o teto — encerra como incompleto.
+    if (page.next !== null && page.next <= start) {
+      cursorStuck = true;
+      break;
     }
     start = page.next;
   }
 
-  return { ids: ids.slice(0, limit), pagesExhausted: start === null, pagesScanned };
+  return {
+    ids: ids.slice(0, limit),
+    pagesExhausted: start === null && !cursorStuck,
+    pagesScanned,
+  };
 }
 
 /**
@@ -251,8 +267,8 @@ export async function importSelectedBitrixLeads(
   const importedLeadIds: string[] = [];
 
   for (const bitrixLeadId of bitrixLeadIds) {
-    const lockAcquired = acquireBitrixSyncLock(organizationId, 'lead', bitrixLeadId);
-    if (!lockAcquired) {
+    const lockToken = acquireBitrixSyncLock(organizationId, 'lead', bitrixLeadId);
+    if (!lockToken) {
       skipped++;
       continue;
     }
@@ -294,13 +310,9 @@ export async function importSelectedBitrixLeads(
         qualification,
         leadFields: rawLeadFields,
         contactRole,
+        contactFields,
       } = applyInboundCustomFields(raw, 'lead', enumMaps);
-      // `source` (mapeado da "Origem" do Bitrix) não pode sobrescrever a tag fixa
-      // 'Bitrix24 (importado)' abaixo — ela marca COMO o registro entrou no Atlas (rastreável em
-      // relatórios de funil), não a origem de marketing original, que já não temos onde guardar
-      // separadamente sem introduzir uma coluna nova fora do escopo desta correção.
-      const { source: _bitrixOrigemIgnorada, ...leadFields } = rawLeadFields;
-      void _bitrixOrigemIgnorada;
+      const leadFields = rawLeadFields;
 
       const assigneeEmail = raw.ASSIGNED_BY_ID
         ? (bitrixUserEmailById.get(raw.ASSIGNED_BY_ID) ?? null)
@@ -349,7 +361,8 @@ export async function importSelectedBitrixLeads(
                     name: contactName,
                     phone,
                     email,
-                    role: contactRole,
+                    role: contactFields.role ?? contactRole,
+                    linkedin: contactFields.linkedin ?? null,
                     companyId: company.id,
                     organizationId,
                   },
@@ -415,7 +428,7 @@ export async function importSelectedBitrixLeads(
         '[bitrix] Falha ao importar item — contabilizado como falha, importação continua para os demais',
       );
     } finally {
-      releaseBitrixSyncLock(organizationId, 'lead', bitrixLeadId);
+      releaseBitrixSyncLock(organizationId, 'lead', bitrixLeadId, lockToken);
     }
   }
 

@@ -352,6 +352,8 @@ describe('LeadUseCases.batchUpdateLeads — status + owner/tags em escrita únic
   });
 });
 
+describe('LeadUseCases.batchUpdateLeads — verdade do lote (40 · Ravi)', () => {
+  it('lead ausente/de outro tenant conta como falha, sem sumir do total', async () => {
 describe('LeadUseCases.batchUpdateLeads — teto e deduplicação (FIX-LEADS-BATCH)', () => {
   it('rejeita lote acima de 500 leads sem tocar o banco', async () => {
     const { useCases } = makeUseCases();
@@ -556,13 +558,127 @@ describe('LeadUseCases.batchUpdateLeads — verdade do lote (40 · Ravi)', () =>
     expect(result.failedCount).toBe(1);
   });
 
-  it('rejeita IDs vazios antes de qualquer escrita', async () => {
+  it('rejeita IDs duplicados ou vazios antes de qualquer escrita', async () => {
     const { useCases, repository } = makeUseCases();
 
     await expect(
+      useCases.batchUpdateLeads('org-1', ['lead-1', 'lead-1'], { owner: 'user-9' }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(
+  it('rejeita IDs vazios antes de qualquer escrita', async () => {
       useCases.batchUpdateLeads('org-1', [' '], { owner: 'user-9' }),
     ).rejects.toMatchObject({ statusCode: 400 });
     expect(prismaMock.lead.findMany).not.toHaveBeenCalled();
     expect(repository.updateStatus).not.toHaveBeenCalled();
+    await useCases.batchUpdateLeads('org-1', ['lead-1', 'lead-1', 'lead-1'], { owner: 'Ana' });
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ['lead-1'] } }),
+      }),
+    );
+});
+describe('LeadUseCases.batchUpdateLeads — owner/tags normalizados (FIX-LEADS-23)', () => {
+  it('owner com bordas apara e tags vazias/com bordas/duplicadas normalizam', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: [' vip '], owner: 'old-owner' },
+    ]);
+    prismaMock.lead.update.mockResolvedValue({});
+    const { useCases } = makeUseCases();
+    await useCases.batchUpdateLeads('org-1', ['lead-1'], {
+      owner: '  user-9  ',
+      addTags: [' vip ', ' novo ', '', 'novo'],
+    expect(prismaMock.lead.update).toHaveBeenCalledWith({
+      where: { id: 'lead-1', organizationId: 'org-1' },
+      data: { owner: 'user-9', tags: ['vip', 'novo'] },
+  it('owner só-espaços limpa para null e removeTags casa tag legada com bordas', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: [' vip ', 'a'], owner: 'old-owner' },
+    ]);
+    prismaMock.lead.update.mockResolvedValue({});
+    const { useCases } = makeUseCases();
+    await useCases.batchUpdateLeads('org-1', ['lead-1'], {
+      owner: '   ',
+      removeTags: ['vip'],
+    expect(prismaMock.lead.update).toHaveBeenCalledWith({
+      where: { id: 'lead-1', organizationId: 'org-1' },
+      data: { owner: null, tags: ['a'] },
+  it('tags com item não-string é 400 do lote sem tocar o banco', async () => {
+    const { useCases } = makeUseCases();
+      useCases.batchUpdateLeads('org-1', ['lead-1'], {
+        tags: ['ok', 42] as unknown as string[],
+      }),
+    ).rejects.toThrow('tags deve ser uma lista de tags');
+});
+describe('LeadUseCases.batchUpdateLeads — ids/status normalizados (FIX-LEADS-24)', () => {
+  it('ids com bordas aparam e deduplicam antes do findMany', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: [], owner: null },
+    ]);
+    prismaMock.lead.update.mockResolvedValue({});
+    const { useCases } = makeUseCases();
+    await useCases.batchUpdateLeads('org-1', [' lead-1 ', 'lead-1'], { owner: 'user-9' });
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['lead-1'] }, organizationId: 'org-1', deletedAt: null },
+      }),
+    );
+  it('id só-espaços é 400 do lote sem tocar o banco', async () => {
+    const { useCases } = makeUseCases();
+    await expect(useCases.batchUpdateLeads('org-1', ['   '], { owner: 'user-9' })).rejects.toThrow(
+      'leadIds deve conter apenas ids',
+    );
+  it('status com bordas apara e muda pelo rótulo limpo', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: [], owner: null },
+    ]);
+    const result = await useCases.batchUpdateLeads('org-1', ['lead-1'], {
+      status: '  Qualificação (SDR)  ',
+    expect(repository.updateStatus).toHaveBeenCalledWith('org-1', 'lead-1', 'Qualificação (SDR)');
+    expect(result.failedCount).toBe(0);
+  it('status inválido ou só-espaços é 400 do lote sem tocar o banco', async () => {
+    const { useCases } = makeUseCases();
+      useCases.batchUpdateLeads('org-1', ['lead-1'], { status: 'Foo', owner: 'user-9' }),
+    ).rejects.toThrow('status deve ser um status de lead válido');
+    await expect(useCases.batchUpdateLeads('org-1', ['lead-1'], { status: '   ' })).rejects.toThrow(
+      'status deve ser um status de lead válido',
+    );
+});
+describe('LeadUseCases.batchUpdateLeads — cópia invisível/fullwidth (FIX-LEADS-36)', () => {
+  it('ids fullwidth/invisível casam, deduplicam e só-invisível é 400', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: [], owner: null },
+    ]);
+    prismaMock.lead.update.mockResolvedValue({});
+    const { useCases } = makeUseCases();
+    await useCases.batchUpdateLeads('org-1', ['ｌｅａｄ-１', 'lead\u200B-1'], {
+      owner: 'user-9',
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ['lead-1'] }, organizationId: 'org-1', deletedAt: null },
+      }),
+    );
+      useCases.batchUpdateLeads('org-1', ['\u200B\uFEFF'], { owner: 'user-9' }),
+    ).rejects.toThrow('leadIds deve conter apenas ids');
+  it('tags fullwidth/invisível normalizam, só-invisível some e legada casa', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: ['ｖｉｐ', 'a'], owner: null },
+    ]);
+    prismaMock.lead.update.mockResolvedValue({});
+    const { useCases } = makeUseCases();
+    await useCases.batchUpdateLeads('org-1', ['lead-1'], {
+      addTags: ['vip', '\u200B\uFEFF', 'ｎｏｖｏ'],
+      removeTags: ['a'],
+    expect(prismaMock.lead.update).toHaveBeenCalledWith({
+      where: { id: 'lead-1', organizationId: 'org-1' },
+      data: { tags: ['vip', 'novo'] },
+  it('status fullwidth/invisível normaliza e só-invisível é 400', async () => {
+    prismaMock.lead.findMany.mockResolvedValue([
+      { id: 'lead-1', status: 'Lead_Recebido', tags: [], owner: null },
+    ]);
+    const result = await useCases.batchUpdateLeads('org-1', ['lead-1'], {
+      status: 'Ｑｕａｌｉｆｉｃａｃａｏ＿ＳＤＲ',
+    expect(repository.updateStatus).toHaveBeenCalledWith('org-1', 'lead-1', 'Qualificação (SDR)');
+      useCases.batchUpdateLeads('org-1', ['lead-1'], { status: '\u200B\uFEFF' }),
+    ).rejects.toThrow('status deve ser um status de lead válido');
   });
 });

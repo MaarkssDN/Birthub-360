@@ -33,6 +33,7 @@ export interface RoleAuthorizationErrorResponse {
   success: false;
   code: 'UNAUTHORIZED' | 'FORBIDDEN';
   error: string;
+  retryable: false;
   requiredRoles?: readonly string[];
   userRole?: string;
 }
@@ -74,6 +75,7 @@ export function sendUnauthorized(res: Response): void {
     success: false,
     code: 'UNAUTHORIZED',
     error: 'Authentication required.',
+    retryable: false,
   };
   res.status(401).json(payload);
 }
@@ -103,6 +105,10 @@ export function sendForbidden(
     error: `Insufficient permissions. Required: ${safeRequiredRoles.join(' or ')}. Your role: ${safeUserRole ?? 'UNKNOWN'}.`,
     requiredRoles: safeRequiredRoles,
     userRole: safeUserRole,
+    error: `Insufficient permissions. Required: ${requiredRoles.join(' or ')}. Your role: ${userRole ?? 'UNKNOWN'}.`,
+    retryable: false,
+    requiredRoles,
+    userRole,
   };
   res.status(403).json(payload);
 }

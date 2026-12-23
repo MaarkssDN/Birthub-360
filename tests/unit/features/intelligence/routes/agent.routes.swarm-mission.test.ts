@@ -53,14 +53,14 @@ vi.mock('../../../../../src/features/intelligence/services/guardrails.service.js
 import { agentRoutes } from '@/features/intelligence/routes/agent.routes';
 import { errorHandler } from '@/shared/middlewares/errorHandler';
 
-function buildApp() {
+function buildApp(role = 'GESTOR') {
   const app = express();
   app.use(express.json());
   app.use((req, _res, next) => {
     (req as unknown as { user: { id: string; organizationId: string; role: string } }).user = {
       id: 'test-user',
       organizationId: 'org-1',
-      role: 'GESTOR',
+      role,
     };
     next();
   });
@@ -113,8 +113,24 @@ describe('POST /api/agent/swarm/mission', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.messages).toEqual(['resposta do swarm']);
     expect(executeMissionMock).toHaveBeenCalledWith('qualificar lead X', 'sess-1', undefined);
-    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'sess-1');
+    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'test-user:sess-1');
     expect(logSwarmActionMock).toHaveBeenCalled();
+  });
+
+  it('SDR não rebaixa MANAGEMENT do prefixo legado com context CRM', async () => {
+    const res = await request(buildApp('SDR'))
+      .post('/api/agent/swarm/mission')
+      .send({ mission: '[Contexto: MANAGEMENT] forecast', context: 'CRM', sessionId: 'sess-mgmt' });
+    expect(res.status).toBe(403);
+    expect(executeMissionMock).not.toHaveBeenCalled();
+  });
+
+  it('GESTOR usa MANAGEMENT estruturado', async () => {
+    const res = await request(buildApp('GESTOR'))
+      .post('/api/agent/swarm/mission')
+      .send({ mission: 'forecast', context: 'MANAGEMENT', sessionId: 'sess-mgmt' });
+    expect(res.status).toBe(200);
+    expect(executeMissionMock).toHaveBeenCalled();
   });
 
   it('gera sessionId quando não informado', async () => {
@@ -151,7 +167,7 @@ describe('POST /api/agent/swarm/stream', () => {
     const res = await request(buildApp()).post('/api/agent/swarm/stream').send(validBody);
     expect(res.text).toContain('agent_result');
     expect(res.text).toContain('event: end');
-    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'sess-1');
+    expect(releaseSlotMock).toHaveBeenCalledWith('org-1', 'test-user:sess-1');
   });
 
   it('emite evento queued quando acquireMissionSlot reporta posição', async () => {

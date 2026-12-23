@@ -8,6 +8,7 @@ import {
   BIRTHHUB360_PERSONA_OPTIONS,
 } from '../../../../shared/constants/icp-options.js';
 import {
+  getEmailLink,
   getTelephoneLink,
   validContactEmails,
   validContactPhones,
@@ -293,7 +294,7 @@ export function DecisionMakerSearch({
               <a
                 href={`https://${detectedDomain}`}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-blue-400 hover:underline flex items-center gap-1"
               >
                 <Globe size={12} /> {detectedDomain}
@@ -311,7 +312,7 @@ export function DecisionMakerSearch({
                 {normalizedCompanyEmails.map((email) => (
                   <a
                     key={email}
-                    href={`mailto:${email}`}
+                    href={getEmailLink(email)}
                     className="text-success-active dark:text-success hover:underline flex items-center gap-1"
                   >
                     <Mail size={12} /> {email}
@@ -570,15 +571,17 @@ export function DecisionMakerSearch({
                   <span className="block text-[9px] uppercase tracking-wider text-ink-2 mb-1">
                     E-mail do decisor
                   </span>
-                  {selectedDecisionMaker.email ? (
+                  {selectedDecisionMaker.email && getEmailLink(selectedDecisionMaker.email) ? (
                     <a
-                      href={`mailto:${selectedDecisionMaker.email}`}
+                      href={getEmailLink(selectedDecisionMaker.email)}
                       className="text-success-active dark:text-success hover:underline flex items-center gap-1"
                     >
                       <Mail size={12} /> {selectedDecisionMaker.email}
                     </a>
                   ) : (
-                    <span className="text-ink-2">Não encontrado</span>
+                    <span className="text-ink-2">
+                      {selectedDecisionMaker.email || 'Não encontrado'}
+                    </span>
                   )}
                 </div>
                 <div className="rounded-xl bg-surface-2 p-3">
@@ -609,7 +612,7 @@ export function DecisionMakerSearch({
                   <a
                     href={selectedLinkedIn.href}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="text-blue-400 hover:underline flex items-center gap-1"
                   >
                     <Linkedin size={12} />
@@ -655,9 +658,9 @@ export function DecisionMakerSearch({
                         {dm.title}
                       </span>
                     )}
-                    {dm.email && (
+                    {dm.email && getEmailLink(dm.email) && (
                       <a
-                        href={`mailto:${dm.email}`}
+                        href={getEmailLink(dm.email)}
                         className="flex items-center gap-1 text-success-active dark:text-success font-medium bg-success/10 px-2 py-0.5 rounded-md hover:underline"
                       >
                         <Mail size={12} /> {dm.email}
@@ -667,6 +670,11 @@ export function DecisionMakerSearch({
                           </span>
                         )}
                       </a>
+                    )}
+                    {dm.email && !getEmailLink(dm.email) && (
+                      <span className="flex items-center gap-1 text-ink-2 font-medium bg-surface-2 px-2 py-0.5 rounded-md">
+                        <Mail size={12} /> {dm.email}
+                      </span>
                     )}
                     {getTelephoneLink(dm.phone) && (
                       <a
@@ -679,7 +687,7 @@ export function DecisionMakerSearch({
                     <a
                       href={linkedIn.href}
                       target="_blank"
-                      rel="noreferrer"
+                      rel="noopener noreferrer"
                       className="flex items-center gap-1 text-blue-400 hover:text-blue-300 hover:underline"
                     >
                       <Linkedin size={12} />

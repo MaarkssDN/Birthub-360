@@ -5,6 +5,8 @@ import { registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
 
 export interface SendWhatsAppMessageContext {
+  /** ID estável do comando entre retries — base do messageId determinístico no Baileys. */
+  correlationId?: string;
   leadId?: string | null;
   email?: string | null;
   skipOptOutCheck?: boolean;
@@ -171,10 +173,31 @@ export async function enqueueWhatsAppCommand(
     : `whatsapp-command:${organizationId}:${correlationId}`;
 
   const existing = await whatsappCommandQueue.getJob(jobId);
+  if (existing) {
+    const state = await existing.getState();
+    if (state === 'waiting' || state === 'active' || state === 'delayed') {
+      // Dedup real: já há comando idêntico em andamento para esta chave.
+      return { jobId, correlationId };
+    }
+    // Job terminal retido pelo TTL de removeOnComplete/removeOnFail: sem remover,
+    // o enqueue seria engolido e o caller acreditaria que o comando foi enfileirado
+    // (falso sucesso — ex.: reconectar após um connect anterior já concluído).
+    await existing.remove().catch(() => {});
   if (!existing) {
-    await whatsappCommandQueue.add(command.type, { ...command, correlationId } as WhatsAppCommand, {
-      jobId,
-    });
+    try {
+      await whatsappCommandQueue.add(
+        command.type,
+        { ...command, correlationId } as WhatsAppCommand,
+        { jobId },
+      );
+    } catch (err) {
+      // Corrida entre dois enqueues com a mesma idempotency key: se o job passou a
+      // existir, é a mesma operação — retorna o jobId sem duplicar nem falhar.
+      const raced = await whatsappCommandQueue.getJob(jobId).catch(() => null);
+      if (!raced) throw err;
   }
+  await whatsappCommandQueue.add(command.type, { ...command, correlationId } as WhatsAppCommand, {
+    jobId,
+  });
   return { jobId, correlationId };
 }

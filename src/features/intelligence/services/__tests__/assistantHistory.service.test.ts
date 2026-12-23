@@ -25,12 +25,17 @@ class FakeAssistantHistoryRepository implements AssistantHistoryRepository {
     brand: PlaybookKey,
     userText: string,
     assistantText: string,
-  ): Promise<void> {
+  ): Promise<string[]> {
     this.appendCalls.push({ organizationId, userId, brand, userText, assistantText });
     this.messages.push(
       { id: '1', role: 'user', content: userText, brand, createdAt: new Date() },
       { id: '2', role: 'assistant', content: assistantText, brand, createdAt: new Date() },
     );
+    return ['1', '2'];
+  }
+
+  async deleteTurn(_organizationId: string, _userId: string, ids: string[]): Promise<void> {
+    this.messages = this.messages.filter((m) => !ids.includes(m.id));
   }
 }
 

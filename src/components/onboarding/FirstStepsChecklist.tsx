@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui
 import { useAuth } from '../../contexts/AuthContext.js';
 import { getFirstStepsForRole } from './firstSteps.js';
 import { cn } from '../../lib/utils.js';
+import { safeStorageGet, safeStorageSet } from '../../lib/safeStorage.js';
 import { useI18n } from '../../i18n/index.js';
 
 function storageKeyFor(userId: string, role: string): string {
@@ -13,9 +14,8 @@ function storageKeyFor(userId: string, role: string): string {
 }
 
 function readCompletedIds(key: string): Set<string> {
-  if (typeof window === 'undefined') return new Set();
   try {
-    const raw = window.localStorage.getItem(`${key}:completed`);
+    const raw = safeStorageGet(`${key}:completed`);
     if (!raw) return new Set();
     const parsed = JSON.parse(raw) as unknown;
     return Array.isArray(parsed)
@@ -27,12 +27,25 @@ function readCompletedIds(key: string): Set<string> {
 }
 
 function readDismissed(key: string): boolean {
-  if (typeof window === 'undefined') return false;
+  // safeStorageGet: storage bloqueado/sem window → null → false, checklist
+  // aparece e funciona em memória (equivalente ao try/catch de 0c4caffe).
   return (
-    window.localStorage.getItem(`${key}:dismissed`) === 'true' ||
-    window.localStorage.getItem('@birthhub360:first-steps:dismissed') === 'true' ||
-    window.localStorage.getItem('@prospector:has_seen_tour') === 'true'
+    safeStorageGet(`${key}:dismissed`) === 'true' ||
+    safeStorageGet('@birthhub360:first-steps:dismissed') === 'true' ||
+    safeStorageGet('@prospector:has_seen_tour') === 'true'
   );
+  if (typeof window === 'undefined') return false;
+  try {
+    return (
+      window.localStorage.getItem(`${key}:dismissed`) === 'true' ||
+      window.localStorage.getItem('@birthhub360:first-steps:dismissed') === 'true' ||
+      window.localStorage.getItem('@prospector:has_seen_tour') === 'true'
+    );
+  } catch {
+    // Storage bloqueado (ex.: cookies de terceiros/iframe) não derruba o
+    // checklist: sem leitura, ele aparece e funciona em memória.
+    return false;
+  }
 }
 
 export function FirstStepsChecklist() {
@@ -52,9 +65,18 @@ export function FirstStepsChecklist() {
   }, [storageKey]);
 
   useEffect(() => {
+    // safeStorageSet: escrita bloqueada vira no-op por chave; toggle e
+    // dispensar não lançam e uma chave não impede a outra.
+    safeStorageSet(`${storageKey}:completed`, JSON.stringify([...completedIds]));
+    safeStorageSet(`${storageKey}:dismissed`, String(dismissed));
     if (typeof window === 'undefined') return;
-    window.localStorage.setItem(`${storageKey}:completed`, JSON.stringify([...completedIds]));
-    window.localStorage.setItem(`${storageKey}:dismissed`, String(dismissed));
+    try {
+      window.localStorage.setItem(`${storageKey}:completed`, JSON.stringify([...completedIds]));
+      window.localStorage.setItem(`${storageKey}:dismissed`, String(dismissed));
+    } catch {
+      // Storage bloqueado/quota: estado segue em memória nesta sessão,
+      // toggle e dispensar não lançam.
+    }
   }, [completedIds, dismissed, storageKey]);
 
   const steps = useMemo(() => getFirstStepsForRole(role), [role]);
@@ -113,7 +135,9 @@ export function FirstStepsChecklist() {
             })}
           >
             <div
-              className={cn('h-full rounded-full bg-brand transition-all')}
+              className={cn(
+                'h-full rounded-full bg-brand transition-[transform,opacity,background-color,border-color,box-shadow,color]',
+              )}
               style={{ width: `${progressPercent}%` }}
             />
           </div>

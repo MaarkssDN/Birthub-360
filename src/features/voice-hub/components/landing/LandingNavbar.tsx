@@ -17,7 +17,7 @@ export function LandingNavbar(): React.ReactElement {
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-midnight/90 backdrop-blur-xl border-b border-white/5 transition-all">
+    <header className="sticky top-0 z-40 bg-midnight/90 backdrop-blur-xl border-b border-white/5 transition-[transform,opacity,background-color,border-color,box-shadow,color]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-3 group">
@@ -34,7 +34,7 @@ export function LandingNavbar(): React.ReactElement {
         </Link>
 
         {/* Links Desktop */}
-        <nav className="hidden lg:flex items-center gap-8 text-xs font-semibold text-white/70">
+        <nav aria-label="Navegação principal" className="hidden lg:flex items-center gap-8 text-xs font-semibold text-white/70">
           {NAV_LINKS.map((link) => (
             <a key={link.href} href={link.href} className="hover:text-white transition-colors">
               {link.label}
@@ -52,7 +52,7 @@ export function LandingNavbar(): React.ReactElement {
           </Link>
           <Link
             to="/login"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-midnight font-bold text-xs shadow-md hover:bg-amber-400 transition-all hover:scale-[1.02] active:scale-[0.98]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand text-midnight font-bold text-xs shadow-md hover:bg-amber-400 transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:hover:scale-[1.02] motion-safe:active:scale-[0.98]"
           >
             <span>Acessar Plataforma</span>
             <ArrowRight className="w-3.5 h-3.5" />

@@ -1,5 +1,7 @@
 import type { Server } from 'node:http';
+import { closeWorkersGracefully } from '../lib/queue/gracefulShutdown.js';
 import type { EmbeddedWorkersHandle } from './workers.js';
+import { withTimeout } from '../lib/http.js';
 
 export interface QuittableConnection {
   quit(): Promise<unknown>;
@@ -28,6 +30,10 @@ export interface ShutdownDeps {
   exit?: (code: number) => void;
   /** Tempo máximo (ms) para aguardar o dreno de conexões HTTP antes de prosseguir. Default: 10000. */
   httpCloseTimeoutMs?: number;
+  /** Teto (ms) do fechamento gracioso dos workers antes de forçar. Default: 15000. */
+  workerCloseTimeoutMs?: number;
+  /** Teto (ms) por etapa posterior (worker/Langfuse/Prisma/Redis). Default: 10000. */
+  stepTimeoutMs?: number;
 }
 
 const DEFAULT_HTTP_CLOSE_TIMEOUT_MS = 10_000;
@@ -62,6 +68,8 @@ export function createGracefulShutdown(deps: ShutdownDeps): (signal: string) => 
     logger,
     exit = (code: number) => process.exit(code),
     httpCloseTimeoutMs = DEFAULT_HTTP_CLOSE_TIMEOUT_MS,
+    workerCloseTimeoutMs,
+    stepTimeoutMs = DEFAULT_HTTP_CLOSE_TIMEOUT_MS,
   } = deps;
 
   // Deriva a lista de `EmbeddedWorkersHandle` em vez de enumerar campo por campo: uma lista
@@ -71,7 +79,18 @@ export function createGracefulShutdown(deps: ShutdownDeps): (signal: string) => 
   const workerList = (): EmbeddedWorkersHandle[keyof EmbeddedWorkersHandle][] =>
     Object.values(workers);
 
+  let shuttingDown = false;
+
   return async function shutdown(signal: string): Promise<void> {
+    // Segundo sinal durante o shutdown não reinicia o processo de encerramento.
+    if (shuttingDown) return;
+    // SIGTERM+SIGINT (ou sinal repetido do orquestrador) não pode rodar o shutdown
+    // duas vezes em paralelo, fechando os mesmos recursos concorrentemente.
+    if (shuttingDown) {
+      logger.info(`${signal} received: shutdown já em andamento, ignorando`);
+      return;
+    }
+    shuttingDown = true;
     logger.info(`${signal} received: closing gracefully`);
 
     const httpClosePromise = new Promise<void>((resolve) => {
@@ -118,30 +137,38 @@ export function createGracefulShutdown(deps: ShutdownDeps): (signal: string) => 
 
     await httpClosePromise;
 
+    // Paralelo com teto: um job travado não segura o shutdown inteiro; após o teto
+    // o fechamento é forçado e o job volta como stalled para outra réplica.
+    await closeWorkersGracefully(workerList(), {
+      timeoutMs: workerCloseTimeoutMs,
+      logger,
+    });
     for (const worker of workerList()) {
       try {
-        await worker?.close();
+        await withTimeout(Promise.resolve(worker?.close()), stepTimeoutMs);
       } catch (err) {
         logger.error({ err }, 'Erro ao fechar worker durante shutdown');
       }
     }
 
     try {
-      await shutdownLangfuse();
+      await withTimeout(Promise.resolve(shutdownLangfuse()), stepTimeoutMs);
     } catch (err) {
       logger.error({ err }, 'Erro ao encerrar Langfuse durante shutdown');
     }
 
     try {
-      await prisma.$disconnect();
+      await withTimeout(prisma.$disconnect(), stepTimeoutMs);
     } catch (err) {
       logger.error({ err }, 'Erro ao desconectar Prisma durante shutdown');
     }
 
+    const quitWithCap = (conn: QuittableConnection) =>
+      withTimeout(conn.quit(), stepTimeoutMs).catch(() => conn.disconnect());
     await Promise.allSettled([
-      connection.quit().catch(() => connection.disconnect()),
-      rateLimiterConnection.quit().catch(() => rateLimiterConnection.disconnect()),
-      cacheConnection.quit().catch(() => cacheConnection.disconnect()),
+      quitWithCap(connection),
+      quitWithCap(rateLimiterConnection),
+      quitWithCap(cacheConnection),
     ]);
 
     exit(0);

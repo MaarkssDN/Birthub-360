@@ -25,6 +25,8 @@ vi.mock('../../../../../src/lib/queue/redis.js', () => ({
   cacheConnection: {
     get: (...args: [string]) => redisGet(...args),
     set: (...args: unknown[]) => redisSet(args[0] as string, args[1] as string),
+    keys: vi.fn(async () => []),
+    del: vi.fn(async () => 0),
   },
 }));
 
@@ -89,7 +91,7 @@ const mockSocket = {
   },
   logout: vi.fn(),
   onWhatsApp: vi.fn(async () => [{ exists: true, jid: 'fake-jid@s.whatsapp.net' }]),
-  sendMessage: vi.fn().mockResolvedValue(undefined),
+  sendMessage: vi.fn().mockResolvedValue({ key: { id: 'wa-msg-1' } }),
 };
 
 vi.mock('@whiskeysockets/baileys', async (importOriginal) => {
@@ -212,9 +214,11 @@ describe('WhatsApp service — sessão por tenant', () => {
 
     expect(result).toBe(true);
     expect(mockSocket.onWhatsApp).toHaveBeenCalledWith('11999999999@s.whatsapp.net');
-    expect(mockSocket.sendMessage).toHaveBeenCalledWith('fake-jid@s.whatsapp.net', {
-      text: 'Olá!',
-    });
+    expect(mockSocket.sendMessage).toHaveBeenCalledWith(
+      'fake-jid@s.whatsapp.net',
+      { text: 'Olá!' },
+      undefined,
+    );
   });
 
   it('sendWhatsAppMessage rejeita número não registrado no WhatsApp', async () => {
@@ -278,5 +282,21 @@ describe('WhatsApp service — bloqueio por opt-out (contrato onda-7)', () => {
     expect(result).toBe(true);
     expect(isOptedOutMock).not.toHaveBeenCalled();
     expect(mockSocket.sendMessage).toHaveBeenCalled();
+  });
+});
+
+describe('logoutWhatsApp — verdade de desconexão', () => {
+  it('sem sessão local mas status connected no Redis: falha 409 (outra réplica é dona)', async () => {
+    redisStore.set(
+      'whatsapp:session-status:org-outra-replica',
+      JSON.stringify({ status: 'connected', qr: null }),
+    );
+    await expect(logoutWhatsApp('org-outra-replica')).rejects.toThrow(/outra réplica/);
+  });
+
+  it('sem sessão em lugar nenhum: logout idempotente conclui disconnected', async () => {
+    await logoutWhatsApp('org-sem-sessao-logout');
+    const status = await getWhatsAppStatus('org-sem-sessao-logout');
+    expect(status).toEqual({ status: 'disconnected', qr: null });
   });
 });

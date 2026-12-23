@@ -1,7 +1,10 @@
-import { Router, type Request, type Response } from 'express';
+import { type Request, type Response, Router } from 'express';
+import { clampQueryLimit, clampQueryOffset } from '../../../../../shared/http/queryLimit.js';
+import { requireTenantScope, tenantCompany } from '../auth.js';
 import { getDatabase } from '../db.js';
 import { formatLeadRow } from '../utils/formatLead.js';
 import { requireTenantScope, tenantCompany } from '../auth.js';
+import { clampQueryLimit, clampQueryOffset } from '../../../../../shared/http/queryLimit.js';
 import { normalizeCompany } from './auth.routes.js';
 
 export const campaignsRouter = Router();
@@ -35,8 +38,8 @@ function sameCompany(a: unknown, b: string): boolean {
 campaignsRouter.get('/campaigns', async (req: Request, res: Response) => {
   try {
     const db = await getDatabase();
-    const limit = Math.min(Math.max(1, Number(req.query.limit) || 50), 200);
-    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const limit = clampQueryLimit(req.query.limit, { defaultLimit: 50, maxLimit: 200 });
+    const offset = clampQueryOffset(req.query.offset);
     const company = tenantCompany(req);
     const result = await db.exec(
       `
@@ -88,8 +91,8 @@ campaignsRouter.get('/users/:userId/leads', async (req: Request, res: Response) 
     if (!sameCompany(userRes[0].values[0][0], company)) {
       return res.status(404).json({ error: 'Vendedor não encontrado.' });
     }
-    const limit = Math.min(Math.max(1, Number(req.query.limit) || 500), 2000);
-    const offset = Math.max(0, Number(req.query.offset) || 0);
+    const limit = clampQueryLimit(req.query.limit, { defaultLimit: 500, maxLimit: 2000 });
+    const offset = clampQueryOffset(req.query.offset);
     const leadsRes = await db.exec(
       `SELECT * FROM leads WHERE assigned_to = ? AND ${companyClause('company')} ORDER BY created_at DESC LIMIT ? OFFSET ?`,
       [userId, company, limit, offset],

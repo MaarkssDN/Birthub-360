@@ -92,8 +92,9 @@ export function NavLaunchTransition({
 
   return createPortal(
     <>
-      {/* Anúncio para leitor de tela: a camada visual abaixo é aria-hidden (é só decoração de
-          transição), mas "abrindo X" é estado real e precisa ser anunciado. */}
+      {/* Anúncio para leitor de tela: a decoração visual abaixo é aria-hidden, mas "abrindo X"
+          é estado real e precisa ser anunciado. A camada clicável em si NÃO é aria-hidden:
+          pular a animação é ação real e precisa de nome, foco e teclado equivalentes. */}
       <span role="status" className="sr-only">
         Abrindo {label}
       </span>
@@ -104,11 +105,19 @@ export function NavLaunchTransition({
         exit={{ opacity: 0 }}
         transition={{ duration: 0.2 }}
         onClick={finish}
-        aria-hidden="true"
+        role="button"
+        tabIndex={0}
+        aria-label={`Pular animação e abrir ${label}`}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            finish();
+          }
+        }}
       >
-        <div className="absolute inset-0 bg-bg/80 backdrop-blur-md" />
+        <div aria-hidden="true" className="absolute inset-0 bg-bg/80 backdrop-blur-md" />
 
-        <div style={{ perspective: 900 }}>
+        <div aria-hidden="true" style={{ perspective: 900 }}>
           <motion.div
             className="relative"
             style={{ width: TOKEN_SIZE, height: TOKEN_SIZE, transformStyle: 'preserve-3d' }}

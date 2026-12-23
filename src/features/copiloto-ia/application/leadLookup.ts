@@ -18,8 +18,21 @@ export type LeadLookupQuery =
  * fixo na UI do Bitrix24. */
 const BITRIX_CRM_URL_PATTERN = /\/crm\/(?:lead|deal)\/details\/(\d+)/i;
 
+/**
+ * Artefato de cópia (planilha/CRM/e-mail): fullwidth dobra para a forma limpa via NFKC
+ * (＠→@, dígitos fullwidth→ASCII, ／→/) e invisível (zero-width/BOM/hífen suave) sai —
+ * sem isso, e-mail colado não classifica como e-mail, URL Bitrix não casa o padrão e
+ * id com invisível nunca encontra o Lead. Só-invisível vale ausente (string vazia).
+ */
+export function cleanLeadLookupQuery(rawQuery: string): string {
+  return rawQuery
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
 export function parseLeadLookupQuery(rawQuery: string): LeadLookupQuery {
-  const query = rawQuery.trim();
+  const query = cleanLeadLookupQuery(rawQuery);
   const bitrixMatch = query.match(BITRIX_CRM_URL_PATTERN);
   if (bitrixMatch) return { type: 'bitrix', id: bitrixMatch[1] };
   if (query.includes('@')) return { type: 'email', value: query };

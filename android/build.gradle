@@ -17,13 +17,9 @@ buildscript {
 
 apply from: "variables.gradle"
 
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
+// Repositorios de dependencias: ver dependencyResolutionManagement em
+// settings.gradle (centralizado). Aqui ficam so os do buildscript (classpath).
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
 }

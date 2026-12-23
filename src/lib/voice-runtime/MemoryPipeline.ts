@@ -1,7 +1,20 @@
 import type { ConversationTurn, MemoryNode, MemoryLevel } from './types.js';
 import { observability } from './Observability.js';
 
+// Per-level caps (Ester 108, reposição 13:32): 'session' received a copy of every turn
+// with no trim, so getContext() handed the LLM an ever-growing context (cost/latency)
+// and the store grew for the whole call. Keep the most recent nodes per level.
+export const MAX_MEMORY_NODES_PER_LEVEL: Record<MemoryLevel, number> = {
+  immediate: 20,
+  session: 200,
+  persistent: 50,
+  historical: 50,
+};
+
 export class MemoryPipeline {
+  constructor(
+    private readonly maxNodesPerLevel: Record<MemoryLevel, number> = MAX_MEMORY_NODES_PER_LEVEL,
+  ) {}
   private memoryStore: Map<
     string,
     {
@@ -50,6 +63,10 @@ export class MemoryPipeline {
     };
 
     memory[level].push(node);
+    const cap = this.maxNodesPerLevel[level];
+    if (memory[level].length > cap) {
+      memory[level].splice(0, memory[level].length - cap);
+    }
     return node;
   }
 
@@ -79,7 +96,8 @@ export class MemoryPipeline {
     const memory = this.memoryStore.get(sessionId);
     if (!memory) return;
 
-    observability.startSpan(`memory-compression-${sessionId}`);
+    const spanId = `memory-compression-${sessionId}-${crypto.randomUUID()}`;
+    observability.startSpan(spanId);
 
     // Move older immediate memories to compressed session summaries if needed
     const oldImmediate = memory.immediate.shift();
@@ -90,7 +108,7 @@ export class MemoryPipeline {
     }
 
     observability.endSpan(
-      `memory-compression-${sessionId}`,
+      spanId,
       sessionId,
       'MEMORY_COMPRESSION_COMPLETED',
     );

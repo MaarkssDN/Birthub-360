@@ -128,6 +128,68 @@ describe('runColdLeadsScan — contexto de RLS por organização', () => {
     expect(searchChunks).toHaveBeenCalledTimes(3);
   });
 
+  it('renova a trava a cada terço do TTL e libera ao concluir', async () => {
+    vi.useFakeTimers();
+    let resolveOrganizations!: (value: string[]) => void;
+    enabledOrganizations.mockImplementation(
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolveOrganizations = resolve;
+        }),
+    );
+
+    const scan = runColdLeadsScan();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    expect(renewMock).toHaveBeenCalledTimes(1);
+    expect(renewMock).toHaveBeenCalledWith(30 * 60);
+
+    resolveOrganizations([]);
+    await scan;
+    expect(releaseMock).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(20 * 60 * 1000);
+    expect(renewMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('aborta sem buscar leads quando o heartbeat detecta perda de posse', async () => {
+    vi.useFakeTimers();
+    renewMock.mockResolvedValue(false);
+    let resolveOrganizations!: (value: string[]) => void;
+    enabledOrganizations.mockImplementation(
+      () =>
+        new Promise<string[]>((resolve) => {
+          resolveOrganizations = resolve;
+        }),
+    );
+
+    const scan = runColdLeadsScan();
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    resolveOrganizations(['org-1']);
+    const result = await scan;
+
+    expect(result.failures).toBe(1);
+    expect(leadFindMany).not.toHaveBeenCalled();
+    expect(searchChunks).not.toHaveBeenCalled();
+    expect(releaseMock).toHaveBeenCalledTimes(1);
+  it('falha de uma organização não aborta as demais; busca exclui soft-deletados', async () => {
+    enabledOrganizations.mockResolvedValue(['org-1', 'org-2']);
+    leadFindMany
+      .mockRejectedValueOnce(new Error('db fora'))
+      .mockResolvedValueOnce([{ id: 'lead-2', company: null }]);
+    const result = await runColdLeadsScan();
+    expect(result.organizations).toBe(2);
+    expect(result.scanned).toBe(1);
+    expect(leadFindMany.mock.calls[0][0].where).toEqual({
+      organizationId: 'org-1',
+      temperature: 'Frio',
+      deletedAt: null,
+    });
+  it('falha de todas as organizações é falha do job, nunca sucesso', async () => {
+    enabledOrganizations.mockResolvedValue(['org-1']);
+    leadFindMany.mockRejectedValue(new Error('db fora'));
+    await expect(runColdLeadsScan()).rejects.toThrow('db fora');
+  });
+
   it('sem organizações habilitadas: não busca lead nenhum', async () => {
     enabledOrganizations.mockResolvedValue([]);
 

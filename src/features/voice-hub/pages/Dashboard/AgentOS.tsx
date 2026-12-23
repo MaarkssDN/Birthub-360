@@ -49,6 +49,7 @@ export default function AgentOS() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('builder');
   const [builderTab, setBuilderTab] = useState('geral');
+  const [temperature, setTemperature] = useState(0.3);
 
   // Placeholder for agent data
   const agentName = 'Catarina Prospecção';
@@ -270,6 +271,7 @@ export default function AgentOS() {
                       </div>
                       <textarea
                         aria-label="Prompt do sistema do agente (system_prompt.txt)"
+                        aria-label="Editor do system prompt do agente (system_prompt.txt)"
                         className="flex-1 w-full bg-white dark:bg-slate-900 p-4 text-sm font-mono focus:outline-none text-slate-800 dark:text-slate-200 resize-none"
                         defaultValue={`# CONTEXTO
 Você é a Catarina, especialista virtual em prospecção e qualificação de leads do Birthub 360.
@@ -315,7 +317,9 @@ Consultivo, profissional, calmo e seguro.`}
                           <label htmlFor={`${fieldId}-temperature`} className="text-sm font-medium">
                             Temperature
                           </label>
-                          <span className="text-sm font-mono text-brand">0.3</span>
+                          <span className="text-sm font-mono text-brand">
+                            {temperature.toFixed(1)}
+                          </span>
                         </div>
                         <input
                           id={`${fieldId}-temperature`}
@@ -323,7 +327,11 @@ Consultivo, profissional, calmo e seguro.`}
                           min="0"
                           max="1"
                           step="0.1"
-                          defaultValue="0.3"
+                          value={temperature}
+                          onChange={(e) => setTemperature(Number(e.target.value))}
+                          aria-valuetext={`Temperatura ${temperature
+                            .toFixed(1)
+                            .replace('.', ',')} de 1`}
                           className="w-full accent-brand"
                         />
                         <p className="text-xs text-slate-500">
@@ -494,7 +502,7 @@ Consultivo, profissional, calmo e seguro.`}
                     <div className="bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-4 py-2 rounded-2xl rounded-tl-sm text-sm max-w-[80%] relative group">
                       Perfeito! Isso indica um lead com alto potencial de fechamento. Posso agendar
                       uma conversa com nosso time comercial ainda esta semana?
-                      <div className="absolute -bottom-5 left-2 text-[9px] text-slate-400 font-mono opacity-0 group-hover:opacity-100 transition-opacity">
+                      <div className="absolute -bottom-5 left-2 text-[9px] text-slate-400 font-mono">
                         Latência: 320ms • Tokens: 84 • Modelo: Gemini 2.5 Pro
                       </div>
                     </div>

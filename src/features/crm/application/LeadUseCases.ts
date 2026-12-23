@@ -256,6 +256,41 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
       validated.status = 'Lead Recebido';
     }
 
+    // owner só com espaços (payload/import) é "sem dono": sem normalizar,
+    // ele é truthy, pula o round-robin abaixo e o lead nasce com dono
+    // fantasma '   ' que nenhum vendedor enxerga como seu.
+    if (
+      validated.owner !== undefined &&
+      validated.owner !== null &&
+      validated.owner.trim() === ''
+    ) {
+      validated.owner = null;
+    // FIX-LEADS-27: criar já em "Negócios Ganhos" contornava o gate CYC-007
+    // (só updateLead/updateLeadStatus chamavam ensureManualDealClosureAllowed)
+    // — inclusive actor sintético de IA/automação fechava sem evidência.
+    // Pré-check do ator antes de gravar qualquer coisa; o lead nasce aberto e
+    // só fecha depois do gate com evidência real (abaixo, pós-criação).
+    const closingOnCreate = validated.status === WON_STATUS_LABEL;
+    if (closingOnCreate) {
+      if (!actor?.userId)
+        throw new AppError('Fechar um negócio exige um usuário autenticado identificado.', 401);
+      if (
+        !isDeterministicCloseEvent({
+          organizationId,
+          leadId: 'pending-create',
+          type: 'manual_crm_confirmation',
+          evidenceRef: actor.userId,
+          triggeredBy: actor.userId,
+        })
+      ) {
+        throw new AppError(
+          'Fechamento de negócio recusado (untrusted-trigger) — um lead só é movido para "Negócios Ganhos" com confirmação humana real.',
+          403,
+        );
+      }
+      validated.status = 'Lead Recebido';
+    }
+
     // Bloqueia lead duplicado para a mesma empresa no mesmo funil (Lead x Negócio já são
     // objetos distintos por natureza, ver LeadFunnel — não impedimos os dois coexistirem).
     // Cobre o caso de um vendedor tentar capturar uma empresa que outro já capturou.
@@ -356,6 +391,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     data: Partial<z.infer<typeof leadSchema>>,
     actorUserId?: string,
   ) {
+    let alreadyWon = false;
     organizationId = cleanOrganizationId(organizationId);
     id = cleanLeadId(id);
     actorUserId = cleanActorUserId(actorUserId);
@@ -641,6 +677,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     // status (usado por batchUpdateLeads para evitar gravação parcial entre duas updates).
     extraFields?: { owner?: string | null; tags?: string[] },
   ) {
+    let alreadyWon = false;
     organizationId = cleanOrganizationId(organizationId);
     id = cleanLeadId(id);
     actorUserId = cleanActorUserId(actorUserId);
@@ -1135,6 +1172,15 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
    * distinguir "nada pendente" de "havia leads pendentes, mas a fila está fora do ar".
    */
   async enqueueBatchEnrichment(organizationId: string, leadIds?: string[]) {
+    // Lista explícita vazia/duplicada não pode cair no lote padrão do tenant:
+    // enriqueceria leads que o caller não pediu.
+    if (
+      leadIds !== undefined &&
+      (leadIds.length === 0 ||
+        new Set(leadIds).size !== leadIds.length ||
+        leadIds.some((id) => typeof id !== 'string' || id.trim().length === 0))
+    ) {
+      throw new AppError('leadIds deve conter ids únicos e não vazios quando informado.', 400);
     organizationId = cleanOrganizationId(organizationId);
     // FIX-LEADS-25: seleção explícita vazia ([]) caía no ramo do lote padrão
     // e enriquecia TODAS as empresas pendentes do tenant — o oposto do que
@@ -1237,6 +1283,14 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     if (!leadIds || !Array.isArray(leadIds) || leadIds.length === 0) {
       throw new AppError('Nenhum lead informado para atualização.', 400);
     }
+    // Verdade do lote: ID vazio/duplicado não é sucesso silencioso, e lead
+    // ausente ou de outro tenant conta como falha no total solicitado —
+    // nunca some do denominador fabricando 100% de sucesso.
+    if (leadIds.some((id) => typeof id !== 'string' || id.trim() === '')) {
+      throw new AppError('Lead inválido na atualização em lote.', 400);
+    }
+    if (new Set(leadIds).size !== leadIds.length) {
+      throw new AppError('Lead duplicado na atualização em lote.', 400);
     // FIX-LEADS-BATCH: lote sem teto processava sequencialmente qualquer
     // quantidade de ids (timeout com gravação parcial silenciosa) e ids
     // duplicados contavam/gravavam histórico em dobro.
@@ -1248,16 +1302,25 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     // deduplica com a forma limpa; só-invisível é 400, não sucesso vazio.
     if (leadIds.some((id) => typeof id !== 'string' || cleanCopyIdentifier(id) === '')) {
       throw new AppError('leadIds deve conter apenas ids (texto não vazio).', 400);
-    }
     const uniqueLeadIds = [...new Set(leadIds.map((id) => cleanCopyIdentifier(id)))];
     if (uniqueLeadIds.length > 500) {
       throw new AppError('Lote excede o máximo de 500 leads por atualização.', 400);
+    // FIX-LEADS-23: o lote gravava owner/tags crus, contornando a normalização
+    // das escritas unitárias (FIX-LEADS-16/17): owner só-espaços virava dono
+    // fantasma em massa, owner com bordas não casava o vendedor, e tags
+    // vazias/com bordas/duplicadas (ou item não-string) iam cruas ao Prisma —
+    // duplicata invisível ou falha por item em failedCount. Normaliza uma vez,
+    // antes de tocar o banco: owner aparado (vazio/null limpa), tags aparadas,
+    // sem vazias e deduplicadas; tipo errado é 400 honesto do lote inteiro.
+    }
     }
     const normalizeTagList = (value: unknown, field: string): string[] | undefined => {
       if (value === undefined) return undefined;
       if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string')) {
         throw new AppError(`${field} deve ser uma lista de tags (texto).`, 400);
       }
+      // FIX-LEADS-36: tag copiada fullwidth/invisível casa a limpa;
+      // só-invisível some em vez de virar tag fantasma.
       return [...new Set(value.map((tag) => cleanCopyIdentifier(tag)).filter((tag) => tag !== ''))];
     };
     if (
@@ -1266,6 +1329,8 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
       typeof updates.owner !== 'string'
     ) {
       throw new AppError('owner deve ser texto ou nulo.', 400);
+    // FIX-LEADS-35: owner do lote com a mesma limpeza de cópia das
+    // escritas unitárias — só-invisível limpa, fullwidth/invisível casa.
     }
     const cleanedBatchOwner =
       typeof updates.owner === 'string' ? cleanCopyIdentifier(updates.owner) : '';
@@ -1278,6 +1343,12 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     const normalizedTags = normalizeTagList(updates.tags, 'tags');
     const normalizedAddTags = normalizeTagList(updates.addTags, 'addTags');
     const normalizedRemoveTags = normalizeTagList(updates.removeTags, 'removeTags');
+    // FIX-LEADS-24: status do lote não era validado — com bordas
+    // (' Negócios Ganhos ') ou inválido ('Foo') atravessava o pass-through de
+    // toPrismaLeadStatus, virava "mudança" e cada item caía em failedCount no
+    // Prisma, levando junto owner/tags da mesma escrita; só-espaços era
+    // ignorado em silêncio. Apara e valida contra rótulos e identificadores
+    // do enum antes de tocar o banco: inválido é 400 do lote inteiro.
     let normalizedStatus: string | undefined;
     if (updates.status !== undefined) {
       if (typeof updates.status !== 'string' || cleanCopyIdentifier(updates.status) === '') {
@@ -1313,6 +1384,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
 
     let updatedCount = 0;
     // Não encontrados no tenant (inexistentes, deletados ou estrangeiros):
+    let failedCount = leadIds.length - leads.length;
     let failedCount = uniqueLeadIds.length - leads.length;
     const statusChangedLeads: Lead[] = [];
     for (const lead of leads) {
@@ -1412,6 +1484,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
         );
       }
     }
+    return { updatedCount, total: leadIds.length, failedCount, statusChangedLeads };
     return { updatedCount, total: uniqueLeadIds.length, failedCount, statusChangedLeads };
   }
 }

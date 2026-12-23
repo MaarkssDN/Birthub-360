@@ -140,15 +140,28 @@ describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
     expect(result).toEqual({ status: 'no_organizations_with_leads' });
   });
 
-  it('falha ao enviar para um destinatário não derruba o job inteiro nem inventa sucesso para essa organização', async () => {
+  it('falha em tudo é falha do job (retry/DLQ), nunca "completed" com zero envios', async () => {
     leadFindMany.mockResolvedValue([{ organizationId: 'org-a' }]);
     userFindMany.mockResolvedValue([{ email: 'gestor@org-a.com' }]);
     sendEmailMock.mockRejectedValue(new Error('SMTP fora do ar'));
 
+    await expect(runWeeklySalesReportJob()).rejects.toThrow('SMTP fora do ar');
+  });
+
+  it('destinatários duplicados (caixa/espaço) recebem um único e-mail; descoberta exclui soft-deletados', async () => {
+    leadFindMany.mockResolvedValue([{ organizationId: 'org-a' }]);
+    userFindMany.mockResolvedValue([
+      { email: 'gestor@org-a.com' },
+      { email: ' GESTOR@org-a.com ' },
+      { email: 'outro@org-a.com' },
+    ]);
+    sendEmailMock.mockResolvedValue(undefined);
+
     const result = await runWeeklySalesReportJob();
 
-    expect(result.status).toBe('completed');
+    expect(sendEmailMock).toHaveBeenCalledTimes(2);
+    expect(leadFindMany.mock.calls[0][0].where).toEqual({ deletedAt: null });
     if (result.status !== 'completed') throw new Error('unreachable');
-    expect(result.results).toEqual([{ organizationId: 'org-a', status: 'failed', recipients: 0 }]);
+    expect(result.results).toEqual([{ organizationId: 'org-a', status: 'sent', recipients: 2 }]);
   });
 });

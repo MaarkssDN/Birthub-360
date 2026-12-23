@@ -2,6 +2,7 @@
  * Feature Flags for Design V2
  * Agente 33 (Célia) — Fase 1: Fundação
  */
+import { safeStorageGet, safeStorageSet } from '../lib/safeStorage.js';
 
 export const DESIGN_V2_FLAGS = {
   /** Novos design tokens (cores, tipografia, espaçamento) */
@@ -40,7 +41,7 @@ export function isDesignV2Enabled(flag: DesignV2Flag): boolean {
   }
 
   // In production, check localStorage or environment variables
-  const enabled = localStorage.getItem(flag);
+  const enabled = safeStorageGet(flag);
   return enabled === 'true';
 }
 
@@ -50,7 +51,7 @@ export function isDesignV2Enabled(flag: DesignV2Flag): boolean {
  * @param enabled - Whether to enable or disable the flag
  */
 export function setDesignV2Flag(flag: DesignV2Flag, enabled: boolean): void {
-  localStorage.setItem(flag, enabled.toString());
+  safeStorageSet(flag, enabled.toString());
 }
 
 /**

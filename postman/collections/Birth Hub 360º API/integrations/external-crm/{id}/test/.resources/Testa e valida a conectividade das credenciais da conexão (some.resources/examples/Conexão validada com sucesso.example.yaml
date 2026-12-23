@@ -23,21 +23,35 @@ response:
     content: |-
       {
         "success": true,
-        "valid": false,
-        "message": "string"
+        "valid": true,
+        "message": "Conexão validada com sucesso!"
       }
     $type: |-
       {
         "type": "object",
+        "required": [
+          "success",
+          "valid",
+          "message"
+        ],
         "properties": {
           "success": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           },
           "valid": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           },
           "message": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "Conexão validada com sucesso!"
+            ]
           }
         }
       }

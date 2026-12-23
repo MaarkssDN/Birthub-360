@@ -6,6 +6,7 @@
 import { prisma } from '@/lib/prisma';
 import { logger } from '@/lib/logger.js';
 import { type CrmConnectionConfig, getCrmProvider, listCrmProviders } from './CrmProvider.js';
+import { parseCrmConnectionConfig } from './externalCrmConfigSchema.js';
 
 // Ensure all providers are registered before use
 import '../hubspot/HubspotProvider.js';
@@ -28,6 +29,52 @@ function sanitizeProviderError(error: unknown): string {
     .slice(0, 500);
 }
 
+/**
+ * Resultado tipado da validação de credenciais de uma conexão existente.
+ * Distingue os desfechos que a rota precisa mapear para HTTP sem recorrer
+ * a 500 genérico: conexão ausente/cross-tenant (`not_found` → 404),
+ * credencial recusada pelo provider (`invalid` → 400), provider
+ * desconhecido ou config ilegível (`invalid_config` → 422) e sucesso
+ * (`valid` → 200). Indisponibilidade do provider (rede/429/5xx) continua
+ * lançando `CrmProviderUnavailableError` (→ 502) e falha de infraestrutura
+ * (banco) continua lançando (→ 500).
+ */
+export type ValidateConnectionResult = 'valid' | 'invalid' | 'not_found' | 'invalid_config';
+
+/**
+ * Config de conexão com forma inválida (schema mínimo por provider) nos
+ * caminhos que lançam em vez de retornar resultado tipado
+ * (createConnection/importLeads/pushLead). Mensagem genérica de propósito:
+ * nunca ecoa valor da config (segredo/tenant) para caller, log ou sync log.
+ */
+export class ExternalCrmInvalidConfigError extends Error {
+  readonly code = 'INVALID_CONFIG' as const;
+
+  constructor() {
+    super('Configuração de conexão CRM externo inválida.');
+    this.name = 'ExternalCrmInvalidConfigError';
+  }
+}
+
+/**
+ * Parse + schema mínimo da config persistida. JSON corrompido ou forma
+ * inválida viram `ExternalCrmInvalidConfigError` — antes o cast direto
+ * chamava o provider sem credencial utilizável e o erro resultante
+ * mascarava defeito de configuração como falha do provider.
+ */
+function parsePersistedConfig(providerKey: string, rawConfig: string): CrmConnectionConfig {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawConfig);
+  } catch {
+    throw new ExternalCrmInvalidConfigError();
+  }
+  const config = parseCrmConnectionConfig(providerKey, parsed);
+  if (!config) throw new ExternalCrmInvalidConfigError();
+  return config;
+}
+
+ * (`valid` → 200). Falha de infraestrutura (banco) continua lançando.
 export interface CreateCrmConnectionInput {
   organizationId: string;
   provider: string;
@@ -75,6 +122,12 @@ export const ExternalCrmService = {
     // Validate provider exists
     getCrmProvider(input.provider);
 
+    // Schema mínimo na escrita: não persistir config que o /test depois
+    // reprovaria como invalid_config. Sucesso grava a config original.
+    if (!parseCrmConnectionConfig(input.provider, input.config)) {
+      throw new ExternalCrmInvalidConfigError();
+    }
+
     return prisma.externalCrmConnection.create({
       data: {
         organizationId: input.organizationId,
@@ -98,17 +151,53 @@ export const ExternalCrmService = {
   /**
    * Validate that an existing connection's credentials are still valid.
    */
-  async validateConnection(connectionId: string, organizationId: string): Promise<boolean> {
+  async validateConnection(
+    connectionId: string,
+    organizationId: string,
+  ): Promise<ValidateConnectionResult> {
     const conn = await prisma.externalCrmConnection.findFirst({
       where: { id: connectionId, organizationId },
     });
 
-    if (!conn) return false;
+    // Ausente ou de outro tenant: mesmo desfecho, sem vazar existência cross-tenant.
+    if (!conn) return 'not_found';
 
-    const provider = getCrmProvider(conn.provider);
-    const config: CrmConnectionConfig = JSON.parse(conn.config); // Decrypted by Prisma extension
+    let provider: ReturnType<typeof getCrmProvider>;
+    let config: CrmConnectionConfig | null;
+    try {
+      provider = getCrmProvider(conn.provider);
+      // Schema mínimo por provider: forma inválida (credencial ausente ou
+      // de tipo errado) é invalid_config, não chamada sem credencial que
+      // viraria 401 → "credenciais inválidas" (400 falso).
+      config = parseCrmConnectionConfig(conn.provider, JSON.parse(conn.config));
+    } catch {
+      // Provider não registrado ou config corrompida é defeito de configuração
+      // da conexão, não falha interna genérica — a rota responde 422.
+      // Log sem o erro cru: o parse pode ecoar trecho da config (segredo).
+      logger.error(
+        { organizationId, connectionId, provider: conn.provider },
+    let config: CrmConnectionConfig;
+      config = JSON.parse(conn.config); // Decrypted by Prisma extension
+    } catch (err) {
+        { err, organizationId, connectionId, provider: conn.provider },
+        '[external-crm] Configuração de conexão inválida para validação',
+      );
+      return 'invalid_config';
+    }
 
-    return provider.validateConnection(config);
+    if (!config) {
+      // Forma inválida pelo schema: mesmo desfecho 422, sem ecoar a config.
+      logger.error(
+        { organizationId, connectionId, provider: conn.provider },
+        '[external-crm] Configuração de conexão inválida para validação',
+      );
+      return 'invalid_config';
+    }
+
+    // Fora do try: indisponibilidade do provider propaga como
+    // CrmProviderUnavailableError para a rota responder 502, não 422/400.
+    const isValid = await provider.validateConnection(config);
+    return isValid ? 'valid' : 'invalid';
   },
 
   /**
@@ -128,7 +217,7 @@ export const ExternalCrmService = {
     if (!conn) throw new Error(`Connection ${connectionId} not found`);
 
     const provider = getCrmProvider(conn.provider);
-    const config: CrmConnectionConfig = JSON.parse(conn.config);
+    const config = parsePersistedConfig(conn.provider, conn.config);
 
     const rule = await prisma.externalCrmSyncRule.findFirst({
       where: { connectionId, active: true },
@@ -176,7 +265,7 @@ export const ExternalCrmService = {
       connections.map(async (conn) => {
         try {
           const provider = getCrmProvider(conn.provider);
-          const config: CrmConnectionConfig = JSON.parse(conn.config);
+          const config = parsePersistedConfig(conn.provider, conn.config);
 
           // Fonte de verdade estável: ExternalEntityLink
           const existingLink = await prisma.externalEntityLink.findUnique({

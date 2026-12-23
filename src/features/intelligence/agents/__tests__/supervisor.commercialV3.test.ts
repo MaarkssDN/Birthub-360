@@ -33,11 +33,13 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     mockEnv.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = '*';
   });
 
-  it('despacha no tenant explícito e preserva a missão', async () => {
-    const result = await orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
-      organizationId: 'org-ok',
-      playbookId: 'pb-1',
-    });
+  it('despacha no tenant do contexto com options igual e preserva a missão', async () => {
+    const result = await requestContext.run({ tenantId: 'org-ok' }, () =>
+      orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
+        organizationId: 'org-ok',
+        playbookId: 'pb-1',
+      }),
+    );
 
     expect(result).toEqual({ mode: 'CONSULTIVO' });
     expect(dispatchMission).toHaveBeenCalledWith({
@@ -47,7 +49,9 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     });
   });
 
-  it('cai no tenant da requisição e, sem nenhum, no org_default', async () => {
+  it('cai no tenant da requisição e, sem nenhum, falha fechado (sem org_default)', async () => {
+  it('cai no tenant da requisição e, sem nenhum, falha fechado sem org_default', async () => {
+  it('usa o tenant da requisição e, sem nenhum, falha fechado sem despachar', async () => {
     await requestContext.run({ tenantId: 'org-ctx' }, () =>
       orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.'),
     );
@@ -56,19 +60,73 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     );
 
     dispatchMission.mockClear();
-    await orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' });
-    expect(dispatchMission).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_default', mission: 'Feche.' }),
+    await expect(
+      orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' }),
+    ).rejects.toThrow('Contexto de organização ausente');
+    await expect(
+      orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '   ' }),
+    ).rejects.toThrow(/tenant/i);
+    ).rejects.toThrow('Contexto de organização ausente');
+    expect(dispatchMission).not.toHaveBeenCalled();
+  });
+
+  it('normaliza espaços do tenant e rejeita organizationId divergente do contexto', async () => {
+    await requestContext.run({ tenantId: ' org-ctx ' }, () =>
+      orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.', {
+        organizationId: ' org-ctx ',
+      }),
     );
+    expect(dispatchMission).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: 'org-ctx', agentId: 'sdr' }),
+    );
+
+    dispatchMission.mockClear();
+  it('rejeita organizationId divergente do tenant autenticado', async () => {
+    await expect(
+      requestContext.run({ tenantId: 'org-ctx' }, () =>
+        orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.', {
+          organizationId: 'org-outra',
+        }),
+      ),
+    ).rejects.toThrow('organizationId divergente do tenant do contexto');
+    expect(dispatchMission).not.toHaveBeenCalled();
+  });
+
+  it('tenant só por options, sem contexto confiável, falha fechado sem despachar', async () => {
+    await expect(
+      orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
+        organizationId: 'org-so-options',
+      }),
+    ).rejects.toThrow('Contexto de organização ausente');
+    await expect(
+      requestContext.run({ tenantId: '   ' }, () =>
+        orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
+          organizationId: 'org-so-options',
+        }),
+      ),
+    ).rejects.toThrow('Contexto de organização ausente');
+    expect(dispatchMission).not.toHaveBeenCalled();
+
+    await requestContext.run({ tenantId: 'org-ctx' }, () =>
+      orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
+        organizationId: '   ',
+      }),
+    );
+    expect(dispatchMission).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: 'org-ctx', agentId: 'icp' }),
+    );
+    ).rejects.toThrow('divergente');
   });
 
   it('bloqueia o despacho sem base legal LGPD', async () => {
     mockEnv.AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS = '';
 
     await expect(
-      orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
-        organizationId: 'org-sem-base',
-      }),
+      requestContext.run({ tenantId: 'org-sem-base' }, () =>
+        orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
+          organizationId: 'org-sem-base',
+        }),
+      ),
     ).rejects.toBeInstanceOf(PiiConsentRequiredError);
     expect(dispatchMission).not.toHaveBeenCalled();
   });

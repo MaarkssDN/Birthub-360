@@ -213,9 +213,11 @@ export function BitrixSyncRulesPanel({ connectionId }: BitrixSyncRulesPanelProps
                     <input
                       type="checkbox"
                       aria-label={
-                        rule.active
-                          ? 'Desativar regra de sincronização automática'
-                          : 'Ativar regra de sincronização automática'
+                        canPickAnyVendor
+                          ? rule.active
+                            ? 'Desativar regra de sincronização automática'
+                            : 'Ativar regra de sincronização automática'
+                          : `${rule.active ? 'Desativar' : 'Ativar'} regra de sincronização automática — requer permissão de Gestor ou Administrador`
                       }
                       checked={rule.active}
                       disabled={!canPickAnyVendor}
@@ -262,6 +264,11 @@ export function BitrixSyncRulesPanel({ connectionId }: BitrixSyncRulesPanelProps
                         ? 'Remover regra'
                         : 'Requer permissão de Gestor ou Administrador'
                     }
+                    aria-label={
+                      canPickAnyVendor
+                        ? 'Remover regra'
+                        : 'Remover regra — requer permissão de Gestor ou Administrador'
+                    }
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -298,6 +305,11 @@ export function BitrixSyncRulesPanel({ connectionId }: BitrixSyncRulesPanelProps
                 </span>
               ))}
             <select
+              aria-label={
+                newSource === 'lead'
+                  ? 'Status do lead para sincronizar'
+                  : 'Etapa do negócio para sincronizar'
+              }
               value={newStageId}
               onChange={(e) => setNewStageId(e.target.value)}
               disabled={newSource === 'deal' && !newCategoryId}
@@ -314,6 +326,7 @@ export function BitrixSyncRulesPanel({ connectionId }: BitrixSyncRulesPanelProps
             </select>
             {canPickAnyVendor ? (
               <select
+                aria-label="Vendedor para sincronizar"
                 value={newAssignedById}
                 onChange={(e) => setNewAssignedById(e.target.value)}
                 className={selectClass}

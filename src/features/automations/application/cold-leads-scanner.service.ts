@@ -1,7 +1,10 @@
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
-import { acquireDistributedLock } from '../../../lib/queue/distributedLock.js';
+import {
+  acquireDistributedLock,
+  startDistributedLockHeartbeat,
+} from '../../../lib/queue/distributedLock.js';
 import { enabledOrganizations } from '../../intelligence/services/swarmScheduler.service.js';
 import { VectorSearchService } from '../../intelligence/services/vector-search.service.js';
 
@@ -77,6 +80,7 @@ export async function runColdLeadsScan(): Promise<{
     return { runId, organizations: 0, scanned: 0, failures: 0 };
   }
 
+  const stopHeartbeat = startDistributedLockHeartbeat(lock, LOCK_TTL_SECONDS);
   logger.info({ runId }, 'Cold leads scan iniciada.');
   let totalScanned = 0;
   let totalFailures = 0;
@@ -93,6 +97,8 @@ export async function runColdLeadsScan(): Promise<{
       return { runId, organizations: 0, scanned: 0, failures: 0 };
     }
 
+    let failedOrganizations = 0;
+    const orgFailures: unknown[] = [];
     for (const organizationId of organizationIds) {
       // A busca de leads frios (`prisma.lead.findMany`) precisa rodar DENTRO do mesmo
       // `requestContext.run` que o processamento — antes desta correção ela rodava fora,
@@ -117,9 +123,47 @@ export async function runColdLeadsScan(): Promise<{
             { runId, organizationId, leadId: lead.id, insightsCount: insights.length },
             'RAG insights for cold lead',
           );
+      try {
+        // A busca de leads frios (`prisma.lead.findMany`) precisa rodar DENTRO do mesmo
+        // `requestContext.run` que o processamento — antes desta correção ela rodava fora,
+        // sem `app.current_tenant_id` setado na transação da extensão RLS de
+        // src/lib/prisma.ts. Com FORCE ROW LEVEL SECURITY, isso faz a query devolver
+        // silenciosamente zero linhas (ou vazar entre tenants, dependendo do papel de banco em
+        // uso) mesmo com o filtro explícito de `organizationId` no WHERE — mesmo padrão já
+        // corrigido em `runBitrixSyncTick` (syncRules.ts).
+        const failures = await requestContext.run({ tenantId: organizationId }, async () => {
+          const coldLeads = await prisma.lead.findMany({
+            // Lead soft-deletado nunca gera custo de embedding; select mínimo (sem PII além
+            // do necessário para a consulta RAG).
+            where: { organizationId, temperature: 'Frio', deletedAt: null },
+            take: SCAN_LIMIT_PER_ORG,
+            orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+            select: {
+              id: true,
+              company: { select: { segment: true, size: true, tradeName: true } },
+            },
+          });
+          totalScanned += coldLeads.length;
+          return withConcurrency(coldLeads, SEARCH_CONCURRENCY, async (lead) => {
+            const query = `Segmento: ${lead.company?.segment ?? 'geral'} Porte: ${lead.company?.size ?? 'geral'} Nome: ${lead.company?.tradeName ?? 'geral'}`;
+            const insights = await VectorSearchService.searchChunks(query, organizationId, 3);
+            logger.info(
+              { runId, organizationId, leadId: lead.id, insightsCount: insights.length },
+              'RAG insights for cold lead',
+            );
+          });
         });
-      });
-      totalFailures += failures;
+        totalFailures += failures;
+      } catch (err: any) {
+        // Falha de uma organização não aborta as demais.
+        failedOrganizations++;
+        orgFailures.push(err);
+        totalFailures++;
+        logger.error({ err, runId, organizationId }, 'Cold leads scan falhou nesta organização.');
+      }
+    }
+    if (failedOrganizations > 0 && failedOrganizations === organizationIds.length) {
+      throw orgFailures[0];
     }
 
     logger.info(
@@ -139,14 +183,13 @@ export async function runColdLeadsScan(): Promise<{
       failures: totalFailures,
     };
   } catch (error: any) {
+    // Falha estrutural/total é falha do job (retry/DLQ), nunca retorno de sucesso —
+    // o worker ignorava o objeto retornado e o BullMQ marcava completed.
     logger.error({ err: error, runId }, 'Cold leads scan falhou.');
-    return {
-      runId,
-      organizations: organizationCount,
-      scanned: totalScanned,
-      failures: totalFailures + 1,
-    };
+    throw error;
   } finally {
+    heartbeat.stop();
+    stopHeartbeat();
     await lock.release();
   }
 }

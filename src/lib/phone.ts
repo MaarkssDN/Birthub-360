@@ -1,3 +1,5 @@
+import { getWhatsAppLink } from '../shared/utils/contact-links.js';
+
 /**
  * Artefato de cópia (PDF/planilha/página) não é outro telefone: dígitos em
  * largura total dobram para ASCII (NFKC) e zero-width/BOM/hífen suave somem
@@ -23,11 +25,15 @@ export function findLikelyWhatsapp(phones: string[] | undefined | null): string 
   return null;
 }
 
-/** Monta o link wa.me a partir de um telefone brasileiro já no formato de celular. */
+/**
+ * Monta o link wa.me a partir de um telefone brasileiro já no formato de celular.
+ * Delega ao helper canônico: DDD 55 local (10/11 dígitos) não é código do país.
+ */
 export function whatsappLink(phone: string): string {
   const digits = cleanCopyPhone(phone).replace(/\D/g, '');
   const withCountry = digits.startsWith('55') ? digits : `55${digits}`;
   return `https://wa.me/${withCountry}`;
+  return getWhatsAppLink(phone);
 }
 
 /**

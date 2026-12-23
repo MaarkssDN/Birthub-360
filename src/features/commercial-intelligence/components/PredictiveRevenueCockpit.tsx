@@ -39,7 +39,7 @@ export const PredictiveRevenueCockpit: React.FC<PredictiveRevenueCockpitProps> =
 }) => {
   if (loading) {
     return (
-      <div data-testid="predictive-loading" className="p-6 space-y-4 animate-pulse">
+      <div data-testid="predictive-loading" className="p-6 space-y-4 motion-safe:animate-pulse">
         <div className="h-8 bg-muted rounded w-1/3"></div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="h-32 bg-muted rounded"></div>

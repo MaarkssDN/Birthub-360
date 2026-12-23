@@ -15,7 +15,7 @@ describe('DropdownMenu', () => {
     );
     const trigger = screen.getByRole('button', { name: 'Ações' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(trigger).toHaveAttribute('aria-haspopup', 'true');
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 

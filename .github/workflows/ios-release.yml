@@ -1,0 +1,106 @@
+name: Release iOS (signed, manual)
+
+# Pipeline publicável SEM credencial no repositório: só roda manualmente,
+# no environment protegido "ios-release", e falha fechado se qualquer
+# secret/variável estiver ausente. Nada aqui publica por push/PR.
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: 'Destino do envio'
+        required: true
+        type: choice
+        options:
+          - beta
+          - release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: iOS / signed release
+    runs-on: macos-15
+    timeout-minutes: 60
+    environment: ios-release
+    env:
+      NODE_ENV: production
+      CAPACITOR_SERVER_URL: ${{ vars.CAPACITOR_SERVER_URL }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+      APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+      APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+      CONFIRM_IOS_PUBLISH: '1'
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+    - name: Validate release configuration (fail closed, sem imprimir valores)
+      run: |
+        missing=0
+        for name in CAPACITOR_SERVER_URL APPLE_TEAM_ID MATCH_GIT_URL MATCH_PASSWORD APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_API_ISSUER_ID APP_STORE_CONNECT_API_KEY_CONTENT; do
+          if [ -z "$(printenv "$name")" ]; then
+            echo "::error::$name ausente no environment ios-release; release abortado."
+            missing=1
+          fi
+        done
+        case "$CAPACITOR_SERVER_URL" in
+          https://*) ;;
+          *) echo "::error::CAPACITOR_SERVER_URL precisa ser HTTPS."; missing=1 ;;
+        esac
+        exit "$missing"
+
+    - name: Checkout repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Show Xcode version
+      run: xcodebuild -version
+
+    - name: Setup Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: '.node-version'
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Build Web App
+      run: npm run build
+
+    - name: Sync Capacitor
+      run: npx cap sync ios
+
+    - name: Install Fastlane
+      working-directory: ./ios
+      run: |
+        ruby -v
+        gem install bundler --no-document
+        bundle install
+
+    - name: Run Fastlane lane
+      working-directory: ./ios
+      run: bundle exec fastlane ios "${{ inputs.lane }}"
+
+    - name: Upload Fastlane report on failure
+      if: failure()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: birthhub360-ios-fastlane-report-failure
+        path: ios/fastlane/report.xml
+        if-no-files-found: ignore
+        retention-days: 7
+
+    - name: Release summary (sem segredos)
+      if: always()
+      run: |
+        {
+          echo "### iOS release"
+          echo "- Lane: ${{ inputs.lane }}"
+          echo "- Build number: ${{ github.run_number }}"
+          echo "- Resultado do job: ${{ job.status }}"
+        } >> "$GITHUB_STEP_SUMMARY"

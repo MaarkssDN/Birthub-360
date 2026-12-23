@@ -22,6 +22,7 @@ import type {
 import { isDealOpen } from '../pipelineEligibility.js';
 import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
+import { cleanCopyValue } from '../shared/copyText.js';
 import { daysBetween, mean, median, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
 
@@ -140,9 +141,12 @@ export async function buildSellerBenchmark(
 
   const byOwner = new Map<string, ScoredDeal[]>();
   for (const s of inScope) {
-    if (!s.deal.owner) continue;
-    if (!byOwner.has(s.deal.owner)) byOwner.set(s.deal.owner, []);
-    byOwner.get(s.deal.owner)?.push(s);
+    // Artefato de cópia: mesmo vendedor nas duas grafias é um só no benchmark;
+    // owner só-invisível vale ausente, nunca vendedor fantasma no ranking.
+    const owner = cleanCopyValue(s.deal.owner);
+    if (!owner) continue;
+    if (!byOwner.has(owner)) byOwner.set(owner, []);
+    byOwner.get(owner)?.push(s);
   }
 
   const rawStats: RawSellerStats[] = [...byOwner.entries()].map(([owner, deals]) => {

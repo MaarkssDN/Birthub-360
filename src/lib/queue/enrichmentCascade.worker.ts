@@ -8,6 +8,7 @@ import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 export const ENRICHMENT_CASCADE_QUEUE_NAME = 'enrichment-cascade-queue';
 
@@ -36,10 +37,15 @@ if (enrichmentCascadeQueue) {
   );
 }
 
+// Global 5 + limiter 5/s (quota de API), teto de 2 por tenant: a quota global não
+// pode ser consumida inteira por um único tenant.
+const cascadeTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export function createEnrichmentCascadeWorker() {
   const worker = new Worker<EnrichmentCascadeJobData>(
     ENRICHMENT_CASCADE_QUEUE_NAME,
-    async (job: Job<EnrichmentCascadeJobData>) => {
+    async (job: Job<EnrichmentCascadeJobData>) =>
+      cascadeTenantLimiter.run(job.data.organizationId, async () => {
       const { companyId, organizationId, options } = job.data;
       logger.info(
         { jobId: job.id, companyId, organizationId },
@@ -69,7 +75,35 @@ export function createEnrichmentCascadeWorker() {
           throw error;
         }
       });
-    },
+        const { companyId, organizationId, options } = job.data;
+        logger.info(
+          { jobId: job.id, companyId, organizationId },
+          'Iniciando job de enriquecimento em cascata',
+        );
+        await requestContext.run({ tenantId: organizationId }, async () => {
+          try {
+            const result = await runEnrichmentCascade(organizationId, companyId, options);
+            logger.info(
+              {
+                jobId: job.id,
+                companyId,
+                organizationId,
+                apollo: result.apolloEnriched,
+                hunter: result.hunterEnriched,
+                places: result.googlePlacesEnriched,
+                contacts: result.contactsAdded,
+              },
+              'Job de enriquecimento em cascata concluído',
+            );
+          } catch (error: any) {
+            logger.error(
+              { err: error, jobId: job.id, companyId },
+              'Falha no job de enriquecimento em cascata',
+            );
+            throw error;
+          }
+        });
+      }),
     {
       connection,
       concurrency: 5,

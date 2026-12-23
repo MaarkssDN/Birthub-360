@@ -1,6 +1,13 @@
-import { Check, Copy, Globe, Link2, Loader2, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, Globe, Link2, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
 import { Button } from '../../../components/ui/Button.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { Dialog } from '../../../components/ui/Dialog.js';
 import { api } from '../../../lib/api.js';
@@ -66,6 +73,8 @@ function LinkActiveSwitch({
 export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
   const [links, setLinks] = useState<BookingLink[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [creating, setCreating] = useState(false);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
@@ -81,16 +90,31 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
 
   const fetchLinks = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await api.get<BookingLink[]>('/api/calendar/booking-links');
       // Snapshot legado em variante normalizado na carga (FIX-AGENDA-55).
       setLinks(normalizeBookingLinksSnapshot(res));
     } catch {
       toast.error('Erro ao carregar links de agendamento');
+      setLinks(res);
+      setHasLoaded(true);
+    } catch (err: any) {
+      // Erro fica visível na lista (ErrorState/stale), não só em toast
+      // passageiro seguido de "nenhum link criado" mascarado.
+      setError((err as Error).message || 'Erro ao carregar links de agendamento');
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: links.length > 0,
+    isEmpty: hasLoaded && links.length === 0,
+  });
 
   useEffect(() => {
     if (isOpen) {
@@ -249,6 +273,9 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                   </span>
                   <input
                     id="booking-link-slug"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     type="text"
                     value={form.slug}
                     onChange={(e) =>
@@ -315,86 +342,101 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
           <div className="space-y-3">
             <h4 className="text-xs font-black uppercase text-title-violet">Meus Links Ativos</h4>
 
-            {loading ? (
-              <div className="py-8 text-center text-ink-2 flex items-center justify-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin" /> Carregando links...
-              </div>
-            ) : links.length === 0 ? (
-              <div className="py-8 text-center text-ink-2 text-xs">
-                Nenhum link de agendamento criado ainda. Crie seu primeiro link acima!
-              </div>
+            {uiState.kind === 'loading' ? (
+              <LoadingState label="Carregando links…" className="py-8 flex justify-center" />
+            ) : uiState.kind === 'error' ? (
+              <ErrorState
+                title="Erro ao carregar links de agendamento"
+                message={error ?? undefined}
+                onRetry={() => void fetchLinks()}
+              />
+            ) : uiState.kind === 'empty' && !loading ? (
+              <EmptyState
+                title="Nenhum link de agendamento criado ainda"
+                description="Crie seu primeiro link acima!"
+                icon={<Link2 className="h-5 w-5" />}
+              />
             ) : (
-              <div className="space-y-2.5">
-                {links.map((link) => (
-                  <div
-                    key={link.id}
-                    className={`p-4 rounded-2xl bg-surface border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm hover:border-brand/40 transition-colors ${
-                      link.active ? '' : 'opacity-60'
-                    }`}
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-xs text-ink truncate">
-                          {link.title}
-                        </span>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand/10 text-brand-ink dark:text-brand">
-                          ⏱️ {link.durationMin} min
-                        </span>
-                        {!link.active && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-danger/10 text-danger-active dark:text-danger">
-                            Inativo
+              <>
+                {(uiState.kind === 'stale' || (uiState.kind === 'empty' && uiState.isStale)) && (
+                  <StaleDataIndicator
+                    message="Falha ao atualizar — exibindo os links já carregados."
+                    onRefresh={() => void fetchLinks()}
+                    isRefreshing={uiState.isRefreshing}
+                  />
+                )}
+                <div className="space-y-2.5">
+                  {links.map((link) => (
+                    <div
+                      key={link.id}
+                      className={`p-4 rounded-2xl bg-surface border border-line flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm hover:border-brand/40 transition-colors ${
+                        link.active ? '' : 'opacity-60'
+                      }`}
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-xs text-ink truncate">
+                            {link.title}
                           </span>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand/10 text-brand-ink dark:text-brand">
+                            ⏱️ {link.durationMin} min
+                          </span>
+                          {!link.active && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-danger/10 text-danger-active dark:text-danger">
+                              Inativo
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-ink-2 font-mono flex items-center gap-1">
+                          <Globe className="w-3 h-3 text-ink-2" />
+                          /book/{link.slug}
+                        </p>
+                        {link.description && (
+                          <p className="text-xs text-ink-2 line-clamp-1">{link.description}</p>
                         )}
                       </div>
-                      <p className="text-[11px] text-ink-2 font-mono flex items-center gap-1">
-                        <Globe className="w-3 h-3 text-ink-2" />
-                        /book/{link.slug}
-                      </p>
-                      {link.description && (
-                        <p className="text-xs text-ink-2 line-clamp-1">{link.description}</p>
-                      )}
-                    </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <LinkActiveSwitch
-                        checked={link.active}
-                        disabled={togglingId === link.id}
-                        onChange={() => handleToggleActive(link)}
-                        label={
-                          link.active
-                            ? `Desativar link ${link.title}`
-                            : `Reativar link ${link.title}`
-                        }
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(link.slug)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border ${
-                          copiedSlug === link.slug
-                            ? 'bg-success text-white border-success-active'
-                            : 'bg-surface-2 hover:bg-surface-3 border-line text-ink'
-                        }`}
-                      >
-                        {copiedSlug === link.slug ? (
-                          <Check className="w-3.5 h-3.5" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                        {copiedSlug === link.slug ? 'Copiado!' : 'Copiar Link'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(link.id)}
-                        className="p-1.5 rounded-xl bg-danger/10 text-danger-active dark:text-danger hover:bg-danger/20 transition-colors"
-                        title="Excluir"
-                        aria-label={`Excluir link ${link.title}`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <LinkActiveSwitch
+                          checked={link.active}
+                          disabled={togglingId === link.id}
+                          onChange={() => handleToggleActive(link)}
+                          label={
+                            link.active
+                              ? `Desativar link ${link.title}`
+                              : `Reativar link ${link.title}`
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(link.slug)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border ${
+                            copiedSlug === link.slug
+                              ? 'bg-success text-white border-success-active'
+                              : 'bg-surface-2 hover:bg-surface-3 border-line text-ink'
+                          }`}
+                        >
+                          {copiedSlug === link.slug ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          {copiedSlug === link.slug ? 'Copiado!' : 'Copiar Link'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(link.id)}
+                          className="p-1.5 rounded-xl bg-danger/10 text-danger-active dark:text-danger hover:bg-danger/20 transition-colors"
+                          title="Excluir"
+                          aria-label={`Excluir link ${link.title}`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         </div>

@@ -80,7 +80,7 @@ export function InteractiveAnalyticsSection(): React.ReactElement {
                       key={r.id}
                       type="button"
                       onClick={() => setActiveRange(r.id)}
-                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-all ${
+                      className={`px-2.5 py-1 text-xs font-medium rounded-md transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                         activeRange === r.id
                           ? 'bg-brand text-midnight font-bold shadow-sm'
                           : 'text-slate-600 dark:text-white/60 hover:text-slate-950 dark:hover:text-white'

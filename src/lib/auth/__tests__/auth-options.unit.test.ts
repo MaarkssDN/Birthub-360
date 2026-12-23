@@ -132,6 +132,9 @@ describe('auth.options — superfícies do usuário e campos administrados', () 
       defaultValue: false,
       input: false,
     });
+    // Resíduo declarado no README: mustChangePassword segue auto-limpável
+    // nesta pilha (correção em pilha separada) — aqui só o default é fixado.
+    expect(fields.mustChangePassword).toEqual({ type: 'boolean', defaultValue: false });
   });
 
   it('account linking só Google/Microsoft com o mesmo e-mail e nenhum plugin (sem MFA)', async () => {

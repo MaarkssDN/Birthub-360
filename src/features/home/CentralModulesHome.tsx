@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { safeStorageGet, safeStorageSet } from '../../lib/safeStorage.js';
 import {
   BentoEditorialView,
   GridModularView,
@@ -41,7 +42,7 @@ function getInitialLayout(paramLayout: string | null): HomeLayoutType {
     return paramLayout;
   }
   if (typeof window !== 'undefined') {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const saved = safeStorageGet(STORAGE_KEY);
     if (saved === 'bento' || saved === 'grid' || saved === 'hub' || saved === 'flow') {
       return saved as HomeLayoutType;
     }
@@ -72,7 +73,7 @@ export function CentralModulesHome() {
       return next;
     });
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEY, newLayout);
+      safeStorageSet(STORAGE_KEY, newLayout);
     }
   };
 
@@ -166,14 +167,14 @@ export function CentralModulesHome() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               to="/app/dashboard"
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-brand/50 hover:bg-surface-2 transition-all shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-brand/50 hover:bg-surface-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm"
             >
               <BarChart3 className="h-4 w-4 text-brand" />
               <span>Dashboard de Métricas</span>
             </Link>
             <Link
               to="/app/intelligence"
-              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-iris/50 hover:bg-surface-2 transition-all shadow-sm"
+              className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink hover:border-iris/50 hover:bg-surface-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm"
             >
               <BrainCircuit className="h-4 w-4 text-iris" />
               <span>Hub de IA</span>
@@ -200,7 +201,7 @@ export function CentralModulesHome() {
                 type="button"
                 onClick={() => handleSelectLayout('bento')}
                 aria-pressed={layout === 'bento'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   layout === 'bento'
                     ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
                     : 'text-ink-2 hover:text-ink'
@@ -217,7 +218,7 @@ export function CentralModulesHome() {
                 type="button"
                 onClick={() => handleSelectLayout('grid')}
                 aria-pressed={layout === 'grid'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   layout === 'grid'
                     ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
                     : 'text-ink-2 hover:text-ink'
@@ -234,7 +235,7 @@ export function CentralModulesHome() {
                 type="button"
                 onClick={() => handleSelectLayout('hub')}
                 aria-pressed={layout === 'hub'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   layout === 'hub'
                     ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
                     : 'text-ink-2 hover:text-ink'
@@ -251,7 +252,7 @@ export function CentralModulesHome() {
                 type="button"
                 onClick={() => handleSelectLayout('flow')}
                 aria-pressed={layout === 'flow'}
-                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-all ${
+                className={`flex items-center gap-2 rounded-lg px-3.5 py-1.5 font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   layout === 'flow'
                     ? 'bg-surface text-brand font-semibold shadow-sm border border-brand/30'
                     : 'text-ink-2 hover:text-ink'
@@ -274,7 +275,7 @@ export function CentralModulesHome() {
                   key={cat.id}
                   type="button"
                   onClick={() => setActiveCategory(cat.id)}
-                  className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${
+                  className={`rounded-lg px-3 py-1 text-xs font-medium transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                     activeCategory === cat.id
                       ? 'bg-brand/15 text-brand border border-brand/40 font-semibold'
                       : 'bg-surface-2 text-ink-2 hover:bg-surface hover:text-ink border border-transparent'
@@ -293,7 +294,7 @@ export function CentralModulesHome() {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Filtrar módulos ou recursos..."
                 aria-label="Filtrar módulos ou recursos"
-                className="w-full rounded-xl border border-line bg-surface py-1.5 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-all"
+                className="w-full rounded-xl border border-line bg-surface py-1.5 pl-9 pr-3 text-xs text-ink placeholder:text-ink-2/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20 transition-[transform,opacity,background-color,border-color,box-shadow,color]"
               />
             </div>
           </div>

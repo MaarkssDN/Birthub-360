@@ -6,9 +6,9 @@
 import { prisma } from '../../../lib/prisma.js';
 import {
   type ITeamRepository,
+  type MemberInvite,
   type TeamMember,
   TeamRole,
-  type MemberInvite,
 } from '../domain/TeamDomain.js';
 
 export class PrismaTeamRepository implements ITeamRepository {
@@ -52,9 +52,10 @@ export class PrismaTeamRepository implements ITeamRepository {
     return this.mapToDomain(created);
   }
 
-  async updateRole(id: string, _organizationId: string, role: TeamRole): Promise<TeamMember> {
+  async updateRole(id: string, organizationId: string, role: TeamRole): Promise<TeamMember> {
+    // RBAC nunca cruza tenant: papel só muda para membro da própria organização.
     const updated = await prisma.user.update({
-      where: { id },
+      where: { id, organizationId },
       data: { role: role as any },
     });
 

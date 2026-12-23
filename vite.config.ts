@@ -31,9 +31,16 @@ export default defineConfig(() => {
         },
       },
       VitePWA({
-        registerType: 'autoUpdate',
+        // 'prompt': nova versão aguarda confirmação no SwUpdateBanner
+        // (onNeedRefresh) em vez de recarregar sem aviso — H30 id4246.
+        registerType: 'prompt',
         includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'icons/*.png'],
         manifest: {
+          // id estável (= start_url): identidade do PWA não muda se o start_url mudar.
+          id: '/app',
+          lang: 'pt-BR',
+          dir: 'ltr',
+          categories: ['business', 'productivity'],
           name: 'Birth Hub 360 — Central de Inteligência Comercial',
           short_name: 'Birth Hub 360',
           description: 'CRM com IA para equipes comerciais de alta performance',
@@ -44,8 +51,8 @@ export default defineConfig(() => {
           scope: '/',
           start_url: '/app',
           icons: [
-            { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+            { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+            { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
             {
               src: '/icons/icon-512-maskable.png',
               sizes: '512x512',
@@ -56,13 +63,17 @@ export default defineConfig(() => {
           shortcuts: [
             {
               name: 'CRM',
+              short_name: 'CRM',
+              description: 'Abrir o CRM',
               url: '/app/crm',
-              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
             },
             {
               name: 'Prospecção',
+              short_name: 'Prospecção',
+              description: 'Abrir a prospecção',
               url: '/app/prospect',
-              icons: [{ src: '/icons/icon-192.png', sizes: '192x192' }],
+              icons: [{ src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' }],
             },
           ],
         },

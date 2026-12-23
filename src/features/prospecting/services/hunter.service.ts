@@ -7,6 +7,26 @@ import { buildProviderCacheKey, withProviderCache } from './providerCache.js';
 import { recordProviderCallCost } from './providerCostMetrics.js';
 import { checkProviderRateLimit } from './providerRateLimit.js';
 
+/**
+ * Artefato de cópia (planilha/PDF/página): domínio/nome colados em largura total ou com
+ * caractere invisível ("ｅｍｐｒｅｓａ．ｃｏｍ．ｂｒ", "João\u200b Silva") consultavam
+ * fantasma no Hunter gastando crédito billable, e só-invisível passava no `trim()`
+ * gastando igual. NFKC dobra fullwidth/NBSP e zero-width/BOM/hífen suave saem — nenhum
+ * faz parte de domínio, nome, e-mail, telefone ou URL reais; caixa e acento são
+ * preservados. Só-invisível vale ausente. Mesmo padrão de GitHub (64)/YouTube (65).
+ */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+    .trim();
+}
+
+function cleanCopyTextOrNull(value: unknown): string | null {
+  return cleanCopyText(value) || null;
+}
+
 export interface HunterEmailResult {
   email: string | null;
   score?: number;
@@ -50,16 +70,21 @@ export async function findEmailViaHunter(
   fullName: string,
 ): Promise<HunterEmailResult> {
   const apiKey = getPaidProspectingKey('HUNTER_API_KEY');
-  if (!apiKey || !domain || !fullName.trim()) return { email: null };
+  const cleanDomain = cleanCopyText(domain);
+  const cleanFullName = cleanCopyText(fullName);
+  if (!apiKey || !cleanDomain || !cleanFullName) return { email: null };
 
-  const [firstName, ...rest] = fullName.trim().split(/\s+/);
+  const [firstName, ...rest] = cleanFullName.split(/\s+/);
   const lastName = rest.join(' ');
   if (!firstName || !lastName) return { email: null };
 
-  const cacheKey = buildProviderCacheKey('hunter', 'email-finder', { domain, fullName });
+  const cacheKey = buildProviderCacheKey('hunter', 'email-finder', {
+    domain: cleanDomain,
+    fullName: cleanFullName,
+  });
   return withProviderCache(
     cacheKey,
-    () => findEmailViaHunterUncached(domain, firstName, lastName, apiKey),
+    () => findEmailViaHunterUncached(cleanDomain, firstName, lastName, apiKey),
     { shouldCache: (result) => !result.error },
   );
 }
@@ -113,6 +138,7 @@ async function findEmailViaHunterUncached(
           : null,
       score: typeof data?.data?.score === 'number' ? data.data.score : undefined,
     };
+    return { email: cleanCopyTextOrNull(data?.data?.email), score: data?.data?.score };
   } catch (error: any) {
     logger.error({ err: error, domain }, 'Error querying Hunter.io');
     return {
@@ -135,12 +161,16 @@ export async function findPeopleViaDomainSearch(
   limit: number = 10,
 ): Promise<{ contacts: HunterPersonContact[]; error?: string }> {
   const apiKey = getPaidProspectingKey('HUNTER_API_KEY');
-  if (!apiKey || !domain) return { contacts: [] };
+  const cleanDomain = cleanCopyText(domain);
+  if (!apiKey || !cleanDomain) return { contacts: [] };
 
-  const cacheKey = buildProviderCacheKey('hunter', 'domain-search', { domain, limit });
+  const cacheKey = buildProviderCacheKey('hunter', 'domain-search', {
+    domain: cleanDomain,
+    limit,
+  });
   return withProviderCache(
     cacheKey,
-    () => findPeopleViaDomainSearchUncached(domain, limit, apiKey),
+    () => findPeopleViaDomainSearchUncached(cleanDomain, limit, apiKey),
     { shouldCache: (result) => !result.error },
   );
 }
@@ -198,6 +228,26 @@ async function findPeopleViaDomainSearchUncached(
         phone: asStringOrNull(e.phone_number),
         linkedin_url: asStringOrNull(e.linkedin),
       }));
+    // Resposta em variante casa a forma limpa; nome só-invisível é fantasma e sai
+    // (não vira "Sem Nome"), e a mesma pessoa nas duas grafias conta uma vez
+    // (e-mail é case-insensitive; sem e-mail, nome limpo é a chave).
+    const seen = new Set<string>();
+    const contacts: HunterPersonContact[] = [];
+    for (const e of emails) {
+      const name = `${cleanCopyText(e.first_name)} ${cleanCopyText(e.last_name)}`.trim();
+      if (!name) continue;
+      const email = cleanCopyTextOrNull(e.value);
+      const key = (email || name).toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      contacts.push({
+        name,
+        title: cleanCopyTextOrNull(e.position),
+        email,
+        phone: cleanCopyTextOrNull(e.phone_number),
+        linkedin_url: cleanCopyTextOrNull(e.linkedin),
+      });
+    }
 
     return { contacts };
   } catch (error: any) {

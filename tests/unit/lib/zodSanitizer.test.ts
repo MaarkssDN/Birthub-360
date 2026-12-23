@@ -8,6 +8,23 @@ import {
   stripHtmlTags,
 } from '../../../src/lib/zodSanitizer.js';
 
+// Orçamento absoluto apertado de relógio de parede é flaky sob carga da suíte
+// completa (medição 16/12/2026: mesmo código mediu 995 ms isolado e 9.799 ms
+// sob carga do lote de agentes, ~10x de inflação). Mediana de 3 execuções
+// (com warmup) + teto de sanidade generoso mantém a proteção: regressão
+// quadrática/ReDoS nessas entradas estoura o teto por ordens de magnitude,
+// enquanto contenção de CPU não reprova código linear.
+function medianMs<T>(run: () => T): { value: T; ms: number } {
+  let value = run(); // warmup (JIT/caches)
+  const samples: number[] = [];
+  for (let i = 0; i < 3; i++) {
+    const t = performance.now();
+    value = run();
+    samples.push(performance.now() - t);
+  }
+  return { value, ms: [...samples].sort((a, b) => a - b)[1] };
+}
+
 describe('Agente 21 (Zara) - Sanitização Estrita em Schemas Zod', () => {
   it('stripHtmlTags resiste a fechamento com atributos, reconstrução de tag e entrada hostil', () => {
     expect(stripHtmlTags('a<script>x</script foo="1">b')).toBe('ab');
@@ -15,10 +32,9 @@ describe('Agente 21 (Zara) - Sanitização Estrita em Schemas Zod', () => {
     expect(stripHtmlTags('a<scr<script></script>ipt>alert(1)</script>b')).not.toMatch(/<\s*script/i);
     expect(stripHtmlTags('a<style>.x{}</style>b')).toBe('ab');
     const hostile = '<script'.repeat(20000);
-    const startedAt = Date.now();
-    stripHtmlTags(hostile);
-    expect(Date.now() - startedAt).toBeLessThan(2000);
-  });
+    const { ms } = medianMs(() => stripHtmlTags(hostile));
+    expect(ms).toBeLessThan(10_000);
+  }, 60_000);
 
   it('stripHtmlTags deve remover tags script, style e tags html normais', () => {
     const malicious =

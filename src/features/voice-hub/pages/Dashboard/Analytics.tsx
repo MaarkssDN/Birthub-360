@@ -59,7 +59,7 @@ export default function AnalyticsPage() {
 
       {SHOW_DEMO_DATA && (
         <>
-          <div className="grid grid-cols-4 gap-4 mb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <StatCard icon={BarChart3} label="Total de Chamadas" value="1,240" color="blue" />
             <StatCard icon={PieChart} label="Taxa de Conversão" value="18.5%" color="green" />
             <StatCard icon={Activity} label="Custo Médio / Lead" value="R$ 4,20" color="orange" />
@@ -81,6 +81,7 @@ export default function AnalyticsPage() {
           <h3 className="font-bold text-slate-800 mb-4">Performance por Agente</h3>
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
             <table className="w-full text-sm text-left">
+              <caption className="sr-only">Performance por agente</caption>
               <thead className="bg-slate-50 text-slate-500 font-medium">
                 <tr>
                   <th scope="col" className="p-3">

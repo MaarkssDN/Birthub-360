@@ -1,4 +1,5 @@
 import { logger } from '../../../lib/logger.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import {
   applyStopDecision,
   type CadenceDecision,
@@ -224,7 +225,11 @@ export async function advanceCadenceRun(
 ): Promise<AdvanceCadenceRunResult> {
   const loadedRun = await deps.runRepo.findById(organizationId, runId);
   if (!loadedRun)
-    throw new Error(`CadenceRun ${runId} não encontrado para a organização ${organizationId}.`);
+    throw new AppError(
+      `CadenceRun ${runId} não encontrado para a organização ${organizationId}.`,
+      404,
+    );
+    throw new AppError(`CadenceRun ${runId} não encontrado para a organização ${organizationId}.`, 404);
   let run: CadenceRunState = loadedRun;
 
   // Trava todo o ciclo (leitura já feita → decisão → despacho real → gravação) para este runId.

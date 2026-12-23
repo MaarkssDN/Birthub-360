@@ -62,7 +62,7 @@ function CharacterCard({
       onClick={onSelect}
       className="bh-character-card flex flex-col items-center gap-3 text-left w-full cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand"
       data-testid={`character-card-${entry.id}`}
-      aria-label={`${entry.name} — ${entry.role}. Abrir detalhes.`}
+      aria-label={`${entry.name} — ${entry.role}. Status: ${badge.label}. Abrir detalhes.`}
     >
       <div className="flex flex-col items-center gap-2 w-full">
         <div
@@ -243,6 +243,8 @@ export function CharacterGalleryView() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar por nome, id, papel ou agente..."
             aria-label="Buscar personagem"
+            className="w-full bg-white/5 border border-white/10 rounded-full pl-9 pr-4 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand"
+            aria-describedby="character-search-results"
             className="w-full bg-white/5 border border-white/10 rounded-full pl-9 pr-4 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-brand/50"
           />
         </div>
@@ -250,7 +252,7 @@ export function CharacterGalleryView() {
           value={layerFilter}
           onChange={(e) => setLayerFilter(e.target.value as CharacterLayer | 'all')}
           aria-label="Filtrar por camada"
-          className="bg-white/5 border border-white/10 rounded-full px-3 py-2 text-[11px] font-mono text-white/80 focus:outline-none focus:border-brand/50"
+          className="bg-white/5 border border-white/10 rounded-full px-3 py-2 text-[11px] font-mono text-white/80 focus:outline-none focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand"
         >
           <option value="all">Todas as camadas</option>
           {LAYER_ORDER.map((l) => (
@@ -263,7 +265,7 @@ export function CharacterGalleryView() {
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           aria-label="Filtrar por status de runtime"
-          className="bg-white/5 border border-white/10 rounded-full px-3 py-2 text-[11px] font-mono text-white/80 focus:outline-none focus:border-brand/50"
+          className="bg-white/5 border border-white/10 rounded-full px-3 py-2 text-[11px] font-mono text-white/80 focus:outline-none focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand"
         >
           <option value="all">Todos os status</option>
           <option value="available">Disponível</option>
@@ -299,6 +301,15 @@ export function CharacterGalleryView() {
           {previewTheme === 'dark' ? 'Tema claro' : 'Tema escuro'}
         </button>
       </div>
+
+      {/* Resultados da busca/filtros anunciados a leitor de tela (visual intocado) */}
+      <p id="character-search-results" role="status" aria-live="polite" className="sr-only">
+        {data
+          ? filtered.length === 0
+            ? 'Nenhum personagem encontrado para a busca e os filtros atuais.'
+            : `${filtered.length} personagem(ns) encontrado(s) para a busca e os filtros atuais.`
+          : ''}
+      </p>
 
       {loadError && (
         <div

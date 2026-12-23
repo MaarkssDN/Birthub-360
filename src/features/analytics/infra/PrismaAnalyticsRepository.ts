@@ -15,6 +15,7 @@ import type {
   UnifiedTimelineResult,
 } from '../domain/Analytics.js';
 import { CLOSED_STATUSES } from '../domain/Analytics.js';
+import { brazilDateParts, brazilMidnightUtc } from '../../../shared/time/brazilCalendar.js';
 
 export class PrismaAnalyticsRepository implements AnalyticsRepository {
   async countCompanies(organizationId: string): Promise<number> {
@@ -275,8 +276,12 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
   }
 
   async findCallActivityTimestamps(organizationId: string): Promise<Date[]> {
+    // Janela de 180 dias: heatmap é leitura de padrão recente, não
+    // histórico all-time — sem janela a query crescia sem limite com o
+    // tenant e agregava em JS na memória do processo.
+    const since = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
     const rows = await prisma.activity.findMany({
-      where: { organizationId, deletedAt: null, type: 'Ligacao' },
+      where: { organizationId, deletedAt: null, type: 'Ligacao', createdAt: { gte: since } },
       select: { createdAt: true },
     });
     return rows.map((row) => row.createdAt);
@@ -302,8 +307,10 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
           stageName: { in: ['Qualificacao_SDR', 'Reuniao_Agendada', 'Nova_Oportunidade'] },
         },
         select: { leadId: true, enteredAt: true },
-        orderBy: { enteredAt: 'asc' },
-        take: 200,
+        // Amostra RECENTE: asc + take pegava os registros mais antigos do
+        // tenant e o TMQ nunca refletia a operação atual.
+        orderBy: { enteredAt: 'desc' },
+        take: 500,
       });
 
       if (historyRows.length === 0) return null;
@@ -315,12 +322,21 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
       });
       const leadMap = new Map(leads.map((l) => [l.id, l.createdAt]));
 
+      // Um lead, uma duração: a PRIMEIRA entrada em etapa de qualificação
+      // dentro da amostra. Sem dedupe, lead que passa por 3 etapas
+      // pesava 3x na média.
+      const firstEntryByLead = new Map<string, Date>();
+      for (const h of historyRows) {
+        const current = firstEntryByLead.get(h.leadId);
+        if (!current || h.enteredAt < current) firstEntryByLead.set(h.leadId, h.enteredAt);
+      }
+
       const DAY_MS = 24 * 60 * 60 * 1000;
       const durations: number[] = [];
-      for (const h of historyRows) {
-        const createdAt = leadMap.get(h.leadId);
+      for (const [leadId, enteredAt] of firstEntryByLead) {
+        const createdAt = leadMap.get(leadId);
         if (createdAt) {
-          const diff = (h.enteredAt.getTime() - createdAt.getTime()) / DAY_MS;
+          const diff = (enteredAt.getTime() - createdAt.getTime()) / DAY_MS;
           if (diff >= 0 && diff <= 180) durations.push(diff);
         }
       }
@@ -477,14 +493,20 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
     const now = new Date();
     let since: Date | undefined;
     if (period === 'today') {
-      since = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      // Dia comercial de Brasília, não o dia local do servidor (UTC).
+      const { year, month, day } = brazilDateParts(now);
+      since = brazilMidnightUtc(year, month, day);
     } else if (period === '7d') {
       since = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     } else if (period === '30d') {
       since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     }
 
-    const fetchLimit = Math.min(Math.max(limit * 2, 100), 500);
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.max(1, Math.min(limit, 200));
+    // A busca por fonte precisa cobrir a página pedida: com teto fixo
+    // de 500, página profunda voltava vazia mesmo havendo eventos.
+    const fetchLimit = Math.min(Math.max(safePage * safeLimit, 100), 2000);
 
     const shouldFetchActivities =
       entityType === 'all' ||
@@ -497,14 +519,33 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
     const shouldFetchLeads = entityType === 'all' || entityType === 'lead' || entityType === 'deal';
     const shouldFetchCadence = entityType === 'all' || entityType === 'automation';
 
+    const activityWhere = {
+      organizationId,
+      deletedAt: null,
+      ...(since ? { date: { gte: since } } : {}),
+    };
+    const voiceWhere = {
+      organizationId,
+      ...(since ? { createdAt: { gte: since } } : {}),
+    };
+    const whatsAppWhere = {
+      organizationId,
+      ...(since ? { receivedAt: { gte: since } } : {}),
+    };
+    const leadWhere = {
+      organizationId,
+      deletedAt: null,
+      ...(since ? { createdAt: { gte: since } } : {}),
+    };
+    const cadenceWhere = {
+      organizationId,
+      ...(since ? { startedAt: { gte: since } } : {}),
+    };
+
     const [activities, voiceCalls, whatsAppMsgs, leads, cadenceRuns] = await Promise.all([
       shouldFetchActivities
         ? prisma.activity.findMany({
-            where: {
-              organizationId,
-              deletedAt: null,
-              ...(since ? { date: { gte: since } } : {}),
-            },
+            where: activityWhere,
             include: {
               lead: {
                 include: {
@@ -519,20 +560,14 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
         : Promise.resolve([]),
       shouldFetchVoice
         ? prisma.voiceCallLog.findMany({
-            where: {
-              organizationId,
-              ...(since ? { createdAt: { gte: since } } : {}),
-            },
+            where: voiceWhere,
             orderBy: { createdAt: 'desc' },
             take: fetchLimit,
           })
         : Promise.resolve([]),
       shouldFetchWhatsApp
         ? prisma.whatsAppMessage.findMany({
-            where: {
-              organizationId,
-              ...(since ? { receivedAt: { gte: since } } : {}),
-            },
+            where: whatsAppWhere,
             include: {
               lead: { select: { id: true, title: true } },
               contact: { select: { id: true, name: true } },
@@ -543,11 +578,7 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
         : Promise.resolve([]),
       shouldFetchLeads
         ? prisma.lead.findMany({
-            where: {
-              organizationId,
-              deletedAt: null,
-              ...(since ? { createdAt: { gte: since } } : {}),
-            },
+            where: leadWhere,
             include: {
               company: { select: { tradeName: true, legalName: true } },
               contact: { select: { name: true } },
@@ -558,10 +589,7 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
         : Promise.resolve([]),
       shouldFetchCadence
         ? prisma.cadenceRun.findMany({
-            where: {
-              organizationId,
-              ...(since ? { startedAt: { gte: since } } : {}),
-            },
+            where: cadenceWhere,
             include: {
               lead: {
                 include: {
@@ -742,11 +770,34 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
 
     filtered.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-    const total = filtered.length;
-    const safePage = Math.max(1, page);
-    const safeLimit = Math.max(1, Math.min(limit, 200));
     const skip = (safePage - 1) * safeLimit;
     const pagedEvents = filtered.slice(skip, skip + safeLimit);
+
+    // Total verdadeiro: sem filtro em memória (outcome/busca/tipo), o
+    // total é a soma dos count() por fonte no banco — nunca o tamanho
+    // da amostra truncada. Lead fechado gera 2 eventos (criado +
+    // deal_closed), por isso o count extra de fechados.
+    const hasMemoryFilter =
+      entityType !== 'all' || outcome !== 'all' || Boolean(search?.trim());
+    let total = filtered.length;
+    let totalIsLowerBound = false;
+    if (!hasMemoryFilter) {
+      const counts = await Promise.all([
+        prisma.activity.count({ where: activityWhere }),
+        prisma.voiceCallLog.count({ where: voiceWhere }),
+        prisma.whatsAppMessage.count({ where: whatsAppWhere }),
+        prisma.lead.count({ where: leadWhere }),
+        prisma.lead.count({
+          where: { ...leadWhere, status: { in: ['Negocios_Ganhos', 'Negocios_Perdidos'] } },
+        }),
+        prisma.cadenceRun.count({ where: cadenceWhere }),
+      ]);
+      total = counts.reduce((sum, n) => sum + n, 0);
+    } else {
+      totalIsLowerBound = [activities, voiceCalls, whatsAppMsgs, leads, cadenceRuns].some(
+        (rows) => rows.length >= fetchLimit,
+      );
+    }
 
     return {
       events: pagedEvents,
@@ -754,6 +805,7 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
       page: safePage,
       limit: safeLimit,
       totalPages: Math.ceil(total / safeLimit) || 1,
+      totalIsLowerBound,
     };
   }
 }

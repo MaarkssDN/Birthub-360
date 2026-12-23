@@ -1,4 +1,5 @@
 import { logger } from '../../../lib/logger.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { prisma } from '../../../lib/prisma.js';
 import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
 import type {
@@ -14,6 +15,7 @@ import {
   normalizeOptOutIdentifier,
 } from '../../../shared/domain/optOut.js';
 import { prismaMultichannelCadenceEnrollmentStore } from '../../../shared/infra/PrismaMultichannelCadenceEnrollmentStore.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import {
   isOptedOut,
   normalizeOptOutSubject,
@@ -186,7 +188,13 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     if (!stored || !organizationId || !enrollmentId) {
       throw new Error(
         `Enrollment ${enrollmentIdInput} não encontrado no tenant ${organizationIdInput}`,
+    if (!enrollment) {
+      throw new AppError(
+        `Enrollment ${enrollmentId} não encontrado no tenant ${organizationId}`,
+        404,
       );
+    if (!enrollment) {
+      throw new AppError(`Enrollment ${enrollmentId} não encontrado no tenant ${organizationId}`, 404);
     }
     // Matrícula legada com campo máquina na variante casa a forma limpa —
     // status/cadência crus concluíam a cadência em falso sem checar opt-out.

@@ -7,6 +7,7 @@ import { prisma } from '../prisma.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 /**
  * Base queue setup.
@@ -54,12 +55,24 @@ leadsQueueEvents?.on('failed', ({ jobId, failedReason }) => {
  * Worker setup. In a real microservices architecture, this might run in a separate process.
  * For now, it runs alongside the main server.
  */
+// Global 5 (antes: default 1 do BullMQ — qualificação por IA serializada), teto de
+// 2 por tenant; job sem organizationId cai no bucket 'system' e falha fechado dentro.
+const leadsTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export const createLeadsWorker = () => {
   const worker = new Worker(
     LEADS_QUEUE_NAME,
-    async (job: Job) => {
+    async (job: Job) =>
+      leadsTenantLimiter.run(
+        (job.data as { organizationId?: string })?.organizationId ?? 'system',
+        async () => {
       logger.info({ jobId: job.id, data: job.data }, 'Processing lead enrichment job');
+          logger.info({ jobId: job.id, data: job.data }, 'Processing lead enrichment job');
 
+          const { leadId, companyInfo, organizationId } = job.data as {
+            leadId?: string;
+            companyInfo?: string;
+            organizationId?: string;
       const { leadId, companyInfo, organizationId } = job.data as {
         leadId?: string;
         companyInfo?: string;
@@ -118,8 +131,73 @@ export const createLeadsWorker = () => {
           throw error;
         }
       });
-    },
-    { connection },
+          if (!leadId) {
+            throw new Error('Missing leadId in job data');
+          }
+          // QUEUE-002: sem isto, o worker rodava fora de qualquer `requestContext.run({ tenantId })` —
+          // um job de BullMQ nunca herda o AsyncLocalStorage da requisição HTTP que o enfileirou. Com
+          // "Lead" sob FORCE ROW LEVEL SECURITY (ver prisma/migrations/20260722020322_enable_rls), a
+          // extensão RLS de src/lib/prisma.ts roda a query SEM `app.current_tenant_id` setado sempre
+          // que não há tenant no contexto — a policy então filtra TODA linha (nenhuma passa
+          // `NULL = "organizationId"`), silenciosamente. Na prática: `prisma.lead.update` no final
+          // deste worker sempre lançava "Record to update not found" (P2025, 0 linhas visíveis), e
+          // TODA qualificação de lead por IA em background falhava — sem nunca atualizar score/
+          // temperatura, sem o usuário nunca ficar sabendo (a rota que enfileira devolve 202 antes do
+          // job rodar). Mesma classe de bug já corrigida em runColdLeadsScan/runBitrixSyncTick.
+          if (!organizationId) {
+            throw new Error(
+              'Missing organizationId in job data — cannot scope this job to a tenant.',
+            );
+          }
+
+          return requestContext.run({ tenantId: organizationId }, async () => {
+            try {
+              const qualificationResult = await aiService.qualifyLead(leadId, companyInfo || '');
+              const score = qualificationResult.qualificationScore ?? null;
+              const temperature =
+                score != null
+                  ? score >= 75
+                    ? 'Quente'
+                    : score >= 45
+                      ? 'Morno'
+                      : 'Frio'
+                  : undefined;
+
+              await prisma.lead.update({
+                where: { id: leadId },
+                data: {
+                  score: score ?? undefined,
+                  temperature: temperature as unknown as Prisma.LeadUpdateInput['temperature'],
+                  timeline: {
+                    create: {
+                      type: 'generic',
+                      description: `Qualificação por IA: score ${score ?? '?'}/100 — ${qualificationResult.summary || 'sem resumo'}`,
+                    },
+                  },
+                },
+              });
+
+              logger.info(
+                { leadId, status: qualificationResult.status, score },
+                'Lead Qualified Successfully',
+              );
+
+              return {
+                success: true,
+                processedAt: new Date().toISOString(),
+                result: qualificationResult,
+              };
+            } catch (error: unknown) {
+              logger.error(
+                { err: error, leadId, organizationId },
+                'Error during lead qualification',
+              );
+              throw error;
+            }
+          });
+        },
+      ),
+    { connection, concurrency: 5 },
   );
 
   worker.on('error', (err) => {

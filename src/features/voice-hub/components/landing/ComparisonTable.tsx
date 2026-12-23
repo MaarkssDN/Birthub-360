@@ -1,5 +1,5 @@
+import { Check, Sparkles, X } from 'lucide-react';
 import type React from 'react';
-import { Check, X, Sparkles } from 'lucide-react';
 
 interface ComparisonRow {
   feature: string;
@@ -72,6 +72,7 @@ export function ComparisonTable(): React.ReactElement {
 
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.02] shadow-sm">
           <table className="w-full text-left border-collapse min-w-[720px]">
+            <caption className="sr-only">Comparativo de capacidades: Birth Hub 360°, CRMs tradicionais e ferramentas de IA avulsas</caption>
             <thead>
               <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-100/60 dark:bg-white/[0.04]">
                 <th
@@ -106,9 +107,12 @@ export function ComparisonTable(): React.ReactElement {
                   key={row.feature}
                   className="hover:bg-slate-50/50 dark:hover:bg-white/[0.01] transition-colors"
                 >
-                  <td className="py-4 px-6 font-medium text-slate-800 dark:text-white/90">
+                  <th
+                    scope="row"
+                    className="py-4 px-6 text-left font-medium text-slate-800 dark:text-white/90"
+                  >
                     {row.feature}
-                  </td>
+                  </th>
                   <td className="py-4 px-6 font-bold text-slate-900 dark:text-white bg-brand/5 border-x border-brand/20">
                     {typeof row.birthHub === 'boolean' ? (
                       row.birthHub ? (

@@ -14,6 +14,7 @@ import { countBusinessDays } from '../executiveCalendar.js';
 import { isDealOpen } from '../pipelineEligibility.js';
 import { loadScoredDeals } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
+import { cleanCopyValue } from '../shared/copyText.js';
 import { roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
 
@@ -35,7 +36,9 @@ export async function buildPipelineCreation(
   const groupBy = (key: (d: DealRow) => string | null) => {
     const map = new Map<string, { count: number; amount: number }>();
     for (const deal of created) {
-      const label = key(deal) || 'Não informado';
+      // Artefato de cópia: mesma origem/vendedor nas duas grafias é um grupo só;
+      // só-invisível vale ausente ('Não informado'), nunca grupo fantasma.
+      const label = cleanCopyValue(key(deal)) ?? 'Não informado';
       const entry = map.get(label) ?? { count: 0, amount: 0 };
       entry.count += 1;
       entry.amount += deal.amount;

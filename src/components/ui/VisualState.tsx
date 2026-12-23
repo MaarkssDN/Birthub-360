@@ -9,6 +9,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
+import { usePrefersReducedMotion } from '../../lib/motion.js';
 import { cn } from '../../lib/utils.js';
 
 export type VisualStateType =
@@ -115,7 +117,7 @@ export function VisualState({ state, label, size = 'md', className }: VisualStat
         pill,
         textSize,
         // ACTION_REQUIRED gets a subtle pulsing border animation
-        state === 'ACTION_REQUIRED' && 'animate-pulse',
+        state === 'ACTION_REQUIRED' && 'motion-safe:animate-pulse',
         className,
       )}
       role="status"
@@ -132,7 +134,7 @@ export function VisualState({ state, label, size = 'md', className }: VisualStat
 function LiveDot({ className }: { className?: string }) {
   return (
     <span className={cn('relative inline-flex', className)}>
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[color:var(--color-heading-success)] opacity-60" />
+      <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-[color:var(--color-heading-success)] opacity-60" />
       <span className="relative inline-flex h-full w-full rounded-full bg-[color:var(--color-heading-success)]" />
     </span>
   );
@@ -143,6 +145,8 @@ function SpinIcon({ className }: { className?: string }) {
 }
 
 function PulseLoader({ className }: { className?: string }) {
+  // MotionConfig reducedMotion="user" não cobre opacity: sem esta guarda o
+  // pulso em loop continua com prefers-reduced-motion: reduce.
   const reduceMotion = useReducedMotion();
   return (
     <motion.span
@@ -151,7 +155,11 @@ function PulseLoader({ className }: { className?: string }) {
         reduceMotion
           ? { duration: 0 }
           : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
+        reduceMotion ? { duration: 0 } : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
       }
+  const prefersReduced = usePrefersReducedMotion();
+      animate={prefersReduced ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
+      transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
       className={cn('inline-flex', className)}
     >
       <Loader2 className="h-full w-full" />

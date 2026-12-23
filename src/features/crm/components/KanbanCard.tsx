@@ -150,7 +150,7 @@ export const KanbanCard = React.memo(function KanbanCard({
     <div
       ref={setNodeRef}
       style={style}
-      className={`group relative overflow-hidden rounded-card rounded-2xl border bg-surface shadow-[0_4px_16px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_28px_-4px_rgba(0,212,255,0.14)] motion-safe:transition-all motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 active:scale-[0.99] motion-gpu ${
+      className={`group relative overflow-hidden rounded-card rounded-2xl border bg-surface shadow-[0_4px_16px_-2px_rgba(0,0,0,0.04)] hover:shadow-[0_10px_28px_-4px_rgba(0,212,255,0.14)] motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-200 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.99] motion-gpu ${
         isSelected
           ? 'border-brand bg-[color:color-mix(in_srgb,var(--brand)_8%,var(--surface))] ring-2 ring-brand/30'
           : 'border-line/80 hover:border-brand/50'
@@ -359,7 +359,7 @@ export const KanbanCard = React.memo(function KanbanCard({
               onClick={handleConvert}
               disabled={converting}
               title="Converter em oportunidade"
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-on-brand bg-gradient-to-r from-brand to-sky-700 hover:opacity-95 disabled:opacity-50 transition-all shadow-xs"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold text-on-brand bg-gradient-to-r from-brand to-sky-700 hover:opacity-95 disabled:opacity-50 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-xs"
             >
               {converting ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -378,6 +378,14 @@ export const KanbanCard = React.memo(function KanbanCard({
                 lead.company?.enrichmentStatus === 'Enriquecendo'
                   ? 'Enriquecimento automático em andamento...'
                   : 'Reenriquecer dados cadastrais e firmográficos'
+              }
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:bg-black/5 dark:hover:bg-white/10 hover:text-ink disabled:opacity-50 transition-[transform,opacity,background-color,border-color,box-shadow,color] border border-line/50"
+              aria-label={
+                lead.company?.enrichmentStatus === 'Enriquecendo'
+                  ? 'Enriquecer — enriquecimento automático em andamento'
+                  : enriching
+                    ? 'Enriquecer — enriquecimento em andamento'
+                    : undefined
               }
               className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink-2 hover:bg-black/5 dark:hover:bg-white/10 hover:text-ink disabled:opacity-50 transition-all border border-line/50"
             >

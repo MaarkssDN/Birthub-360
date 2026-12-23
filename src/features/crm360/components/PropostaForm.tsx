@@ -12,6 +12,11 @@ import { Textarea } from '../../../components/ui/Textarea.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { companiesDB } from '../../../lib/db.js';
 import { toast } from '../../../lib/toast.js';
+import {
+  isValidDateInputValue,
+  isValidDateRange,
+  toLocalDateInputValue,
+} from '../../../shared/utils/date-input.js';
 import type { Company } from '../../../types/index.js';
 import { crm360Api } from '../crm360.api.js';
 import type { CrmCommercialDocument, CrmProduct } from '../crm360.types.js';
@@ -28,18 +33,34 @@ const lineItemFormSchema = z.object({
   taxPercent: z.coerce.number().min(0).max(100).default(0),
 });
 
-const propostaFormSchema = z.object({
-  type: z.enum(DOCUMENT_TYPES),
-  title: z.string().trim().min(1, 'Título é obrigatório').max(180),
-  currency: z.string().trim().length(3, 'Use 3 letras (ex.: BRL)').default('BRL'),
-  validUntil: z.string().optional(),
-  dueDate: z.string().optional(),
-  discount: z.coerce.number().min(0).default(0),
-  lineItems: z.array(lineItemFormSchema).min(1, 'Adicione pelo menos um item'),
-  notes: z.string().optional(),
-  terms: z.string().optional(),
-  changeReason: z.string().optional(),
-});
+const optionalDateInput = z
+  .string()
+  .optional()
+  .refine((value) => !value || isValidDateInputValue(value), 'Informe uma data válida');
+
+export const propostaFormSchema = z
+  .object({
+    type: z.enum(DOCUMENT_TYPES),
+    title: z.string().trim().min(1, 'Título é obrigatório').max(180),
+    currency: z.string().trim().length(3, 'Use 3 letras (ex.: BRL)').default('BRL'),
+    validUntil: optionalDateInput,
+    dueDate: optionalDateInput,
+    discount: z.coerce.number().min(0).default(0),
+    lineItems: z.array(lineItemFormSchema).min(1, 'Adicione pelo menos um item'),
+    notes: z.string().optional(),
+    terms: z.string().optional(),
+    changeReason: z.string().optional(),
+  })
+  .superRefine((data, ctx) => {
+    // Vencimento não pode cair antes do fim da validade da proposta.
+    if (!isValidDateRange(data.validUntil ?? '', data.dueDate ?? '')) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['dueDate'],
+        message: 'Vencimento não pode ser anterior ao fim da validade',
+      });
+    }
+  });
 
 type PropostaFormInput = z.input<typeof propostaFormSchema>;
 type PropostaFormOutput = z.output<typeof propostaFormSchema>;
@@ -115,6 +136,18 @@ export function PropostaForm({ document, onClose, onSave }: PropostaFormProps) {
   const { fields, append, remove } = useFieldArray({ control, name: 'lineItems' });
   const watchedItems = useWatch({ control, name: 'lineItems' });
   const watchedDiscount = useWatch({ control, name: 'discount' });
+  const watchedValidUntil = useWatch({ control, name: 'validUntil' });
+  const watchedDueDate = useWatch({ control, name: 'dueDate' });
+  // Criação: datas não nascem no passado (dia local, sem armadilha UTC). Edição: sem
+  // piso de hoje, para não travar documento antigo já vencido ao salvar outra alteração.
+  const todayLocal = toLocalDateInputValue(new Date());
+  const validUntilMin = isEdit ? undefined : todayLocal;
+  const dueDateMin =
+    watchedValidUntil && isValidDateInputValue(watchedValidUntil)
+      ? validUntilMin && validUntilMin > watchedValidUntil
+        ? validUntilMin
+        : watchedValidUntil
+      : validUntilMin;
 
   const [products, setProducts] = useState<CrmProduct[]>([]);
 
@@ -299,7 +332,7 @@ export function PropostaForm({ document, onClose, onSave }: PropostaFormProps) {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <div className="space-y-2">
             <Label htmlFor="doc-type">Tipo *</Label>
-            <Select id="doc-type" disabled={isEdit} {...register('type')}>
+            <Select id="doc-type" disabled={isEdit} aria-required="true" {...register('type')}>
               {DOCUMENT_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -312,24 +345,58 @@ export function PropostaForm({ document, onClose, onSave }: PropostaFormProps) {
           </div>
           <div className="space-y-2 md:col-span-2">
             <Label htmlFor="doc-title">Título *</Label>
-            <Input id="doc-title" type="text" {...register('title')} />
+            <Input id="doc-title" type="text" aria-invalid={!!errors.title} aria-describedby={errors.title ? 'doc-title-error' : undefined} {...register('title')} />
+            <Input id="doc-title" type="text" aria-required="true" {...register('title')} />
             {errors.title && (
-              <p className="text-xs text-danger-active dark:text-danger mt-1">
+              <p id="doc-title-error" role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                 {errors.title.message}
               </p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="doc-validUntil">Válido até</Label>
-            <Input id="doc-validUntil" type="date" {...register('validUntil')} />
+            <Input
+              id="doc-validUntil"
+              type="date"
+              min={validUntilMin}
+              max={watchedDueDate || undefined}
+              aria-invalid={!!errors.validUntil}
+              aria-describedby={errors.validUntil ? 'doc-validUntil-error' : undefined}
+              {...register('validUntil')}
+            />
+            {errors.validUntil && (
+              <p
+                id="doc-validUntil-error"
+                role="alert"
+                className="text-xs text-danger-active dark:text-danger mt-1"
+              >
+                {errors.validUntil.message}
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="doc-dueDate">Vencimento</Label>
-            <Input id="doc-dueDate" type="date" {...register('dueDate')} />
+            <Input
+              id="doc-dueDate"
+              type="date"
+              min={dueDateMin}
+              aria-invalid={!!errors.dueDate}
+              aria-describedby={errors.dueDate ? 'doc-dueDate-error' : undefined}
+              {...register('dueDate')}
+            />
+            {errors.dueDate && (
+              <p
+                id="doc-dueDate-error"
+                role="alert"
+                className="text-xs text-danger-active dark:text-danger mt-1"
+              >
+                {errors.dueDate.message}
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="doc-discount">Desconto do documento (R$)</Label>
-            <Input id="doc-discount" type="number" step="0.01" min="0" {...register('discount')} />
+            <Input id="doc-discount" type="number" inputMode="decimal" step="0.01" min="0" {...register('discount')} />
           </div>
         </div>
 
@@ -410,7 +477,7 @@ export function PropostaForm({ document, onClose, onSave }: PropostaFormProps) {
             </Button>
           </div>
           {errors.lineItems?.root && (
-            <p className="text-xs text-danger-active dark:text-danger">
+            <p role="alert" className="text-xs text-danger-active dark:text-danger">
               {errors.lineItems.root.message}
             </p>
           )}
@@ -426,6 +493,7 @@ export function PropostaForm({ document, onClose, onSave }: PropostaFormProps) {
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-start">
                   <div className="md:col-span-3">
                     <select
+                      aria-label={`Produto do catálogo para o item ${index + 1} da proposta`}
                       className="w-full h-9 rounded-lg border border-line bg-surface px-2 text-xs text-ink"
                       defaultValue=""
                       onChange={(e) => e.target.value && applyProduct(index, e.target.value)}
@@ -439,34 +507,37 @@ export function PropostaForm({ document, onClose, onSave }: PropostaFormProps) {
                     </select>
                   </div>
                   <div className="md:col-span-4">
-                    <Input placeholder="Nome do item" {...register(`lineItems.${index}.name`)} />
+                    <Input placeholder="Nome do item" aria-invalid={!!errors.lineItems?.[index]?.name} aria-describedby={errors.lineItems?.[index]?.name ? `line-item-${index}-name-error` : undefined} {...register(`lineItems.${index}.name`)} />
+                    <Input placeholder="Nome do item" aria-required="true" {...register(`lineItems.${index}.name`)} />
                     {errors.lineItems?.[index]?.name && (
-                      <p className="text-xs text-danger-active dark:text-danger mt-1">
+                      <p id={`line-item-${index}-name-error`} role="alert" className="text-xs text-danger-active dark:text-danger mt-1">
                         {errors.lineItems[index]?.name?.message}
                       </p>
                     )}
                   </div>
                   <div className="md:col-span-1">
                     <Input
-                      type="number"
+                      type="number" inputMode="numeric"
                       step="1"
                       min="1"
                       placeholder="Qtd"
+                      aria-required="true"
                       {...register(`lineItems.${index}.quantity`)}
                     />
                   </div>
                   <div className="md:col-span-2">
                     <Input
-                      type="number"
+                      type="number" inputMode="decimal"
                       step="0.01"
                       min="0"
                       placeholder="Preço unit."
+                      aria-required="true"
                       {...register(`lineItems.${index}.unitPrice`)}
                     />
                   </div>
                   <div className="md:col-span-1">
                     <Input
-                      type="number"
+                      type="number" inputMode="numeric"
                       step="1"
                       min="0"
                       max="100"

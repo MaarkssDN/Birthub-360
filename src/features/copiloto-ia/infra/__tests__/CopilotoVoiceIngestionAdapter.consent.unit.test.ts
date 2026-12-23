@@ -31,6 +31,7 @@ const recordConsent = vi.fn().mockResolvedValue(undefined);
 const cancel = vi.fn().mockResolvedValue(undefined);
 const createConversation = vi.fn();
 vi.mock('../../application/CopilotoIaUseCases.js', () => ({
+  runWithCopilotoSystemActor: (fn: () => unknown) => fn(),
   // Proxy: métodos não mockados explicitamente (startCapture, addTranscriptSegments,
   // stopCapture, createInsight etc. — só alcançados DEPOIS do ponto que este teste verifica)
   // viram no-op resolvido.

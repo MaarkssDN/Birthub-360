@@ -101,6 +101,9 @@ export function BitrixMappingSettingsTab() {
             </label>
             <input
               id="mapping-semantic-field"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={semanticField}
               onChange={(e) => setSemanticField(e.target.value)}
               placeholder="ex.: orcamento_confirmado"
@@ -113,6 +116,9 @@ export function BitrixMappingSettingsTab() {
             </label>
             <input
               id="mapping-bitrix-code"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={bitrixFieldCode}
               onChange={(e) => setBitrixFieldCode(e.target.value)}
               placeholder="ex.: UF_CRM_1234567890"

@@ -24,11 +24,20 @@ const renderPortal = () =>
     </MemoryRouter>,
   );
 
-function fillRequiredFields(user: ReturnType<typeof userEvent.setup>) {
+function fillRequiredFields(_user?: ReturnType<typeof userEvent.setup>) {
   return async () => {
-    await user.type(screen.getByLabelText(/Nome Completo/i), 'Mariana Albuquerque');
-    await user.type(screen.getByLabelText(/E-mail Corporativo/i), 'mariana@empresa.com.br');
-    await user.type(screen.getByLabelText(/^WhatsApp$/i), '(11) 99999-9999');
+    // fireEvent.change em vez de user.type caractere a caractere: mesmo
+    // estado/DOM final, sem dezenas de eventos que estouram o timeout
+    // de 15s sob contenção do lote (evidência das frentes 1–2).
+    fireEvent.change(screen.getByLabelText(/Nome Completo/i), {
+      target: { value: 'Mariana Albuquerque' },
+    });
+    fireEvent.change(screen.getByLabelText(/E-mail Corporativo/i), {
+      target: { value: 'mariana@empresa.com.br' },
+    });
+    fireEvent.change(screen.getByLabelText(/^WhatsApp$/i), {
+      target: { value: '(11) 99999-9999' },
+    });
   };
 }
 
@@ -145,6 +154,22 @@ describe('Act6PrivatePortal', () => {
     expect(playMock).toHaveBeenCalledWith('error');
     // Formulário continua visível para nova tentativa
     expect(screen.getByLabelText(/Nome Completo/i)).toBeInTheDocument();
+  });
+
+  it('não trata 2xx com corpo ambíguo como solicitação recebida', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }),
+    );
+    renderPortal();
+    await fillRequiredFields(user)();
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: /Confirmar Solicitação de Acesso/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Solicitação Recebida')).not.toBeInTheDocument();
   });
 
   it('exibe erro genérico quando fetch falha sem Error.message útil', async () => {

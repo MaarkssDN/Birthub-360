@@ -266,15 +266,36 @@ export async function verifyDataSubjectRequest(input: DsrVerifyInput): Promise<D
     const request = await prisma.dataSubjectRequest.findUnique({
       where: { protocol: input.protocol },
     });
+    const tokenHash = sha256Hex(input.token);
     if (
       request?.status !== 'PENDING_VERIFICATION' ||
       !request.verificationTokenHash ||
       !request.verificationExpiresAt ||
       request.verificationExpiresAt.getTime() < Date.now() ||
-      request.verificationTokenHash !== sha256Hex(input.token)
+      request.verificationTokenHash !== tokenHash
     ) {
       throw new DsrInvalidTokenError();
     }
+
+    // Claim atômico do token de uso único ANTES de executar o direito: só a
+    // chamada que transicionar PENDING_VERIFICATION -> IN_PROGRESS (condicionada
+    // a id + hash do token) prossegue; concorrente com o mesmo token recebe
+    // count 0 e falha como token inválido, sem executar o direito duas vezes.
+    // O hash é limpo no claim — o token não pode ser reutilizado nem após falha.
+    const claim = await prisma.dataSubjectRequest.updateMany({
+      where: {
+        id: request.id,
+        organizationId,
+        status: 'PENDING_VERIFICATION',
+        verificationTokenHash: tokenHash,
+      },
+      data: {
+        status: 'IN_PROGRESS',
+        verificationTokenHash: null,
+        verifiedAt: new Date(),
+      },
+    });
+    if (claim.count !== 1) throw new DsrInvalidTokenError();
 
     // Resolve o titular AGORA, pelo blind index do e-mail gravado — nunca por
     // contactId vindo do cliente.
@@ -297,36 +318,64 @@ export async function verifyDataSubjectRequest(input: DsrVerifyInput): Promise<D
     let resultSummary: Prisma.InputJsonValue = {};
     let portabilityPackage: string | undefined;
 
-    switch (request.rightType) {
-      case 'ACCESS':
-      case 'PORTABILITY': {
-        const dossier = await lgpdService.exportContactData(organizationId, contact.id);
-        portabilityPackage = dossier.jsonPackage;
-        resultSummary = { exportId: dossier.dossier.metadata.exportId };
-        break;
+    try {
+      switch (request.rightType) {
+        case 'ACCESS':
+        case 'PORTABILITY': {
+          const dossier = await lgpdService.exportContactData(organizationId, contact.id);
+          portabilityPackage = dossier.jsonPackage;
+          resultSummary = { exportId: dossier.dossier.metadata.exportId };
+          break;
+        }
+        case 'ERASURE': {
+          // eraseContact já encadeia consentAuditChain.revokeConsent (mesmo caminho
+          // das rotas autenticadas /api/lgpd) — revogação + crypto-shredding.
+          await lgpdService.eraseContact(organizationId, contact.id);
+          resultSummary = { erased: true };
+          break;
+        }
+        case 'CONSENT_REVOCATION': {
+          await consentAuditChain.revokeConsent(
+            organizationId,
+            email,
+            'TITULAR_REQUEST',
+            undefined,
+            {
+              detail: `dsr:${request.protocol}`,
+            },
+          );
+          resultSummary = { revoked: true };
+          break;
+        }
+        case 'CORRECTION':
+        case 'SHARING_INFO': {
+          // Não há aplicação automática segura de correção/detalhe de
+          // compartilhamento — vai para tratamento manual do DPO. Os detalhes do
+          // titular ficam em detailsEncrypted para o operador.
+          status = 'IN_PROGRESS';
+          break;
+        }
       }
-      case 'ERASURE': {
-        // eraseContact já encadeia consentAuditChain.revokeConsent (mesmo caminho
-        // das rotas autenticadas /api/lgpd) — revogação + crypto-shredding.
-        await lgpdService.eraseContact(organizationId, contact.id);
-        resultSummary = { erased: true };
-        break;
-      }
-      case 'CONSENT_REVOCATION': {
-        await consentAuditChain.revokeConsent(organizationId, email, 'TITULAR_REQUEST', undefined, {
-          detail: `dsr:${request.protocol}`,
-        });
-        resultSummary = { revoked: true };
-        break;
-      }
-      case 'CORRECTION':
-      case 'SHARING_INFO': {
-        // Não há aplicação automática segura de correção/detalhe de
-        // compartilhamento — vai para tratamento manual do DPO. Os detalhes do
-        // titular ficam em detailsEncrypted para o operador.
-        status = 'IN_PROGRESS';
-        break;
-      }
+    } catch (err) {
+      // Token já consumido pelo claim: não volta para PENDING_VERIFICATION.
+      // Fica IN_PROGRESS com o erro registrado para tratamento manual do DPO,
+      // em vez de permitir reexecução automática com o mesmo token.
+      await prisma.dataSubjectRequest.update({
+        where: { id: request.id },
+        data: {
+          status: 'IN_PROGRESS',
+          contactId: contact.id,
+          resultSummary: { error: 'execution_failed' },
+        },
+      });
+      await auditDsr(
+        organizationId,
+        'DSR_EXECUTION_FAILED',
+        request.protocol,
+        request.rightType,
+        hash,
+      );
+      throw err;
     }
 
     await prisma.dataSubjectRequest.update({

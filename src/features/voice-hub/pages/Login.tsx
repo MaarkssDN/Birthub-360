@@ -65,7 +65,7 @@ export default function LoginPage() {
           <h2 className="text-xl font-semibold text-center mb-6 text-slate-700">Login</h2>
 
           {error && (
-            <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg text-center">
+            <div role="alert" className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg text-center">
               {error}
             </div>
           )}
@@ -77,6 +77,7 @@ export default function LoginPage() {
               </label>
               <input
                 id={emailId}
+                autoComplete="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -90,6 +91,7 @@ export default function LoginPage() {
               </label>
               <input
                 id={passwordId}
+                autoComplete="current-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -100,7 +102,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-brand hover:opacity-90 font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className="w-full bg-brand hover:opacity-90 font-bold py-3 rounded-lg transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 disabled:opacity-50"
               style={{ color: accessibleBrandText }}
             >
               {loading ? (

@@ -44,11 +44,20 @@ beforeEach(() => {
     id: CONTACT_ID,
     organizationId: ORG_ID,
     name: 'Alice da Silva',
+    role: 'Diretora Comercial',
+    department: 'Vendas',
     email: 'alice@silva.com.br',
     phone: '+5511999998888',
     whatsapp: '+5511999998888',
+    linkedin: 'https://linkedin.example/alice',
     birthDate: new Date('1990-05-15'),
     observations: 'Cliente preferencial',
+    status: 'Ativo',
+    source: 'Apollo',
+    seniority: 'director',
+    emailStatus: 'verified',
+    aiProcessingConsent: true,
+    companyId: 'company-1',
     customFields: { segmento: 'Varejo' },
     createdAt: new Date('2026-01-01T10:00:00Z'),
     updatedAt: new Date('2026-06-01T10:00:00Z'),
@@ -176,6 +185,24 @@ describe('LGPD Data Subject Portability Service (Art. 18, V / DIV-AGENTE-21-002)
     expect(dossier.metadata.dataSubjectHash).toBeDefined();
 
     expect(dossier.contact.name).toBe('Alice da Silva');
+    // Cadastro completo do titular, sem omitir campos pessoais do Contact.
+    expect(dossier.contact).toMatchObject({
+      role: 'Diretora Comercial',
+      department: 'Vendas',
+      linkedin: 'https://linkedin.example/alice',
+      status: 'Ativo',
+      source: 'Apollo',
+      seniority: 'director',
+      emailStatus: 'verified',
+      aiProcessingConsent: true,
+      companyId: 'company-1',
+    });
+    // WhatsApp filtrado também por tenant, não só por contato.
+    expect(whatsAppFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { contactId: CONTACT_ID, organizationId: ORG_ID },
+      }),
+    );
     expect(dossier.leads).toHaveLength(1);
     expect(dossier.whatsAppMessages).toHaveLength(1);
     expect(dossier.voiceCalls).toHaveLength(1);

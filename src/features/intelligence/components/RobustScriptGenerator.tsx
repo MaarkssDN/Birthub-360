@@ -451,9 +451,12 @@ export function RobustScriptGenerator() {
               />
             )}
             {generating ? (
-              <Terminal size={18} className="animate-pulse" />
+              <Terminal size={18} className="motion-safe:animate-pulse" />
             ) : (
-              <Sparkles size={18} className="group-hover:scale-110 transition-transform" />
+              <Sparkles
+                size={18}
+                className="motion-safe:group-hover:scale-110 transition-transform"
+              />
             )}
             {generating ? 'Compilando Artefato...' : 'Gerar Prompt / Script Robusto'}
           </button>
@@ -533,7 +536,7 @@ export function RobustScriptGenerator() {
                 <div className="w-3 h-3 rounded-full bg-amber-500/80"></div>
                 <div className="w-3 h-3 rounded-full bg-emerald-500/80"></div>
               </div>
-              <pre className="text-[13px] md:text-sm text-sky-300 whitespace-pre-wrap font-mono overflow-x-auto custom-scrollbar leading-loose mt-8 max-h-[500px]">
+              <pre className="text-[13px] md:text-sm text-sky-300 whitespace-pre-wrap font-mono overflow-x-auto custom-scrollbar leading-loose mt-8 max-h-[500px]" tabIndex={0} role="group" aria-label="Script gerado (área com rolagem)">
                 {result}
               </pre>
             </div>

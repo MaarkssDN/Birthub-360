@@ -9,6 +9,51 @@ import {
   type SignatureStatus,
 } from '../../../shared/domain/signature.js';
 
+/**
+ * FIX-CADENCIAS-52 — artefato de cópia (fullwidth/zero-width) na solicitação/webhook de
+ * assinatura: `provider`/`providerRequestId` em variante não casavam o registro gravado na
+ * forma limpa e o status `signed` nunca era aplicado (negócio nunca fechava); só-invisível
+ * passava no `trim()` do chamador e podia casar/inventar evidência em branco. NFKC dobra
+ * fullwidth/NBSP e o invisível é removido antes de gravar, enviar ou casar — provedor casa
+ * em minúsculas (texto livre, sem caixa canônica), ids preservam a caixa, só-invisível vale
+ * ausente e status fora do vocabulário segue sem aplicar, sem inventar estado.
+ */
+function cleanCopyText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+function cleanProvider(value: unknown): string | null {
+  const cleaned = cleanCopyText(value);
+  return cleaned ? cleaned.toLowerCase() : null;
+}
+
+const SIGNATURE_STATUSES = new Set<string>([
+  'created',
+  'sent',
+  'viewed',
+  'signed',
+  'declined',
+  'expired',
+  'cancelled',
+]);
+
+function cleanSignatureStatus(value: unknown): SignatureStatus | null {
+  const cleaned = cleanCopyText(value)?.toLowerCase();
+  return cleaned && SIGNATURE_STATUSES.has(cleaned) ? (cleaned as SignatureStatus) : null;
+}
+
+function requireCopyText(value: unknown, field: string): string {
+  const cleaned = cleanCopyText(value);
+  if (!cleaned)
+    throw new Error(`Campo obrigatório de assinatura ausente ou só-invisível: ${field}`);
+  return cleaned;
+}
+
 /** Envia a solicitação ao provedor real (ou stub) e devolve o id que ele atribuiu — usado depois para casar o webhook de status com a solicitação certa. */
 export interface SignatureProviderPort {
   sendForSignature(draft: SignatureRequestDraft): Promise<{ providerRequestId: string }>;
@@ -16,7 +61,7 @@ export interface SignatureProviderPort {
 
 export interface SignatureRequestRepositoryPort {
   create(input: SignatureRequestDraft): Promise<{ id: string }>;
-  markSent(id: string, providerRequestId: string): Promise<void>;
+  markSent(id: string, organizationId: string, providerRequestId: string): Promise<void>;
   findById(
     id: string,
     organizationId: string,
@@ -86,9 +131,23 @@ export async function requestDocumentSignature(
   ports: { repository: SignatureRequestRepositoryPort; provider: SignatureProviderPort },
   input: RequestDocumentSignatureInput,
 ): Promise<{ id: string; providerRequestId: string }> {
-  const draft = buildSignatureRequestDraft(input);
+  const provider = cleanProvider(input.provider);
+  if (!provider) {
+    throw new Error('Campo obrigatório de assinatura ausente ou só-invisível: provider');
+  }
+  const draft = buildSignatureRequestDraft({
+    organizationId: requireCopyText(input.organizationId, 'organizationId'),
+    documentId: requireCopyText(input.documentId, 'documentId'),
+    provider,
+    signerEmail: requireCopyText(input.signerEmail, 'signerEmail'),
+    signerName: cleanCopyText(input.signerName),
+    requestedBy: cleanCopyText(input.requestedBy),
+  });
   const created = await ports.repository.create(draft);
+  const { providerRequestId } = await ports.provider.sendForSignature(draft);
+  await ports.repository.markSent(created.id, draft.organizationId, providerRequestId);
   const sent = await ports.provider.sendForSignature(draft);
+  const providerRequestId = requireCopyText(sent.providerRequestId, 'providerRequestId');
   // Id do provedor em variante gravava incasável com o webhook (que consulta na forma limpa).
   const providerRequestId = cleanSignatureCopyText(sent.providerRequestId);
   if (!providerRequestId) {
@@ -118,6 +177,8 @@ export async function applySignatureStatusUpdate(
     rawWebhookPayload: unknown;
   },
 ): Promise<ApplySignatureStatusUpdateResult> {
+  const provider = cleanProvider(input.provider);
+  const providerRequestId = cleanCopyText(input.providerRequestId);
   const provider = cleanSignatureCopyText(input.provider);
   const providerRequestId = cleanSignatureCopyText(input.providerRequestId);
   const nextStatus = normalizeSignatureStatus(input.nextStatus);
@@ -127,6 +188,8 @@ export async function applySignatureStatusUpdate(
   const existing = await ports.repository.findByProviderRequestId(provider, providerRequestId);
   if (!existing) return { applied: false, reason: 'not-found' };
 
+  const nextStatus = cleanSignatureStatus(input.nextStatus);
+  if (!nextStatus || !isValidSignatureTransition(existing.status, nextStatus)) {
   if (!isValidSignatureTransition(existing.status, nextStatus)) {
     return { applied: false, reason: 'invalid-transition' };
   }
@@ -136,6 +199,7 @@ export async function applySignatureStatusUpdate(
     id: existing.id,
     organizationId: existing.organizationId,
     status: nextStatus,
+    evidenceRef: cleanCopyText(input.evidenceRef),
     evidenceRef: evidenceRef || null,
     rawWebhookPayload: input.rawWebhookPayload,
   });

@@ -1,8 +1,9 @@
 import { AIMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
-import { getTenantId } from '../../../lib/async-context.js';
+import { getTenantId, getUserId } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { loadAgentMemory, saveAgentMemory } from '../agents/agentMemory.store.js';
+import { buildAgentSessionKey, resolveAgentOrganizationId } from '../agents/sessionKey.js';
 
 export interface AgentMessage {
   role: 'system' | 'user' | 'assistant';
@@ -20,15 +21,27 @@ export abstract class AgentService {
   constructor(
     protected sessionId: string,
     private organizationId?: string,
+    private userId?: string,
   ) {}
 
   private resolveOrganizationId(): string | undefined {
-    return this.organizationId ?? getTenantId();
+    return resolveAgentOrganizationId(this.organizationId, getTenantId());
+  }
+
+  // AgentMemory nunca usa o sessionId cru: chave tenant:usuário:session. Usuário vem do
+  // contexto autenticado (ou do construtor, para worker que o conhece); job sem usuário
+  // cai no namespace `system` do tenant. Sem tenant, falha fechada.
+  private scopedSessionId(): string {
+    return buildAgentSessionKey(
+      this.resolveOrganizationId(),
+      getUserId() ?? this.userId,
+      this.sessionId,
+    );
   }
 
   protected async loadMemory(): Promise<AgentMessage[]> {
     const memory = await loadAgentMemory({
-      sessionId: this.sessionId,
+      sessionId: this.scopedSessionId(),
       agentType: this.agentType,
       organizationId: this.resolveOrganizationId(),
     });
@@ -45,7 +58,7 @@ export abstract class AgentService {
   // dois problemas: uma linha por sessão, sempre a mais recente, atualizada atomicamente.
   protected async saveMemory(messages: AgentMessage[]): Promise<void> {
     await saveAgentMemory({
-      sessionId: this.sessionId,
+      sessionId: this.scopedSessionId(),
       agentType: this.agentType,
       organizationId: this.resolveOrganizationId(),
       messages,
@@ -53,13 +66,16 @@ export abstract class AgentService {
     });
   }
 
-  protected async callLLM(messages: AgentMessage[]): Promise<string> {
+  protected async callLLM(
+    messages: AgentMessage[],
+    options?: { signal?: AbortSignal; deadlineMs?: number },
+  ): Promise<string> {
     logger.info(
       { agentType: this.agentType, messageCount: messages.length },
       'Calling LLM via LiteLLM...',
     );
 
-    const model = getAiModel('local-llama3', 0.7, this.agentType);
+    const model = getAiModel('local-llama3', 0.7, this.agentType, options);
     const startTime = Date.now();
 
     try {
@@ -81,7 +97,10 @@ export abstract class AgentService {
     }
   }
 
-  public async processMessage(content: string): Promise<string> {
+  public async processMessage(
+    content: string,
+    options?: { signal?: AbortSignal; deadlineMs?: number },
+  ): Promise<string> {
     const history = await this.loadMemory();
 
     const priorConversation = history.filter((message) => message.role !== 'system').slice(-20);
@@ -91,10 +110,11 @@ export abstract class AgentService {
       { role: 'user', content },
     ];
 
-    const responseContent = await this.callLLM(boundedHistory);
+    const responseContent = await this.callLLM(boundedHistory, options);
     boundedHistory.push({ role: 'assistant', content: responseContent });
 
-    await this.saveMemory(boundedHistory);
+    // System é fresco por turno e nunca persiste no histórico salvo.
+    await this.saveMemory(boundedHistory.filter((message) => message.role !== 'system'));
     return responseContent;
   }
 

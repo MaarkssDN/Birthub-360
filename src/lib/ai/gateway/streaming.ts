@@ -17,14 +17,21 @@
  */
 import type { BaseMessage } from '@langchain/core/messages';
 import { streamChatCompletionWithFallback } from './streaming-fallback.js';
-import type { AiStreamChunk, AiStreamResult } from './types.js';
+import type { AiStreamChunk, AiStreamOptions, AiStreamResult } from './types.js';
 
 export async function* streamChatCompletion(
   messages: BaseMessage[],
   modelName: string,
   temperature: number,
   agentContext: string,
+  options?: AiStreamOptions,
 ): AsyncGenerator<AiStreamChunk, AiStreamResult> {
   // Usa a implementação com fallback entre provedores
-  return yield* streamChatCompletionWithFallback(messages, modelName, temperature, agentContext);
+  return yield* streamChatCompletionWithFallback(
+    messages,
+    modelName,
+    temperature,
+    agentContext,
+    options,
+  );
 }

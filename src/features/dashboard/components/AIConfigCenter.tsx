@@ -189,7 +189,10 @@ export const AIConfigCenter: React.FC = () => {
       </CardHeader>
 
       {error && (
-        <div className="mb-4 flex items-center gap-2 text-sm text-danger-active dark:text-danger bg-danger/10 border border-danger/30 rounded-card px-4 py-3">
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-2 text-sm text-danger-active dark:text-danger bg-danger/10 border border-danger/30 rounded-card px-4 py-3"
+        >
           <AlertTriangle size={16} className="shrink-0" />
           {error}
         </div>
@@ -207,7 +210,7 @@ export const AIConfigCenter: React.FC = () => {
               return (
                 <div
                   key={tool.key}
-                  className="rounded-card border border-line bg-surface-2/60 backdrop-blur-sm p-4 flex flex-col gap-3 hover:border-brand/40 hover:bg-surface-2 transition-all duration-200 shadow-xs"
+                  className="rounded-card border border-line bg-surface-2/60 backdrop-blur-sm p-4 flex flex-col gap-3 hover:border-brand/40 hover:bg-surface-2 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 shadow-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold text-sm text-ink">{tool.label}</span>
@@ -220,7 +223,7 @@ export const AIConfigCenter: React.FC = () => {
                       <select
                         value={setting.model}
                         onChange={(e) => handleModelChange(tool.key, e.target.value)}
-                        className="bg-surface/90 border border-line rounded-lg px-2 py-1.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 hover:border-brand/40 transition-all cursor-pointer"
+                        className="bg-surface/90 border border-line rounded-lg px-2 py-1.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer"
                       >
                         {MODEL_OPTIONS.map((m) => (
                           <option key={m.value} value={m.value}>
@@ -234,14 +237,20 @@ export const AIConfigCenter: React.FC = () => {
                       Temperatura ({setting.temperature.toFixed(2)})
                       <input
                         type="range"
+                        id={`ai-temperature-${tool.key}`}
+                        name={`ai-temperature-${tool.key}`}
+                        aria-label={`Temperatura de ${tool.label}`}
                         min={0}
                         max={1}
                         step={0.05}
                         value={setting.temperature}
+                        aria-valuetext={`Temperatura ${setting.temperature
+                          .toFixed(2)
+                          .replace('.', ',')} de 1`}
                         onChange={(e) =>
                           updateTool(tool.key, { temperature: Number(e.target.value) })
                         }
-                        className="accent-brand mt-2 cursor-pointer"
+                        className="accent-brand h-11 w-full cursor-pointer"
                       />
                     </label>
                   </div>

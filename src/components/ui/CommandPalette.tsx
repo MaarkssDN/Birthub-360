@@ -13,7 +13,7 @@ import {
   Search,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
 import { api } from '../../lib/api.js';
@@ -136,6 +136,8 @@ export function CommandPalette() {
   const { pathname } = useLocation();
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const listboxId = useId();
+  const optionId = (index: number) => `${listboxId}-option-${index}`;
   const [activeIndex, setActiveIndex] = useState(0);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -512,6 +514,13 @@ export function CommandPalette() {
     setActiveIndex(0);
   }, []);
 
+  // Padrão combobox/listbox (gap id3732): o foco permanece no input e o item destacado por
+  // teclado é exposto via aria-activedescendant + role="option"/aria-selected, em vez de só
+  // destaque visual. safeActiveIndex evita activedescendant órfão quando a lista encolhe.
+  const safeActiveIndex = items.length === 0 ? -1 : Math.min(activeIndex, items.length - 1);
+  const activeOptionId =
+    safeActiveIndex >= 0 ? `command-palette-option-${items[safeActiveIndex].id}` : undefined;
+
   const handleInputKeydown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -529,7 +538,7 @@ export function CommandPalette() {
       });
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const selected = items[activeIndex];
+      const selected = items[safeActiveIndex];
       if (selected) {
         SoundFX.play('confirm');
         selected.onSelect();
@@ -564,42 +573,104 @@ export function CommandPalette() {
         ref={panelRef}
         className="relative flex h-full w-full flex-col overflow-hidden border-0 bg-surface shadow-card sm:h-auto sm:max-w-2xl sm:rounded-card sm:border sm:border-line"
       >
-        <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3.5">
+        <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3.5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-focus-ring">
+        <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3.5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-brand">
           <Search className="h-4 w-4 shrink-0 text-ink-2" strokeWidth={1.5} />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-label="Buscar empresa, decisor ou comando"
+            aria-expanded={items.length > 0}
+            aria-controls={listboxId}
+            aria-activedescendant={items.length > 0 ? optionId(activeIndex) : undefined}
+            aria-autocomplete="list"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeydown}
+            role="combobox"
+            aria-expanded={items.length > 0}
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={activeOptionId}
+            aria-autocomplete="list"
+            aria-label="Buscar empresa, decisor ou comando"
             placeholder="Buscar empresa, decisor ou comando…"
+            aria-busy={entityLoading || undefined}
             className="flex-1 bg-transparent text-sm font-medium tracking-[-0.011em] text-ink outline-none placeholder:text-ink-2 focus-visible:ring-0"
+            className="flex-1 bg-transparent text-sm pointer-coarse:text-base font-medium tracking-[-0.011em] text-ink outline-none placeholder:text-ink-2 focus-visible:ring-0"
           />
-          {entityLoading && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-brand" />}
+          {entityLoading && (
+            <>
+              <Loader2 aria-hidden="true" className="h-4 w-4 shrink-0 animate-spin text-brand" />
+              <span role="status" className="sr-only">
+                Buscando…
+              </span>
+            </>
+          )}
           <kbd className="hidden shrink-0 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-ink-2 sm:block">
             ESC
           </kbd>
         </div>
 
-        <div className="flex-1 sm:max-h-[60vh] overflow-y-auto p-2.5">
+        <div className="flex-1 sm:max-h-[60vh] overflow-y-auto overscroll-contain p-2.5">
+        <div
+          id="command-palette-listbox"
+          role="listbox"
+          aria-label="Resultados da busca"
+          className="flex-1 sm:max-h-[60vh] overflow-y-auto p-2.5"
+        >
           {items.length === 0 && (
-            <p className="px-3 py-8 text-center text-sm text-ink-2">
+            <p role="status" className="px-3 py-8 text-center text-sm text-ink-2">
               Nenhum resultado para &quot;{query}&quot;.
             </p>
           )}
+          <div role="listbox" id={listboxId} aria-label="Resultados">
+            {items.map((item, idx) => {
+              const showHeader = item.group !== groupCursor;
+              groupCursor = item.group;
+              const Icon = item.icon;
+              const isActive = idx === activeIndex;
+              return (
+                <div key={item.id} role="presentation">
+                  {showHeader && (
+                    <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2 first:pt-1">
+                      {item.group}
+                    </p>
+                  )}
+                  <button
+                    type="button"
+                    role="option"
+                    id={optionId(idx)}
+                    aria-selected={isActive}
+                    tabIndex={-1}
+                    onMouseEnter={() => {
+                      if (idx !== activeIndex) {
+                        setActiveIndex(idx);
+                        SoundFX.play('hover');
+                      }
+                    }}
+                    onClick={item.onSelect}
+                    className={`group flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
           {items.map((item, idx) => {
             const showHeader = item.group !== groupCursor;
             groupCursor = item.group;
             const Icon = item.icon;
-            const isActive = idx === activeIndex;
+            const isActive = idx === safeActiveIndex;
             return (
-              <div key={item.id}>
+              <div key={item.id} role="presentation">
                 {showHeader && (
-                  <p className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2 first:pt-1">
+                  <p
+                    role="presentation"
+                    className="px-3 pb-1 pt-3 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2 first:pt-1"
+                  >
                     {item.group}
                   </p>
                 )}
                 <button
                   type="button"
+                  id={`command-palette-option-${item.id}`}
+                  role="option"
+                  aria-selected={isActive}
+                  tabIndex={-1}
                   onMouseEnter={() => {
                     if (idx !== activeIndex) {
                       setActiveIndex(idx);
@@ -607,7 +678,7 @@ export function CommandPalette() {
                     }
                   }}
                   onClick={item.onSelect}
-                  className={`group flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
+                  className={`group flex min-h-11 w-full items-center gap-3 rounded-full px-3 py-2 text-left text-[13px] tracking-[-0.011em] motion-safe:transition-colors motion-safe:duration-200 ${
                     isActive
                       ? 'bg-[color:color-mix(in_srgb,var(--brand)_12%,var(--surface))] font-semibold text-ink'
                       : 'font-medium text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink'
@@ -616,25 +687,36 @@ export function CommandPalette() {
                   <span
                     className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
                       isActive
-                        ? 'bg-[color:color-mix(in_srgb,var(--brand)_18%,var(--surface))] text-primary ring-1 ring-[color:var(--brand-text)]'
-                        : 'text-ink-2'
+                        ? 'bg-[color:color-mix(in_srgb,var(--brand)_12%,var(--surface))] font-semibold text-ink'
+                        : 'font-medium text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
-                  </span>
-                  <span className="flex-1 truncate font-semibold">{item.label}</span>
-                  {item.sublabel && (
-                    <span className="shrink-0 truncate text-xs text-ink-2 font-normal">
-                      {item.sublabel}
+                    <span
+                      className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
+                        isActive
+                          ? 'bg-[color:color-mix(in_srgb,var(--brand)_18%,var(--surface))] text-primary ring-1 ring-[color:var(--brand-text)]'
+                          : 'text-ink-2'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" strokeWidth={1.5} />
                     </span>
-                  )}
-                  {isActive && (
-                    <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-ink-2" strokeWidth={1.5} />
-                  )}
-                </button>
-              </div>
-            );
-          })}
+                    <span className="flex-1 truncate font-semibold">{item.label}</span>
+                    {item.sublabel && (
+                      <span className="shrink-0 truncate text-xs text-ink-2 font-normal">
+                        {item.sublabel}
+                      </span>
+                    )}
+                    {isActive && (
+                      <CornerDownLeft
+                        className="h-3.5 w-3.5 shrink-0 text-ink-2"
+                        strokeWidth={1.5}
+                      />
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         <div className="flex items-center justify-between border-t border-line bg-surface px-4 py-2.5 text-[11px] font-medium text-ink-2">

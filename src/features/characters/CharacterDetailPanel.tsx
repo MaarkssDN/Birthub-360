@@ -126,19 +126,28 @@ export function CharacterDetailPanel({
             <h3 className="text-[11px] font-mono uppercase tracking-wide text-cyan-300">Estado</h3>
             <StateBadge state={exec.operationalState} />
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <ul className="flex flex-wrap gap-1.5 list-none" aria-label="Estados operacionais">
             {OPERATIONAL_STATES.map((s) => (
-              <span
+              <li
                 key={s}
-                className="w-2 h-2 rounded-full"
-                style={{
-                  backgroundColor: STATE_COLORS[s],
-                  opacity: exec.operationalState === s ? 1 : 0.25,
-                }}
+                aria-current={exec.operationalState === s ? 'true' : undefined}
                 title={STATE_LABELS[s]}
-              />
+              >
+                <span
+                  aria-hidden="true"
+                  className="block w-2 h-2 rounded-full"
+                  style={{
+                    backgroundColor: STATE_COLORS[s],
+                    opacity: exec.operationalState === s ? 1 : 0.25,
+                  }}
+                />
+                <span className="sr-only">
+                  {STATE_LABELS[s]}
+                  {exec.operationalState === s ? ' (estado atual)' : ''}
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
 
         {/* Vínculo runtime */}
@@ -192,16 +201,16 @@ export function CharacterDetailPanel({
             <h3 className="text-[11px] font-mono uppercase tracking-wide text-cyan-300 mb-2">
               Capacidades
             </h3>
-            <div className="flex flex-wrap gap-1.5">
+            <ul className="flex flex-wrap gap-1.5 list-none" aria-label="Capacidades">
               {entry.runtime.capabilities.map((cap) => (
-                <span
+                <li
                   key={cap}
                   className="px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] font-mono text-white/70"
                 >
                   {cap}
-                </span>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
 
@@ -240,7 +249,7 @@ export function CharacterDetailPanel({
                   placeholder={`Missão para ${entry.name} via Supervisor...`}
                   aria-label={`Missão para o agente ${entry.name}`}
                   disabled={exec.running}
-                  className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-brand/50 disabled:opacity-50"
+                  className="flex-1 bg-white/5 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-white/30 focus:outline-none focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand disabled:opacity-50"
                 />
                 {exec.running ? (
                   <button

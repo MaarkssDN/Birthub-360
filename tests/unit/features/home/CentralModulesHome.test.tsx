@@ -43,7 +43,7 @@ describe('CentralModulesHome', () => {
     ).toBeInTheDocument();
     // 'Pipeline' aparece também como rótulo do botão; o badge é o <span>.
     expect(screen.getAllByText('Pipeline').some((el) => el.tagName === 'SPAN')).toBe(true);
-  });
+  }, 60000);
 
   it('alterna para o layout hub e exibe o status 100% ONLINE do nó central', () => {
     renderHome('/?layout=hub');

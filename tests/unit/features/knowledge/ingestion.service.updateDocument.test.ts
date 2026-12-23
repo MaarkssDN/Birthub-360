@@ -22,6 +22,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
 
 vi.mock('../../../../src/features/knowledge/vector-support.js', () => ({
   hasVectorSupport: vi.fn().mockResolvedValue(false),
+  noteVectorSupportLost: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock('../../../../src/features/knowledge/chunking.js', () => ({

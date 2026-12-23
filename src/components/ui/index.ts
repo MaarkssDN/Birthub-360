@@ -1,5 +1,6 @@
 export * from './Alert.js';
 export * from './AuroraButton.js';
+export * from './Avatar.js';
 export * from './Badge.js';
 export * from './BentoShowcase.js';
 export * from './Button.js';
@@ -24,6 +25,7 @@ export * from './OrbitRing.js';
 export * from './Pagination.js';
 export * from './PricingSection.js';
 export * from './Select.js';
+export * from './Separator.js';
 export * from './Skeleton.js';
 export * from './StatsGrid.js';
 export * from './Table.js';

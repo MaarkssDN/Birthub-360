@@ -58,6 +58,9 @@ describe('SyncIndicator & OfflineBadge', () => {
     await waitFor(() => {
       expect(screen.getByText(/Offline/i)).toBeInTheDocument();
     });
+    // Sem região viva própria: quem anuncia conectividade é o OfflineBanner,
+    // senão a queda é anunciada em duplicidade.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('transiciona para Sincronizando ao reconectar e finaliza em Online', async () => {
@@ -103,6 +106,41 @@ describe('SyncIndicator & OfflineBadge', () => {
       },
       { timeout: 3000 },
     );
+  });
+
+  it('offline com fila vazia não inventa pendente (pending real = 0)', async () => {
+    vi.spyOn(offlineSyncService, 'getStats').mockReturnValue({
+      total: 0, pending: 0, syncing: 0, failed: 0, isOnline: false,
+    } as never);
+    render(<SyncIndicator />);
+    act(() => {
+      setNavigatorOnLine(false);
+      window.dispatchEvent(new Event('offline'));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button')).toHaveAttribute(
+        'aria-label',
+        'Modo offline ativo. Nenhum item na fila local.',
+      );
+    });
+    expect(screen.getByRole('button')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('offline mostra somente a contagem real da fila e falhas', async () => {
+    vi.spyOn(offlineSyncService, 'getStats').mockReturnValue({
+      total: 4, pending: 3, syncing: 0, failed: 1, isOnline: false,
+    } as never);
+    render(<SyncIndicator />);
+    act(() => {
+      setNavigatorOnLine(false);
+      window.dispatchEvent(new Event('offline'));
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button')).toHaveAttribute(
+        'aria-label',
+        'Modo offline ativo. 3 itens na fila local aguardando sincronização.',
+      );
+    });
   });
 
   it('atualiza reativamente via dispatchSyncStatus', async () => {

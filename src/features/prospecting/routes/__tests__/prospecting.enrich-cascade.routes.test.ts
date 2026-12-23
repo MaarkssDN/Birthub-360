@@ -154,11 +154,15 @@ describe('POST /api/prospecting/companies/:id/enrich-cascade (async)', () => {
     expect(res.body.success).toBe(true);
     expect(enrichmentCascadeQueueAddMock).not.toHaveBeenCalled();
     expect(runEnrichmentCascadeMock).toHaveBeenCalledWith('org-1', 'company-1', {});
-    // Não trava indefinidamente: resolve pouco depois do timeout de ~3s do health-check, não só
-    // quando o teste inteiro estourar.
+    // Não trava indefinidamente: o piso prova que esperou o timeout de ~3s
+    // do health-check (não caiu para o síncrono de imediato); o teto é só
+    // sanidade contra pendurar até o timeout do teste. Teto apertado
+    // (4.500 ms) era flaky sob carga — medido em 16/12/2026: ~10x de
+    // inflação de relógio de parede na suíte completa, com o comportamento
+    // (~3 s) correto. 9.000 ms mantém a distinção ordem-de-magnitude.
     expect(elapsedMs).toBeGreaterThanOrEqual(2_900);
-    expect(elapsedMs).toBeLessThan(4_500);
-  }, 10_000);
+    expect(elapsedMs).toBeLessThan(9_000);
+  }, 20_000);
 
   it('cai para o caminho síncrono quando o ping ao Redis rejeita (ex.: conexão recusada)', async () => {
     pingRedisMock.mockRejectedValue(new Error('connect ECONNREFUSED'));

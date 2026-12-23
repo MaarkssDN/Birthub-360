@@ -55,4 +55,42 @@ describe('CalendarHeatmap', () => {
     const cell = screen.getByLabelText('2026-12-10: 2 atividades') as HTMLButtonElement;
     expect(cell.disabled).toBe(true);
   });
+
+  it('desabilitada comunica motivo padrão via title e aria-describedby sr-only', () => {
+    const { container } = render(<CalendarHeatmap days={[{ date: '2026-12-10', count: 2 }]} />);
+    const cell = screen.getByLabelText('2026-12-10: 2 atividades');
+    expect(cell.getAttribute('title')).toBe('Somente leitura — seleção de dia indisponível');
+    const describedBy = cell.getAttribute('aria-describedby');
+    expect(describedBy).toBeTruthy();
+    const description = container.querySelector(`#${describedBy}`);
+    expect(description?.textContent).toBe('Somente leitura — seleção de dia indisponível');
+    expect(description?.className).toContain('sr-only');
+  });
+
+  it('disabledReason do consumidor substitui o motivo padrão', () => {
+    render(
+      <CalendarHeatmap
+        days={[{ date: '2026-12-10', count: 2 }]}
+        disabledReason="Período encerrado para edição"
+      />,
+    );
+    const cell = screen.getByLabelText('2026-12-10: 2 atividades');
+    expect(cell.getAttribute('title')).toBe('Período encerrado para edição');
+    expect(screen.getByText('Período encerrado para edição')).toBeTruthy();
+  });
+
+  it('clicável não expõe motivo nem descrição', () => {
+    render(
+      <CalendarHeatmap
+        days={[{ date: '2026-12-10', count: 2 }]}
+        onSelectDay={vi.fn()}
+        disabledReason="Período encerrado para edição"
+      />,
+    );
+    const cell = screen.getByLabelText('2026-12-10: 2 atividades') as HTMLButtonElement;
+    expect(cell.disabled).toBe(false);
+    expect(cell.getAttribute('title')).toBeNull();
+    expect(cell.getAttribute('aria-describedby')).toBeNull();
+    expect(screen.queryByText('Período encerrado para edição')).toBeNull();
+  });
 });

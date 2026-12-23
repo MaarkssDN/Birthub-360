@@ -157,6 +157,16 @@ export class UsageUseCases {
 
     const byModel = mergeByModel(byModelRows);
 
+    const byPrompt = byPromptRows
+      .map((row) => ({
+        // Chamadas sem prompt registrado (fluxo antigo ou chamada avulsa) viram "Não identificado"
+        // em vez de sumirem do relatório.
+        promptId: row.promptId ?? 'Não identificado',
+        tokens: row.tokens,
+        cost: row.cost,
+        calls: row.calls,
+      }))
+      .sort((a, b) => b.cost - a.cost);
     const byPrompt = mergeByPrompt(
       byPromptRows.map((row) => ({ ...row, promptId: row.promptId ?? '' })),
     );

@@ -55,6 +55,7 @@ const filesMock = {
   writeExtractionFile: vi.fn(),
   readExtractionFile: vi.fn(),
   deleteExtractionRunFiles: vi.fn().mockResolvedValue(undefined),
+  deleteExtractionGeneratedFiles: vi.fn().mockResolvedValue(undefined),
   toCsv: vi.fn(() => 'csv-content'),
   toJson: vi.fn(() => 'json-content'),
   buildXlsxWorkbook: vi.fn(async () => Buffer.from('xlsx-content')),
@@ -66,7 +67,19 @@ vi.mock('../extractionFiles.js', () => filesMock);
 // exceljs nos testes de orquestração. Os testes de EXTRAÇÃO em si (paginação/progresso/
 // checkpoint/cancelamento) não dependem do conteúdo dos arquivos, só da sequência de chamadas.
 const spoolWriters = new Map<string, { rows: number }>();
+class SpoolQuotaExceededError extends Error {
+  constructor(
+    public readonly scope: 'run' | 'org',
+    public readonly limitBytes: number,
+    public readonly usedBytes: number,
+  ) {
+    super('Teto de armazenamento da extração atingido — página não gravada.');
+    this.name = 'SpoolQuotaExceededError';
+  }
+}
 const spoolMock = {
+  SpoolQuotaExceededError,
+  truncateEntitySpool: vi.fn(async () => undefined),
   openEntitySpoolWriter: vi.fn(
     async (
       _org: string,
@@ -86,6 +99,7 @@ const spoolMock = {
         close: vi.fn(async () => ({
           spoolPath: `/tmp/spool/${entity}.jsonl`,
           rowCount: state.rows,
+          sizeBytes: state.rows * 10,
         })),
         discard: vi.fn(async () => undefined),
       };
@@ -93,8 +107,13 @@ const spoolMock = {
   ),
   writeCsvFromSpool: vi.fn(async () => ({ sizeBytes: 10 })),
   writeJsonFromSpools: vi.fn(async () => ({ sizeBytes: 10 })),
-  buildXlsxWorkbookFromSpools: vi.fn(async () => Buffer.from('xlsx-content')),
+  writeXlsxFromSpools: vi.fn(async () => ({ sizeBytes: 12 })),
   deleteExtractionSpool: vi.fn(async () => undefined),
+  inspectEntitySpool: vi.fn(async (_org: string, _run: string, entity: string) => ({
+    exists: false,
+    rowCount: 0,
+    spoolPath: `/tmp/spool/${entity}.jsonl`,
+  })),
   iterateSpoolRows: vi.fn(),
 };
 vi.mock('../extractionSpool.js', () => spoolMock);
@@ -134,6 +153,7 @@ beforeEach(async () => {
   bitrixExtractionRetriesTotal.reset();
   clientMock.getConnectionWebhookUrl.mockResolvedValue(WEBHOOK_URL);
   prismaMock.bitrixExtractionRun.updateMany.mockResolvedValue({ count: 1 });
+  prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(null);
   prismaMock.bitrixExtractionRun.update.mockResolvedValue({});
   filesMock.writeExtractionFile.mockResolvedValue({ sizeBytes: 10 });
 });
@@ -304,14 +324,8 @@ describe('executeExtractionRun — paginação, progresso, cancelamento e resili
         }),
       ],
     );
-    expect(spoolMock.buildXlsxWorkbookFromSpools).toHaveBeenCalled();
-    expect(filesMock.writeExtractionFile).toHaveBeenCalledTimes(1);
-    expect(filesMock.writeExtractionFile).toHaveBeenCalledWith(
-      'org-1',
-      'run-1',
-      'extraction.xlsx',
-      Buffer.from('xlsx-content'),
-    );
+    expect(spoolMock.writeXlsxFromSpools).toHaveBeenCalled();
+    expect(filesMock.writeExtractionFile).not.toHaveBeenCalled(); // XLSX agora é streaming direto ao arquivo
 
     expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -458,6 +472,49 @@ describe('executeExtractionRun — paginação, progresso, cancelamento e resili
           status: 'completed_partial',
           totalCount: 500,
           errorMessage: expect.stringMatching(/PARCIAL/),
+        }),
+      }),
+    );
+    expect(await bitrixExtractionPartialTotal.get()).toMatchObject({
+      values: expect.arrayContaining([
+        expect.objectContaining({ labels: { tenant: 'org-1', entity: 'lead' }, value: 1 }),
+      ]),
+    });
+  });
+
+  it('quota enforce do spool: run termina completed_partial com aviso de armazenamento, sem falhar nem descartar o gravado', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(baseRun({ entities: ['lead'] }));
+    clientMock.callBitrix.mockImplementation(
+      async (_conn: unknown, _method: unknown, params: { start?: number }) => ({
+        result: [{ ID: '1' }],
+        next: (params.start ?? 0) + 50,
+      }),
+    );
+    // Primeira página grava; a segunda cruza o teto (append lança antes de gravar).
+    let appends = 0;
+    spoolMock.openEntitySpoolWriter.mockImplementationOnce(async () => ({
+      append: vi.fn(async () => {
+        appends++;
+        if (appends > 1) throw new SpoolQuotaExceededError('run', 100, 120);
+      }),
+      close: vi.fn(async () => ({
+        spoolPath: '/tmp/spool/lead.jsonl',
+        rowCount: 1,
+        sizeBytes: 90,
+      })),
+      discard: vi.fn(async () => undefined),
+    }));
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
+        data: expect.objectContaining({
+          status: 'completed_partial',
+          totalCount: 1,
+          errorMessage: expect.stringMatching(/teto de armazenamento/),
         }),
       }),
     );
@@ -687,7 +744,10 @@ describe('cancelExtractionRun', () => {
 
   it('400 quando a extração já terminou (não é mais queued/running)', async () => {
     prismaMock.bitrixExtractionRun.updateMany.mockResolvedValue({ count: 0 });
-    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue({ id: 'run-1' });
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue({
+      id: 'run-1',
+      status: 'completed',
+    });
     const { cancelExtractionRun } = await import('../extraction.js');
     await expect(cancelExtractionRun('org-1', 'run-1')).rejects.toMatchObject({ statusCode: 400 });
   });
@@ -730,6 +790,7 @@ describe('deleteExtractionRun — exclusão precisa remover o arquivo, não só 
     expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-1', 'run-1');
     expect(prismaMock.bitrixExtractionRun.deleteMany).toHaveBeenCalledWith({
       where: { id: 'run-1', organizationId: 'org-1' },
+      where: { id: 'run-1', organizationId: 'org-1', status: { notIn: ['queued', 'running'] } },
     });
   });
 
@@ -910,6 +971,8 @@ describe('retryExtractionRun — retentativa manual/operador', () => {
 
     expect(result.status).toBe('queued');
     expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-1', 'run-1');
+    expect(filesMock.deleteExtractionGeneratedFiles).toHaveBeenCalledWith('org-1', 'run-1');
+    expect(filesMock.deleteExtractionRunFiles).not.toHaveBeenCalled(); // spool preservado p/ retomada
     expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -939,7 +1002,13 @@ describe('retryExtractionRun — retentativa manual/operador', () => {
 describe('reconcileStuckRuns — recuperação de execuções travadas', () => {
   it('re-enfileira extração travada quando attempts < MAX_RUN_ATTEMPTS', async () => {
     prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([
-      { id: 'run-stuck-1', organizationId: 'org-1', attempts: 1, correlationId: 'c1' },
+      {
+        id: 'run-stuck-1',
+        organizationId: 'org-1',
+        attempts: 1,
+        correlationId: 'c1',
+        status: 'running',
+      },
     ]);
     prismaMock.bitrixExtractionRun.updateMany
       .mockResolvedValueOnce({ count: 1 }) // requeue condicional vence
@@ -958,6 +1027,14 @@ describe('reconcileStuckRuns — recuperação de execuções travadas', () => {
           status: 'running',
           startedAt: { lte: expect.any(Date) },
           updatedAt: { lte: expect.any(Date) },
+          OR: [
+            {
+              status: 'running',
+              startedAt: { lte: expect.any(Date) },
+              updatedAt: { lte: expect.any(Date) },
+            },
+            { status: 'queued', updatedAt: { lte: expect.any(Date) } },
+          ],
         }),
       }),
     );
@@ -976,7 +1053,13 @@ describe('reconcileStuckRuns — recuperação de execuções travadas', () => {
 
   it('marca como failed quando attempts >= MAX_RUN_ATTEMPTS', async () => {
     prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([
-      { id: 'run-stuck-max', organizationId: 'org-1', attempts: 3, correlationId: 'c2' },
+      {
+        id: 'run-stuck-max',
+        organizationId: 'org-1',
+        attempts: 3,
+        correlationId: 'c2',
+        status: 'running',
+      },
     ]);
 
     const { reconcileStuckRuns } = await import('../extraction.js');
@@ -1059,6 +1142,8 @@ describe('FIX-BITRIX-BATCH-20261215 — cursor, cancelamento na finalização e 
         data: expect.objectContaining({ status: 'completed' }),
       }),
     );
+    // Arquivos gerados da run cancelada são limpos — sem PII órfã em disco.
+    expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-1', 'run-1');
   });
 
   it('retry concorrente: quem perde o update condicional recebe erro de já em andamento', async () => {
@@ -1071,5 +1156,332 @@ describe('FIX-BITRIX-BATCH-20261215 — cursor, cancelamento na finalização e 
     await expect(retryExtractionRun('org-1', 'run-1')).rejects.toThrow(
       'Esta extração já está em andamento ou na fila.',
     );
+  });
+
+  it('retoma do cursor persistido após restart quando spool bate com o progresso', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
+      baseRun({
+        entities: ['lead'],
+        progress: {
+          entities: [
+            {
+              entity: 'lead',
+              status: 'running',
+              processed: 2,
+              pagesScanned: 1,
+              pagesExhausted: false,
+              nextStart: 50,
+              effectiveFrom: null,
+              effectiveTo: null,
+            },
+          ],
+        },
+      }),
+    );
+    spoolMock.inspectEntitySpool.mockResolvedValue({
+      exists: true,
+      rowCount: 2,
+      spoolPath: '/tmp/spool/lead.jsonl',
+    });
+    clientMock.callBitrix.mockResolvedValueOnce({ result: [{ ID: '3' }], next: null });
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    expect(clientMock.callBitrix).toHaveBeenCalledTimes(1);
+    expect((clientMock.callBitrix.mock.calls[0][2] as { start: number }).start).toBe(50);
+    expect(spoolMock.openEntitySpoolWriter).toHaveBeenCalledWith('org-1', 'run-1', 'lead', {
+      append: true,
+      initialRowCount: 2,
+    });
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'completed', totalCount: 3 }),
+      }),
+    );
+  });
+
+  it('spool divergente do progresso persistido força refazer a entidade do zero', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
+      baseRun({
+        entities: ['lead'],
+        progress: {
+          entities: [
+            {
+              entity: 'lead',
+              status: 'running',
+              processed: 2,
+              pagesScanned: 1,
+              pagesExhausted: false,
+              nextStart: 50,
+              effectiveFrom: null,
+              effectiveTo: null,
+            },
+          ],
+        },
+      }),
+    );
+    spoolMock.inspectEntitySpool.mockResolvedValue({
+      exists: true,
+      rowCount: 1,
+      spoolPath: '/tmp/spool/lead.jsonl',
+    });
+    clientMock.callBitrix.mockResolvedValueOnce({
+      result: [{ ID: '1' }, { ID: '2' }],
+      next: null,
+    });
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    expect((clientMock.callBitrix.mock.calls[0][2] as { start: number }).start).toBe(0);
+    expect(spoolMock.openEntitySpoolWriter).toHaveBeenCalledWith('org-1', 'run-1', 'lead', {
+      append: false,
+      initialRowCount: 0,
+    });
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'completed', totalCount: 2 }),
+      }),
+    );
+  });
+
+  it('entidade done de tentativa anterior com spool íntegro é reaproveitada sem chamar o Bitrix', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
+      baseRun({
+        entities: ['lead', 'deal'],
+        progress: {
+          entities: [
+            {
+              entity: 'lead',
+              status: 'done',
+              processed: 2,
+              pagesScanned: 1,
+              pagesExhausted: true,
+              nextStart: null,
+              effectiveFrom: null,
+              effectiveTo: null,
+            },
+          ],
+        },
+      }),
+    );
+    spoolMock.inspectEntitySpool.mockResolvedValue({
+      exists: true,
+      rowCount: 2,
+      spoolPath: '/tmp/spool/lead.jsonl',
+    });
+    clientMock.callBitrix.mockResolvedValueOnce({ result: [{ ID: '9' }], next: null });
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    expect(clientMock.callBitrix).toHaveBeenCalledTimes(1); // só deal
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'completed',
+          totalCount: 3,
+          countByEntity: { lead: 2, deal: 1 },
+        }),
+      }),
+    );
+  });
+
+  it('heartbeat renova updatedAt só de run running do tenant', async () => {
+    const { touchExtractionHeartbeat } = await import('../extraction.js');
+    await touchExtractionHeartbeat('org-1', 'run-1');
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith({
+      where: { id: 'run-1', organizationId: 'org-1', status: 'running' },
+      data: { errorMessage: null },
+    });
+  });
+
+  it('spool com linhas além do progresso persistido é truncado e retoma do cursor', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
+      baseRun({
+        entities: ['lead'],
+        progress: {
+          entities: [
+            {
+              entity: 'lead',
+              status: 'running',
+              processed: 2,
+              pagesScanned: 1,
+              pagesExhausted: false,
+              nextStart: 50,
+              effectiveFrom: null,
+              effectiveTo: null,
+            },
+          ],
+        },
+      }),
+    );
+    spoolMock.inspectEntitySpool.mockResolvedValue({
+      exists: true,
+      rowCount: 4,
+      spoolPath: '/tmp/spool/lead.jsonl',
+    });
+    clientMock.callBitrix.mockResolvedValueOnce({ result: [{ ID: '3' }], next: null });
+
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+
+    expect(spoolMock.truncateEntitySpool).toHaveBeenCalledWith('org-1', 'run-1', 'lead', 2);
+    expect((clientMock.callBitrix.mock.calls[0][2] as { start: number }).start).toBe(50);
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ status: 'completed', totalCount: 3 }),
+      }),
+    );
+  });
+
+  it('redispara run queued órfã e falha queued sem tentativas restantes', async () => {
+    prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([
+      {
+        id: 'run-queued',
+        organizationId: 'org-1',
+        attempts: 1,
+        correlationId: 'c3',
+        status: 'queued',
+      },
+      {
+        id: 'run-queued-max',
+        organizationId: 'org-1',
+        attempts: 3,
+        correlationId: 'c4',
+        status: 'queued',
+      },
+    ]);
+    prismaMock.bitrixExtractionRun.updateMany.mockResolvedValue({ count: 1 });
+    const { reconcileStuckRuns } = await import('../extraction.js');
+    const result = await reconcileStuckRuns('org-1', 1000);
+    expect(result).toEqual({ reconciledCount: 2, retriedCount: 1, failedCount: 1 });
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'run-queued-max', status: 'queued' }),
+        data: expect.objectContaining({ status: 'failed' }),
+      }),
+    );
+  });
+
+  it('recusa nova extração com run ativa na mesma conexão (409, sem criar linha)', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue({
+      id: 'run-ativa',
+      status: 'running',
+    });
+    const { createExtractionRun } = await import('../extraction.js');
+    await expect(
+      createExtractionRun('org-1', 'user-1', {
+        connectionId: 'conn-1',
+        entities: ['lead'],
+        filters: { period: 'all' },
+      }),
+    ).rejects.toThrow('Já existe uma extração em andamento');
+    expect(prismaMock.bitrixExtractionRun.create).not.toHaveBeenCalled();
+    expect(prismaMock.bitrixExtractionRun.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId: 'org-1',
+          connectionId: 'conn-1',
+          status: { in: ['queued', 'running'] },
+        },
+      }),
+    );
+  });
+
+  it('cursor next que não avança falha sem duplicar página no spool', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(baseRun({ entities: ['lead'] }));
+    clientMock.callBitrix.mockResolvedValue({ result: [{ ID: '1' }], next: 0 });
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+    // 2 tentativas da entidade, nenhuma página entregue ao spool.
+    expect(clientMock.callBitrix).toHaveBeenCalledTimes(2);
+    const writer = spoolWriters.get('lead');
+    expect(writer?.rows ?? 0).toBe(0);
+    expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          status: 'failed',
+          errorMessage: expect.stringContaining('Cursor de paginação inválido'),
+        }),
+      }),
+    );
+  });
+
+  it('recusa fields malformados na criação (400 síncrono, sem criar linha)', async () => {
+    const { createExtractionRun } = await import('../extraction.js');
+    const base = { connectionId: 'conn-1', entities: ['lead'], filters: { period: 'all' } };
+    await expect(
+      createExtractionRun('org-1', 'user-1', { ...base, fields: { lead: ['ID;DROP'] } }),
+    ).rejects.toThrow('Nome de campo inválido');
+    await expect(
+      createExtractionRun('org-1', 'user-1', { ...base, fields: { entidadeX: ['ID'] } }),
+    ).rejects.toThrow('entidade desconhecida');
+    await expect(
+      createExtractionRun('org-1', 'user-1', {
+        ...base,
+        fields: { lead: Array.from({ length: 201 }, (_, i) => `F${i}`) },
+      }),
+    ).rejects.toThrow('Lista de campos inválida');
+    expect(prismaMock.bitrixExtractionRun.create).not.toHaveBeenCalled();
+  });
+
+  it('recusa excluir run ativa (409) sem apagar arquivos nem linha', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue({ id: 'run-1', status: 'running' });
+    const { deleteExtractionRun } = await import('../extraction.js');
+    await expect(deleteExtractionRun('org-1', 'run-1')).rejects.toMatchObject({ statusCode: 409 });
+    expect(filesMock.deleteExtractionRunFiles).not.toHaveBeenCalled();
+    expect(prismaMock.bitrixExtractionRun.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('recusa filtros malformados na criação e normaliza take inválido na listagem', async () => {
+    const { createExtractionRun, listExtractionRuns } = await import('../extraction.js');
+    const base = { connectionId: 'conn-1', entities: ['deal'] };
+    await expect(
+      createExtractionRun('org-1', 'user-1', {
+        ...base,
+        filters: { period: 'all', categoryId: 'x1' },
+      }),
+    ).rejects.toThrow('categoryId inválido');
+    await expect(
+      createExtractionRun('org-1', 'user-1', {
+        ...base,
+        filters: { period: 'all', search: 'a'.repeat(201) },
+      }),
+    ).rejects.toThrow('search inválido');
+    expect(prismaMock.bitrixExtractionRun.create).not.toHaveBeenCalled();
+    prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([]);
+    await listExtractionRuns('org-1', Number.NaN);
+    expect(prismaMock.bitrixExtractionRun.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 50 }),
+    );
+  });
+
+  it('checkpoint de run com filtros diferentes não é aplicado (sem pular registros)', async () => {
+    prismaMock.bitrixExtractionRun.findFirst.mockResolvedValue(
+      baseRun({ entities: ['lead'], filters: { period: 'all' } }),
+    );
+    prismaMock.bitrixExtractionRun.findMany.mockResolvedValue([
+      {
+        id: 'run-anterior',
+        filters: { period: 'all', search: 'empresa-x' },
+        progress: {
+          entities: [
+            {
+              entity: 'lead',
+              status: 'done',
+              pagesExhausted: true,
+              checkpointTo: '2026-12-01T00:00:00.000Z',
+            },
+          ],
+        },
+      },
+    ]);
+    clientMock.callBitrix.mockResolvedValueOnce({ result: [{ ID: '1' }], next: null });
+    const { executeExtractionRun } = await import('../extraction.js');
+    await executeExtractionRun('org-1', 'run-1');
+    const params = clientMock.callBitrix.mock.calls[0][2] as { filter: Record<string, unknown> };
+    expect(params.filter['>=DATE_CREATE']).toBeUndefined();
   });
 });

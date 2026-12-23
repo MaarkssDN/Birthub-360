@@ -10,6 +10,7 @@ vi.mock('@/lib/ai/gateway', () => ({
 
 vi.mock('@/features/knowledge/vector-support', () => ({
   hasVectorSupport: vi.fn(),
+  noteVectorSupportLost: vi.fn().mockReturnValue(false),
 }));
 
 vi.mock('@/features/knowledge/services/reranker.service', () => ({
@@ -34,7 +35,7 @@ vi.mock('@/lib/logger', () => ({
 
 import { withRlsContext } from '@/lib/prisma';
 import { generateEmbedding } from '@/lib/ai/gateway';
-import { hasVectorSupport } from '@/features/knowledge/vector-support';
+import { hasVectorSupport, noteVectorSupportLost } from '@/features/knowledge/vector-support';
 import { SearchService } from '@/features/knowledge/search.service';
 
 describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-007)', () => {
@@ -69,6 +70,7 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
       }
       // Segunda chamada (fallback ILIKE) sucede
       return callback({
+        $executeRaw: vi.fn().mockResolvedValue(1),
         $queryRaw: vi.fn().mockResolvedValue([
           {
             chunkId: 'chunk-1',
@@ -95,6 +97,7 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
 
     (withRlsContext as any).mockImplementation(async (callback: any) => {
       return callback({
+        $executeRaw: vi.fn().mockResolvedValue(1),
         $queryRaw: vi.fn().mockResolvedValue([
           {
             chunkId: 'chunk-keyword-1',
@@ -121,6 +124,7 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
 
     (withRlsContext as any).mockImplementation(async (callback: any) => {
       const tx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
         $queryRaw: vi.fn().mockImplementation((strings: TemplateStringsArray) => {
           const sql = strings.join('');
           if (sql.includes('DocumentChunk') && sql.includes('<=>')) {
@@ -149,6 +153,43 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
     expect(result.keywordAvailable).toBe(false);
     expect(result.hits).toHaveLength(1);
     expect(result.hits[0].chunkId).toBe('chunk-semantic-1');
+  });
+
+  it('pgvector removido na consulta vetorial invalida o cache e degrada para keyword', async () => {
+    (hasVectorSupport as any).mockResolvedValue(true);
+    (generateEmbedding as any).mockResolvedValue([0.1, 0.2, 0.3]);
+    (noteVectorSupportLost as any).mockReturnValue(true);
+    const erroVetorial = Object.assign(new Error('type "vector" does not exist'), {
+      code: 'P2010',
+      meta: { code: '42704' },
+    });
+
+    (withRlsContext as any).mockImplementation(async (callback: any) => {
+      const tx = {
+        $executeRaw: vi.fn().mockResolvedValue(1),
+        $queryRaw: vi.fn().mockImplementation((strings: TemplateStringsArray) => {
+          const sql = strings.join('');
+          if (sql.includes('<=>')) throw erroVetorial;
+          return [
+            {
+              chunkId: 'chunk-keyword-2',
+              documentId: 'doc-3',
+              documentTitle: 'Manual',
+              content: 'Texto encontrado',
+              chunkIndex: 0,
+            },
+          ];
+        }),
+      };
+      return callback(tx);
+    });
+
+    const result = await searchService.hybridSearch(ORG, 'manual');
+
+    expect(noteVectorSupportLost).toHaveBeenCalledWith(erroVetorial);
+    expect(result.semanticAvailable).toBe(false);
+    expect(result.keywordAvailable).toBe(true);
+    expect(result.hits).toHaveLength(1);
   });
 
   it('quando AMBAS estratégias falham, lança exceção explícita em vez de mascarar como lista vazia', async () => {

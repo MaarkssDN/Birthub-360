@@ -743,5 +743,136 @@ describe('rag-baseline validação defensiva de entradas malformadas (sem TypeEr
     expect(validateBaselineReport({ ...report, metrics: 'invalido' }).valid).toBe(false);
     expect(validateBaselineReport({ ...report, acceptance: [] }).valid).toBe(false);
     expect(validateBaselineReport({ ...report, acceptance: 'invalido' }).valid).toBe(false);
+  buildRagBreakdown,
+  computeDistractorContamination,
+  parseRagBaselineRun,
+  RAG_CANDIDATE_CATEGORIES,
+} from '../../evals/rag-baseline/metrics.js';
+const SHA40 = 'a'.repeat(40);
+function validRun(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    method: 'hybrid-rrf',
+    datasetVersion: 'golden-v1',
+    codeSha: SHA40,
+    distractorContamination: 0.25,
+    candidates: [
+      { category: 'relevant' },
+      { category: 'relevant' },
+      { category: 'relevant' },
+      { category: 'distractor' },
+    ...overrides,
+}
+describe('73 Numa — baseline RAG mínimo (B2-01..03)', () => {
+  describe('B2-01 breakdown', () => {
+    it('sem candidatos: toda categoria presente com zero/sem-dados explícito', () => {
+      const breakdown = buildRagBreakdown([]);
+      expect(breakdown.entries.map((entry) => entry.category)).toEqual([
+        ...RAG_CANDIDATE_CATEGORIES,
+      ]);
+      for (const entry of breakdown.entries) {
+        expect(entry.n).toBe(0);
+        expect(entry.denominator).toBe(0);
+        expect(entry.rate).toBeNull();
+        expect(entry.noData).toBe(true);
+      expect(breakdown.reconciled).toBe(true);
+      expect(computeDistractorContamination(breakdown)).toBeNull();
+    it('conta por categoria com n/denominador e reconcilia a soma', () => {
+      const breakdown = buildRagBreakdown([
+        { category: 'relevant' },
+        { category: ' Distractor ' },
+        { category: 'irrelevant' },
+        { category: 'relevant' },
+      ]);
+      const byCategory = Object.fromEntries(
+        breakdown.entries.map((entry) => [entry.category, entry]),
+      expect(byCategory.relevant).toMatchObject({ n: 2, denominator: 4, rate: 0.5 });
+      expect(byCategory.distractor).toMatchObject({ n: 1, denominator: 4, rate: 0.25 });
+      expect(byCategory.unknown).toMatchObject({ n: 0, denominator: 4, rate: 0 });
+      expect(breakdown.reconciled).toBe(true);
+      expect(breakdown.veto).toBe(false);
+      expect(computeDistractorContamination(breakdown)).toBe(0.25);
+    it('candidato sem tipo/desconhecido é explícito em unknown e veta', () => {
+      const breakdown = buildRagBreakdown([
+        { category: 'relevant' },
+        {},
+        { category: 'categoria-inventada' },
+        null,
+      ]);
+      const unknown = breakdown.entries.find((entry) => entry.category === 'unknown');
+      expect(unknown).toMatchObject({ n: 3, denominator: 4 });
+      expect(breakdown.reconciled).toBe(true);
+      expect(breakdown.veto).toBe(true);
+      expect(breakdown.vetoReasons.join(' ')).toContain('unknown');
+  describe('B2-02 distractorContamination', () => {
+    it.each([
+      ['null', null],
+      ['ausente', undefined],
+      ['string numérica (sem coerção)', '0.25'],
+      ['NaN', Number.NaN],
+      ['abaixo de 0', -0.01],
+      ['acima de 1', 1.01],
+    ])('rejeita %s como inconclusivo nomeando o campo', (_label, value) => {
+      const run = validRun();
+      if (value === undefined) delete run.distractorContamination;
+      else run.distractorContamination = value;
+      const result = parseRagBaselineRun(run);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.inconclusive).toBe(true);
+        expect(result.canPromote).toBe(false);
+        expect(result.errors.map((error) => error.field)).toContain('distractorContamination');
+    it('aceita os extremos 0 e 1', () => {
+      for (const value of [0, 1]) {
+        const result = parseRagBaselineRun(validRun({ distractorContamination: value }));
+        expect(result.ok).toBe(true);
+  describe('B2-03 schema method/datasetVersion/codeSha', () => {
+    it('preserva original e normaliza só para comparação (trim/lowercase)', () => {
+      const result = parseRagBaselineRun(
+        validRun({ method: '  Hybrid-RRF ', datasetVersion: ' Golden-V1', codeSha: 'A'.repeat(40) }),
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.value.method).toBe('  Hybrid-RRF ');
+        expect(result.value.normalized.method).toBe('hybrid-rrf');
+        expect(result.value.normalized.datasetVersion).toBe('golden-v1');
+        expect(result.value.normalized.codeSha).toBe(SHA40);
+        expect(result.value.canPromote).toBe(true);
+    it('codeSha null é ausência declarada; ausente ou curto reprova nomeando o campo', () => {
+      const declared = parseRagBaselineRun(validRun({ codeSha: null }));
+      expect(declared.ok).toBe(true);
+      if (declared.ok) expect(declared.value.normalized.codeSha).toBeNull();
+      const missing = validRun();
+      delete missing.codeSha;
+      for (const run of [missing, validRun({ codeSha: 'abc123' }), validRun({ codeSha: 42 })]) {
+        const result = parseRagBaselineRun(run);
+        expect(result.ok).toBe(false);
+        if (!result.ok) {
+          expect(result.errors.map((error) => error.field)).toContain('codeSha');
+        }
+    it.each([
+      ['method vazio após trim', { method: '   ' }, 'method'],
+      ['method não-string sem TypeError', { method: 42 }, 'method'],
+      ['datasetVersion ausente', { datasetVersion: undefined }, 'datasetVersion'],
+      ['datasetVersion só espaços', { datasetVersion: '  ' }, 'datasetVersion'],
+    ])('rejeita %s nomeando o campo', (_label, overrides, field) => {
+      const run = validRun(overrides);
+      if (overrides.datasetVersion === undefined) delete run.datasetVersion;
+      expect(() => parseRagBaselineRun(run)).not.toThrow();
+      const result = parseRagBaselineRun(run);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.map((error) => error.field)).toContain(field);
+    it('entrada não-objeto reprova sem lançar', () => {
+      for (const input of [null, undefined, 42, 'run', []]) {
+        expect(() => parseRagBaselineRun(input)).not.toThrow();
+        expect(parseRagBaselineRun(input).ok).toBe(false);
+    it('veto do breakdown e corrida sem candidatos não promovem', () => {
+      const vetoed = parseRagBaselineRun(
+        validRun({ candidates: [{ category: 'relevant' }, {}] }),
+      expect(vetoed.ok).toBe(true);
+      if (vetoed.ok) expect(vetoed.value.canPromote).toBe(false);
+      const empty = parseRagBaselineRun(validRun({ candidates: [] }));
+      expect(empty.ok).toBe(true);
+      if (empty.ok) {
+        expect(empty.value.canPromote).toBe(false);
+        expect(empty.value.breakdown.entries).toHaveLength(RAG_CANDIDATE_CATEGORIES.length);
   });
 });

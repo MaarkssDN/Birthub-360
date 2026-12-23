@@ -1,0 +1,5 @@
+# Identidade do app na Google Play. A chave de service account nunca fica no
+# repo: GOOGLE_PLAY_JSON_KEY_PATH aponta para arquivo fora do repositorio
+# (secret do CI/maquina de quem publica). Ver lane :deploy no Fastfile.
+package_name("br.com.birthhub360.prospector")
+json_key_file(ENV["GOOGLE_PLAY_JSON_KEY_PATH"]) unless ENV["GOOGLE_PLAY_JSON_KEY_PATH"].to_s.empty?

@@ -7,13 +7,14 @@ import {
   TrendingUp,
   XCircle,
 } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Badge } from '../../../components/ui/Badge.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Drawer } from '../../../components/ui/Drawer.js';
 import { Skeleton } from '../../../components/ui/Skeleton.js';
 import { Timeline, type TimelineItem } from '../../../components/ui/Timeline.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
+import { canManageCopilotoIaBitrixMapping } from '../../../lib/auth/authorization.js';
 import { toast } from '../../../lib/toast.js';
 import {
   type BlockerSignal,
@@ -59,7 +60,7 @@ export function ConversationDetailDrawer({
   onChanged,
 }: ConversationDetailDrawerProps) {
   const { currentUser } = useAuth();
-  const canManage = !!currentUser && ['ADMIN', 'GESTOR'].includes(currentUser.role);
+  const canManage = !!currentUser && canManageCopilotoIaBitrixMapping(currentUser.role);
 
   const [handoff, setHandoff] = useState<HandoffSummaryDTO | null>(null);
   const [loading, setLoading] = useState(true);
@@ -472,6 +473,7 @@ function InsightGroup<T>({
   onToggle: (id: string | null) => void;
   evidenceFor: (insight: CopilotoInsightDTO) => string[];
 }) {
+  const groupId = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   if (insights.length === 0) return null;
   return (
     <section className="space-y-2">
@@ -487,17 +489,23 @@ function InsightGroup<T>({
         {insights.map((insight) => {
           const isExpanded = expandedId === insight.id;
           const evidence = evidenceFor(insight);
+          const evidenceId = `insight-evidence-${groupId}-${insight.id.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
           return (
             <li key={insight.id}>
               <button
                 type="button"
+                aria-expanded={isExpanded}
+                aria-controls={evidence.length > 0 ? evidenceId : undefined}
                 onClick={() => onToggle(isExpanded ? null : insight.id)}
                 className="w-full flex items-center justify-between gap-2 glass-card px-3 py-2 rounded-lg border border-line text-xs text-left hover:border-brand/30 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {render(insight.valueJson as T)}
               </button>
               {isExpanded && evidence.length > 0 && (
-                <div className="mt-1 ml-3 pl-3 border-l-2 border-line text-[11px] text-ink-2 italic space-y-1">
+                <div
+                  id={evidenceId}
+                  className="mt-1 ml-3 pl-3 border-l-2 border-line text-[11px] text-ink-2 italic space-y-1"
+                >
                   {evidence.map((text, i) => (
                     <p key={i}>&ldquo;{text}&rdquo;</p>
                   ))}

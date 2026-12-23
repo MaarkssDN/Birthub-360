@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { z } from 'zod';
 import { voiceRuntimeSchema } from '../validators/index.js';
 import {
   getVoiceRuntimeConfig,
@@ -91,11 +92,55 @@ export async function resetVoiceRuntimeHandler(req: Request, res: Response) {
   });
 }
 
+// configOverrides é entrada do cliente sobre o runtime de voz: allowlist
+// estrita espelhando AgentRuntimeConfig, com tipos e faixas. Sem isto,
+// qualquer chave/tipo/faixa entrava direto na sessão (provider numérico,
+// temperature 99, timeout negativo, chaves inventadas).
+const configOverridesSchema = z
+  .object({
+    providerStt: z.string().trim().min(1).max(100).optional(),
+    providerLlm: z.string().trim().min(1).max(100).optional(),
+    providerTts: z.string().trim().min(1).max(100).optional(),
+    model: z.string().trim().min(1).max(200).optional(),
+    fallbacks: z.array(z.string().trim().min(1).max(100)).max(10).optional(),
+    timeoutMs: z.number().int().min(1000).max(120000).optional(),
+    retryCount: z.number().int().min(0).max(10).optional(),
+    temperature: z.number().min(0).max(2).optional(),
+    silenceThresholdMs: z.number().int().min(0).max(10000).optional(),
+    speed: z.number().min(0.25).max(4).optional(),
+    bargeInEnabled: z.boolean().optional(),
+    streamingEnabled: z.boolean().optional(),
+  })
+  .strict();
+
+// agentId/callerId são a identidade da sessão (ownership, consentimento,
+// webhook pós-chamada): obrigatórios e reais. Sem defaults placeholder —
+// identidade fabricada (agent_default/caller_web) mascarava cliente que
+// não informou quem é o agente nem quem ligou.
+const createVoiceSessionSchema = z.object({
+  agentId: z
+    .string({ error: 'agentId é obrigatório.' })
+    .trim()
+    .min(1, 'agentId é obrigatório.')
+    .max(200),
+  callerId: z
+    .string({ error: 'callerId é obrigatório.' })
+    .trim()
+    .min(1, 'callerId é obrigatório.')
+    .max(200),
+  configOverrides: configOverridesSchema.optional(),
+});
+
 export async function createVoiceSessionHandler(req: Request, res: Response) {
   const organizationId = requireOrganizationId(req, res);
   if (!organizationId) return;
 
-  const { agentId = 'agent_default', callerId = 'caller_web', configOverrides } = req.body || {};
+  const parsed = createVoiceSessionSchema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({ error: parsed.error.issues[0].message });
+  }
+
+  const { agentId, callerId, configOverrides } = parsed.data;
   const runtimeConfig: AgentRuntimeConfig = {
     ...DEFAULT_RUNTIME_CONFIG,
     ...(configOverrides || {}),
@@ -123,8 +168,11 @@ export async function interactVoiceSessionHandler(req: Request, res: Response) {
   const sessionId = String(req.params.sessionId);
   const { text } = req.body || {};
 
-  if (!sessionId || !text) {
-    return res.status(400).json({ error: 'sessionId e text são obrigatórios.' });
+  // text é o turno do usuário que entra no histórico e vai ao provider:
+  // só string não-vazia. Objeto/número truthy passava na checagem de
+  // presença e contaminava histórico/provider com valor não-textual.
+  if (!sessionId || typeof text !== 'string' || !text.trim()) {
+    return res.status(400).json({ error: 'sessionId e text (string não-vazia) são obrigatórios.' });
   }
 
   const session = sessionManager.getSession(sessionId);
@@ -132,10 +180,37 @@ export async function interactVoiceSessionHandler(req: Request, res: Response) {
     return res.status(404).json({ error: 'Sessão não encontrada para esta organização.' });
   }
 
-  await sessionManager.handleUserText(sessionId, text);
-
+  const outcome = await sessionManager.handleUserText(sessionId, text);
   const updatedSession = sessionManager.getSession(sessionId);
   const detectedIntents = sessionManager.getSessionIntents(sessionId);
+
+  // Só turno respondido é sucesso. Os demais desfechos eram declarados
+  // success:true com a sessão em Error e nenhuma resposta do assistente.
+  if (outcome === 'discarded') {
+    // Sessão em encerramento (aguardando o turno em execução) não aceita
+    // turno novo: declarar sucesso aqui perderia a mensagem em silêncio.
+    return res.status(409).json({ error: 'Sessão em encerramento: texto não processado.' });
+  }
+  if (outcome === 'consent_missing') {
+    return res.status(403).json({
+      error:
+        'Consentimento de IA não registrado para esta organização: texto não enviado ao provider.',
+      status: updatedSession?.status,
+      history: updatedSession?.history,
+      detectedIntents,
+    });
+  }
+  if (outcome === 'empty_response' || outcome === 'error') {
+    return res.status(502).json({
+      error:
+        outcome === 'empty_response'
+          ? 'Provider de voz respondeu sem texto: nenhuma resposta gerada.'
+          : 'Falha ao processar o turno de voz.',
+      status: updatedSession?.status,
+      history: updatedSession?.history,
+      detectedIntents,
+    });
+  }
 
   return res.json({
     success: true,
@@ -159,10 +234,16 @@ export async function endVoiceSessionHandler(req: Request, res: Response) {
     return res.status(404).json({ error: 'Sessão não encontrada para esta organização.' });
   }
 
-  sessionManager.endSession(sessionId);
+  // Aguarda o turno em execução concluir antes de declarar a sessão
+  // finalizada: o webhook call.completed sai com histórico/duração finais.
+  await sessionManager.endSession(sessionId);
 
+  // Follow-ups pós-chamada e webhook call.completed são despachados de
+  // forma assíncrona no encerramento: afirmar que já foram processados
+  // declararia um desfecho que ainda não aconteceu (e pode falhar,
+  // registrado em observabilidade).
   return res.json({
     success: true,
-    message: 'Sessão de voz finalizada e follow-ups processados com sucesso.',
+    message: 'Sessão de voz finalizada.',
   });
 }

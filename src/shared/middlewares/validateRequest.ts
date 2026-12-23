@@ -372,6 +372,11 @@ export const validateRequest = (schemaOrConfig: ZodTypeAny | RequestValidationSc
           params: snapshot.params ? captureParser(snapshot.params) : undefined,
         };
   const single = snapshot === null;
+    const config = schemaOrConfig as RequestValidationSchema;
+    if (!config.body && !config.query && !config.params) {
+      // Config vazia validaria nada e chamaria next() — falso sucesso de validação.
+      // Erro de montagem deve explodir no boot, não passar silenciosamente em produção.
+      throw new Error('validateRequest: informe ao menos um segmento (body, query ou params).');
   return async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
     try {
       if (single) {

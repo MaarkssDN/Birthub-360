@@ -442,7 +442,9 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
       expect(res.status).toHaveBeenCalledWith(429);
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({
-          error: expect.objectContaining({ code: 'RATE_LIMIT_EXCEEDED' }),
+          success: false,
+          code: 'RATE_LIMITED',
+          retryable: true,
         }),
       );
     });
@@ -2518,6 +2520,7172 @@ describe('API Hardening & Defensive Middlewares (Fase 2.3)', () => {
 
       const res4 = makeRes();
       idempotencyKeyMiddleware(req152('key-153-digit', '/api/leads/12/enrich'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-154: a ordenação da 152 era estável só pela raiz —
+    // subchaves da mesma raiz reordenadas são o mesmo req.query no
+    // qs, mas o retry recebia 409 de conflito em vez do replay.
+    it('subchaves da mesma raiz reordenadas são o mesmo payload e fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req152('key-154-subkeys', '/api/leads?filter[name]=x&filter[status]=y&force=true'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ id: 'lead-154' });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req152('key-154-subkeys', '/api/leads?force=true&filter[status]=y&filter[name]=x'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.json).toHaveBeenCalledWith({ id: 'lead-154' });
+    });
+
+    it('ordem com conflito de caminho segue payload distinto com 409', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req152('key-154-array', '/api/leads?a[]=2&a=1'), res1, next);
+      res1.status(201).json({ id: 'lead-154-array' });
+
+      // No qs, 'a[]=2&a=1' vira ['2','1'] e invertido vira ['1','2']:
+      // caminho prefixo do outro não é reserialização.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req152('key-154-array', '/api/leads?a=1&a[]=2'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+      expect(res2.set).not.toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req152('key-154-nested', '/api/leads?a[b]=1&a[b][]=2'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ id: 'lead-154-nested' });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req152('key-154-nested', '/api/leads?a[b][]=2&a[b]=1'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-155: res.end(chunk, encoding) não-UTF8 guardava a
+    // string crua e o replay saía em UTF-8, bytes diferentes do
+    // original.
+    it('end com encoding latin1/base64 faz replay dos bytes originais', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl: '/api/leads',
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('key-155-latin1'), res1, next);
+      res1.status(201);
+      res1.end('José', 'latin1');
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('key-155-latin1'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.end).toHaveBeenCalledTimes(1);
+      const replayedLatin1 = res2.end.mock.calls[0][0];
+      expect(Buffer.isBuffer(replayedLatin1)).toBe(true);
+      expect(replayedLatin1.equals(Buffer.from('José', 'latin1'))).toBe(true);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('key-155-base64'), res3, next);
+      res3.status(201);
+      res3.end(Buffer.from('criado').toString('base64'), 'base64');
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('key-155-base64'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      const replayedBase64 = res4.end.mock.calls[0][0];
+      expect(Buffer.isBuffer(replayedBase64)).toBe(true);
+      expect(replayedBase64.toString()).toBe('criado');
+    });
+
+    it('end com string UTF-8 segue replay da string crua', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = () =>
+        makeReq({
+          method: 'POST',
+          originalUrl: '/api/leads',
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? 'key-155-utf8' : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req(), res1, next);
+      res1.status(201);
+      res1.end('criado', 'utf-8');
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req(), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.end).toHaveBeenCalledWith('criado');
+    });
+
+    // FIX-AUTH-156: Date/toJSON/primitivo encaixotado no corpo
+    // serializava como '{}' no hash — mutações distintas colidiam e
+    // a segunda recebia replay em vez de 409.
+    it('datas distintas com a mesma key seguem 409, sem replay da primeira', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (at: Date) =>
+        makeReq({
+          method: 'POST',
+          originalUrl: '/api/leads',
+          body: { at },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? 'key-156-date' : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req(new Date('2026-01-01T00:00:00.000Z')), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req(new Date('2027-01-01T00:00:00.000Z')), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+      expect(res2.json).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'IDEMPOTENCY_KEY_CONFLICT' }),
+      );
+    });
+
+    it('Date e sua string ISO são o mesmo payload e fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (at: unknown) =>
+        makeReq({
+          method: 'POST',
+          originalUrl: '/api/leads',
+          body: { at },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? 'key-156-iso' : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req(new Date('2026-01-01T00:00:00.000Z')), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('2026-01-01T00:00:00.000Z'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('primitivo encaixotado e toJSON seguem a semântica JSON no hash', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (body: unknown, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl: '/api/leads',
+          body,
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req({ name: new String('A') }, 'key-156-boxed'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req({ name: 'A' }, 'key-156-boxed'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req({ total: { toJSON: () => 42 } }, 'key-156-tojson'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req({ total: 43 }, 'key-156-tojson'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-157: percent-encoding UTF-8 inválido na query colapsava
+    // no URLSearchParams ('%FF' e '%FE' viravam '�') e payloads que o
+    // qs distingue colidiam no hash — replay em vez de 409.
+    it('percent-encoding inválido distinto na query segue 409, sem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? 'key-157-invalid' : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=%FF'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=%FE'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+      expect(res2.json).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'IDEMPOTENCY_KEY_CONFLICT' }),
+      );
+    });
+
+    it('percent-encoding inválido e o caractere de substituição são payloads distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? 'key-157-replacement' : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=%FF'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // '%EF%BF%BD' é o '�' de verdade; o qs lê '%FF' cru e '�' como
+      // valores distintos.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=%EF%BF%BD'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    it('grafias que o qs lê igual seguem o mesmo payload e fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // O qs lê '%25FF' e '%FF' como o mesmo valor cru '%FF'.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=%25FF', 'key-157-same'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=%FF', 'key-157-same'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Reserialização válida da 152 segue replay: '+' × '%20'.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=a+b', 'key-157-plus'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=a%20b', 'key-157-plus'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    // FIX-AUTH-158: par de chave vazia ('=x') é ignorado pelo qs, mas
+    // entrava na forma canônica — retry reserializado recebia 409 em
+    // vez do replay.
+    it('par de chave vazia na query não muda o payload e faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=a&=x', 'key-158-empty'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=a', 'key-158-empty'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Só o par vazio × sem query: mesmo req.query vazio no qs.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?=x', 'key-158-only'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads', 'key-158-only'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('colchete sem raiz e chave de espaços seguem payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // O qs lê '[]=x' como {'0':'x'}: não é par vazio ignorado.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x', 'key-158-bracket'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads', 'key-158-bracket'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+      expect(res2.json).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'IDEMPOTENCY_KEY_CONFLICT' }),
+      );
+
+      // Chave só de espaços ('+=x') o qs lê como {' ':'x'}.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?+=x', 'key-158-space'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads', 'key-158-space'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-159: par com segmento próprio de Object.prototype é
+    // descartado pela guarda de protótipo do qs, mas entrava na
+    // forma canônica — retry reserializado recebia 409 em vez do
+    // replay.
+    it('par descartado pela guarda de protótipo do qs não muda o payload e faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?note=a&toString=x&filter[__proto__]=y', 'key-159-proto'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?note=a', 'key-159-proto'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('prototype e segmento além da profundidade seguem payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // 'prototype' não é próprio de Object.prototype: o qs o lê.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[prototype]=x', 'key-159-prototype'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads', 'key-159-prototype'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      // Além dos 5 grupos o qs lê '[toString]' como chave literal.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f][toString]=x', 'key-159-deep'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads', 'key-159-deep'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-160: o qs só lê os primeiros 1000 segmentos crus da
+    // query (parameterLimit), mas a forma canônica incluía todos —
+    // retry que omite/altera par além do limite recebia 409 em vez
+    // do replay.
+    it('par além do limite de 1000 segmentos do qs não muda o payload e faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const fillers = Array.from({ length: 1000 }, (_, i) => `k${i}=v`).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req(`/api/leads?${fillers}&note=x`, 'key-160-over'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req(`/api/leads?${fillers}&note=y`, 'key-160-over'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Segmento vazio conta cru no limite: com 999 pares + vazio, o
+      // note é o segmento 1001 e o qs não o lê.
+      const fillers999 = Array.from({ length: 999 }, (_, i) => `k${i}=v`).join('&');
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req(`/api/leads?${fillers999}&&note=x`, 'key-160-empty'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req(`/api/leads?${fillers999}`, 'key-160-empty'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('par dentro do limite de 1000 segmentos segue payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const fillers999 = Array.from({ length: 999 }, (_, i) => `k${i}=v`).join('&');
+
+      // note é o segmento 1000: o qs o lê, valor distinto é conflito.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req(`/api/leads?${fillers999}&note=x`, 'key-160-in'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req(`/api/leads?${fillers999}&note=y`, 'key-160-in'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+      expect(res2.json).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'IDEMPOTENCY_KEY_CONFLICT' }),
+      );
+    });
+
+    // FIX-AUTH-161: índice esparso abaixo do arrayLimit do qs (20)
+    // é compactado no parse, mas entrava cru na forma canônica —
+    // retry com outra grafia de índice recebia 409 em vez do replay.
+    it('índice esparso compactado pelo qs não muda o payload e faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // tag[2]=x e tag[0]=x são o mesmo req.query (['x']).
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[2]=x', 'key-161-sparse'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[0]=x', 'key-161-sparse'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Posto entre irmãos: tag[5]=y&tag[2]=x e tag[0]=x&tag[1]=y
+      // são o mesmo ['x', 'y'] no qs.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[5]=y&tag[2]=x', 'key-161-rank'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-161-rank'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('índice no limite, irmão nomeado e valor distinto seguem payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // tag[20]=x o qs lê como objeto {'20': 'x'}, não array.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[20]=x', 'key-161-limit'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[0]=x', 'key-161-limit'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      // Irmão nomeado faz o qs ler objeto com a chave crua.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[2]=x&tag[b]=1', 'key-161-named'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[b]=1', 'key-161-named'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      // Mesmo posto, valor distinto: conflito preservado.
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[2]=x', 'key-161-value'), res5, next);
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[0]=y', 'key-161-value'), res6, next);
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-162: array folha com colchete vazio é o mesmo
+    // req.query que o índice explícito, mas a grafia '[]' entrava
+    // crua na forma canônica — retry reserializado recebia 409 em
+    // vez do replay.
+    it('colchete vazio folha e índice explícito são o mesmo payload e fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // tag[]=x&tag[]=y e tag[0]=x&tag[1]=y são o mesmo ['x', 'y'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[]=x&tag[]=y', 'key-162-empty'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-162-empty'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Aninhado: filter[tag][]=x e filter[tag][0]=x idem.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag][]=x&filter[tag][]=y', 'key-162-nested'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag][0]=x&filter[tag][1]=y', 'key-162-nested'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem dos valores e colchete vazio não-folha seguem payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // Ordem importa: ['y', 'x'] não é ['x', 'y'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag[]=y&tag[]=x', 'key-162-order'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-162-order'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      // '[]' não-folha funde num objeto só no qs ({a:[{b,c}]}),
+      // diferente de índices explícitos ({a:[{b},{c}]}).
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b]=1&a[][c]=2', 'key-162-nonleaf'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0][b]=1&a[1][c]=2', 'key-162-nonleaf'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-163: chave folha nomeada repetida é o mesmo
+    // req.query que o array explícito, mas a grafia repetida
+    // entrava crua na forma canônica — retry reserializado
+    // recebia 409 em vez do replay.
+    it('chave repetida e array explícito são o mesmo payload e fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // tag=x&tag=y, tag[]=x&tag[]=y e tag[0]=x&tag[1]=y são o
+      // mesmo ['x', 'y'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag=x&tag=y', 'key-163-repeat'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-163-repeat'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Aninhado: filter[tag]=x repetido idem.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag]=x&filter[tag]=y', 'key-163-nested'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag][]=x&filter[tag][]=y', 'key-163-nested'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem dos valores e folha numérica repetida seguem payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // Ordem importa: ['y', 'x'] não é ['x', 'y'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag=y&tag=x', 'key-163-order'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-163-order'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      // Folha numérica repetida o qs lê [['x', 'y']], diferente
+      // de ['x', 'y'].
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[0]=y', 'key-163-numeric'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-163-numeric'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-164: folha nomeada misturada com colchete vazio é o
+    // mesmo req.query que o array explícito, mas as grafias entravam
+    // cruas na forma canônica — retry reserializado recebia 409 em
+    // vez do replay.
+    it('folha misturada com colchete vazio e array explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // tag=x&tag[]=y e tag[0]=x&tag[1]=y são o mesmo ['x', 'y'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag=x&tag[]=y', 'key-164-mixed'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-164-mixed'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Repetição + vazio, aninhado: filter[tag]=x&filter[tag]=y&
+      // filter[tag][]=z idem ['x', 'y', 'z'].
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag]=x&filter[tag]=y&filter[tag][]=z', 'key-164-nested'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag][0]=x&filter[tag][1]=y&filter[tag][2]=z', 'key-164-nested'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem dos valores no misto segue payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // Ordem importa: ['y', 'x'] não é ['x', 'y'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag=y&tag[]=x', 'key-164-order'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[0]=x&tag[1]=y', 'key-164-order'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-165: chave com colchete inicial é o mesmo req.query
+    // que a raiz sem colchetes, mas a grafia entrava crua na forma
+    // canônica — retry reserializado recebia 409 em vez do replay.
+    it('colchete inicial e raiz sem colchetes fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // [tag]=x e tag=x são o mesmo {tag: 'x'}.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[tag]=x', 'key-165-root'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?tag=x', 'key-165-root'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Aninhado: [filter][tag]=x idem filter[tag]=x.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[filter][tag]=x', 'key-165-nested'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?filter[tag]=x', 'key-165-nested'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('colchete inicial além da profundidade do qs segue payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // 6 grupos: o qs lê '[f]' literal, distinto de f aninhado.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][f]=x', 'key-165-deep'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f]=x', 'key-165-deep'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-166: colchete vazio folha na raiz é o mesmo req.query
+    // que o índice explícito na raiz, mas a grafia entrava crua na
+    // forma canônica — retry reserializado recebia 409 em vez do
+    // replay.
+    it('colchete vazio na raiz e índice explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // []=x&[]=y e 0=x&1=y são o mesmo {'0':'x','1':'y'}.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&[]=y', 'key-166-root'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0=x&1=y', 'key-166-root'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Com raiz nomeada ao lado: []=x&a=1 idem 0=x&a=1.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&a=1', 'key-166-mixed'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a=1&0=x', 'key-166-mixed'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem dos valores do colchete vazio na raiz segue payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // []=y&[]=x é {'0':'y','1':'x'}, distinto de 0=x&1=y.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=y&[]=x', 'key-166-order'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0=x&1=y', 'key-166-order'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-167: texto entre grupos de colchetes ou depois do
+    // último é ignorado pelo qs ('a[b]x' e 'a[b]c[d]' são o mesmo
+    // req.query que 'a[b]' e 'a[b][d]'), mas a grafia entrava crua
+    // na forma canônica — retry reserializado recebia 409 em vez
+    // do replay.
+    it('texto fora dos grupos de colchetes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // a[b]x=1 e a[b]=1 são o mesmo {a:{b:'1'}}.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]x=1', 'key-167-junk'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]=1', 'key-167-junk'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Entre grupos: a[b]c[d]=1 idem a[b][d]=1; e []x na raiz idem 0.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]c[d]=1', 'key-167-between'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b][d]=1', 'key-167-between'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]x=y', 'key-167-root'), res5, next);
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0=y', 'key-167-root'), res6, next);
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('texto a partir do sexto grupo segue payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // a[b][c][d][e][f][g]x lê a chave literal '[g]x', distinta de
+      // '[g]' — o texto do sexto grupo em diante não é ignorado.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f][g]x=1', 'key-167-deep'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f][g]=1', 'key-167-deep'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-168: colchete vazio contra irmão nomeado reordenado
+    // é o mesmo req.query no qs ('a[]=1&a[b]=2' e o invertido leem
+    // {a:{'0':'1',b:'2'}}), mas o grupo preservava a ordem original
+    // e o retry reserializado recebia 409 em vez do replay.
+    it('colchete vazio e irmão nomeado reordenados fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[]=1&a[b]=2', 'key-168-mixed'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]=2&a[]=1', 'key-168-mixed'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Entre os '[]' repetidos a ordem dos valores segue payload:
+      // a[]=1&a[b]=3&a[]=2 lê {'0':'1','1':'2'}, distinto de
+      // a[b]=3&a[]=2&a[]=1 ({'0':'2','1':'1'}).
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[b]=3&a[]=2', 'key-168-order'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a[]=2&a[]=1', 'key-168-order'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    it('colchete vazio contra índice numérico reordenado segue payload distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // a[]=1&a[0]=2 lê ['1','2']; a[0]=2&a[]=1 lê ['2','1'].
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[]=1&a[0]=2', 'key-168-numeric'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[0]=2&a[]=1', 'key-168-numeric'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-169: índice numérico contra irmão nomeado reordenado
+    // é o mesmo req.query no qs ('a[0]=1&a[b]=2' e o invertido leem
+    // {a:{'0':'1',b:'2'}}; idem índice esparso/acima do limite, objeto
+    // misto com a chave crua), mas o grupo preservava a ordem
+    // original e o retry reserializado recebia 409 em vez do replay.
+    it('índice numérico e irmão nomeado reordenados fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[2]=1&a[b]=2', 'key-169-mixed'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]=2&a[2]=1', 'key-169-mixed'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      // Com irmão nomeado o índice é chave crua no qs: a[2] × a[0]
+      // são payloads distintos e o conflito é preservado.
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]=2&a[0]=1', 'key-169-mixed'), res3, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res3.status).toHaveBeenCalledWith(409);
+    });
+
+    it('índice numérico repetido contra nomeado segue ordem dos valores', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      // a[0]=1&a[0]=2&a[b]=3 lê {'0':['1','2'],b:'3'}; trocar os
+      // valores do índice repetido é payload distinto.
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=1&a[0]=2&a[b]=3', 'key-169-order'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a[0]=2&a[0]=1', 'key-169-order'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-170: chave repetida no grupo contava como conflito e
+    // o grupo preservava a ordem original — irmão reordenado
+    // ('a[0]=1&a[0]=2&a[b]=3' × 'a[b]=3&a[0]=1&a[0]=2', mesmo
+    // req.query no qs; idem 'a[]' repetido e 'a[b]' repetido)
+    // recebia 409 em vez do replay.
+    it('chave repetida e irmão reordenado fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=1&a[0]=2&a[b]=3', 'key-170-repeat'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a[0]=1&a[0]=2', 'key-170-repeat'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[b]=3', 'key-170-empty'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a[]=1&a[]=2', 'key-170-empty'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=1&a[b]=2&a[0]=3', 'key-170-named'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=3&a[b]=1&a[b]=2', 'key-170-named'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem dos valores da chave repetida e [] contra índice seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[b]=3', 'key-170-order'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Trocar os valores dos '[]' repetidos é payload distinto.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a[]=2&a[]=1', 'key-170-order'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[0]=3', 'key-170-empty-numeric'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // '[]' contra índice numérico: a ordem decide o array no qs.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=3&a[]=1&a[]=2', 'key-170-empty-numeric'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-171: folha repetida com descendente nomeado
+    // reordenado ('a=1&a=2&a[b]=3' × 'a[b]=3&a=1&a=2', mesmo
+    // req.query no qs; idem folha nomeada aninhada) recebia 409
+    // em vez do replay.
+    it('folha repetida e descendente nomeado reordenado fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[b]=3', 'key-171-leaf'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a=1&a=2', 'key-171-leaf'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=1&a[b]=2&a[b][c]=3', 'key-171-nested'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c]=3&a[b]=1&a[b]=2', 'key-171-nested'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folha única, descendente vazio/numérico e ordem dos valores seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a=1&a[b]=2', 'key-171-single'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // Folha única com filho: a ordem decide o array no qs.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?a[b]=2&a=1', 'key-171-single'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[]=3', 'key-171-empty-child'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Descendente vazio: a ordem decide o array no qs.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=3&a=1&a=2', 'key-171-empty-child'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[b]=3', 'key-171-order'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Trocar os valores da folha repetida é payload distinto.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=3&a=2&a=1', 'key-171-order'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-172: numérico canônico >= 20 (objeto no qs, fora do
+    // arrayLimit) reordenado contra folha repetida e contra '[]'
+    // ('a=1&a=2&a[20]=3' × invertido, mesmo req.query; idem
+    // 'a[]=1&a[]=2&a[20]=3') recebia 409 em vez do replay.
+    it('numérico >= 20 reordenado contra folha repetida e [] faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[20]=3', 'key-172-leaf'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[20]=3&a=1&a=2', 'key-172-leaf'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[20]=3', 'key-172-empty'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[20]=3&a[]=1&a[]=2', 'key-172-empty'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('numérico < 20, grafia não-canônica e ordem dos valores seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[0]=3', 'key-172-small'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Descendente < 20: a ordem decide o array no qs.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=3&a=1&a=2', 'key-172-small'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[0]=3', 'key-172-empty-small'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // '[]' contra numérico < 20: a ordem decide o array no qs.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=3&a[]=1&a[]=2', 'key-172-empty-small'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[20]=3', 'key-172-order'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Trocar os valores da folha repetida é payload distinto.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[20]=3&a=2&a=1', 'key-172-order'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-173: folha vazia repetida com único descendente
+    // nomeado na ponta ('a[]=1&a[]=2&a[][b]=3' ou invertido) é o
+    // mesmo req.query que o índice explícito sequencial, mas
+    // recebia 409 em vez do replay.
+    it('[] folha com descendente nomeado na ponta faz replay com índice explícito', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[][b]=3', 'key-173-end'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=1&a[1]=2&a[2][b]=3', 'key-173-end'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b]=3&a[]=1&a[]=2', 'key-173-start'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0][b]=3&a[1]=1&a[2]=2', 'key-173-start'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('descendente no meio, dois descendentes e ordem dos valores seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[][b]=3&a[]=2', 'key-173-middle'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Descendente no meio: o qs lê ['1','2',{b:'3'}], distinto do
+      // índice explícito na mesma posição.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=1&a[1][b]=3&a[2]=2', 'key-173-middle'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b]=1&a[][c]=2&a[]=x', 'key-173-two'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Dois descendentes fundem num objeto só no qs.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0][b]=1&a[1][c]=2&a[2]=x', 'key-173-two'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[]=2&a[][b]=3', 'key-173-order'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Trocar os valores das folhas é payload distinto.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=2&a[1]=1&a[2][b]=3', 'key-173-order'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-174: grafia numérica não-canônica ('020', '00') é
+    // chave de objeto no qs — reordenada contra '[]' e contra folha
+    // repetida é o mesmo req.query, mas recebia 409 em vez do
+    // replay.
+    it('numérico não-canônico reordenado contra [] e folha repetida faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[020]=2', 'key-174-empty'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[020]=2&a[]=1', 'key-174-empty'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[00]=3', 'key-174-leaf'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[00]=3&a=1&a=2', 'key-174-leaf'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('grafia 020 × 20, ordem dos valores e numérico canônico < 20 seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[020]=2', 'key-174-grafia'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // '020' e '20' são chaves distintas no qs.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[20]=2', 'key-174-grafia'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=1&a=2&a[020]=3', 'key-174-order'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Trocar os valores da folha repetida é payload distinto.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a=2&a=1&a[020]=3', 'key-174-order'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[0]=2', 'key-174-array'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Numérico canônico < 20 contra '[]': a ordem decide o array
+      // no qs (['1','2'] × ['2','1']).
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=2&a[]=1', 'key-174-array'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-175: descendente único no meio das folhas e dois
+    // descendentes sem folha são o mesmo req.query que o índice
+    // explícito no qs, mas recebiam 409 em vez do replay.
+    it('descendente no meio e dois descendentes sem folha fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[][b]=3&a[]=2', 'key-175-middle'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=1&a[1]=2&a[2][b]=3', 'key-175-middle'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b]=1&a[][c]=2', 'key-175-merged'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0][b]=1&a[0][c]=2', 'key-175-merged'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('dois descendentes com folha e ordem das folhas seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b]=1&a[][c]=2', 'key-175-split'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Com folha antes, o qs lê objetos separados, não o fundido.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=x&a[1][b]=1&a[1][c]=2', 'key-175-split'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=1&a[][b]=3&a[]=2', 'key-175-order'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Trocar os valores das folhas é payload distinto.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=2&a[][b]=3&a[]=1', 'key-175-order'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-176: dois descendentes misturados com folha são o
+    // mesmo req.query que o índice explícito no qs, mas recebiam
+    // 409 em vez do replay.
+    it('dois descendentes com folha fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b]=1&a[][c]=2', 'key-176-leaf-first'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=x&a[1][b]=1&a[2][c]=2', 'key-176-leaf-first'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b]=1&a[]=x&a[][c]=2', 'key-176-branch-first'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0][b]=1&a[1]=x&a[0][c]=2', 'key-176-branch-first'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('descendente repetido após folha segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b]=1&a[][b]=2', 'key-176-repeat'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Segmento repetido funde no objeto anterior no qs
+      // (['x',{b:['1','2']}]), distinto do índice sequencial.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=x&a[1][b]=1&a[2][b]=2', 'key-176-repeat'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-177: descendente repetido após folha só funde com
+    // caminho completo idêntico no qs; caminho distinto ganha
+    // objeto próprio, mas recebiam 409 em vez do replay.
+    it('descendente repetido após folha faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b]=1&a[][b][d]=2', 'key-177-distinct'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=x&a[1][b]=1&a[2][b][d]=2', 'key-177-distinct'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b]=1&a[][b]=2', 'key-177-merge'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=x&a[1][b]=1&a[1][b]=2', 'key-177-merge'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('descendente distinto fundido no índice segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b]=1&a[][b][d]=2', 'key-177-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Caminho distinto ganha objeto próprio no qs
+      // (['x',{b:'1'},{b:{d:'2'}}]), distinto do fundido.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0]=x&a[1][b]=1&a[1][b][d]=2', 'key-177-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-178: grupo aninhado balanceado é um segmento só no
+    // qs ('a[[b]]' lê '[b]'); reordenado, com texto após o grupo e
+    // folha repetida são o mesmo req.query, mas recebiam 409 em
+    // vez do replay.
+    it('grupo aninhado balanceado faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[[b]]=1&a[c]=2', 'key-178-reorder'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[c]=2&a[[b]]x=1', 'key-178-reorder'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[[b]]=1&a[[b]]=2', 'key-178-repeated'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[[b]][0]=1&a[[b]][1]=2', 'key-178-repeated'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('grupo aninhado distinto do segmento simples segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[[b]]=1', 'key-178-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // '[b]' e 'b' são chaves distintas no qs.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=1', 'key-178-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-179: colchete sem fechar é um segmento literal só
+    // no qs ('a[b' lê '[b'); irmão reordenado, texto antes do
+    // grupo sem fechar, raiz sem fechar e as demais
+    // normalizações são o mesmo req.query, mas recebiam 409 em
+    // vez do replay.
+    it('colchete sem fechar faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b=1&a[c]=2', 'key-179-reorder'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[c]=2&a[b=1', 'key-179-reorder'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?tag[]=x&tag[]=y&[a=1', 'key-179-root'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a=1&tag[0]=x&tag[1]=y', 'key-179-root'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]x[c=1', 'key-179-junk'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c=1', 'key-179-junk'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('colchete sem fechar distinto do fechado segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b=1', 'key-179-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // '[b' e 'b' são chaves distintas no qs.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b]=1', 'key-179-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-180: folha repetida na borda da profundidade do
+    // qs (raiz + 5 grupos) não vira índice explícito — o índice
+    // seria o 6º grupo, chave literal '[0]' no qs, e canonizava
+    // igual a payload distinto. Irmão reordenado segue replay e
+    // índice explícito segue 409.
+    it('folha repetida na borda da profundidade faz replay reordenada', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?a[b][c][d][e][f]=1&a[b][c][d][e][f]=2&a[b][c][d][e][g]=3',
+          'key-180-reorder',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?a[b][c][d][e][g]=3&a[b][c][d][e][f]=1&a[b][c][d][e][f]=2',
+          'key-180-reorder',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('folha repetida na borda distinta do índice explícito segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f]=1&a[b][c][d][e][f]=2', 'key-180-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // {f:['1','2']} × {f:{'[0]':'1','[1]':'2'}} no qs.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?a[b][c][d][e][f][0]=1&a[b][c][d][e][f][1]=2',
+          'key-180-guard',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-181: colchete vazio acima de 20 ocorrências é o
+    // mesmo req.query que o índice explícito no qs (objeto
+    // {'0':...,'20':...}), e com descendente enquanto o maior
+    // índice é 20 — o teto de 20 ocorrências bloqueava a
+    // conversão e o retry reserializado recebia 409 em vez do
+    // replay.
+    it('colchete vazio acima do arrayLimit e índice explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = (n: number) =>
+        Array.from({ length: n }, (_, i) => `a[]=v${i}`).join('&');
+      const indexed = (n: number) =>
+        Array.from({ length: n }, (_, i) => `a[${i}]=v${i}`).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves(21)}`, 'key-181-leaf'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${indexed(21)}`, 'key-181-leaf'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves(20)}&a[][b]=z`, 'key-181-branch'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${indexed(20)}&a[20][b]=z`, 'key-181-branch'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('descendente com maior índice acima de 20 segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+      const indexed = Array.from(
+        { length: 21 },
+        (_, i) => `a[${i + 1}]=v${i}`,
+      ).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[][b]=z&${leaves}`, 'key-181-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs funde {'0':[{b:'z'},'v0'],...}, distinto do índice
+      // explícito {'0':{b:'z'},'1':'v0',...,'21':'v20'}.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[0][b]=z&${indexed}`, 'key-181-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-182: descendente único com 21+ folhas funde com a
+    // primeira folha num array aninhado no índice 0 no qs —
+    // descendente primeiro {'0':[{b:'z'},'v0'],...}, folha
+    // primeiro {'0':['v0',{b:'z'}],...} — e o retry reserializado
+    // nessa forma explícita recebia 409 em vez do replay.
+    it('descendente único acima de 20 e forma aninhada fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+      const tail = Array.from(
+        { length: 20 },
+        (_, i) => `a[${i + 1}]=v${i + 1}`,
+      ).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[][b]=z&${leaves}`, 'key-182-branch-first'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[0][0][b]=z&a[0][1]=v0&${tail}`, 'key-182-branch-first'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves}&a[][b]=z`, 'key-182-leaf-first'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[0][0]=v0&a[0][1][b]=z&${tail}`, 'key-182-leaf-first'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('descendente primeiro e folha primeiro acima de 20 seguem distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[][b]=z&${leaves}`, 'key-182-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {'0':['v0',{b:'z'}],...}, distinto do descendente
+      // primeiro {'0':[{b:'z'},'v0'],...}.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves}&a[][b]=z`, 'key-182-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-183: dois descendentes com 21+ folhas fundem no
+    // índice 0 no qs — antes da primeira folha no objeto
+    // aninhado dela ({'0':[{b:'z',c:'w'},'v0'],...}), depois dela
+    // o segundo funde direto no objeto do índice 0
+    // ({'0':{'0':'v0','1':{b:'z'},c:'w'},...}) — e o retry
+    // reserializado nessas formas explícitas recebia 409 em vez
+    // do replay.
+    it('dois descendentes acima de 20 e forma explícita fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+      const tail = Array.from(
+        { length: 20 },
+        (_, i) => `a[${i + 1}]=v${i + 1}`,
+      ).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[][b]=z&a[][c]=w&${leaves}`, 'key-183-branch-first'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          `/api/leads?a[0][0][b]=z&a[0][0][c]=w&a[0][1]=v0&${tail}`,
+          'key-183-branch-first',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves}&a[][b]=z&a[][c]=w`, 'key-183-leaf-first'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          `/api/leads?a[0][0]=v0&${tail}&a[0][1][b]=z&a[0][c]=w`,
+          'key-183-leaf-first',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('segundo descendente fundido no objeto aninhado segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+      const tail = Array.from(
+        { length: 20 },
+        (_, i) => `a[${i + 1}]=v${i + 1}`,
+      ).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves}&a[][b]=z&a[][c]=w`, 'key-183-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {'0':{'0':'v0','1':{b:'z',c:'w'}},...} nessa forma
+      // explícita, distinto do {'0':{'0':'v0','1':{b:'z'},c:'w'},...}
+      // dos descendentes após as folhas.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          `/api/leads?a[0][0]=v0&${tail}&a[0][1][b]=z&a[0][1][c]=w`,
+          'key-183-guard',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-184: descendente com '[]' no restante
+    // ('a[][b][]=1&a[][b][]=2' = [{b:['1','2']}] no qs) só
+    // convertia o primeiro '[]' e o retry reserializado com
+    // índice explícito recebia 409 em vez do replay.
+    it('descendente com colchete vazio no restante e forma explícita fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b][]=1&a[][b][]=2&a[][c][]=3', 'key-184-nested'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?a[0][b][0]=1&a[0][b][1]=2&a[0][c][0]=3',
+          'key-184-nested',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[]=x&a[][b][c][]=1&a[][b][c][]=2', 'key-184-leaf'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?a[0]=x&a[1][b][c][0]=1&a[1][b][c][1]=2',
+          'key-184-leaf',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem dos valores do colchete vazio interno segue distinta', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[][b][]=1&a[][b][]=2', 'key-184-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê [{b:['2','1']}] nessa ordem, distinto de
+      // [{b:['1','2']}] da primeira execução.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[0][b][0]=2&a[0][b][1]=1', 'key-184-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-185: '[]' no restante com maior índice acima de
+    // 20 seguia grafia distinta — o qs funde igual ao
+    // descendente sem '[]' interno ({'0':[{b:['z']},'v0'],...}
+    // descendente primeiro, {'0':['v0',{b:['z']}],...} folha
+    // primeiro) e o retry reserializado na forma explícita
+    // recebia 409 em vez do replay.
+    it('colchete vazio no restante acima de 20 e forma explícita fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+      const tail = Array.from(
+        { length: 20 },
+        (_, i) => `a[${i + 1}]=v${i + 1}`,
+      ).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[][b][]=z&a[][b][]=w&${leaves}`, 'key-185-branch-first'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          `/api/leads?a[0][0][b][0]=z&a[0][0][b][1]=w&a[0][1]=v0&${tail}`,
+          'key-185-branch-first',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?${leaves}&a[][b][]=z&a[][c][]=w`, 'key-185-leaf-first'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          `/api/leads?a[0][0]=v0&${tail}&a[0][1][b][0]=z&a[0][c][0]=w`,
+          'key-185-leaf-first',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('índice explícito sequencial com colchete vazio interno segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+      const leaves = Array.from({ length: 21 }, (_, i) => `a[]=v${i}`).join('&');
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(`/api/leads?a[][b][]=z&${leaves}`, 'key-185-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {'0':{b:['z']},'1':'v0',...} nessa forma
+      // sequencial, distinto do {'0':[{b:['z']},'v0'],...} do
+      // descendente com 21 folhas.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          `/api/leads?a[0][b][0]=z&${Array.from(
+            { length: 21 },
+            (_, i) => `a[${i + 1}]=v${i}`,
+          ).join('&')}`,
+          'key-185-guard',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-186: colchete inicial com 6+ grupos seguia
+    // grafia distinta — o grupo inicial consome um dos 5 que o
+    // qs lê e o restante vira chave literal sob o 5º grupo, o
+    // mesmo req.query que o segmento balanceado com o restante
+    // cru, e o retry reserializado recebia 409 em vez do replay.
+    it('colchete inicial além da profundidade e forma balanceada fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][f]=1&[a][b][c][d][e][g]=2', 'key-186-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][[g]]=2&a[b][c][d][e][[f]]=1', 'key-186-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][f][g]x=1', 'key-186-rest'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][[f][g]x]=1', 'key-186-rest'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('restante literal além da profundidade segue distinto do nome', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][f]=1', 'key-186-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {e:{'[f]':'1'}} na primeira forma e
+      // {e:{f:'1'}} nesta — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f]=1', 'key-186-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-187: colchete inicial com 6+ grupos e restante
+    // sem nenhum ']' seguia grafia distinta — é o mesmo
+    // req.query que o segmento literal sem fechar sob o 5º
+    // grupo, e o retry reserializado recebia 409 em vez do
+    // replay.
+    it('colchete inicial além da profundidade sem fechar e segmento literal fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][f=1&[a][b][c][d][e][g=2', 'key-187-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][g=2&a[b][c][d][e][f=1', 'key-187-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][[f=1', 'key-187-nested'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][[f=1', 'key-187-nested'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('restante com fechamento parcial além da profundidade segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[a][b][c][d][e][f][g=1', 'key-187-guard'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {e:{'[f][g':'1'}} na primeira forma e
+      // {e:{f:{'[g':'1'}}} nesta — payload distinto, 409
+      // preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?a[b][c][d][e][f][g=1', 'key-187-guard'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-188: '[]' na raiz com descendente nomeado seguia
+    // grafia distinta — é o mesmo req.query que o índice 0
+    // explícito, e o retry reserializado recebia 409 em vez do
+    // replay.
+    it('colchete vazio na raiz com descendente nomeado e índice explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a]=1&[][b]=2&tag[]=x&tag[]=y', 'key-188-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[b]=2&0[a]=1&tag[0]=x&tag[1]=y', 'key-188-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[]=x&[][a]=1', 'key-188-mixed'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0=x&0[a]=1', 'key-188-mixed'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('filho numérico do colchete vazio na raiz e além da profundidade seguem distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][0]=1', 'key-188-guard'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs achata '[][0]' na raiz ({0:'1'}); '0[0]' lê
+      // {0:['1']} — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[0]=1', 'key-188-guard'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1', 'key-188-depth'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Com 6 grupos o restante vira chave literal '[e]' no qs,
+      // distinto do 'e' de '0[a][b][c][d][e]' — 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][e]=1', 'key-188-depth'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-189: filho numérico canônico do '[]' na raiz
+    // seguia grafia distinta — o qs achata o '[]' e lê o mesmo
+    // req.query que o índice explícito, e o retry reserializado
+    // recebia 409 em vez do replay.
+    it('filho numérico do colchete vazio na raiz e índice explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][2][b]=2&[][2][a]=1&[][3]=3&tag[]=x&tag[]=y', 'key-189-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?3=3&2[a]=1&2[b]=2&tag[0]=x&tag[1]=y', 'key-189-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('filho numérico misturado com folha ou raiz explícita segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&[][0]=1', 'key-189-leaf'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:['x','1']} na primeira e {0:['1','x']} nesta
+      // — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&0=1', 'key-189-leaf'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][0]=1&0=2', 'key-189-root'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      // O qs lê {0:['2','1']} na primeira e {0:['1','2']} nesta
+      // — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0=1&0=2', 'key-189-root'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-190: filho vazio do '[]' na raiz seguia grafia
+    // distinta — o qs achata os colchetes vazios e lê o mesmo
+    // req.query que o índice explícito sequencial, e o retry
+    // reserializado recebia 409 em vez do replay.
+    it('filho vazio do colchete vazio na raiz e índice explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][]=1&[][]=2&[][3]=3&tag[]=x&tag[]=y', 'key-190-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?3=3&0=1&1=2&tag[0]=x&tag[1]=y', 'key-190-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('filho vazio misturado com folha ou raiz explícita segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][]=1&[]=2', 'key-190-leaf'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:['1','2']} na primeira e {'0':'1','1':'2'}
+      // nesta — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=1&[]=2', 'key-190-leaf'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][]=1&0=2', 'key-190-root'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      // O qs lê {0:['2','1']} na primeira e {0:['1','2']} nesta
+      // — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0=1&0=2', 'key-190-root'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-191: filho vazio com descendente nomeado seguia
+    // grafia distinta — o qs achata os colchetes vazios e lê o
+    // mesmo req.query que o índice 0 explícito, e o retry
+    // reserializado recebia 409 em vez do replay.
+    it('filho vazio com descendente nomeado e índice 0 explícito fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][][a]=1&[][][b]=2&[][c]=3&tag[]=x&tag[]=y', 'key-191-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[c]=3&0[b]=2&0[a]=1&tag[0]=x&tag[1]=y', 'key-191-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('filho vazio com descendente misturado com folha vazia segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][a]=1&[][]=2', 'key-191-leaf'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:[{a:'1'},'2']} na primeira e {0:['2',{a:'1'}]}
+      // nesta — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[a]=1&0=2', 'key-191-leaf'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][2]=1&[][][3]=3', 'key-191-numeric'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      // Neto numérico canônico achata para a raiz no qs
+      // ({'2':'1','3':'3'}), distinto de '0[2]'/'0[3]'
+      // ({0:['1','3']}) — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[2]=1&0[3]=3', 'key-191-numeric'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-192: neto numérico canônico do filho vazio seguia
+    // grafia distinta — o qs achata os colchetes vazios e lê o
+    // mesmo req.query que a raiz explícita, e o retry
+    // reserializado recebia 409 em vez do replay.
+    it('neto numérico do filho vazio e raiz explícita fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][][2]=1&[][][3][a]=2&tag[]=x&tag[]=y', 'key-192-replay'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?3[a]=2&2=1&tag[0]=x&tag[1]=y', 'key-192-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('neto numérico misturado com raiz explícita igual segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][2]=1&2=2', 'key-192-root'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {2:['2','1']} na primeira e {2:['1','2']} nesta
+      // — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?2=1&2=2', 'key-192-root'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&[][][0]=1', 'key-192-leaf'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      // O qs lê {0:['x','1']} na primeira e {0:['1','x']} nesta
+      // — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&0=1', 'key-192-leaf'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-193: três ou quatro colchetes vazios com
+    // descendente nomeado seguiam grafia distinta — o qs achata
+    // os colchetes vazios e lê o mesmo req.query que o índice 0
+    // explícito, e o retry reserializado recebia 409 em vez do
+    // replay.
+    it('três ou quatro colchetes vazios com descendente nomeado e índice 0 fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][a]=1&[][][][][b]=2&[][c]=3&tag[]=x&tag[]=y',
+          'key-193-replay',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[c]=3&0[b]=2&0[a]=1&tag[0]=x&tag[1]=y', 'key-193-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('colchetes vazios profundos misturados com folha, numérico ou além da profundidade seguem distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][a]=1&[][][]=2', 'key-193-leaf'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:[{a:'1'},'2']} na primeira e {0:['2',{a:'1'}]}
+      // nesta — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[a]=1&0=2', 'key-193-leaf'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][][][2]=1&[][][][3]=3', 'key-193-numeric'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Descendente numérico canônico achata para a raiz no qs
+      // ({'2':'1','3':'3'}), distinto de '0[2]'/'0[3]'
+      // ({0:['1','3']}) — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[2]=1&0[3]=3', 'key-193-numeric'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][][][a]=1', 'key-193-depth'), res5, next);
+      res5.status(201).json({ ok: true });
+
+      // Cinco colchetes vazios + nomeado passa dos 5 grupos que o
+      // qs lê ({0:{'[a]':'1'}}), distinto de '0[a]' ({0:{a:'1'}})
+      // — payload distinto, 409 preservado.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[a]=1', 'key-193-depth'), res6, next);
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-194: três ou quatro colchetes vazios com
+    // descendente numérico canônico seguiam grafia distinta —
+    // o qs achata os colchetes vazios e lê o mesmo req.query
+    // que a raiz explícita, e o retry reserializado recebia
+    // 409 em vez do replay.
+    it('três ou quatro colchetes vazios com descendente numérico e raiz explícita fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][2][a]=1&[][][][][3]=3&[][][4]=4&tag[]=x&tag[]=y',
+          'key-194-replay',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?4=4&3=3&2[a]=1&tag[0]=x&tag[1]=y', 'key-194-replay'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('colchetes vazios profundos com numérico misturados ou além da profundidade seguem distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&[][][][0]=1', 'key-194-leaf'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:['x','1']} na primeira e {0:['1','x']} nesta
+      // — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[]=x&0=1', 'key-194-leaf'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][2]=1&2=2', 'key-194-explicit'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      // O qs lê {2:['2','1']} na primeira e {2:['1','2']} nesta
+      // — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?2=1&2=2', 'key-194-explicit'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][][][2]=1', 'key-194-depth'), res5, next);
+      res5.status(201).json({ ok: true });
+
+      // Cinco colchetes vazios + numérico passa dos 5 grupos que
+      // o qs lê ({0:{'[2]':'1'}}), distinto de '2' ({'2':'1'})
+      // — payload distinto, 409 preservado.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?2=1', 'key-194-depth'), res6, next);
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-195: cinco colchetes vazios com restante além da
+    // profundidade seguiam grafia distinta — os vazios consomem
+    // os 5 grupos que o qs lê e o restante vira chave literal
+    // sob o índice 0, o mesmo req.query que a forma balanceada
+    // explícita, e o retry reserializado recebia 409 em vez do
+    // replay.
+    it('cinco colchetes vazios além da profundidade e forma balanceada fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][][][][][b]=2&[][][][][][]=3&[][c]=4&tag[]=x&tag[]=y',
+          'key-195-replay',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[c]=4&0[[]]=3&0[[b]]=2&0[[a]]=1&tag[0]=x&tag[1]=y',
+          'key-195-replay',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('cinco colchetes vazios com restante parcial ou sobrando seguem distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][][][a][b=1', 'key-195-partial'), res1, next);
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:{'[a][b':'1'}} na primeira e {0:{'[[a][b]':'1'}}
+      // nesta — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[[a][b]=1', 'key-195-partial'), res2, next);
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][][][a]]=1', 'key-195-extra'), res3, next);
+      res3.status(201).json({ ok: true });
+
+      // O qs lê {0:{'[a]]':'1'}} na primeira e {0:{'[a]':'1'}}
+      // nesta — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[[a]]=1', 'key-195-extra'), res4, next);
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?[][][][][][a]=1', 'key-195-plain'), res5, next);
+      res5.status(201).json({ ok: true });
+
+      // Cinco colchetes vazios + nomeado passa dos 5 grupos que o
+      // qs lê ({0:{'[a]':'1'}}), distinto de '0[a]' ({0:{a:'1'}})
+      // — payload distinto, 409 preservado.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(req('/api/leads?0[a]=1', 'key-195-plain'), res6, next);
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-196: um a quatro colchetes vazios com descendente
+    // além da profundidade seguiam grafia distinta — os vazios
+    // consomem grupos dos 5 que o qs lê e o restante vira chave
+    // literal sob o último grupo lido, o mesmo req.query que a
+    // forma balanceada explícita, e o retry reserializado
+    // recebia 409 em vez do replay.
+    it('colchetes vazios com descendente além da profundidade e forma balanceada fazem replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][f][g][h][i]=2&[][2][j][k][l][m]=3&[][][][][3][n]=4&[][o]=5&tag[]=x&tag[]=y',
+          'key-196-replay',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[o]=5&0[f][g][h][[i]]=2&0[a][b][c][d][[e]]=1&2[j][k][l][[m]]=3&3[[n]]=4&tag[0]=x&tag[1]=y',
+          'key-196-replay',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+    });
+
+    it('colchetes vazios além da profundidade com restante parcial ou sobrando seguem distintos', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e][f=1', 'key-196-partial'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:{a:{b:{c:{d:{'[e][f':'1'}}}}}} na primeira e
+      // {0:{a:{b:{c:{d:{'[[e][f]':'1'}}}}}} nesta — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][[e][f]=1', 'key-196-partial'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]]=1', 'key-196-extra'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // O qs lê {0:{a:{b:{c:{d:{'[e]]':'1'}}}}}} na primeira e
+      // {0:{a:{b:{c:{d:{'[e]':'1'}}}}}} nesta — payload distinto,
+      // 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][[e]]=1', 'key-196-extra'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1', 'key-196-plain'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Além dos 5 grupos que o qs lê o restante é chave literal
+      // ('[e]'), distinto do descendente lido ('e') — payload
+      // distinto, 409 preservado.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][e]=1', 'key-196-plain'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-197: descendente além da profundidade misturado
+    // com filho numérico/folha sequencial de raiz distinta
+    // seguia grafia distinta — raízes distintas não interagem
+    // no qs, é o mesmo req.query que a forma explícita, e o
+    // retry reserializado recebia 409 em vez do replay.
+    it('além da profundidade com mistura de raiz distinta faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][2]=x&[][][3]=y',
+          'key-197-numeric',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][[e]]=1&2=x&3=y', 'key-197-numeric'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][2][a][b][c][d]=1&[]=x&[]=y', 'key-197-leaf'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?2[a][b][c][[d]]=1&0=x&1=y', 'key-197-leaf'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][2][a][b][c][d]=1&[][]=x&[][]=y', 'key-197-empty'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?2[a][b][c][[d]]=1&0=x&1=y', 'key-197-empty'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('além da profundidade com mistura na mesma raiz segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&[][0]=x', 'key-197-same'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê {0:[{a:...},'x']} na primeira e
+      // {0:['x',{a:...}]} nesta — payload distinto, 409
+      // preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][[e]]=1&0=x', 'key-197-same'),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[]=x&[]=y&[]=z',
+          'key-197-reach',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Três folhas alcançam a raiz 2: {2:[{a:...},'z']} na
+      // primeira e {2:['z',{a:...}]} nesta — 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?2[a][b][c][[d]]=1&0=x&1=y&2=z', 'key-197-reach'),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&[]=x', 'key-197-root0'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[a][b][c][d][[e]]=1&0=x', 'key-197-root0'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-198: mistura além da profundidade na mesma raiz
+    // seguia grafia distinta — o qs funde descendente e folha
+    // da raiz num array só, igual à forma aninhada explícita,
+    // e o retry reserializado recebia 409 em vez do replay.
+    it('além da profundidade com mistura na mesma raiz faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&[]=x&[]=y', 'key-198-leaf'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&1=y',
+          'key-198-leaf',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[]=x&[]=y&[]=z',
+          'key-198-reach',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&0=x&1=y&2[1]=z',
+          'key-198-reach',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][][][][][a]=1&[][0]=x', 'key-198-empty'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[0][[a]]=1&0[1]=x', 'key-198-empty'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[]=x&[][][a][b][c][d]=1', 'key-198-first'),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][[d]]=1',
+          'key-198-first',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folha entre descendentes além da profundidade segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[]=x&[][f][g][h][i][j]=2',
+          'key-198-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê objeto na primeira (folha entre descendentes)
+      // e array fundido nesta — payload distinto, 409
+      // preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[1]=x',
+          'key-198-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&0=x', 'key-198-explicit'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Raiz explícita lê {0:['x',{a:...}]} e a forma aninhada
+      // lê {0:[{a:...},'x']} — 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x',
+          'key-198-explicit',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-199: mistura além da profundidade com folha da
+    // raiz explícita seguia grafia distinta — o qs põe a folha
+    // explícita primeiro no array fundido, igual à forma
+    // aninhada explícita, e o retry reserializado recebia 409
+    // em vez do replay.
+    it('além da profundidade com raiz explícita faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&0=x&note=y', 'key-199-root'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&note=y',
+          'key-199-root',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?2=x&[][2][a][b][c][d]=1', 'key-199-numeric'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1][a][b][c][[d]]=1',
+          'key-199-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][][][][][a]=1&0=x', 'key-199-empty'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[0]=x&0[1][[a]]=1', 'key-199-empty'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('segunda folha explícita além da profundidade segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&0=x&0=y', 'key-199-two'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // O qs lê objeto na primeira (duas folhas explícitas) e
+      // array fundido nesta — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0=y',
+          'key-199-two',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&[0]=x', 'key-199-bracket'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // '[0]=x' depois do descendente lê [{a:...},'x'] e a
+      // forma aninhada lê ['x',{a:...}] — 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1',
+          'key-199-bracket',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-200: duas ou mais folhas explícitas da raiz com
+    // descendente além da profundidade seguiam grafia distinta
+    // — o qs lê objeto, igual à forma explícita com índices, e
+    // o retry reserializado recebia 409 em vez do replay.
+    it('duas folhas explícitas além da profundidade faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&0=x&0=y&note=z',
+          'key-200-root',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&note=z',
+          'key-200-root',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?2=x&2=y&[][2][a][b][c][d]=1', 'key-200-numeric'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1]=y&2[a][b][c][[d]]=1',
+          'key-200-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][][][][][a]=1&0=x&0=y', 'key-200-empty'),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[0]=x&0[1]=y&0[[a]]=1', 'key-200-empty'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('ordem das folhas explícitas além da profundidade segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&0=x&0=y', 'key-200-order'),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Valores trocados nos índices do objeto — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=y&0[1]=x&0[a][b][c][d][[e]]=1',
+          'key-200-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?[][a][b][c][d][e]=1&0=x&[0]=y', 'key-200-bracket'),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1',
+          'key-200-bracket',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-201: duas ou mais folhas numéricas idênticas da
+    // raiz com descendente além da profundidade seguiam grafia
+    // distinta — o qs lê objeto, igual à forma explícita com
+    // índices, e o retry reserializado recebia 409 em vez do
+    // replay.
+    it('duas folhas numéricas idênticas além da profundidade faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][0]=y&note=z',
+          'key-201-root',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&note=z',
+          'key-201-root',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2]=x&[][2]=y&[][2][a][b][c][d]=1',
+          'key-201-numeric',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1]=y&2[a][b][c][[d]]=1',
+          'key-201-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][][0]=x&[][][0]=y',
+          'key-201-empty',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[0]=x&0[1]=y&0[[a]]=1', 'key-201-empty'),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folhas numéricas de forma mista além da profundidade segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y',
+          'key-201-mixed',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Forma mista lê array fundido no qs, não o objeto da
+      // forma explícita — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1',
+          'key-201-mixed',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][0]=y',
+          'key-201-order',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Valores trocados nos índices do objeto — payload
+      // distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=y&0[1]=x&0[a][b][c][d][[e]]=1',
+          'key-201-order',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-202: duas folhas numéricas de forma mista com
+    // descendente além da profundidade seguiam grafia distinta
+    // — antes dele o qs lê objeto e com folha depois lê array
+    // fundido, igual à forma explícita, e o retry
+    // reserializado recebia 409 em vez do replay.
+    it('duas folhas numéricas mistas além da profundidade faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y&note=z',
+          'key-202-root',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y&note=z',
+          'key-202-root',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][a][b][c][d][e]=1',
+          'key-202-before',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1',
+          'key-202-before',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][][2]=x&[][2]=y',
+          'key-202-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[1]=x&2[2]=y',
+          'key-202-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][0]=x&[][][0]=y',
+          'key-202-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[0][[a]]=1&0[1]=x&0[2]=y', 'key-202-empty'),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas numéricas mistas além da profundidade segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=x&[][0]=y&[][][0]=z',
+          'key-202-three',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Três folhas mistas fundem parte no objeto do
+      // descendente no qs, não o array da forma explícita —
+      // payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y&0[3]=z',
+          'key-202-three',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y',
+          'key-202-order',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Valores trocados nos índices do array — payload
+      // distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=y&0[2]=x',
+          'key-202-order',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-203: três ou mais folhas numéricas mistas com
+    // pelo menos duas antes do descendente além da
+    // profundidade seguiam grafia distinta — o qs lê objeto
+    // com índices agrupados por grafia, igual à forma
+    // explícita, e o retry reserializado recebia 409 em vez
+    // do replay.
+    it('três folhas numéricas mistas além da profundidade faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][0]=z&[][a][b][c][d][e]=1&note=z',
+          'key-203-root',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=z&0[2]=y&0[a][b][c][d][[e]]=1&note=z',
+          'key-203-root',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][a][b][c][d][e]=1&[][0]=z',
+          'key-203-after',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=z&0[2]=y&0[a][b][c][d][[e]]=1',
+          'key-203-after',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2]=x&[][][2]=y&[][2]=z&[][2][a][b][c][d]=1',
+          'key-203-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1]=z&2[2]=y&2[a][b][c][[d]]=1',
+          'key-203-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][0]=z&[][][][][][a]=1',
+          'key-203-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req('/api/leads?0[0]=x&0[1]=z&0[2]=y&0[[a]]=1', 'key-203-empty'),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas mistas com menos de duas antes do descendente segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][a][b][c][d][e]=1&[][][0]=y&[][0]=z',
+          'key-203-before-one',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Uma folha só antes do descendente o qs lê array
+      // fundido, não o objeto da forma explícita — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=z&0[2]=y&0[a][b][c][d][[e]]=1',
+          'key-203-before-one',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][0]=z&[][a][b][c][d][e]=1',
+          'key-203-order',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Valores trocados nos índices agrupados do objeto —
+      // payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=z&0[1]=x&0[2]=y&0[a][b][c][d][[e]]=1',
+          'key-203-order',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-204: dois ou mais descendentes além da
+    // profundidade com uma única folha colidindo na raiz
+    // seguiam grafia distinta — o qs lê objeto, igual à
+    // forma explícita, e o retry reserializado recebia 409
+    // em vez do replay.
+    it('folha entre dois descendentes além da profundidade faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[]=x&[][f][g][h][i][j]=2&note=z',
+          'key-204-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[f][g][h][i][[j]]=2&note=z',
+          'key-204-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[]=x&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2',
+          'key-204-before',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[f][g][h][i][[j]]=2',
+          'key-204-before',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&0=x',
+          'key-204-explicit',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[f][g][h][i][[j]]=2',
+          'key-204-explicit',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[]=x&[]=y&[]=z&[][2][f][g][h][i]=2',
+          'key-204-numeric',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0=x&1=y&2[0][a][b][c][[d]]=1&2[1]=z&2[f][g][h][[i]]=2',
+          'key-204-numeric',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('array fundido e segunda folha explícita seguem distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[]=x&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2',
+          'key-204-array',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Folha antes dos descendentes o qs lê objeto, não o
+      // array com os dois descendentes no mesmo índice —
+      // payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[1][f][g][h][i][j]=2',
+          'key-204-array',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&0=x&0=y&[][f][g][h][i][j]=2',
+          'key-204-two-explicit',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Segunda folha explícita o qs funde no objeto de
+      // outra forma — payload distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[f][g][h][i][[j]]=2',
+          'key-204-two-explicit',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-205: duas ou mais folhas explícitas ou
+    // numéricas idênticas com dois descendentes além da
+    // profundidade seguiam grafia distinta — o qs lê objeto,
+    // igual à forma explícita, e o retry reserializado
+    // recebia 409 em vez do replay.
+    it('duas folhas da raiz com dois descendentes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&0=x&0=y&[][f][g][h][i][j]=2&note=z',
+          'key-205-explicit',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2&note=z',
+          'key-205-explicit',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2]=x&[][2]=y&[][2][f][g][h][i]=2',
+          'key-205-numeric',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1]=y&2[a][b][c][[d]]=1&2[f][g][h][[i]]=2',
+          'key-205-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&0=x&0=y&0=z&[][][][][][b]=2',
+          'key-205-deep-empty',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[2]=z&0[[a]]=1&0[[b]]=2',
+          'key-205-deep-empty',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folha mista com dois descendentes segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&0=x&[][0]=y&[][f][g][h][i][j]=2',
+          'key-205-mixed',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Mistura explícita/numérica o qs lê objeto de outra
+      // forma — payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2',
+          'key-205-mixed',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&0=x&0=y&[][f][g][h][i][j]=2',
+          'key-205-order',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas — payload distinto,
+      // 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=y&0[1]=x&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2',
+          'key-205-order',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-206: folhas numéricas mistas com dois
+    // descendentes além da profundidade seguiam grafia
+    // distinta — com duas folhas antes do primeiro
+    // descendente o qs lê objeto agrupado por grafia, igual
+    // à forma explícita, e o retry recebia 409 em vez do
+    // replay.
+    it('folhas mistas com dois descendentes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&note=z',
+          'key-206-mixed',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2&note=z',
+          'key-206-mixed',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][a][b][c][d][e]=1&[][0]=z&[][f][g][h][i][j]=2',
+          'key-206-grouped',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=z&0[2]=y&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2',
+          'key-206-grouped',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2]=x&[][][2]=y&[][2][a][b][c][d]=1&[][2][f][g][h][i]=2',
+          'key-206-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1]=y&2[a][b][c][[d]]=1&2[f][g][h][[i]]=2',
+          'key-206-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][][][][][a]=1&[][][][][][b]=2',
+          'key-206-deep-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[[a]]=1&0[[b]]=2',
+          'key-206-deep-empty',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folhas mistas entre descendentes segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y&[][f][g][h][i][j]=2',
+          'key-206-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Folhas entre descendentes o qs lê com o primeiro
+      // aninhado no índice 0 — payload distinto da forma
+      // normal, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1]=y&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2',
+          'key-206-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][0]=y&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2',
+          'key-206-order',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas — payload distinto,
+      // 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=y&0[1]=x&0[a][b][c][d][[e]]=1&0[f][g][h][i][[j]]=2',
+          'key-206-order',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-207: exatamente duas folhas mistas com dois
+    // descendentes e menos de duas antes do primeiro
+    // seguiam grafia distinta — com folha entre o primeiro
+    // e o segundo descendente o qs lê objeto igual à forma
+    // explícita, e o retry recebia 409 em vez do replay.
+    it('folhas mistas com folha entre descendentes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][a][b][c][d][e]=1&[][][0]=y&[][f][g][h][i][j]=2&note=z',
+          'key-207-mixed',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[f][g][h][i][[j]]=2&note=z',
+          'key-207-mixed',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][f][g][h][i][j]=2&[][][0]=y',
+          'key-207-between',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y&0[f][g][h][i][[j]]=2',
+          'key-207-between',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2]=x&[][2][a][b][c][d]=1&[][][2]=y&[][2][f][g][h][i]=2',
+          'key-207-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1][a][b][c][[d]]=1&2[2]=y&2[f][g][h][[i]]=2',
+          'key-207-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][][][][][a]=1&[][][0]=y&[][][][][][f]=2',
+          'key-207-deep-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][[a]]=1&0[2]=y&0[[f]]=2',
+          'key-207-deep-empty',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folhas mistas sem folha entre descendentes segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][][0]=y',
+          'key-207-after',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Uma folha antes e outra depois de todos o qs lê
+      // array fundido — payload distinto do objeto, 409
+      // preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[f][g][h][i][[j]]=2',
+          'key-207-after',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][a][b][c][d][e]=1&[][][0]=y&[][f][g][h][i][j]=2',
+          'key-207-order',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas — payload distinto,
+      // 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=y&0[1][a][b][c][d][e]=1&0[2]=x&0[f][g][h][i][[j]]=2',
+          'key-207-order',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-208: exatamente duas folhas mistas depois de
+    // todos os descendentes seguiam grafia distinta — o qs
+    // lê array fundido igual à forma explícita, e o retry
+    // recebia 409 em vez do replay.
+    it('folhas mistas depois dos descendentes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][][0]=y&note=z',
+          'key-208-after',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[1]=x&0[2]=y&note=z',
+          'key-208-after',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2][f][g][h][i]=2&[][][2]=x&[][2]=y',
+          'key-208-numeric',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[0][f][g][h][[i]]=2&2[1]=x&2[2]=y',
+          'key-208-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][][][][][f]=2&[][0]=x&[][][0]=y',
+          'key-208-deep-empty',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[0][[f]]=2&0[1]=x&0[2]=y',
+          'key-208-deep-empty',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('folhas mistas depois dos descendentes fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][][0]=y',
+          'key-208-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas — payload distinto,
+      // 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[1]=y&0[2]=x',
+          'key-208-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][][0]=y&[][0]=x&[][0]=z',
+          'key-208-three',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Três folhas depois de todos com a ímpar antes das
+      // repetidas seguem grafia distinta — 409 preservado
+      // (a sequência com a ímpar entre as repetidas
+      // converte na FIX-AUTH-210).
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][0]=x&0[0][1]=z&0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[1]=y',
+          'key-208-three',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-209: três folhas com a ímpar entre
+    // descendentes seguiam grafia distinta — o qs lê
+    // objeto igual à forma explícita, e o retry recebia
+    // 409 em vez do replay.
+    it('três folhas com ímpar entre descendentes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y&[][0]=z&[][f][g][h][i][j]=2&note=ok',
+          'key-209-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[1]=y&0[0][1]=z&0[f][g][h][i][[j]]=2&note=ok',
+          'key-209-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2]=x&[][][2]=y&[][2]=z&[][2][f][g][h][i]=2',
+          'key-209-numeric',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[0][0]=x&2[1]=y&2[0][1]=z&2[f][g][h][[i]]=2',
+          'key-209-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][0]=x&[][][0]=y&[][0]=z&[][][][][][f]=2',
+          'key-209-deep-empty',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[0][0]=x&0[1]=y&0[0][1]=z&0[[f]]=2',
+          'key-209-deep-empty',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas com ímpar entre descendentes fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-209-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas da grafia repetida —
+      // payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=z&0[1]=y&0[0][1]=x&0[f][g][h][i][[j]]=2',
+          'key-209-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][][0]=y&[][0]=z',
+          'key-209-after',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Folha ímpar depois de todos os descendentes lê
+      // array fundido — segue grafia distinta, 409
+      // preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[1]=y&0[0][1]=z&0[f][g][h][i][[j]]=2',
+          'key-209-after',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-210: três folhas com a ímpar depois de
+    // todos os descendentes seguiam grafia distinta — o
+    // qs lê array fundido igual à forma explícita
+    // aninhada, e o retry recebia 409 em vez do replay.
+    it('três folhas com ímpar depois dos descendentes faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][][0]=y&[][0]=z&note=ok',
+          'key-210-after',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[0][0]=x&0[1]=y&0[0][1]=z&note=ok',
+          'key-210-after',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2][f][g][h][i]=2&[][2]=x&[][][2]=y&[][2]=z',
+          'key-210-numeric',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[0][f][g][h][[i]]=2&2[0][0]=x&2[1]=y&2[0][1]=z',
+          'key-210-numeric',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][][][][][f]=2&[][0]=x&[][][0]=y&[][0]=z',
+          'key-210-deep-empty',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[0][[f]]=2&0[0][0]=x&0[1]=y&0[0][1]=z',
+          'key-210-deep-empty',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas com ímpar depois dos descendentes fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][][0]=y&[][0]=z',
+          'key-210-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas da grafia repetida —
+      // payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[0][0]=z&0[1]=y&0[0][1]=x',
+          'key-210-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][][0]=y&[][0]=x&[][0]=z',
+          'key-210-odd-first',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Folha ímpar antes das repetidas depois de todos
+      // os descendentes lê array fundido na ordem dos
+      // pares — segue grafia distinta, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[0][0]=x&0[1]=y&0[0][1]=z',
+          'key-210-odd-first',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-211: três folhas com as duas primeiras da
+    // mesma grafia e a ímpar por último seguiam grafia
+    // distinta — o qs lê igual à forma explícita
+    // aninhada, e o retry recebia 409 em vez do replay.
+    it('três folhas com repetidas primeiro e ímpar por último faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][][0]=z&[][f][g][h][i][j]=2&note=ok',
+          'key-211-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[0][1]=y&0[1]=z&0[f][g][h][i][[j]]=2&note=ok',
+          'key-211-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][0]=y&[][][0]=z',
+          'key-211-after',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[0][0]=x&0[0][1]=y&0[1]=z',
+          'key-211-after',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2]=x&[][2]=y&[][][2]=z&[][2][f][g][h][i]=2',
+          'key-211-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[0][0]=x&2[0][1]=y&2[1]=z&2[f][g][h][[i]]=2',
+          'key-211-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][0]=x&[][0]=y&[][][0]=z&[][][][][][f]=2',
+          'key-211-deep-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[0][0]=x&0[0][1]=y&0[1]=z&0[[f]]=2',
+          'key-211-deep-empty',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas com repetidas primeiro fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][][0]=z&[][f][g][h][i][j]=2',
+          'key-211-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas da grafia repetida —
+      // payload distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=y&0[0][1]=x&0[1]=z&0[f][g][h][i][[j]]=2',
+          'key-211-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=z&[][0]=x&[][0]=y&[][f][g][h][i][j]=2',
+          'key-211-odd-first',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Folha ímpar primeiro e repetidas depois lê objeto
+      // na ordem dos pares — segue grafia distinta, 409
+      // preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[0][1]=y&0[1]=z&0[f][g][h][i][[j]]=2',
+          'key-211-odd-first',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-212: três folhas com a ímpar primeiro e as
+    // repetidas depois seguiam grafia distinta — o qs lê
+    // igual à forma explícita, e o retry recebia 409 em
+    // vez do replay.
+    it('três folhas com ímpar primeiro e repetidas depois faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=x&[][0]=y&[][0]=z&[][f][g][h][i][j]=2&note=ok',
+          'key-212-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2&note=ok',
+          'key-212-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][][0]=x&[][0]=y&[][0]=z',
+          'key-212-after',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[1]=x&0[2]=y&0[3]=z',
+          'key-212-after',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][][2]=x&[][2]=y&[][2]=z&[][2][f][g][h][i]=2',
+          'key-212-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[1]=x&2[2]=y&2[3]=z&2[f][g][h][[i]]=2',
+          'key-212-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][][0]=x&[][0]=y&[][0]=z&[][][][][][f]=2',
+          'key-212-deep-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[1]=x&0[2]=y&0[3]=z&0[[f]]=2',
+          'key-212-deep-empty',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res9 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][][0]=y&[][][0]=z&[][f][g][h][i][j]=2',
+          'key-212-swapped',
+        ),
+        res9,
+        next,
+      );
+      res9.status(201).json({ ok: true });
+
+      const res10 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2',
+          'key-212-swapped',
+        ),
+        res10,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(5);
+      expect(res10.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas com ímpar primeiro fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=x&[][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-212-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas repetidas — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=z&0[3]=y&0[f][g][h][i][[j]]=2',
+          'key-212-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=x&[][f][g][h][i][j]=2&[][0]=y&[][0]=z',
+          'key-212-deep-between',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Descendente entre a ímpar e a primeira repetida
+      // funde parte das folhas no objeto dele — segue
+      // grafia distinta, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=x&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2',
+          'key-212-deep-between',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=x&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=y&[][0]=z',
+          'key-212-odd-before-deep',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Ímpar antes dos descendentes com dois deles antes
+      // das repetidas funde folhas e descendentes em
+      // arrays aninhados — segue grafia distinta, 409
+      // preservado.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2',
+          'key-212-odd-before-deep',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-213: três folhas com a ímpar sozinha antes
+    // do primeiro descendente seguiam grafia distinta — o
+    // qs lê igual à forma explícita, e o retry recebia
+    // 409 em vez do replay.
+    it('três folhas com ímpar antes do descendente faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=x&[][a][b][c][d][e]=1&[][0]=y&[][0]=z&[][f][g][h][i][j]=2&note=ok',
+          'key-213-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2&note=ok',
+          'key-213-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=x&[][a][b][c][d][e]=1&[][0]=y&[][f][g][h][i][j]=2&[][0]=z',
+          'key-213-second-after',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2',
+          'key-213-second-after',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][2]=x&[][2][a][b][c][d]=1&[][2]=y&[][2]=z&[][2][f][g][h][i]=2',
+          'key-213-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0]=x&2[1][a][b][c][[d]]=1&2[2]=y&2[3]=z&2[f][g][h][[i]]=2',
+          'key-213-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=x&[][][][][][a]=1&[][0]=y&[][0]=z&[][][][][][f]=2',
+          'key-213-deep-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][[a]]=1&0[2]=y&0[3]=z&0[[f]]=2',
+          'key-213-deep-empty',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res9 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][0]=x&[][a][b][c][d][e]=1&[][][0]=y&[][][0]=z&[][f][g][h][i][j]=2',
+          'key-213-swapped',
+        ),
+        res9,
+        next,
+      );
+      res9.status(201).json({ ok: true });
+
+      const res10 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2',
+          'key-213-swapped',
+        ),
+        res10,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(5);
+      expect(res10.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('três folhas com ímpar antes do descendente fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=x&[][a][b][c][d][e]=1&[][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-213-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas repetidas — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=z&0[3]=y&0[f][g][h][i][[j]]=2',
+          'key-213-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=x&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=y&[][0]=z',
+          'key-213-two-deep-before',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Dois descendentes antes da primeira repetida
+      // fundem folhas e descendentes em arrays aninhados
+      // — segue grafia distinta, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=x&0[1][a][b][c][d][e]=1&0[2]=y&0[3]=z&0[f][g][h][i][[j]]=2',
+          'key-213-two-deep-before',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-214: quatro folhas, três da mesma grafia e
+    // uma ímpar não-primeira depois do primeiro
+    // descendente, seguiam grafia distinta — o qs lê igual
+    // à forma explícita aninhada, e o retry recebia 409 em
+    // vez do replay.
+    it('quatro folhas com três repetidas e ímpar faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][0]=z&[][][0]=w&[][f][g][h][i][j]=2&note=ok',
+          'key-214-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[0][1]=y&0[0][2]=z&0[1]=w&0[f][g][h][i][[j]]=2&note=ok',
+          'key-214-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][0]=y&[][0]=z&[][][0]=w',
+          'key-214-after',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[0][0]=x&0[0][1]=y&0[0][2]=z&0[1]=w',
+          'key-214-after',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2]=x&[][2]=y&[][2]=z&[][][2]=w&[][2][f][g][h][i]=2',
+          'key-214-numeric',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[0][0]=x&2[0][1]=y&2[0][2]=z&2[1]=w&2[f][g][h][[i]]=2',
+          'key-214-numeric',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][0]=x&[][0]=y&[][][0]=z&[][0]=w&[][][][][][f]=2',
+          'key-214-deep-empty',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[0][0]=x&0[0][1]=y&0[1]=z&0[0][2]=w&0[[f]]=2',
+          'key-214-deep-empty',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res9 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=x&[][0]=y&[][][0]=z&[][][0]=w&[][f][g][h][i][j]=2',
+          'key-214-swapped',
+        ),
+        res9,
+        next,
+      );
+      res9.status(201).json({ ok: true });
+
+      const res10 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[1]=y&0[0][1]=z&0[0][2]=w&0[f][g][h][i][[j]]=2',
+          'key-214-swapped',
+        ),
+        res10,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(5);
+      expect(res10.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('quatro folhas com três repetidas e ímpar fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][0]=z&[][][0]=w&[][f][g][h][i][j]=2',
+          'key-214-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas repetidas — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=y&0[0][1]=x&0[0][2]=z&0[1]=w&0[f][g][h][i][[j]]=2',
+          'key-214-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=x&[][0]=y&[][0]=z&[][0]=w&[][f][g][h][i][j]=2',
+          'key-214-odd-first',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Folha ímpar primeiro não lê a forma aninhada da
+      // 214 (repetidas no objeto do índice 0) — payload
+      // distinto, 409 preservado; a forma dela é a da
+      // FIX-AUTH-215.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=y&0[0][1]=z&0[0][2]=w&0[1]=x&0[f][g][h][i][[j]]=2',
+          'key-214-odd-first',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-215: quatro folhas, três da mesma grafia e
+    // a ímpar primeiro, seguiam grafia distinta — o qs lê
+    // igual à forma explícita, e o retry recebia 409 em
+    // vez do replay.
+    it('quatro folhas com ímpar primeiro faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=w&[][0]=x&[][0]=y&[][0]=z&[][f][g][h][i][j]=2&note=ok',
+          'key-215-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=w&0[2]=x&0[3]=y&0[4]=z&0[f][g][h][i][[j]]=2&note=ok',
+          'key-215-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=w&[][a][b][c][d][e]=1&[][0]=x&[][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-215-odd-before',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=w&0[1][a][b][c][d][e]=1&0[2]=x&0[3]=y&0[4]=z&0[f][g][h][i][[j]]=2',
+          'key-215-odd-before',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][][0]=w&[][0]=x&[][0]=y&[][0]=z',
+          'key-215-after',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[1]=w&0[2]=x&0[3]=y&0[4]=z',
+          'key-215-after',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][][2]=w&[][2]=x&[][2]=y&[][2]=z&[][2][f][g][h][i]=2',
+          'key-215-numeric',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[1]=w&2[2]=x&2[3]=y&2[4]=z&2[f][g][h][[i]]=2',
+          'key-215-numeric',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res9 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][0]=w&[][][0]=x&[][][0]=y&[][][0]=z&[][][][][][f]=2',
+          'key-215-deep-empty',
+        ),
+        res9,
+        next,
+      );
+      res9.status(201).json({ ok: true });
+
+      const res10 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[1]=w&0[2]=x&0[3]=y&0[4]=z&0[[f]]=2',
+          'key-215-deep-empty',
+        ),
+        res10,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(5);
+      expect(res10.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('quatro folhas com ímpar primeiro fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=w&[][0]=x&[][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-215-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas repetidas — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=w&0[2]=y&0[3]=x&0[4]=z&0[f][g][h][i][[j]]=2',
+          'key-215-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=w&[][f][g][h][i][j]=2&[][0]=x&[][0]=y&[][0]=z',
+          'key-215-deep-between',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Descendente entre a ímpar e a primeira repetida
+      // funde folhas e descendentes em arrays aninhados
+      // — segue grafia distinta, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[1]=w&0[2]=x&0[3]=y&0[4]=z&0[f][g][h][i][[j]]=2',
+          'key-215-deep-between',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.status).toHaveBeenCalledWith(409);
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][0]=w&[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=x&[][0]=y&[][0]=z',
+          'key-215-two-deep-before',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      // Dois descendentes antes da primeira repetida com
+      // a ímpar antes deles idem — segue grafia distinta,
+      // 409 preservado.
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0]=w&0[1][a][b][c][d][e]=1&0[2]=x&0[3]=y&0[4]=z&0[f][g][h][i][[j]]=2',
+          'key-215-two-deep-before',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.status).toHaveBeenCalledWith(409);
+    });
+
+    // FIX-AUTH-216: cinco folhas, quatro da mesma grafia
+    // e a ímpar não-primeira, seguiam grafia distinta — o
+    // qs lê igual à forma explícita aninhada, e o retry
+    // recebia 409 em vez do replay.
+    it('cinco folhas com ímpar não-primeira faz replay', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=v&[][0]=x&[][0]=y&[][0]=z&[][][0]=w&[][f][g][h][i][j]=2&note=ok',
+          'key-216-between',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=v&0[0][1]=x&0[0][2]=y&0[0][3]=z&0[1]=w&0[f][g][h][i][[j]]=2&note=ok',
+          'key-216-between',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+      expect(res2.status).toHaveBeenCalledWith(201);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=v&[][0]=x&[][][0]=w&[][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-216-middle',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=v&0[0][1]=x&0[0][2]=y&0[0][3]=z&0[1]=w&0[f][g][h][i][[j]]=2',
+          'key-216-middle',
+        ),
+        res4,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(2);
+      expect(res4.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res5 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][f][g][h][i][j]=2&[][0]=v&[][0]=x&[][0]=y&[][0]=z&[][][0]=w',
+          'key-216-after',
+        ),
+        res5,
+        next,
+      );
+      res5.status(201).json({ ok: true });
+
+      const res6 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][f][g][h][i][j]=2&0[0][0]=v&0[0][1]=x&0[0][2]=y&0[0][3]=z&0[1]=w',
+          'key-216-after',
+        ),
+        res6,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(3);
+      expect(res6.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res7 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][2][a][b][c][d]=1&[][2]=v&[][2]=x&[][2]=y&[][2]=z&[][][2]=w&[][2][f][g][h][i]=2',
+          'key-216-numeric',
+        ),
+        res7,
+        next,
+      );
+      res7.status(201).json({ ok: true });
+
+      const res8 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?2[0][a][b][c][[d]]=1&2[0][0]=v&2[0][1]=x&2[0][2]=y&2[0][3]=z&2[1]=w&2[f][g][h][[i]]=2',
+          'key-216-numeric',
+        ),
+        res8,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(4);
+      expect(res8.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+
+      const res9 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][][][][][a]=1&[][][0]=v&[][][0]=x&[][][0]=y&[][][0]=z&[][0]=w&[][][][][][f]=2',
+          'key-216-deep-empty',
+        ),
+        res9,
+        next,
+      );
+      res9.status(201).json({ ok: true });
+
+      const res10 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][[a]]=1&0[0][0]=v&0[0][1]=x&0[0][2]=y&0[0][3]=z&0[1]=w&0[[f]]=2',
+          'key-216-deep-empty',
+        ),
+        res10,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(5);
+      expect(res10.set).toHaveBeenCalledWith('X-Idempotent-Replay', 'true');
+    });
+
+    it('cinco folhas fora do caso segue distinto', () => {
+      __resetIdempotencyStoreForTests();
+      const next = vi.fn();
+      const req = (originalUrl: string, key: string) =>
+        makeReq({
+          method: 'POST',
+          originalUrl,
+          body: { name: 'A' },
+          get: (name: string) =>
+            name.toLowerCase() === 'x-idempotency-key' ? key : undefined,
+        });
+
+      const res1 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][0]=v&[][0]=x&[][0]=y&[][0]=z&[][][0]=w&[][f][g][h][i][j]=2',
+          'key-216-order',
+        ),
+        res1,
+        next,
+      );
+      res1.status(201).json({ ok: true });
+
+      // Ordem dos valores das folhas repetidas — payload
+      // distinto, 409 preservado.
+      const res2 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=x&0[0][1]=v&0[0][2]=y&0[0][3]=z&0[1]=w&0[f][g][h][i][[j]]=2',
+          'key-216-order',
+        ),
+        res2,
+        next,
+      );
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(res2.status).toHaveBeenCalledWith(409);
+
+      const res3 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?[][a][b][c][d][e]=1&[][][0]=w&[][0]=v&[][0]=x&[][0]=y&[][0]=z&[][f][g][h][i][j]=2',
+          'key-216-odd-first',
+        ),
+        res3,
+        next,
+      );
+      res3.status(201).json({ ok: true });
+
+      // Folha ímpar primeiro não lê a forma aninhada da
+      // 216 (repetidas no objeto do índice 0) — payload
+      // distinto, 409 preservado.
+      const res4 = makeRes();
+      idempotencyKeyMiddleware(
+        req(
+          '/api/leads?0[0][a][b][c][d][e]=1&0[0][0]=v&0[0][1]=x&0[0][2]=y&0[0][3]=z&0[1]=w&0[f][g][h][i][[j]]=2',
+          'key-216-odd-first',
+        ),
+        res4,
+        next,
+      );
       expect(next).toHaveBeenCalledTimes(2);
       expect(res4.status).toHaveBeenCalledWith(409);
     });

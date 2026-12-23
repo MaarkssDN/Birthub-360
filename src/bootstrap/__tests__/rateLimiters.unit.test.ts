@@ -35,6 +35,14 @@ vi.mock('../../config/env.js', () => ({ env: state.env }));
 vi.mock('../../lib/queue/redis.js', () => ({
   get queuesEnabled() {
     return state.queuesEnabled;
+ * Helper redisStoreOrMemory (DSP-H50-REDIS-EXEC-20261217): fallback memória fora de
+ * produção/sem filas e prefixo por limiter em produção — sem prefixo, limiters com a
+ * mesma chave (organizationId cru: ai/bug/WhatsApp) somariam no mesmo contador Redis.
+ * Sem Redis real: RedisStore e conexão mockados.
+const envMock = { NODE_ENV: 'test' };
+vi.mock('../../config/env.js', () => ({ env: envMock }));
+const redisMock = { queuesEnabled: false };
+    return redisMock.queuesEnabled;
   },
   rateLimiterConnection: { call: vi.fn() },
 }));
@@ -172,5 +180,36 @@ describe('applyRateLimiters — authLimiter (FIX-AUTH-27)', () => {
     mounts = await loadAndApply();
     expect(configOf(mounts, '/api/auth').store).toBeUndefined();
     expect(state.redisStoreInstances).toBe(0);
+  authenticateToken: vi.fn(),
+const redisStoreCtor = vi.fn(function (this: { prefix?: string }, opts: { prefix?: string }) {
+  this.prefix = opts.prefix;
+vi.mock('rate-limit-redis', () => ({ RedisStore: redisStoreCtor }));
+const { redisStoreOrMemory } = await import('../rateLimiters.js');
+describe('redisStoreOrMemory', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    envMock.NODE_ENV = 'test';
+    redisMock.queuesEnabled = false;
+  it('fora de produção devolve undefined (fallback MemoryStore)', () => {
+    redisMock.queuesEnabled = true;
+    expect(redisStoreOrMemory('rl:wa-send:')).toBeUndefined();
+    expect(redisStoreCtor).not.toHaveBeenCalled();
+  it('produção sem filas/Redis devolve undefined (fallback MemoryStore)', () => {
+    envMock.NODE_ENV = 'production';
+    expect(redisStoreOrMemory('rl:wa-send:')).toBeUndefined();
+    expect(redisStoreCtor).not.toHaveBeenCalled();
+  it('produção com Redis cria RedisStore com o prefixo do limiter', () => {
+    envMock.NODE_ENV = 'production';
+    redisMock.queuesEnabled = true;
+    const store = redisStoreOrMemory('rl:wa-send:') as unknown as { prefix?: string };
+    expect(store).toBeDefined();
+    expect(store.prefix).toBe('rl:wa-send:');
+    expect(redisStoreCtor).toHaveBeenCalledWith(expect.objectContaining({ prefix: 'rl:wa-send:' }));
+  it('prefixos distintos isolam contadores da mesma org entre limiters', () => {
+    envMock.NODE_ENV = 'production';
+    redisMock.queuesEnabled = true;
+    const wa = redisStoreOrMemory('rl:wa-send:') as unknown as { prefix?: string };
+    const ai = redisStoreOrMemory('rl:ai:') as unknown as { prefix?: string };
+    expect(`${wa.prefix}org-1`).not.toBe(`${ai.prefix}org-1`);
   });
 });

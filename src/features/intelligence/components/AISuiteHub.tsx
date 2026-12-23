@@ -501,7 +501,7 @@ export function AISuiteHub() {
         <div>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success/10 text-success-active dark:text-success border border-success/20">
-              <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-success motion-safe:animate-pulse" />
               Ollama & Cloud Multi-Engine Ready
             </span>
             <span className="text-xs text-ink-3">20 Motores de IA Ativos</span>
@@ -556,7 +556,7 @@ export function AISuiteHub() {
                 onPointerMove={handleMouseMove}
                 onMouseEnter={() => SoundFX.play('hover')}
                 aria-pressed={isSelected}
-                className={`relative overflow-hidden w-full text-left group p-3.5 rounded-xl border cursor-pointer transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand active:scale-[0.98] ${
+                className={`relative overflow-hidden w-full text-left group p-3.5 rounded-xl border cursor-pointer transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand motion-safe:active:scale-[0.98] ${
                   isSelected
                     ? `bg-surface shadow-md ${accent.border} ring-2 ring-brand/20`
                     : `bg-surface/50 hover:bg-surface border-border/50 ${accent.hoverBorder}`
@@ -611,7 +611,7 @@ export function AISuiteHub() {
         {/* Coluna Direita: Console Interativo de Execução */}
         <div className="lg:col-span-7 space-y-4">
           <Card
-            className="border border-border/60 shadow-sm bg-surface relative overflow-hidden group/console transition-all duration-500 hover:shadow-lg"
+            className="border border-border/60 shadow-sm bg-surface relative overflow-hidden group/console transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-500 hover:shadow-lg"
             onPointerMove={handleMouseMove}
           >
             {/* Bento Spotlight */}
@@ -658,10 +658,10 @@ export function AISuiteHub() {
                 onClick={handleRunCapability}
                 onMouseEnter={() => SoundFX.play('hover')}
                 disabled={isRunning}
-                className="gap-2 shrink-0 font-semibold active:scale-95 transition-all duration-300 relative overflow-hidden group/btn"
+                className="gap-2 shrink-0 font-semibold motion-safe:active:scale-95 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 relative overflow-hidden group/btn"
               >
                 {/* Botão com cosmic shine interno */}
-                <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover/btn:animate-[shimmer_1.5s_infinite] pointer-events-none" />
+                <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent motion-safe:group-hover/btn:animate-[shimmer_1.5s_infinite] pointer-events-none" />
                 {isRunning ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
@@ -699,6 +699,9 @@ export function AISuiteHub() {
                 </div>
                 <textarea
                   id="ai-suite-payload"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={payloadText}
                   onChange={(e) => setPayloadText(e.target.value)}
                   rows={6}
@@ -753,7 +756,7 @@ export function AISuiteHub() {
                       initial={{ opacity: 0, y: 5 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
-                      className="p-3.5 rounded-lg bg-surface-2 border border-border/60 overflow-x-auto max-h-[350px]"
+                      className="p-3.5 rounded-lg bg-surface-2 border border-border/60 overflow-x-auto max-h-[350px]" tabIndex={0} role="group" aria-label="Resultado da execução (área com rolagem)"
                     >
                       <pre className="font-mono text-xs text-ink whitespace-pre-wrap leading-relaxed">
                         {executionResult}

@@ -350,7 +350,7 @@ export default function KnowledgeManager() {
                   type="button"
                   key={agent.id}
                   onClick={() => setSelectedAgentId(agent.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-all shrink-0 cursor-pointer ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] shrink-0 cursor-pointer ${
                     isSelected
                       ? 'bg-brand text-white font-medium shadow-xs'
                       : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300'
@@ -436,7 +436,7 @@ export default function KnowledgeManager() {
                 return (
                   <Card
                     key={doc.id}
-                    className="p-5 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-all group"
+                    className="p-5 flex flex-col justify-between hover:border-slate-300 dark:hover:border-slate-700 transition-[transform,opacity,background-color,border-color,box-shadow,color] group"
                   >
                     <div>
                       <div className="flex justify-between items-start gap-2 mb-2">
@@ -480,7 +480,7 @@ export default function KnowledgeManager() {
       {/* MODAL: Upload Documento com Antivírus */}
       {isUploadModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 motion-safe:animate-fade-in"
           role="dialog"
           aria-modal="true"
         >
@@ -588,7 +588,7 @@ export default function KnowledgeManager() {
       {/* MODAL: Adicionar Manualmente */}
       {isAddTextModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 motion-safe:animate-fade-in"
           role="dialog"
           aria-modal="true"
         >
@@ -693,7 +693,7 @@ export default function KnowledgeManager() {
       {/* MODAL: Testador de RAG */}
       {isRagModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 motion-safe:animate-fade-in"
           role="dialog"
           aria-modal="true"
         >

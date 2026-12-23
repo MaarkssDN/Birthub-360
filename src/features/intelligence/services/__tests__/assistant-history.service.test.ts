@@ -51,7 +51,7 @@ class FakeAssistantHistoryRepository implements AssistantHistoryRepository {
     brand: PlaybookKey,
     userText: string,
     assistantText: string,
-  ): Promise<void> {
+  ): Promise<string[]> {
     const now = Date.now();
     this.messages.push({
       id: `msg-${this.messages.length + 1}`,
@@ -71,6 +71,13 @@ class FakeAssistantHistoryRepository implements AssistantHistoryRepository {
       content: assistantText,
       createdAt: new Date(now + 1),
     });
+    return [this.messages[this.messages.length - 2].id, this.messages[this.messages.length - 1].id];
+  }
+
+  async deleteTurn(organizationId: string, userId: string, ids: string[]): Promise<void> {
+    this.messages = this.messages.filter(
+      (m) => !(ids.includes(m.id) && m.organizationId === organizationId && m.userId === userId),
+    );
   }
 }
 

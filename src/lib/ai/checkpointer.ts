@@ -30,9 +30,11 @@ import { logger } from '../logger.js';
  * de cada job carregar `tenantId` explícito no payload). Documentado como risco aceito, não uma
  * omissão — ver docs/AI-SWARM-GOVERNANCE-AUDIT.md, seção AI-002.
  *
- * SEM política de TTL: checkpoints se acumulam indefinidamente até uma limpeza ser construída
- * (job agendado chamando `checkpointer.deleteThread(threadId)` para threads antigas) — fora do
- * escopo desta correção, documentado como pendência própria.
+ * TTL parcial e fail-closed: o job diário de prune (`checkpointerPrune.worker.ts` +
+ * `checkpointerPrune.ts`) só apaga thread legada (`-<13 dígitos>`) com inatividade comprovada
+ * pelo `ts` dos checkpoints; threads namespaceadas/desconhecidas entram só no inventário
+ * dry-run até a decisão de retenção por classe do dono de retenção/expurgo (Olavo 15) — sem
+ * essa decisão elas se acumulam, por desenho, em vez de apagar por nome.
  */
 
 const connectionString = env.DATABASE_URL || process.env.DATABASE_URL || '';

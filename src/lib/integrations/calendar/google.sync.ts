@@ -12,6 +12,12 @@ export interface RemoteGoogleCalendarEvent {
 export function reconcileGoogleCalendarDeletedEvents(params: {
   localMeetings: readonly LocalCalendarMeeting[];
   remoteEvents: readonly RemoteGoogleCalendarEvent[];
+  /**
+   * FIX-CALENDARIO-REUNIOES-4: só trate ausência como cancelamento quando a lista remota for
+   * um snapshot COMPLETO (syncToken/paginação esgotada). Com lista parcial (upcoming, janela),
+   * ausência é só "fora da janela" — antes marcava reuniões válidas como canceladas.
+   */
+  completeSnapshot?: boolean;
 }): {
   cancelledLocalIds: string[];
   activeLocalIds: string[];
@@ -30,7 +36,7 @@ export function reconcileGoogleCalendarDeletedEvents(params: {
     }
     const remote = remoteById.get(local.externalGoogleEventId);
     // Se o evento sumiu do Google Calendar ou foi marcado como cancelled quando o webhook estava expirado
-    if (!remote || remote.status === 'cancelled') {
+    if (remote?.status === 'cancelled' || (!remote && params.completeSnapshot)) {
       cancelledLocalIds.push(local.localId);
     } else {
       activeLocalIds.push(local.localId);

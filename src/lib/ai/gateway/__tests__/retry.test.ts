@@ -62,6 +62,16 @@ describe('retry — política de reexecução do gateway de IA', () => {
       expect(fn).toHaveBeenCalledTimes(1);
     });
 
+    it('abort do chamador durante o backoff cancela sem reexecutar', async () => {
+      const controller = new AbortController();
+      const fn = vi.fn().mockRejectedValue(new Error('HTTP 503: overload'));
+      const pending = withRetry(fn, 2, 5_000, controller.signal);
+      await vi.waitFor(() => expect(fn).toHaveBeenCalledTimes(1));
+      controller.abort();
+      await expect(pending).rejects.toThrow(/abort/i);
+      expect(fn).toHaveBeenCalledTimes(1);
+    });
+
     it('desiste após esgotar as tentativas configuradas', async () => {
       const fn = vi.fn().mockRejectedValue(new Error('HTTP 503: overload'));
       await expect(withRetry(fn, 2, 1)).rejects.toThrow('HTTP 503');

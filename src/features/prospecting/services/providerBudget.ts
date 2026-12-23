@@ -77,7 +77,11 @@ export function getCostPerCallUsd(
   // Custo 0/negativo desligaria o teto de orçamento em silêncio; valor absurdo
   // bloquearia tudo na primeira chamada. Fora da faixa sã, vale o default.
   if (Number.isFinite(parsed) && parsed > 0 && parsed <= 10) return parsed;
+  if (Number.isFinite(parsed) && parsed >= 0) return parsed;
   return DEFAULT_PROVIDER_COST_PER_CALL_USD[clean] ?? DEFAULT_PROVIDER_COST_PER_CALL_USD.apollo;
+  const raw = environment[envVarNameFor(provider)];
+  const parsed = raw != null ? Number(raw) : NaN;
+  return DEFAULT_PROVIDER_COST_PER_CALL_USD[provider];
 }
 
 /**
@@ -195,9 +199,13 @@ const ATOMIC_DEBIT_LUA = `
 local cost = tonumber(ARGV[1])
 local budget = tonumber(ARGV[2])
 local ttl = tonumber(ARGV[3])
-local current = redis.call('INCRBYFLOAT', KEYS[1], cost)
+-- INCRBYFLOAT devolve bulk string: sem tonumber, comparar com o teto
+-- (número) é erro de Lua no Redis real e o débito atômico sempre caía
+-- no fallback em memória por processo.
+local current = tonumber(redis.call('INCRBYFLOAT', KEYS[1], cost))
 if current > budget then
   redis.call('DECRBYFLOAT', KEYS[1], cost)
+  redis.call('EXPIRE', KEYS[1], ttl)
   return 0
 end
 redis.call('EXPIRE', KEYS[1], ttl)
@@ -211,6 +219,8 @@ async function readStoredTotal(key: string): Promise<number> {
     try {
       const raw = await cacheConnection.get(key);
       return raw != null ? saneTotal(raw) : 0;
+      const parsed = raw != null ? Number(raw) : 0;
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     } catch {
       return 0;
     }
@@ -246,6 +256,17 @@ export async function recordProspectingProviderSpend(
     try {
       await cacheConnection.incrbyfloat(key, cost);
       await cacheConnection.expire(key, REDIS_KEY_TTL_SECONDS);
+      await cacheConnection.incrbyfloat(key, costUsd);
+      // EXPIRE em try próprio: se ele falhar depois do incremento, cair no
+      // fallback em memória contaria o mesmo gasto duas vezes.
+      try {
+        await cacheConnection.expire(key, REDIS_KEY_TTL_SECONDS);
+      } catch (expireErr: any) {
+        logger.warn(
+          { err: expireErr, organizationId, provider },
+          'providerBudget: gasto gravado no Redis, mas EXPIRE falhou (chave pode ficar sem TTL)',
+        );
+      }
       return;
     } catch (err: any) {
       logger.warn(
@@ -266,6 +287,11 @@ export async function getOrgMonthProspectingCostUsd(organizationId: string): Pro
     try {
       const raw = await cacheConnection.get(key);
       return raw != null ? saneTotal(raw) : 0;
+      const parsed = raw != null ? Number(raw) : 0;
+      // Valor corrompido (NaN/negativo) nunca pode virar "sem gasto" via
+      // comparação falsa nem travar o teto: trata como desconhecido (0),
+      // igual à falha de leitura documentada.
+      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     } catch (err: any) {
       logger.warn(
         { err, organizationId: orgId },

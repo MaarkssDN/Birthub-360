@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { StructuredToolInterface } from '@langchain/core/tools';
 import { getTenantId, getUserId } from '../../../lib/async-context.js';
 import { PiiConsentRequiredError } from '../../../shared/services/aiPiiConsent.service.js';
@@ -7,6 +8,7 @@ import {
   type AgentExecutionContext,
   AgentExecutor,
 } from './execution/AgentExecutor.js';
+import { buildScopedAgentSessionKey } from './sessionKey.js';
 
 export interface AgentRunResult {
   sessionId?: string;
@@ -43,8 +45,10 @@ export abstract class BaseAgent {
    * Persiste o histórico de mensagens da sessão no AgentMemory.
    */
   protected async updateMemory(sessionId: string, messages: unknown): Promise<void> {
+    // Recebe o sessionId cru do chamador e persiste na chave namespaceada
+    // tenant:user:session (fonte única sessionKey.ts) — nunca na chave crua.
     await saveAgentMemory({
-      sessionId,
+      sessionId: buildScopedAgentSessionKey(getTenantId(), getUserId(), sessionId),
       agentType: this.agentType,
       organizationId: getTenantId(),
       messages,
@@ -60,7 +64,7 @@ export abstract class BaseAgent {
     inputData: string,
     sessionId?: string,
   ): Promise<AgentRunResult & Record<string, unknown>> {
-    const sid = sessionId || `session-${this.agentType.toLowerCase()}-${Date.now()}`;
+    const sid = sessionId?.trim() || randomUUID();
     const organizationId = getTenantId();
     const userId = getUserId();
 
@@ -105,7 +109,7 @@ export abstract class BaseAgent {
     tools: StructuredToolInterface[],
     sessionId?: string,
   ): Promise<AgentRunResult & Record<string, unknown>> {
-    const sid = sessionId || `session-${this.agentType.toLowerCase()}-${Date.now()}`;
+    const sid = sessionId?.trim() || randomUUID();
     const organizationId = getTenantId();
     const userId = getUserId();
 

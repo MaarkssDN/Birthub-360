@@ -4,6 +4,7 @@ import { type RedisReply, RedisStore } from 'rate-limit-redis';
 import { env } from '../config/env.js';
 import { queuesEnabled, rateLimiterConnection } from '../lib/queue/redis.js';
 import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
+import { createExternalCrmTestLimiter } from './externalCrmTestLimiter.js';
 
 const sendRateLimitCommand = (...args: string[]): Promise<RedisReply> =>
   rateLimiterConnection.call(args[0], ...args.slice(1)) as Promise<RedisReply>;
@@ -14,9 +15,29 @@ const sendRateLimitCommand = (...args: string[]): Promise<RedisReply> =>
 // checks) com 500. Cai pro store em memória do próprio express-rate-limit, igual ao que
 // já acontece fora de produção — limite por processo em vez de compartilhado entre
 // instâncias, mas funcional, que é estritamente melhor do que a API inteira fora do ar.
-function redisStoreOrMemory() {
+/**
+ * Prefixo Redis por limiter. Sem ele, o rate-limit-redis usa o padrão 'rl:'
+ * para TODOS os limiters: api/auth/ai/bug/etc. incrementavam o MESMO
+ * contador por IP/tenant (ex.: todo o tráfego /api inflava o contador do
+ * authLimiter, e uma rota de IA consumia a cota genérica e vice-versa).
+ * Em memória cada limiter já tinha store próprio; no Redis, não.
+ */
+export function rateLimitStorePrefix(limiterName: string): string {
+  return `rl:${limiterName}:`;
+}
+
+export function redisStoreOrMemory(limiterName: string) {
   return env.NODE_ENV === 'production' && queuesEnabled
-    ? new RedisStore({ sendCommand: sendRateLimitCommand })
+    ? new RedisStore({
+        sendCommand: sendRateLimitCommand,
+        prefix: rateLimitStorePrefix(limiterName),
+      })
+// Prefixo obrigatório por limiter: sem ele todos compartilham o padrão `rl:` do
+// rate-limit-redis e limiters com a mesma chave (organizationId cru no ai/bug/WhatsApp)
+// somariam no mesmo contador Redis. Fora de produção/sem filas devolve undefined
+// (MemoryStore do express-rate-limit) — fallback declarado, limite por processo.
+export function redisStoreOrMemory(prefix: string) {
+    ? new RedisStore({ sendCommand: sendRateLimitCommand, prefix })
     : undefined;
 }
 
@@ -32,9 +53,12 @@ export function applyRateLimiters(app: Express): void {
     max: env.API_RATE_LIMIT_MAX,
     standardHeaders: true,
     legacyHeaders: false,
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('api'),
+    store: redisStoreOrMemory('rl:api:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'Too many requests from this IP, please try again after 15 minutes',
     },
   });
@@ -54,11 +78,22 @@ export function applyRateLimiters(app: Express): void {
     // ipKeyGenerator normaliza/trunca IPv6 corretamente pro fallback (sem isso, express-rate-limit
     // v8 recusa a config na subida: "Custom keyGenerator appears to use request IP without
     // calling the ipKeyGenerator helper... could allow IPv6 users to bypass limits").
+    // Prefixo org:/ip: impede colisão entre um organizationId e o IP de
+    // fallback no mesmo contador.
+    keyGenerator: (req) => {
+      const organizationId = (req as AuthRequest).user?.organizationId;
+      return organizationId
+        ? `org:${organizationId}`
+        : `ip:${ipKeyGenerator(req.ip || 'unknown')}`;
+    },
+    store: redisStoreOrMemory('ai'),
     keyGenerator: (req) =>
       (req as AuthRequest).user?.organizationId || ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('rl:ai:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error:
         'Too many requests to AI services from this organization, please try again after 15 minutes',
     },
@@ -87,9 +122,12 @@ export function applyRateLimiters(app: Express): void {
     // de força bruta que este limiter existe para conter. Só POST (sign-in/sign-up/social)
     // consome a cota.
     skip: (req) => req.method === 'GET',
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('auth'),
+    store: redisStoreOrMemory('rl:auth:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       message: 'Muitas tentativas de autenticação. Tente novamente em 15 minutos.',
     },
   });
@@ -103,11 +141,22 @@ export function applyRateLimiters(app: Express): void {
     max: env.BUG_REPORT_RATE_LIMIT_MAX,
     standardHeaders: true,
     legacyHeaders: false,
+    // Prefixo org:/ip: impede colisão entre um organizationId e o IP de
+    // fallback no mesmo contador.
+    keyGenerator: (req) => {
+      const organizationId = (req as AuthRequest).user?.organizationId;
+      return organizationId
+        ? `org:${organizationId}`
+        : `ip:${ipKeyGenerator(req.ip || 'unknown')}`;
+    },
+    store: redisStoreOrMemory('bug-report'),
     keyGenerator: (req) =>
       (req as AuthRequest).user?.organizationId || ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('rl:bug:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'Muitos relatos de problema enviados. Tente novamente em 15 minutos.',
     },
   });
@@ -147,9 +196,12 @@ export function applyRateLimiters(app: Express): void {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('public-lead'),
+    store: redisStoreOrMemory('rl:lead:'),
     message: {
       ok: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'rate_limited',
     },
   });
@@ -163,9 +215,12 @@ export function applyRateLimiters(app: Express): void {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('lead-capture'),
+    store: redisStoreOrMemory('rl:lead-capture:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'Muitas solicitações enviadas. Tente novamente em 1 hora.',
     },
   });
@@ -180,9 +235,12 @@ export function applyRateLimiters(app: Express): void {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('dsr'),
+    store: redisStoreOrMemory('rl:dsr:'),
     message: {
       ok: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'rate_limited',
     },
   });
@@ -198,11 +256,22 @@ export function applyRateLimiters(app: Express): void {
     max: env.EXPORT_RATE_LIMIT_MAX,
     standardHeaders: true,
     legacyHeaders: false,
+    // Prefixo org:/ip: impede colisão entre um organizationId e o IP de
+    // fallback no mesmo contador.
+    keyGenerator: (req) => {
+      const organizationId = (req as AuthRequest).user?.organizationId;
+      return organizationId
+        ? `org:${organizationId}`
+        : `ip:${ipKeyGenerator(req.ip || 'unknown')}`;
+    },
+    store: redisStoreOrMemory('export'),
     keyGenerator: (req) =>
       (req as AuthRequest).user?.organizationId || ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('rl:export:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'Muitas exportações solicitadas. Tente novamente em 15 minutos.',
     },
   });
@@ -225,11 +294,26 @@ export function applyRateLimiters(app: Express): void {
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: (req) => ipKeyGenerator(req.ip || 'unknown'),
-    store: redisStoreOrMemory(),
+    store: redisStoreOrMemory('public-booking'),
+    store: redisStoreOrMemory('rl:booking:'),
     message: {
       success: false,
+      code: 'RATE_LIMITED',
+      retryable: true,
       error: 'Muitas tentativas de agendamento. Tente novamente em 15 minutos.',
     },
   });
   app.use('/api/calendar/book', publicBookingLimiter);
+
+  // Rate limit dedicado do teste de conexão de CRM externo (POST .../:id/test): cada
+  // chamada usa a credencial armazenada do tenant contra o provider. Chave por
+  // tenant+usuário (fallback IP), só o POST /test consome a cota — as demais rotas
+  // do router passam direto. authenticateToken roda aqui só para popular req.user
+  // (idempotente — o mount da rota roda o seu próprio depois); sem sessão, o 401
+  // continua vindo antes do limiter, e ADMIN/GESTOR segue no router.
+  const externalCrmTestLimiter = createExternalCrmTestLimiter(
+    env.EXTERNAL_CRM_TEST_RATE_LIMIT_MAX,
+    redisStoreOrMemory(),
+  );
+  app.use('/api/integrations/external-crm', authenticateToken, externalCrmTestLimiter);
 }

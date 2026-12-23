@@ -132,7 +132,7 @@ export function MesaTratamento() {
       <PomodoroWidget />
 
       {/* Abas Fila/Dashboard — semântica de tablist (precedente M10/M11);
-          o conteúdo remonta com animate-fade-in (300 ms, só opacity) a cada
+          o conteúdo remonta com motion-safe:animate-fade-in (300 ms, só opacity) a cada
           troca; sem animação com prefers-reduced-motion. */}
       <div
         className="flex gap-1.5 border-b border-line"
@@ -160,7 +160,7 @@ export function MesaTratamento() {
         ))}
       </div>
 
-      <div key={tab} className="animate-fade-in motion-reduce:animate-none">
+      <div key={tab} className="motion-safe:animate-fade-in motion-reduce:animate-none">
         {tab === 'fila' ? renderFila() : <SdrDashboard />}
       </div>
     </div>

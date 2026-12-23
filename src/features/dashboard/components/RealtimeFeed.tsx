@@ -53,7 +53,12 @@ export function RealtimeFeed() {
               SoundFX.play('success');
               try {
                 import('canvas-confetti').then((m) => {
-                  m.default({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+                  m.default({
+                    disableForReducedMotion: true,
+                    particleCount: 50,
+                    spread: 60,
+                    origin: { y: 0.6 },
+                  });
                 });
               } catch {
                 // ignore
@@ -99,13 +104,14 @@ export function RealtimeFeed() {
       <CardHeader className="flex flex-row items-center justify-between border-b border-line pb-3 bg-surface/50">
         <CardTitle className="text-sm font-bold flex items-center gap-2 text-ink">
           <Activity
-            className={`h-4 w-4 ${connectionError ? 'text-ink-2' : 'text-success animate-pulse'}`}
+            className={`h-4 w-4 ${connectionError ? 'text-ink-2' : 'text-success motion-safe:animate-pulse'}`}
           />
           Intelligence Stream
         </CardTitle>
         <Badge
           variant={connectionError ? 'outline' : 'success'}
           dot={!connectionError}
+          live
           className="text-[10px] uppercase font-bold tracking-widest px-2.5 py-0.5"
         >
           {connectionError ? 'Offline' : 'Ao vivo'}
@@ -130,18 +136,23 @@ export function RealtimeFeed() {
             </button>
           </div>
         ) : events.length === 0 ? (
-          <div className="text-xs text-ink-2 text-center py-6">Nenhuma atividade recente.</div>
+          <div className="text-xs text-ink-2 text-center py-6" role="status">
+            <p>Nenhuma atividade recente.</p>
+            <p className="mt-1">Novos eventos da operação aparecem aqui em tempo real.</p>
+          </div>
         ) : (
           <ul className="space-y-2.5">
             {events.map((ev) => (
               <li
                 key={ev.id}
-                className="flex items-center justify-between text-xs p-3 rounded-xl border border-line bg-surface-2/40 hover:bg-surface-2/80 hover:border-brand/30 transition-all duration-200 shadow-xs"
+                className="flex items-center justify-between text-xs p-3 rounded-xl border border-line bg-surface-2/40 hover:bg-surface-2/80 hover:border-brand/30 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 shadow-xs"
               >
                 <div className="flex items-center gap-2.5">
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      ev.type === 'DEAL_WON' ? 'bg-success animate-ping' : 'bg-brand animate-pulse'
+                      ev.type === 'DEAL_WON'
+                        ? 'bg-success motion-safe:animate-ping'
+                        : 'bg-brand motion-safe:animate-pulse'
                     }`}
                   />
                   <span className="font-semibold text-ink">{ev.message}</span>

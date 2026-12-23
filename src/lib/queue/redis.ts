@@ -133,7 +133,27 @@ export const cacheConnection = new Redis(redisUrl, {
 observeConnection(cacheConnection, 'cache', () => redisConfigured, cacheAuthGuard.onError);
 registerRedisConnectionForMetrics('cache', cacheConnection, () => redisConfigured);
 
-export async function pingRedis(connectionToPing: Redis = connection): Promise<void> {
-  const pong = await connectionToPing.ping();
-  if (pong !== 'PONG') throw new Error(`Redis health check returned ${pong}`);
+export async function pingRedis(
+  connectionToPing: Redis = connection,
+  timeoutMs = 2_000,
+): Promise<void> {
+  // A conexão BullMQ usa maxRetriesPerRequest: null + offline queue (exigência do
+  // BullMQ): sem teto aqui, um ping em outage fica enfileirado para sempre e o
+  // readiness nunca responde. Timeout curto transforma outage em 503 rápido.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const pong = await Promise.race([
+      connectionToPing.ping(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`Redis health check timeout after ${timeoutMs}ms`)),
+          timeoutMs,
+        );
+        timer.unref?.();
+      }),
+    ]);
+    if (pong !== 'PONG') throw new Error(`Redis health check returned ${pong}`);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

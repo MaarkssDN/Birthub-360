@@ -26,6 +26,21 @@ import { AppError } from '../../../shared/middlewares/errorHandler.js';
  * `actorUserId` sintético desse tipo é bloqueado com 403, nunca silenciosamente aceito.
  */
 
+/**
+ * FIX-PIPELINES-60: ids/ator/evidência em variante de cópia casam a forma
+ * limpa antes de consultar/criar a nota e de persistir o evento; só-invisível
+ * vale ausente e o gate recusa sem criar evidência (domínio também normaliza
+ * para chamador direto de `evaluateDealClosure`).
+ */
+function cleanCopyId(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .trim()
+    : '';
+}
+
 export interface DealClosureEvidencePort {
   /** Cria o registro de evidência real (Note do lead) referenciado pelo DealClosureEvent. */
   createConfirmationNote(input: {
@@ -50,8 +65,13 @@ export interface DealClosureEvidencePort {
  */
 export async function ensureManualDealClosureAllowed(
   port: DealClosureEvidencePort,
-  input: { organizationId: string; leadId: string; actorUserId: string },
+  rawInput: { organizationId: string; leadId: string; actorUserId: string },
 ): Promise<void> {
+  const input = {
+    organizationId: cleanCopyId(rawInput.organizationId),
+    leadId: cleanCopyId(rawInput.leadId),
+    actorUserId: cleanCopyId(rawInput.actorUserId),
+  };
   const preflight = {
     organizationId: input.organizationId,
     leadId: input.leadId,

@@ -1,4 +1,4 @@
-import { motion, useScroll, useSpring } from 'framer-motion';
+import { motion, useReducedMotion, useScroll, useSpring } from 'framer-motion';
 import { Check, Cpu, Database, Network, Sparkles, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { SculpturalReveal } from './SculpturalReveal.js';
@@ -12,15 +12,19 @@ export function Act3Singularity() {
     offset: ['start end', 'end start'],
   });
 
+  const reduce = Boolean(useReducedMotion());
   const smoothProgress = useSpring(scrollYProgress, {
     stiffness: 120,
     damping: 24,
     restDelta: 0.001,
   });
+  // Reduced motion: sem spring (MotionValue em style escapa do MotionConfig);
+  // progresso direto da rolagem, sem animação autônoma.
+  const progress = reduce ? scrollYProgress : smoothProgress;
 
   // Atualiza o quadrante ativo dinamicamente conforme o progresso de rolagem
   useEffect(() => {
-    return smoothProgress.on('change', (latest) => {
+    return progress.on('change', (latest) => {
       if (latest < 0.35) {
         setActiveQuadrant(0);
       } else if (latest < 0.55) {
@@ -31,7 +35,7 @@ export function Act3Singularity() {
         setActiveQuadrant(3);
       }
     });
-  }, [smoothProgress]);
+  }, [progress]);
 
   const quadrants = [
     {
@@ -53,16 +57,16 @@ export function Act3Singularity() {
     {
       step: '02',
       title: 'INTELIGÊNCIA',
-      subtitle: 'Diagnóstico Semântico & Predição',
+      subtitle: 'Diagnóstico e contexto',
       color: '#FF2D9B',
       gradient: 'from-[#FF2D9B]/20 to-transparent',
       borderColor: 'border-[#FF2D9B]/40',
       icon: Cpu,
       tag: 'CÉREBRO COGNITIVO',
-      desc: 'Algoritmos semânticos analisam o histórico de conversas, sinais de mercado e objeções para mapear a probabilidade real de fechamento.',
+      desc: 'Algoritmos semânticos analisam o histórico de conversas, sinais de mercado e objeções para apoiar a próxima ação da equipe.',
       details: [
         'Análise de sentimento e intenção de compra',
-        'Scoring preditivo baseado em ICP validado',
+        'Priorização a partir do contexto registrado',
         'Detecção de risco de perda e estagnação de negócios',
       ],
     },
@@ -104,7 +108,7 @@ export function Act3Singularity() {
     <section
       ref={sectionRef}
       id="orbita"
-      className="relative py-24 sm:py-32 bg-[#0D0D0D] border-t border-white/[0.06] overflow-hidden"
+      className="relative scroll-mt-24 py-24 sm:py-32 bg-[#0D0D0D] border-t border-white/[0.06] overflow-hidden"
     >
       {/* Luz ambiente de fundo */}
       <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] bg-[radial-gradient(circle,_var(--tw-gradient-stops))] from-[#00D4FF]/05 via-[#FF2D9B]/03 to-transparent blur-3xl -z-10" />
@@ -136,7 +140,7 @@ export function Act3Singularity() {
             <div className="flex-1 h-1 bg-white/[0.08] rounded-full overflow-hidden relative">
               <motion.div
                 className="h-full bg-gradient-to-r from-[#00D4FF] via-[#FF2D9B] to-[#FFC107]"
-                style={{ scaleX: smoothProgress, transformOrigin: '0%' }}
+                style={{ scaleX: progress, transformOrigin: '0%' }}
               />
             </div>
             <span className="text-[#00D4FF] font-bold">{quadrants[activeQuadrant]?.title}</span>
@@ -152,8 +156,9 @@ export function Act3Singularity() {
               <button
                 type="button"
                 key={item.title}
+                aria-pressed={isSelected}
                 onClick={() => setActiveQuadrant(index)}
-                className={`text-left cursor-pointer rounded-2xl p-6 sm:p-8 transition-all duration-300 relative overflow-hidden flex flex-col justify-between ${
+                className={`text-left cursor-pointer rounded-2xl p-6 sm:p-8 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 relative overflow-hidden flex flex-col justify-between ${
                   isSelected
                     ? `bg-[#14141A] ${item.borderColor} shadow-[0_0_35px_rgba(0,212,255,0.18)] scale-[1.03] ring-1 ring-[#00D4FF]/30`
                     : 'bg-[#14141A]/50 border border-white/[0.08] hover:border-white/[0.2] hover:bg-[#14141A]/80'
@@ -161,7 +166,7 @@ export function Act3Singularity() {
               >
                 {/* Linha de acento de cor no topo */}
                 <div
-                  className="absolute top-0 left-0 right-0 h-1.5 transition-all duration-300"
+                  className="absolute top-0 left-0 right-0 h-1.5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300"
                   style={{
                     backgroundColor: item.color,
                     opacity: isSelected ? 1 : 0.25,
@@ -187,7 +192,7 @@ export function Act3Singularity() {
 
                   <div>
                     <span
-                      className="font-mono text-[10px] tracking-widest uppercase font-bold block mb-1"
+                      className="font-mono text-[11px] tracking-widest uppercase font-bold block mb-1"
                       style={{ color: item.color }}
                     >
                       {item.tag}
@@ -200,17 +205,19 @@ export function Act3Singularity() {
                 </div>
 
                 {/* Lista de detalhes */}
-                <div className="mt-8 pt-6 border-t border-white/[0.08] space-y-2.5">
+                {/* biome-ignore lint/a11y/noRedundantRoles: Safari/VoiceOver descarta semântica de lista com list-style:none (id4116) */}
+                <ul role="list" className="mt-8 pt-6 border-t border-white/[0.08] space-y-2.5">
                   {item.details.map((detail) => (
-                    <div key={detail} className="flex items-start gap-2 text-xs text-[#F8F9FF]/80">
+                    <li key={detail} className="flex items-start gap-2 text-xs text-[#F8F9FF]/80">
                       <Check
+                        aria-hidden="true"
                         className="w-3.5 h-3.5 shrink-0 mt-0.5"
                         style={{ color: item.color }}
                       />
                       <span>{detail}</span>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               </button>
             );
           })}

@@ -13,10 +13,14 @@ import { errorHandler } from '@/shared/middlewares/errorHandler';
 
 const eraseContact = vi.fn();
 const exportContactData = vi.fn();
+const checkOptOut = vi.fn();
+const recordOptOut = vi.fn();
 vi.mock('@/features/lgpd/lgpd.service.js', () => ({
   lgpdService: {
     eraseContact: (...args: unknown[]) => eraseContact(...args),
     exportContactData: (...args: unknown[]) => exportContactData(...args),
+    checkOptOut: (...args: unknown[]) => checkOptOut(...args),
+    recordOptOut: (...args: unknown[]) => recordOptOut(...args),
   },
 }));
 
@@ -48,6 +52,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   eraseContact.mockResolvedValue({ anonymized: true });
   exportContactData.mockResolvedValue({ contact: {} });
+  checkOptOut.mockResolvedValue({ optedOut: true });
+  recordOptOut.mockResolvedValue(undefined);
   auditLogFindMany.mockResolvedValue([]);
 });
 
@@ -159,5 +165,53 @@ describe('lgpd.routes — GET /audit-logs sanea ?limit=', () => {
 
     expect(res.status).toBe(403);
     expect(auditLogFindMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('lgpd.routes — opt-out exige papel mínimo e normaliza canal', () => {
+  it('GET /opt-out/:id bloqueia VISUALIZADOR com 403 sem chamar o service', async () => {
+    const app = buildApp({ id: 'u1', organizationId: 'org-real', role: 'VISUALIZADOR' });
+
+    const res = await request(app).get('/api/lgpd/opt-out/contact-1');
+
+    expect(res.status).toBe(403);
+    expect(checkOptOut).not.toHaveBeenCalled();
+  });
+
+  it('GET /opt-out/:id normaliza channel em caixa alta', async () => {
+    const app = buildApp({ id: 'u1', organizationId: 'org-real', role: 'SDR' });
+
+    const res = await request(app).get('/api/lgpd/opt-out/contact-1?channel=EMAIL');
+
+    expect(res.status).toBe(200);
+    expect(checkOptOut).toHaveBeenCalledWith('contact-1', 'email', 'org-real');
+  });
+
+  it('GET /opt-out/:id rejeita channel desconhecido com 400', async () => {
+    const app = buildApp({ id: 'u1', organizationId: 'org-real', role: 'ADMIN' });
+
+    const res = await request(app).get('/api/lgpd/opt-out/contact-1?channel=sms');
+
+    expect(res.status).toBe(400);
+    expect(checkOptOut).not.toHaveBeenCalled();
+  });
+
+  it('POST /opt-out normaliza channel/scope/originChannel antes do service', async () => {
+    const app = buildApp({ id: 'u1', organizationId: 'org-real', role: 'CLOSER' });
+
+    const res = await request(app)
+      .post('/api/lgpd/opt-out')
+      .send({ contactId: 'contact-1', channel: 'WhatsApp', scope: 'GLOBAL', originChannel: 'MANUAL' });
+
+    expect(res.status).toBe(201);
+    expect(recordOptOut).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-real',
+        contactId: 'contact-1',
+        channel: 'whatsapp',
+        scope: 'global',
+        originChannel: 'manual',
+      }),
+    );
   });
 });

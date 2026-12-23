@@ -73,6 +73,40 @@ describe('swarmAudit.service — logSwarmAction', () => {
       expect.stringContaining('não persistida'),
     );
   });
+
+  it.each(['', '   '])(
+    'não persiste com organizationId vazio/espaços (%j), mesmo com tenant em parameters (B2-05)',
+    async (organizationId) => {
+      const { logSwarmAction } = await loadService(true);
+
+      await logSwarmAction({
+        ...baseParams,
+        organizationId,
+        parameters: { organizationId: 'org-forjada', tenantId: 'org-forjada' },
+      });
+
+      expect(delegate.create).not.toHaveBeenCalled();
+      expect(loggerMock.error).toHaveBeenCalledWith(
+        { agentType: 'sdr', action: 'send_email' },
+        expect.stringContaining('sem organizationId confiável'),
+      );
+    },
+  );
+
+  it('normaliza organizationId confiável e ignora tenant divergente em parameters (B2-04)', async () => {
+    delegate.create.mockResolvedValue({});
+    const { logSwarmAction } = await loadService(true);
+
+    await logSwarmAction({
+      ...baseParams,
+      organizationId: ' org-a ',
+      parameters: { organizationId: 'org-b', tenantId: 'org-b' },
+    });
+
+    expect(delegate.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ organizationId: 'org-a' }),
+    });
+  });
 });
 
 describe('swarmAudit.service — getSwarmAuditLogs', () => {

@@ -1,7 +1,9 @@
 import type { Company, Prisma, Contact, EnrichmentLog } from '@prisma/client';
 import { redactEnrichmentRawData } from '../../../lib/enrichment/redactRawData.js';
+import type { Company, Contact, EnrichmentLog, Prisma } from '@prisma/client';
 import { prisma } from '../../../lib/prisma.js';
 import type { IEnrichmentRepository } from '../domain/IEnrichmentRepository.js';
+
 export type { IEnrichmentRepository };
 
 /**
@@ -65,7 +67,7 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
     });
     const match = candidates.find((c) => websiteHostname(c.website) === normalized);
     if (!match) return null;
-    return prisma.company.findUnique({ where: { id: match.id } });
+    return prisma.company.findFirst({ where: { id: match.id, organizationId } });
   }
 
   async findLeadCompanyId(leadId: string, organizationId: string): Promise<string | null> {
@@ -98,8 +100,14 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
     const updated = await prisma.company.findFirst({
       where: { id: cleanId, organizationId: cleanOrganizationId },
     });
+      where: { id, organizationId },
+    const updated = await prisma.company.findFirst({ where: { id, organizationId } });
     if (!updated) throw new Error('Company not found for tenant');
     return updated;
+  async updateCompany(id: string, data: Prisma.CompanyUpdateInput): Promise<Company> {
+    return prisma.company.update({ where: { id: cleanCopyText(id) }, data });
+  async updateCompany(id: string, organizationId: string, data: Prisma.CompanyUpdateInput): Promise<Company> {
+    return prisma.company.update({ where: { id, organizationId }, data });
   }
 
   async findContactsEmailsAndPhones(
@@ -111,6 +119,9 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
     if (!cleanCompanyId || !cleanOrganizationId) return [];
     return prisma.contact.findMany({
       where: { companyId: cleanCompanyId, organizationId: cleanOrganizationId },
+    if (!cleanCompanyId) return [];
+      where: { companyId: cleanCompanyId },
+      where: { companyId, organizationId },
       select: { email: true, phone: true },
     });
   }

@@ -24,11 +24,17 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
   const [dueTime, setDueTime] = useState('14:00');
   const [observations, setObservations] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+  const [dueTimeError, setDueTimeError] = useState('');
   const formId = useId();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+    if (!dueTime) {
+      setDueTimeError('Informe o horário previsto da atividade.');
+      return;
+    }
+    setDueTimeError('');
     try {
       setIsCreating(true);
       await commercialIntelligenceApi.createDailyPlanActivity({
@@ -36,7 +42,7 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
         channel,
         contactName: contact || undefined,
         phone: phone || undefined,
-        dueTime: dueTime || undefined,
+        dueTime,
         observations: observations || undefined,
       });
       SoundFX.play('success');
@@ -77,7 +83,9 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
           </label>
           <input
             id="activity-title"
+            name="title"
             type="text"
+            autoComplete="off"
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -93,6 +101,7 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
             </label>
             <select
               id="activity-channel"
+              name="channel"
               value={channel}
               onChange={(e) => setChannel(e.target.value as DailyPlanItemChannel)}
               className="w-full px-3 py-2 rounded-xl border border-line bg-bg text-ink focus:outline-none focus:border-brand"
@@ -106,15 +115,32 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
           </div>
           <div>
             <label htmlFor="activity-duetime" className="block font-bold text-ink mb-1">
-              Horário Previsto
+              Horário Previsto *
             </label>
             <input
               id="activity-duetime"
+              name="dueTime"
               type="time"
+              required
+              autoComplete="off"
               value={dueTime}
-              onChange={(e) => setDueTime(e.target.value)}
+              aria-invalid={dueTimeError ? true : undefined}
+              aria-describedby={dueTimeError ? 'activity-duetime-error' : undefined}
+              onChange={(e) => {
+                setDueTime(e.target.value);
+                if (e.target.value) setDueTimeError('');
+              }}
               className="w-full px-3 py-2 rounded-xl border border-line bg-bg text-ink focus:outline-none focus:border-brand"
             />
+            {dueTimeError ? (
+              <p
+                id="activity-duetime-error"
+                role="alert"
+                className="mt-1 font-semibold text-red-600 dark:text-red-400"
+              >
+                {dueTimeError}
+              </p>
+            ) : null}
           </div>
         </div>
 
@@ -125,7 +151,9 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
             </label>
             <input
               id="activity-contact"
+              name="contactName"
               type="text"
+              autoComplete="name"
               value={contact}
               onChange={(e) => setContact(e.target.value)}
               placeholder="Nome do cliente"
@@ -138,7 +166,9 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
             </label>
             <input
               id="activity-phone"
+              name="phone"
               type="tel"
+              autoComplete="tel"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="(11) 99999-9999"
@@ -153,6 +183,7 @@ export function NewActivityModal({ open, onClose, onCreated }: NewActivityModalP
           </label>
           <textarea
             id="activity-obs"
+            name="observations"
             rows={2}
             value={observations}
             onChange={(e) => setObservations(e.target.value)}

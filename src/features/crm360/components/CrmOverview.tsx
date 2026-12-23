@@ -139,7 +139,7 @@ export function CrmOverview({ onNavigate }: CrmOverviewProps) {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {Array.from({ length: 5 }).map((_, idx) => (
-            <MetricSkeleton key={`kpi-skel-${idx}`} />
+            <MetricSkeleton key={`kpi-skel-${idx}`} decorative />
           ))}
         </div>
 

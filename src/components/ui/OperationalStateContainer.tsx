@@ -1,6 +1,8 @@
 import type * as React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { AlertTriangle, Clock, RefreshCw } from 'lucide-react';
+import type * as React from 'react';
 import { cn } from '../../lib/utils.js';
 import { Button } from './Button.js';
 import { EmptyState } from './EmptyState.js';
@@ -75,6 +77,11 @@ export function OperationalStateContainer({
       >
         <span className="sr-only">Carregando dados…</span>
         {loadingSkeleton ?? <DefaultLoadingSkeleton />}
+  // 1. Loading State — anunciado como status ocupado (mesmo padrão do
+  // LoadingState canônico); skeleton é decorativo para tecnologia assistiva.
+      <div role="status" aria-live="polite" aria-busy="true" className={cn('w-full', className)}>
+        <span className="sr-only">Carregando…</span>
+        <div aria-hidden="true">{loadingSkeleton ?? <DefaultLoadingSkeleton />}</div>
       </div>
     );
   }

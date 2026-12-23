@@ -4,6 +4,16 @@
  * resposta, dispara custo (../metrics.ts) e trace (telemetry.ts). Nenhuma lógica de
  * provedor/retry/circuit-breaker mora aqui — só composição. Trocar a ordem de fallback, adicionar
  * um provedor novo, ou trocar a política de orçamento nunca deve exigir tocar nos outros módulos.
+ *
+ * Estado real do tool calling (confronto H70 18/12/2026, pilha e main): nenhum chamador de
+ * produção registra tools (`registerAiTool`) nem passa `toolContext` — só testes. Os dezenas de
+ * chamadores de `getAiModel` usam chat puro; os caminhos vivos de tools são LangChain
+ * (intelligence) e voz (ToolEngine). Ligar aqui é feature nova: exige dono do canal decidindo
+ * quais tools, allowlist/permissões por tenant e registro no bootstrap. Até lá, `toolContext`
+ * sem tool disponível avisa explicitamente em vez de fingir tool calling ligado. O abort do
+ * chamador (`options.signal`) cancela o fetch do provider em curso (combinado ao
+ * timeout/deadline), impede fallback/rodada nova e chega à tool — falta o dono do canal
+ * passar o signal real da requisição.
  */
 import type { BaseMessage } from '@langchain/core/messages';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
@@ -13,13 +23,20 @@ import { assertAiBudgetNotExceeded } from '../budget.js';
 import { tokenQuotaService } from '../finops/tokenQuota.service.js';
 import { detectPII, detectToxicity } from '../guardrails/index.js';
 import { recordAiUsageCost } from '../metrics.js';
+import {
+  aiToolRegistry,
+  ToolInputValidationError,
+  ToolUnavailableError,
+} from '../tools/executor.js';
+import { toolRegistry, ToolPermissionError } from '../tools/registry.js';
+import { aiToolRegistry } from '../tools/executor.js';
 import { toolRegistry } from '../tools/registry.js';
 import {
   type DynamicRoutingOptions,
   recordLatency,
   selectDynamicRouting,
 } from './dynamic-routing.js';
-import { resolveFallbackTimeoutMs } from './http-client.js';
+import { resolveFallbackTimeoutMs, resolveInvocationDeadline } from './http-client.js';
 import { resolveModelName } from './model-routing.js';
 import { toChatCompletionMessages } from './parsing.js';
 import { estimateCostUsd } from './pricing.js';
@@ -53,6 +70,91 @@ const PROVIDER_CHAIN: readonly ProviderAdapter[] = [
   cloudflareProvider,
   litellmProvider,
 ];
+
+export const MAX_TOOL_ROUNDS = 10;
+const DEFAULT_MAX_TOOL_ROUNDS = 5;
+
+interface InvocationDeadline {
+  deadlineMs: number;
+  deadlineAt: number;
+}
+
+export class GatewayDeadlineExceededError extends AppError {
+  constructor(deadlineMs: number) {
+    super(
+      deadlineMs > 0
+        ? `Deadline global do gateway de IA excedido (${deadlineMs}ms).`
+        : 'Deadline global do gateway de IA excedido antes de iniciar nova chamada.',
+      504,
+    );
+    this.name = 'GatewayDeadlineExceededError';
+  }
+}
+
+function remainingMs(deadline: InvocationDeadline): number {
+  return deadline.deadlineAt - Date.now();
+}
+
+function assertWithinDeadline(deadline: InvocationDeadline): number {
+  const remaining = remainingMs(deadline);
+  if (remaining <= 0) throw new GatewayDeadlineExceededError(deadline.deadlineMs);
+  return remaining;
+}
+
+function isDeadlineExceeded(deadline: InvocationDeadline, error?: unknown): boolean {
+  return error instanceof GatewayDeadlineExceededError || remainingMs(deadline) <= 0;
+}
+
+async function awaitWithinDeadline<T>(
+  promise: Promise<T>,
+  deadline: InvocationDeadline,
+  signal?: AbortSignal,
+): Promise<T> {
+  signal?.throwIfAborted();
+  const remaining = assertWithinDeadline(deadline);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new GatewayDeadlineExceededError(deadline.deadlineMs)),
+          remaining,
+        );
+        if (signal) {
+          onAbort = () => reject(signal.reason);
+          signal.addEventListener('abort', onAbort, { once: true });
+        }
+      }),
+    ]);
+  } catch (error) {
+    // Abort do chamador vence deadline/fallback: rejeita como abort, sem virar 504.
+    signal?.throwIfAborted();
+    if (isDeadlineExceeded(deadline, error)) {
+      throw new GatewayDeadlineExceededError(deadline.deadlineMs);
+    }
+    throw error;
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+  }
+}
+
+/** Combina abort do chamador com o do toolContext; undefined se nenhum dos dois. */
+function combineSignals(caller?: AbortSignal, toolContext?: AbortSignal): AbortSignal | undefined {
+  const signals = [caller, toolContext].filter((s): s is AbortSignal => Boolean(s));
+  if (signals.length === 0) return undefined;
+  if (signals.length === 1) return signals[0];
+  return AbortSignal.any(signals);
+}
+
+function resolveMaxToolRounds(requested?: number): number {
+  if (!requested || !Number.isFinite(requested) || requested <= 0) {
+    return DEFAULT_MAX_TOOL_ROUNDS;
+  }
+  return Math.min(MAX_TOOL_ROUNDS, Math.max(1, Math.floor(requested)));
+}
 
 // Ausência de configuração é estado do tenant/ambiente, não indisponibilidade de servidor: 409
 // (mesmo critério já adotado para OAuth/webhooks sem configuração). Provedores configurados que
@@ -109,11 +211,12 @@ async function callWithFallback(
   requestMessages: ChatCompletionMessage[],
   temperature: number,
   agentContext: string,
+  deadline: InvocationDeadline,
   errorsByProvider = new Map<string, unknown>(),
   tools?: ChatCompletionToolDefinition[],
+  signal?: AbortSignal,
 ): Promise<{ response: ChatCompletionResponse; providerUsed: string }> {
-  const timeoutMs = resolveFallbackTimeoutMs();
-  const _startTime = Date.now();
+  const fallbackTimeoutMs = resolveFallbackTimeoutMs();
 
   const chain = resolvedModel.startsWith('openrouter/')
     ? [openrouterProvider, litellmProvider]
@@ -123,24 +226,42 @@ async function callWithFallback(
     let attempts = 0;
     while (attempts < 3) {
       attempts++;
+      signal?.throwIfAborted();
       try {
-        const response = await provider.chatCompletion({
-          messages: requestMessages,
-          temperature,
-          agentContext,
-          resolvedModel,
-          timeoutMs,
-          tools,
-          toolChoice: tools && tools.length > 0 ? 'auto' : undefined,
-        });
+        const timeoutMs = Math.min(fallbackTimeoutMs, assertWithinDeadline(deadline));
+        const response = await awaitWithinDeadline(
+          provider.chatCompletion({
+            messages: requestMessages,
+            temperature,
+            agentContext,
+            resolvedModel,
+            timeoutMs,
+            signal,
+            tools,
+            toolChoice: tools && tools.length > 0 ? 'auto' : undefined,
+          }),
+          deadline,
+          signal,
+        );
+        signal?.throwIfAborted();
+        assertWithinDeadline(deadline);
         return { response, providerUsed: provider.name };
       } catch (error: any) {
+        // Abort do chamador não cai para o próximo provider nem espera rate-limit.
+        signal?.throwIfAborted();
+        if (isDeadlineExceeded(deadline, error)) {
+          throw new GatewayDeadlineExceededError(deadline.deadlineMs);
+        }
         const errMsg = String(error?.message || error);
         const isRateLimit = errMsg.includes('429') || errMsg.toLowerCase().includes('rate limit');
         if (isRateLimit && attempts < 3) {
           const match = errMsg.match(/try again in ([\d.]+)s/i);
           const waitMs = match ? Math.ceil(parseFloat(match[1]) * 1000) + 1500 : attempts * 5000;
-          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          await awaitWithinDeadline(
+            new Promise((resolve) => setTimeout(resolve, waitMs)),
+            deadline,
+            signal,
+          );
           continue;
         }
         errorsByProvider.set(provider.name, error);
@@ -161,10 +282,12 @@ async function callWithDynamicRouting(
   requestMessages: ChatCompletionMessage[],
   temperature: number,
   agentContext: string,
+  deadline: InvocationDeadline,
   tenantTier?: string,
   tools?: ChatCompletionToolDefinition[],
+  signal?: AbortSignal,
 ): Promise<{ response: ChatCompletionResponse; providerUsed: string }> {
-  const timeoutMs = resolveFallbackTimeoutMs();
+  const fallbackTimeoutMs = resolveFallbackTimeoutMs();
   const startTime = Date.now();
   const errorsByProvider = new Map<string, unknown>();
 
@@ -176,22 +299,35 @@ async function callWithDynamicRouting(
       availableProviders: PROVIDER_CHAIN,
     };
 
-    const routingResult = await selectDynamicRouting(routingOptions);
+    const routingResult = await awaitWithinDeadline(
+      selectDynamicRouting(routingOptions),
+      deadline,
+      signal,
+    );
 
     // Tenta chamar o provider selecionado
     let attempts = 0;
     while (attempts < 3) {
       attempts++;
+      signal?.throwIfAborted();
       try {
-        const response = await routingResult.selectedProvider.chatCompletion({
-          messages: requestMessages,
-          temperature,
-          agentContext,
-          resolvedModel,
-          timeoutMs,
-          tools,
-          toolChoice: tools && tools.length > 0 ? 'auto' : undefined,
-        });
+        const timeoutMs = Math.min(fallbackTimeoutMs, assertWithinDeadline(deadline));
+        const response = await awaitWithinDeadline(
+          routingResult.selectedProvider.chatCompletion({
+            messages: requestMessages,
+            temperature,
+            agentContext,
+            resolvedModel,
+            timeoutMs,
+            signal,
+            tools,
+            toolChoice: tools && tools.length > 0 ? 'auto' : undefined,
+          }),
+          deadline,
+          signal,
+        );
+        signal?.throwIfAborted();
+        assertWithinDeadline(deadline);
 
         // Registra latência para aprendizado do routing dinâmico
         const latencyMs = Date.now() - startTime;
@@ -199,12 +335,20 @@ async function callWithDynamicRouting(
 
         return { response, providerUsed: routingResult.selectedProvider.name };
       } catch (error: any) {
+        signal?.throwIfAborted();
+        if (isDeadlineExceeded(deadline, error)) {
+          throw new GatewayDeadlineExceededError(deadline.deadlineMs);
+        }
         const errMsg = String(error?.message || error);
         const isRateLimit = errMsg.includes('429') || errMsg.toLowerCase().includes('rate limit');
         if (isRateLimit && attempts < 3) {
           const match = errMsg.match(/try again in ([\d.]+)s/i);
           const waitMs = match ? Math.ceil(parseFloat(match[1]) * 1000) + 1500 : attempts * 5000;
-          await new Promise((resolve) => setTimeout(resolve, waitMs));
+          await awaitWithinDeadline(
+            new Promise((resolve) => setTimeout(resolve, waitMs)),
+            deadline,
+            signal,
+          );
           continue;
         }
         errorsByProvider.set(routingResult.selectedProvider.name, error);
@@ -212,6 +356,11 @@ async function callWithDynamicRouting(
       }
     }
   } catch (routingError: any) {
+    // Abort não é falha de routing: não cai para a cadeia estática.
+    signal?.throwIfAborted();
+    if (isDeadlineExceeded(deadline, routingError)) {
+      throw new GatewayDeadlineExceededError(deadline.deadlineMs);
+    }
     logger.warn(
       { err: routingError, model: resolvedModel },
       '[DynamicRouting] Falha no routing dinâmico, usando fallback estático',
@@ -225,17 +374,28 @@ async function callWithDynamicRouting(
     requestMessages,
     temperature,
     agentContext,
+    deadline,
     errorsByProvider,
     tools,
+    signal,
   );
 }
 
+/** Teto duro de rodadas de tool calling por invocação (custo/loop do modelo). */
+export const MAX_TOOL_ROUNDS = 10;
+
 function parseToolArguments(rawArgs: string): Record<string, unknown> {
   if (!rawArgs?.trim()) return {};
-  const parsed = JSON.parse(rawArgs);
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawArgs);
+  } catch {
+    throw new Error('Argumentos da tool não são JSON válido.');
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new Error('Argumentos da tool devem ser um objeto JSON.');
+  }
+  return parsed as Record<string, unknown>;
 }
 
 /**
@@ -252,50 +412,104 @@ export const getAiModel = (
 
   return {
     async invoke(messages: BaseMessage[]): Promise<AiInvokeResult> {
+      options?.signal?.throwIfAborted();
+      const invokeStartedAt = Date.now();
+      const resolved = resolveInvocationDeadline(
+        options?.deadlineMs,
+        options?.deadlineAt,
+        invokeStartedAt,
+      );
+      // Orçamento da rota já estourou antes desta chamada (ex.: reparo JSON sequencial):
+      // não iniciar provider novo com deadline reiniciado.
+      if (!resolved) throw new GatewayDeadlineExceededError(0);
+      const deadline: InvocationDeadline = resolved;
+
       // AI-011: verificado antes de qualquer tentativa de rede — se o orçamento mensal já foi
       // excedido, a chamada nem chega a ser tentada em nenhum provedor.
-      await assertAiBudgetNotExceeded();
+      await awaitWithinDeadline(assertAiBudgetNotExceeded(), deadline, options?.signal);
 
       // FINOPS-001: governança de quota de tokens por tenant (Onda 15)
       let effectiveModel = resolvedModel;
       const tenantId = requestContext.getStore()?.tenantId ?? options?.toolContext?.tenantId;
       if (tenantId) {
-        const quotaDecision = await tokenQuotaService.enforceTokenQuota({
-          organizationId: tenantId,
-          requestedModel: resolvedModel,
-        });
+        const quotaDecision = await awaitWithinDeadline(
+          tokenQuotaService.enforceTokenQuota({
+            organizationId: tenantId,
+            requestedModel: resolvedModel,
+          }),
+          deadline,
+          options?.signal,
+        );
         if (quotaDecision.effectiveModel && quotaDecision.effectiveModel !== resolvedModel) {
           effectiveModel = resolveModelName(quotaDecision.effectiveModel);
         }
       }
 
       const conversationMessages: ChatCompletionMessage[] = [...toChatCompletionMessages(messages)];
-      const invokeStartedAt = Date.now();
 
       // Resolve tenant tier para routing dinâmico
       let tenantTier: string | undefined;
       if (tenantId) {
         try {
-          const tierResult = await tokenQuotaService.resolveOrganizationTier(tenantId);
+          const tierResult = await awaitWithinDeadline(
+            tokenQuotaService.resolveOrganizationTier(tenantId),
+            deadline,
+            options?.signal,
+          );
           tenantTier = tierResult.tier;
-        } catch {
+        } catch (error) {
+          options?.signal?.throwIfAborted();
+          if (isDeadlineExceeded(deadline, error)) {
+            throw new GatewayDeadlineExceededError(deadline.deadlineMs);
+          }
           // Se falhar ao resolver tier, continua sem tier (usa pesos padrão)
         }
       }
 
       const toolContext = options?.toolContext;
+      // Tenant do contexto autenticado prevalece: toolContext divergente é violação
+      // de tenancy, nunca uma forma de operar em outro tenant.
+      const contextTenantId = requestContext.getStore()?.tenantId;
+      if (toolContext && contextTenantId && toolContext.tenantId !== contextTenantId) {
+        throw new Error('toolContext.tenantId diverge do tenant autenticado.');
+      }
+      // Nunca anunciar tool que execute() recusaria: tools com metadados passam pelo
+      // filtro de disponibilidade do aiToolRegistry; as demais seguem o engine.
+      let tools: ChatCompletionToolDefinition[] | undefined;
+      if (toolContext) {
+        const availableMeta = new Set(
+          (await aiToolRegistry.listToolsForModel(toolContext)).map((tool) => tool.name),
+        );
+        tools = toolRegistry
+          .getAvailableTools(toolContext)
+          .filter(
+            (tool) => !aiToolRegistry.getDefinition(tool.name) || availableMeta.has(tool.name),
+          )
+          .map((tool) => ({
+            type: 'function' as const,
+      const availableTools = toolContext ? toolRegistry.getAvailableTools(toolContext) : [];
+      if (toolContext && availableTools.length === 0) {
+        // Sem tenant/args no log: só o contexto do agente, para o dono do canal perceber
+        // que pediu tool calling sem nenhuma tool registrada/autorizada.
+        logger.warn(
+          { agentContext },
+          '[Gateway] toolContext informado mas nenhuma tool disponível — seguindo sem tool calling',
       const tools: ChatCompletionToolDefinition[] | undefined = toolContext
-        ? toolRegistry.getAvailableTools(toolContext).map((tool) => ({
+        ? availableTools.map((tool) => ({
             type: 'function',
             function: {
               name: tool.name,
               description: tool.description,
               parameters: tool.parameters,
             },
-          }))
-        : undefined;
+          }));
+      }
 
-      const maxToolRounds = Math.max(1, options?.maxToolRounds ?? 5);
+      const requestedRounds = options?.maxToolRounds ?? 5;
+      const maxToolRounds = Number.isFinite(requestedRounds)
+        ? Math.min(MAX_TOOL_ROUNDS, Math.max(1, Math.floor(requestedRounds)))
+        : 5;
+      const maxToolRounds = resolveMaxToolRounds(options?.maxToolRounds);
       const sessionId = options?.sessionId ?? `gateway-${agentContext}-${invokeStartedAt}`;
 
       let response!: ChatCompletionResponse;
@@ -305,14 +519,19 @@ export const getAiModel = (
       let totalTokens = 0;
 
       for (let round = 1; round <= maxToolRounds; round++) {
+        options?.signal?.throwIfAborted();
+        assertWithinDeadline(deadline);
         const step = await callWithDynamicRouting(
           effectiveModel,
           conversationMessages,
           temperature,
           agentContext,
+          deadline,
           tenantTier,
           tools && tools.length > 0 ? tools : undefined,
+          options?.signal,
         );
+        options?.signal?.throwIfAborted();
         response = step.response;
         providerUsed = step.providerUsed;
 
@@ -338,22 +557,51 @@ export const getAiModel = (
         });
 
         for (const toolCall of toolCalls) {
+          // Execução sempre pelo aiToolRegistry: aplica argsSchema (zod) e
+          // isAvailable fail-closed antes do engine (que revalida permissão).
+          // Erro de validação/disponibilidade/execução volta ao modelo como
+          // mensagem tool recuperável; negação de permissão propaga (fail-closed).
+          let content: string;
+          try {
+            const parsedArgs = parseToolArguments(toolCall.function.arguments);
+            const result = await aiToolRegistry.execute(
+              sessionId,
+              toolCall.function.name,
+              parsedArgs,
+              toolContext,
+            );
+            content = typeof result === 'string' ? result : (JSON.stringify(result) ?? 'null');
+          } catch (error) {
+            if (error instanceof ToolPermissionError) throw error;
+            const detail =
+              error instanceof ToolInputValidationError || error instanceof ToolUnavailableError
+                ? error.message
+                : `Tool '${toolCall.function.name}' falhou (${error instanceof Error ? error.name : 'erro desconhecido'}).`;
+            content = JSON.stringify({ error: detail });
+          }
+          options?.signal?.throwIfAborted();
           const parsedArgs = parseToolArguments(toolCall.function.arguments);
-          const result = await toolRegistry.executeTool(
-            sessionId,
-            toolCall.function.name,
-            parsedArgs,
-            toolContext,
+          const result = await awaitWithinDeadline(
+            aiToolRegistry.execute(
+              // Deadline já vira timeoutMs do engine (signal dispara no prazo);
+              // aqui fia o abort do chamador/desconexão até a tool cooperativa.
+              { ...toolContext, signal: combineSignals(options?.signal, toolContext.signal) },
+              assertWithinDeadline(deadline),
+            ),
+            deadline,
+            options?.signal,
           );
           conversationMessages.push({
             role: 'tool',
             tool_call_id: toolCall.id,
             name: toolCall.function.name,
-            content: typeof result === 'string' ? result : JSON.stringify(result),
+            content,
           });
         }
       }
 
+      options?.signal?.throwIfAborted();
+      assertWithinDeadline(deadline);
       const usage = {
         prompt_tokens: totalPromptTokens,
         completion_tokens: totalCompletionTokens,

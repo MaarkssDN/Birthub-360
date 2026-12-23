@@ -251,6 +251,7 @@ describe('universalMeetingsTool', () => {
   it('schedule_meeting microsoft_teams: Graph recebe Bearer decifrado', async () => {
     const TOKEN = 'm365-meetings-access-token-xyz';
     seedSettings({ 'integration.microsoft365': { accessToken: encryptField(TOKEN) } });
+    prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1' } as never);
     prismaMock.activity.create.mockResolvedValue({ id: 'act-1' } as never);
     fetchMock.mockResolvedValue(okResponse({ id: 'evt-1', onlineMeeting: { joinUrl: 'https://teams/x' } }));
     const out = await inTenant(() =>
@@ -258,15 +259,78 @@ describe('universalMeetingsTool', () => {
         action: 'schedule_meeting',
         provider: 'microsoft_teams',
         title: 'Demo',
-        startTime: '2026-11-01T14:00:00.000Z',
+        leadId: 'lead-1',
+        startTime: '2027-11-01T14:00:00.000Z',
       }),
     );
+    expect(JSON.parse(out as string).providerStatus).toBe('created');
     const graphCall = fetchMock.mock.calls.find((c) => hostOf(c[0]) === 'graph.microsoft.com');
     expect(graphCall).toBeDefined();
     expect((graphCall?.[1] as { headers: Record<string, string> }).headers.Authorization).toBe(
       `Bearer ${TOKEN}`,
     );
     expectNoSecret(out, TOKEN);
+  });
+});
+
+describe('universalMeetingsTool — FIX-CALENDARIO-REUNIOES-20261215', () => {
+  it('sem leadId: erro antes de qualquer evento externo (sem órfão)', async () => {
+    const out = await inTenant(() =>
+      universalMeetingsTool.invoke({
+        action: 'schedule_meeting',
+        provider: 'microsoft_teams',
+        startTime: '2027-11-01T14:00:00.000Z',
+      }),
+    );
+    expect(JSON.parse(out as string).error).toMatch(/leadId/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(prismaMock.activity.create).not.toHaveBeenCalled();
+  });
+
+  it('lead de outro tenant: erro, sem evento externo nem activity', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue(null);
+    const out = await inTenant(() =>
+      universalMeetingsTool.invoke({
+        action: 'schedule_meeting',
+        provider: 'google_meet',
+        leadId: 'lead-de-outra-org',
+        startTime: '2027-11-01T14:00:00.000Z',
+      }),
+    );
+    expect(JSON.parse(out as string).error).toMatch(/não encontrado nesta organização/);
+    expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'lead-de-outra-org', organizationId: ORG } }),
+    );
+    expect(prismaMock.activity.create).not.toHaveBeenCalled();
+  });
+
+  it('zoom/calendly: erro explícito, sem falso sucesso', async () => {
+    const out = await inTenant(() =>
+      universalMeetingsTool.invoke({
+        action: 'schedule_meeting',
+        provider: 'zoom',
+        leadId: 'lead-1',
+        startTime: '2027-11-01T14:00:00.000Z',
+      }),
+    );
+    expect(JSON.parse(out as string).error).toMatch(/não implementado/);
+    expect(prismaMock.activity.create).not.toHaveBeenCalled();
+  });
+
+  it('data inválida ou passada: erro, sem converter em silêncio', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1' } as never);
+    for (const startTime of ['não-é-data', '2020-01-01T14:00:00.000Z']) {
+      const out = await inTenant(() =>
+        universalMeetingsTool.invoke({
+          action: 'schedule_meeting',
+          provider: 'internal',
+          leadId: 'lead-1',
+          startTime,
+        }),
+      );
+      expect(JSON.parse(out as string).error).toBeTruthy();
+    }
+    expect(prismaMock.activity.create).not.toHaveBeenCalled();
   });
 });
 

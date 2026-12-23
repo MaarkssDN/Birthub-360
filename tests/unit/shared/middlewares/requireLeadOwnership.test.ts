@@ -98,6 +98,39 @@ describe('requireLeadOwnership', () => {
     expect(next).not.toHaveBeenCalled();
   });
 
+  it('sem usuário autenticado: 401 UNAUTHORIZED, sem consultar o lead (não 500 nem falso sucesso)', async () => {
+    const req: any = { params: { id: 'lead-1' } };
+    const res: any = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+    const next = vi.fn();
+
+    await requireLeadOwnership()(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(res.json).toHaveBeenCalledWith({
+      success: false,
+      code: 'UNAUTHORIZED',
+      error: 'Autenticação necessária.',
+      retryable: false,
+    });
+    expect(lead.findFirst).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('usuário sem tenant: 403 FORBIDDEN, sem consultar o lead', async () => {
+    const req: any = { params: { id: 'lead-1' }, user: { role: 'SDR', id: 'user-1' } };
+    const res: any = { status: vi.fn().mockReturnThis(), json: vi.fn() };
+    const next = vi.fn();
+
+    await requireLeadOwnership()(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ success: false, code: 'FORBIDDEN', retryable: false }),
+    );
+    expect(lead.findFirst).not.toHaveBeenCalled();
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it('fallback por nome nunca compara contra o nome de outra pessoa (só o do próprio usuário autenticado)', async () => {
     lead.findFirst.mockResolvedValue({ owner: 'Outra Pessoa' });
     user.findUnique.mockResolvedValue({ name: 'Fulano da Silva' });

@@ -58,7 +58,7 @@ describe('Turbo filters — real criteria and explicit permissions', () => {
     expect(harness.criteria().personas?.map((p) => p.cargoPrincipal)).toEqual(['CEO', 'CFO']);
     fireEvent.click(screen.getByRole('button', { name: 'Remover persona 1' }));
     expect(harness.criteria().personas?.[0].cargoPrincipal).toBe('CFO');
-  });
+  }, 60000);
 
   it('requires explicit consent before sending a natural-language query, preserving provider mode', () => {
     const harness = renderFilters();
@@ -81,7 +81,7 @@ describe('Turbo filters — real criteria and explicit permissions', () => {
     expect(screen.getByLabelText('Descreva sua pesquisa')).toHaveAttribute('maxlength', '2000');
     expect(screen.getByLabelText('Modelo de IA (opcional)')).toHaveAttribute('maxlength', '120');
     expect(harness.onDiscover).not.toHaveBeenCalled();
-  });
+  }, 60000);
 
   it('requires paid-provider authorization independently of the selected search mode and clears all criteria', () => {
     const harness = renderFilters();

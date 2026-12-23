@@ -475,7 +475,7 @@ export default function ResultsPage() {
                     link.click();
                     document.body.removeChild(link);
                   }}
-                  className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:border-brand hover:text-brand bg-slate-50 hover:bg-brand-50 text-slate-600 rounded-lg text-sm font-semibold transition-all disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:text-slate-600 disabled:hover:bg-slate-50"
+                  className="flex items-center gap-2 px-4 py-2 border border-slate-200 hover:border-brand hover:text-brand bg-slate-50 hover:bg-brand-50 text-slate-600 rounded-lg text-sm font-semibold transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-50 disabled:hover:border-slate-200 disabled:hover:text-slate-600 disabled:hover:bg-slate-50"
                 >
                   <Download className="h-4 w-4" /> Baixar Áudio
                 </button>

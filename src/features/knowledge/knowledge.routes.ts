@@ -10,19 +10,36 @@ import pdfParse from 'pdf-parse';
 import { z } from 'zod';
 import { getAiModel } from '../../lib/ai/gateway.js';
 import { logger } from '../../lib/logger.js';
-import { routeParam } from '../../shared/http/routeParams.js';
-import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
-import { requireRole } from '../../shared/middlewares/requireRole.js';
-import { validateRequest } from '../../shared/middlewares/validateRequest.js';
-import { htmlToPlainText, stripExtension } from './htmlText.js';
-import { ingestionService } from './ingestion.service.js';
 import {
   knowledgeIngestionQueue,
   knowledgeIngestionQueueEvents,
 } from '../../lib/queue/knowledgeIngestion.queue.js';
+import { routeParam } from '../../shared/http/routeParams.js';
+import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
+import { requireRole } from '../../shared/middlewares/requireRole.js';
+import { validateRequest } from '../../shared/middlewares/validateRequest.js';
+import { waitKnowledgeJob } from './call-options.js';
+import { htmlToPlainText, stripExtension } from './htmlText.js';
+import { ingestionService } from './ingestion.service.js';
 import { searchService } from './search.service.js';
 
 const router = Router();
+
+/** Signal de desconexão do cliente (H70): aborta no close antes do fim da resposta. */
+function createKnowledgeRequestSignal(res: Response): { signal: AbortSignal; cleanup: () => void } {
+  const controller = new AbortController();
+  const aoFechar = () => {
+    if (!res.writableEnded) controller.abort();
+  };
+  res.on('close', aoFechar);
+  return { signal: controller.signal, cleanup: () => res.removeListener('close', aoFechar) };
+}
+
+function responderErroKnowledge(error: any, signal: AbortSignal, next: NextFunction): void {
+  // Cliente desconectou: não responde nem chama next.
+  if (signal.aborted) return;
+  next(error);
+}
 const writeRoles = requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
 
 /**
@@ -226,27 +243,43 @@ router.post(
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const { title, content } = req.body as z.infer<typeof ingestTextSchema>;
 
+      const { signal, cleanup } = createKnowledgeRequestSignal(res);
       let result;
-      if (knowledgeIngestionQueue && knowledgeIngestionQueueEvents) {
-        const job = await knowledgeIngestionQueue.add('ingest-text', {
-          organizationId,
-          title,
-          content,
-          sourceType: 'text',
-          createdBy: userId,
-        });
-        result = await job.waitUntilFinished(knowledgeIngestionQueueEvents);
-      } else {
-        result = await ingestionService.ingestText({
-          organizationId,
-          title,
-          content,
-          sourceType: 'text',
-          createdBy: userId,
-        });
+      try {
+        if (knowledgeIngestionQueue && knowledgeIngestionQueueEvents) {
+          const job = await knowledgeIngestionQueue.add('ingest-text', {
+            organizationId,
+            title,
+            content,
+            sourceType: 'text',
+            createdBy: userId,
+          });
+          result = await waitKnowledgeJob(job, knowledgeIngestionQueueEvents, {
+            signal,
+            onCancelError: (err) =>
+              logger.warn(
+                { err },
+                'Job de ingestão já ativo não pôde ser removido após desconexão',
+              ),
+          });
+        } else {
+          result = await ingestionService.ingestText({
+            organizationId,
+            title,
+            content,
+            sourceType: 'text',
+            createdBy: userId,
+            signal,
+          });
+        }
+      } catch (error: any) {
+        responderErroKnowledge(error, signal, next);
+        return;
+      } finally {
+        cleanup();
       }
 
-      res.status(201).json({ success: true, data: result });
+      if (!signal.aborted) res.status(201).json({ success: true, data: result });
     } catch (error: any) {
       next(error);
     }
@@ -286,29 +319,45 @@ router.post(
         return;
       }
 
+      const { signal, cleanup } = createKnowledgeRequestSignal(res);
       let result;
-      if (knowledgeIngestionQueue && knowledgeIngestionQueueEvents) {
-        const job = await knowledgeIngestionQueue.add('ingest-file', {
-          organizationId,
-          title: title?.trim() || stripExtension(fileName),
-          content,
-          sourceType: 'file',
-          sourceName: fileName,
-          createdBy: userId,
-        });
-        result = await job.waitUntilFinished(knowledgeIngestionQueueEvents);
-      } else {
-        result = await ingestionService.ingestText({
-          organizationId,
-          title: title?.trim() || stripExtension(fileName),
-          content,
-          sourceType: 'file',
-          sourceName: fileName,
-          createdBy: userId,
-        });
+      try {
+        if (knowledgeIngestionQueue && knowledgeIngestionQueueEvents) {
+          const job = await knowledgeIngestionQueue.add('ingest-file', {
+            organizationId,
+            title: title?.trim() || stripExtension(fileName),
+            content,
+            sourceType: 'file',
+            sourceName: fileName,
+            createdBy: userId,
+          });
+          result = await waitKnowledgeJob(job, knowledgeIngestionQueueEvents, {
+            signal,
+            onCancelError: (err) =>
+              logger.warn(
+                { err },
+                'Job de ingestão já ativo não pôde ser removido após desconexão',
+              ),
+          });
+        } else {
+          result = await ingestionService.ingestText({
+            organizationId,
+            title: title?.trim() || stripExtension(fileName),
+            content,
+            sourceType: 'file',
+            sourceName: fileName,
+            createdBy: userId,
+            signal,
+          });
+        }
+      } catch (error: any) {
+        responderErroKnowledge(error, signal, next);
+        return;
+      } finally {
+        cleanup();
       }
 
-      res.status(201).json({ success: true, data: result });
+      if (!signal.aborted) res.status(201).json({ success: true, data: result });
     } catch (error: any) {
       next(error);
     }
@@ -324,8 +373,15 @@ router.post(
       const { organizationId } = (req as AuthRequest).user;
       const { query, limit } = req.body as z.infer<typeof searchSchema>;
 
-      const result = await searchService.hybridSearch(organizationId, query, limit);
-      res.json({ success: true, data: result });
+      const { signal, cleanup } = createKnowledgeRequestSignal(res);
+      try {
+        const result = await searchService.hybridSearch(organizationId, query, limit, { signal });
+        if (!signal.aborted) res.json({ success: true, data: result });
+      } catch (error: any) {
+        responderErroKnowledge(error, signal, next);
+      } finally {
+        cleanup();
+      }
     } catch (error: any) {
       next(error);
     }
@@ -349,12 +405,19 @@ router.put(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId } = (req as AuthRequest).user;
-      const result = await ingestionService.updateDocument(
-        organizationId,
-        routeParam(req.params.id, 'id'),
-        req.body,
-      );
-      res.json({ success: true, data: result });
+      const { signal, cleanup } = createKnowledgeRequestSignal(res);
+      let result;
+      try {
+        result = await ingestionService.updateDocument(
+          organizationId,
+          routeParam(req.params.id, 'id'),
+          req.body,
+          { signal },
+        );
+      } finally {
+        cleanup();
+      }
+      if (!signal.aborted) res.json({ success: true, data: result });
     } catch (error: any) {
       if ((error as Error).message === 'Documento não encontrado.') {
         res.status(404).json({ success: false, error: (error as Error).message });
@@ -369,11 +432,18 @@ router.put(
 router.post('/:id/reembed', writeRoles, async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const result = await ingestionService.reembedDocument(
-      organizationId,
-      routeParam(req.params.id, 'id'),
-    );
-    res.json({ success: true, data: result });
+    const { signal, cleanup } = createKnowledgeRequestSignal(res);
+    let result;
+    try {
+      result = await ingestionService.reembedDocument(
+        organizationId,
+        routeParam(req.params.id, 'id'),
+        { signal },
+      );
+    } finally {
+      cleanup();
+    }
+    if (!signal.aborted) res.json({ success: true, data: result });
   } catch (error: any) {
     next(error);
   }

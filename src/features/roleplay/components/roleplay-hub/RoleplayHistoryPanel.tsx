@@ -71,7 +71,7 @@ export function RoleplayHistoryPanel({ playbook }: { playbook: PlaybookKey }) {
         <h3 className="font-black text-lg text-title-violet tracking-tight flex items-center gap-2 mb-4">
           <History className="w-5 h-5 text-brand" /> Ligações Anteriores
         </h3>
-        <ListSkeleton items={2} />
+        <ListSkeleton items={2} label="Carregando histórico de ligações…" />
       </div>
     );
   }

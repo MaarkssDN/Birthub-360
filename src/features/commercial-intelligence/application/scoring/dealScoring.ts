@@ -16,6 +16,10 @@ import { type ForecastResult, scoreOpportunity } from '../forecastEngine.js';
 import { agingInStageDays } from '../pipelineEligibility.js';
 import { daysBetween } from '../shared/mathUtils.js';
 
+export { cleanCopyValue as cleanHistoryId } from '../shared/copyText.js';
+
+import { cleanCopyValue as cleanHistoryId } from '../shared/copyText.js';
+
 export type StageHistoryRow = {
   leadId: string;
   stageId: string | null;
@@ -48,8 +52,10 @@ export function summarizeCloseDateChanges(
 ): Map<string, CloseDateChangeStats> {
   const byLead = new Map<string, CloseDateChangeStats>();
   for (const change of changes) {
-    if (change.field !== 'expectedCloseAt') continue;
-    const entry = byLead.get(change.leadId) ?? {
+    if (cleanHistoryId(change.field) !== 'expectedCloseAt') continue;
+    const leadId = cleanHistoryId(change.leadId);
+    if (!leadId) continue;
+    const entry = byLead.get(leadId) ?? {
       slips: 0,
       pullIns: 0,
       originalCloseAt: null,
@@ -58,14 +64,16 @@ export function summarizeCloseDateChanges(
     // "Data original" = primeira data conhecida no histórico rastreado: o valor anterior da 1ª
     // mudança ou, se a 1ª mudança foi o preenchimento inicial (vazio → data), a própria data nova.
     if (entry.originalCloseAt == null) {
-      const candidate = change.previousValue ?? change.newValue;
+      const candidate = cleanHistoryId(change.previousValue) ?? cleanHistoryId(change.newValue);
       if (candidate) {
         const original = new Date(candidate);
         if (!Number.isNaN(original.getTime())) entry.originalCloseAt = original;
       }
     }
-    const before = change.previousValue ? new Date(change.previousValue).getTime() : NaN;
-    const after = change.newValue ? new Date(change.newValue).getTime() : NaN;
+    const previousValue = cleanHistoryId(change.previousValue);
+    const newValue = cleanHistoryId(change.newValue);
+    const before = previousValue ? new Date(previousValue).getTime() : NaN;
+    const after = newValue ? new Date(newValue).getTime() : NaN;
     // Só compara quando as DUAS datas existem — preencher uma data vazia pela primeira vez, ou
     // limpar a data, não é adiamento nem antecipação (é mudança de completude, medida em CRM Quality).
     if (!Number.isNaN(before) && !Number.isNaN(after)) {
@@ -73,7 +81,7 @@ export function summarizeCloseDateChanges(
       else if (after < before) entry.pullIns += 1;
     }
     entry.lastChangedAt = change.changedAt;
-    byLead.set(change.leadId, entry);
+    byLead.set(leadId, entry);
   }
   return byLead;
 }
@@ -82,10 +90,11 @@ export function summarizeCloseDateChanges(
 export function buildStageDurationStats(history: StageHistoryRow[]): Map<string, number> {
   const byStage = new Map<string, number[]>();
   for (const row of history) {
-    if (!row.stageId || !row.exitedAt) continue;
+    const stageId = cleanHistoryId(row.stageId);
+    if (!stageId || !row.exitedAt) continue;
     const days = daysBetween(row.enteredAt, row.exitedAt);
-    if (!byStage.has(row.stageId)) byStage.set(row.stageId, []);
-    byStage.get(row.stageId)?.push(days);
+    if (!byStage.has(stageId)) byStage.set(stageId, []);
+    byStage.get(stageId)?.push(days);
   }
   const result = new Map<string, number>();
   for (const [stageId, durations] of byStage) {
@@ -101,9 +110,16 @@ export function currentStageEntry(
   leadId: string,
   stageId: string | null,
 ): StageHistoryRow | null {
-  if (!stageId) return null;
+  const cleanLeadId = cleanHistoryId(leadId);
+  const cleanStageId = cleanHistoryId(stageId);
+  if (!cleanLeadId || !cleanStageId) return null;
   const rows = history
-    .filter((row) => row.leadId === leadId && row.stageId === stageId && row.exitedAt == null)
+    .filter(
+      (row) =>
+        cleanHistoryId(row.leadId) === cleanLeadId &&
+        cleanHistoryId(row.stageId) === cleanStageId &&
+        row.exitedAt == null,
+    )
     .sort((a, b) => b.enteredAt.getTime() - a.enteredAt.getTime());
   return rows[0] ?? null;
 }
@@ -144,11 +160,13 @@ export async function loadScoredDeals(
   const scored: ScoredDeal[] = deals.map((deal) => {
     const entry = currentStageEntry(history, deal.id, deal.pipelineStageId);
     const daysInCurrentStage = entry ? daysBetween(entry.enteredAt, now) : null;
-    const stageAverageDurationDays = deal.pipelineStageId
-      ? (durationStats.get(deal.pipelineStageId) ?? null)
+    const cleanStageId = cleanHistoryId(deal.pipelineStageId);
+    const stageAverageDurationDays = cleanStageId
+      ? (durationStats.get(cleanStageId) ?? null)
       : null;
 
-    const closeDateSlips = closeDateStats.get(deal.id)?.slips ?? null;
+    const cleanDealId = cleanHistoryId(deal.id);
+    const closeDateSlips = cleanDealId ? (closeDateStats.get(cleanDealId)?.slips ?? null) : null;
 
     const forecast = scoreOpportunity({
       amount: deal.amount,

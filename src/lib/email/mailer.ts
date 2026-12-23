@@ -4,6 +4,9 @@ import { env } from '../../config/env.js';
 /** SMTP_HOST ausente — sem isto, o transporte real não existe; quem chamou decide o fallback. */
 export class MailerNotConfiguredError extends Error {}
 
+/** SMTP recusou todos os destinatários — envio NÃO aconteceu, apesar de `sendMail` resolver. */
+export class EmailDeliveryRejectedError extends Error {}
+
 export interface SendEmailInput {
   to: string;
   subject: string;
@@ -35,6 +38,15 @@ function getTransporter(): Transporter {
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
     secure: env.SMTP_SECURE,
+    // 587/STARTTLS: exigir TLS — sem isto o STARTTLS é oportunista e um downgrade
+    // enviaria AUTH/corpo em claro. 465/secure já é TLS implícito (requireTLS ignorado).
+    requireTLS: !env.SMTP_SECURE,
+    // Timeouts explícitos: sem eles vale o default da lib (socket de minutos), que
+    // segura request/worker síncrono num SMTP pendurado. Socket generoso p/ DATA,
+    // conexão/greeting curtos. Sem retry interno (contrato: retry é do chamador/fila).
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 60_000,
     auth: env.SMTP_USER ? { user: env.SMTP_USER, pass: env.SMTP_PASS } : undefined,
   });
   return cachedTransporter;
@@ -47,6 +59,11 @@ export interface SendEmailResult {
 
 /** Envia um e-mail de verdade via SMTP. Lança `MailerNotConfiguredError` quando SMTP_HOST não está definido. */
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
+  // Header injection: CRLF em destinatário/assunto nunca é legítimo e poderia injetar
+  // cabeçalhos/destinatários extras no envelope SMTP.
+  if (/[\r\n]/.test(input.to) || /[\r\n]/.test(input.subject)) {
+    throw new EmailDeliveryRejectedError('Destinatário/assunto inválido (quebra de linha em cabeçalho).');
+  }
   const transporter = getTransporter();
   const info = await transporter.sendMail({
     from: effectiveFromEmail() ?? undefined,
@@ -56,5 +73,14 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
     ...(input.html ? { html: input.html } : {}),
     ...(input.icalEvent ? { icalEvent: input.icalEvent } : {}),
   });
+  // Verdade de envio: o nodemailer resolve mesmo quando o servidor SMTP recusa o
+  // destinatário (info.rejected) — sem esta checagem, chamadores marcavam como
+  // "enviado" um e-mail que nunca saiu. Nenhuma credencial entra na mensagem de erro.
+  const accepted = Array.isArray(info.accepted) ? info.accepted : null;
+  const rejected = Array.isArray(info.rejected) ? info.rejected : null;
+  if ((rejected && rejected.length > 0 && (!accepted || accepted.length === 0)) ||
+      (accepted && accepted.length === 0)) {
+    throw new EmailDeliveryRejectedError('Servidor SMTP recusou o destinatário; e-mail não enviado.');
+  }
   return { messageId: info.messageId ?? null };
 }

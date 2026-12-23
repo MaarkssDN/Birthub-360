@@ -1,10 +1,15 @@
 /**
  * Outbox Relay Worker (Passo 21 / Agente 16)
- * Processa filas de eventos com backoff exponencial e dead-letter para eventos falhos.
+ *
+ * ATENÇÃO (verificado 16/12/2026, main 3177f9dc): código morto e NÃO funcional —
+ * nenhum caller usa esta classe, `start()` não agenda polling algum e o dispatcher
+ * apenas loga e retorna `true` (sem entrega, backoff ou dead-letter, apesar do
+ * cabeçalho original). Não ligar produtor aqui esperando entrega de eventos;
+ * outbox real exige tabela + relay + ack, decisão de produto/arquitetura pendente.
  */
 
 import { logger } from '../logger.js';
-import { outboxDispatcher, type OutboxMessage } from './outboxDispatcher.service.js';
+import { type OutboxMessage, outboxDispatcher } from './outboxDispatcher.service.js';
 
 export class OutboxRelayWorker {
   private isRunning = false;

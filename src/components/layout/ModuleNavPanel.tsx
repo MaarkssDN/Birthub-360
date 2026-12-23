@@ -2,16 +2,19 @@ import type { CSSProperties, MouseEvent } from 'react';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext.js';
-import { hasRequiredRole } from '../../lib/auth/authorization.js';
+import { canAccessMesaTratamento, hasRequiredRole } from '../../lib/auth/authorization.js';
 import { BirthHubLogo } from '../brand/BirthHubLogo.js';
 import { useSidebarState } from './hooks/useSidebarState.js';
 import {
   getActiveModuleId,
   getModuleById,
+  getRailModules,
   getVisibleModuleItems,
+  isModuleNavItemActive,
+  navTarget,
+  resolveModuleHome,
   type ModuleNavItem,
   type ModuleNavPermissions,
-  PRODUCT_MODULES,
   type ProductModule,
 } from './moduleRegistry.js';
 import { getModuleTheme } from './moduleThemes.js';
@@ -28,53 +31,15 @@ interface ModuleNavPanelProps {
 }
 
 const EASE =
-  'motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
+  'motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-enter)]';
 const FOCUS_RING =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 const ITEM = `sidebar-nav-card group relative flex w-full items-center gap-3 rounded-[14px] border border-transparent px-3 text-[13.5px] tracking-[-0.012em] ${EASE} ${FOCUS_RING}`;
 const ICON_WELL =
-  'aurora-icon-well grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-all motion-safe:duration-[var(--dur-base)]';
+  'aurora-icon-well grid h-[30px] w-[30px] shrink-0 place-items-center rounded-[9px] motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-[var(--dur-base)]';
 
 function currentAppPath(pathname: string): string {
   return pathname.replace(/^\/app\/?/, '').replace(/\/+$/, '');
-}
-
-function matchesPath(appPath: string, prefix: string): boolean {
-  return appPath === prefix || appPath.startsWith(`${prefix}/`);
-}
-
-function isItemActive(
-  itemDef: ModuleNavItem,
-  siblings: ModuleNavItem[],
-  appPath: string,
-  search: string,
-): boolean {
-  const prefix = itemDef.path ?? itemDef.tab;
-  if (!matchesPath(appPath, prefix)) return false;
-  // Um irmão com prefixo MAIS LONGO que também casa a URL desativa os itens
-  // genéricos — ex.: em /app/market-intelligence/hub só "Hub de Inteligência"
-  // fica ativo, não "Pesquisa LDR" (prefixo 'market-intelligence' também casa).
-  const hasMoreSpecificSibling = siblings.some((o) => {
-    if (o === itemDef) return false;
-    const otherPrefix = o.path ?? o.tab;
-    return (
-      otherPrefix !== prefix &&
-      otherPrefix.length > prefix.length &&
-      matchesPath(appPath, otherPrefix)
-    );
-  });
-  if (hasMoreSpecificSibling) return false;
-  if (itemDef.query) return search.includes(itemDef.query);
-  // Item "base" (sem query) não fica ativo quando um irmão com query casa a URL
-  // atual — ex.: /app/contacts?view=decisores acende só "Mapeamento de Decisores".
-  return !siblings.some(
-    (o) =>
-      o !== itemDef &&
-      o.tab === itemDef.tab &&
-      (o.path ?? o.tab) === prefix &&
-      !!o.query &&
-      search.includes(o.query),
-  );
 }
 
 function useModulePermissions(): ModuleNavPermissions {
@@ -85,10 +50,17 @@ function useModulePermissions(): ModuleNavPermissions {
     () => ({
       canAccessCommercialIntelligence,
       canAccessCopilotoIa,
+      canAccessMesaTratamento: !!currentUser && canAccessMesaTratamento(currentUser.role),
       canManageOperations,
       isAdmin,
     }),
-    [canAccessCommercialIntelligence, canAccessCopilotoIa, canManageOperations, isAdmin],
+    [
+      canAccessCommercialIntelligence,
+      canAccessCopilotoIa,
+      canManageOperations,
+      currentUser,
+      isAdmin,
+    ],
   );
 }
 
@@ -141,12 +113,17 @@ export function ModuleNavPanel({
 
   const handleModuleLaunch = (target: ProductModule) => {
     onNavigate?.();
-    if (!target.home) return;
+    // Mesmo destino resolvido do rail: home gated para este usuário cai para o
+    // primeiro item visível; módulo sem destino acessível não lança.
+    const home = resolveModuleHome(target, permissions);
+    if (!home) return;
     if (target.external) {
-      window.location.assign(target.home);
+      window.location.assign(home);
       return;
     }
-    openTab(target.items[0]?.tab ?? 'dashboard', target.home.replace(/^\/app\/?/, ''));
+    const visible = getVisibleModuleItems(target, permissions);
+    const homeItem = visible.find((i) => navTarget(i).split('?')[0] === home) ?? visible[0];
+    openTab(homeItem?.tab ?? 'dashboard', home.replace(/^\/app\/?/, ''));
   };
 
   const isHub = module.id === 'hub';
@@ -192,7 +169,7 @@ export function ModuleNavPanel({
             {items.map((itemDef, idx) => {
               const meta = TAB_META[itemDef.tab] ?? TAB_META.dashboard;
               const Icon = meta.icon;
-              const active = isItemActive(itemDef, visibleItems, appPath, search);
+              const active = isModuleNavItemActive(itemDef, visibleItems, appPath, search);
               const key = `${itemDef.tab}-${itemDef.path ?? ''}-${itemDef.query ?? ''}-${idx}`;
               return (
                 <button
@@ -238,7 +215,7 @@ export function ModuleNavPanel({
             <p className="px-1 pb-1 font-mono text-[9px] font-semibold uppercase tracking-[0.08em] text-ink-2">
               Módulos
             </p>
-            {PRODUCT_MODULES.map((m) => {
+            {getRailModules(permissions).map((m) => {
               const Icon = m.icon;
               const mobileOnly = m.availability === 'mobile';
               const theme = getModuleTheme(m.id);
@@ -252,8 +229,9 @@ export function ModuleNavPanel({
                   aria-disabled={mobileOnly || undefined}
                   aria-current={isCurrentModule ? 'page' : undefined}
                   title={mobileOnly ? `${m.label} — disponível no aplicativo mobile` : m.label}
+                  aria-label={mobileOnly ? `${m.label} — disponível no aplicativo mobile` : undefined}
                   data-testid={`module-launch-${m.id}`}
-                  className={`${ITEM} h-[44px] transition-all duration-[var(--dur-base)] ${
+                  className={`${ITEM} h-[44px] transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-[var(--dur-base)] ${
                     mobileOnly ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
                   } ${isCurrentModule ? 'font-semibold text-ink shadow-sm' : 'text-ink-2 hover:text-ink'}`}
                   style={
@@ -310,7 +288,7 @@ export function ModuleNavPanel({
                   </span>
                   <span className="min-w-0 flex-1 truncate text-left font-sans">{m.label}</span>
                   <span
-                    className="h-2 w-2 rounded-full shrink-0 mr-0.5 transition-transform group-hover:scale-125"
+                    className="h-2 w-2 rounded-full shrink-0 mr-0.5 transition-transform motion-safe:group-hover:scale-125"
                     style={{
                       backgroundColor: theme.primaryColor,
                       boxShadow: `0 0 6px ${theme.primaryColor}`,

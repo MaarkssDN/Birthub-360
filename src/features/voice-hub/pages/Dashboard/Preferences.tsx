@@ -157,7 +157,7 @@ export default function PreferencesPage() {
   ];
 
   return (
-    <div className="space-y-8 animate-slide-up text-left pb-16">
+    <div className="space-y-8 motion-safe:animate-slide-up text-left pb-16">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
@@ -388,7 +388,7 @@ export default function PreferencesPage() {
             </Card>
 
             <Card className="border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/30 p-6 space-y-4 text-center">
-              <SlidersHorizontal className="h-8 w-8 mx-auto text-brand animate-pulse" />
+              <SlidersHorizontal className="h-8 w-8 mx-auto text-brand motion-safe:animate-pulse" />
               <h4 className="font-bold text-slate-900 dark:text-slate-50 text-sm">
                 Design System integrado
               </h4>

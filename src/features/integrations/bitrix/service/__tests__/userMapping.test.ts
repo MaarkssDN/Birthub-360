@@ -81,3 +81,20 @@ describe('resolveBirthubUserNameByEmail', () => {
     expect(result).toBeNull();
   });
 });
+
+describe('resolveOwnBitrixUserId — ambiguidade de e-mail', () => {
+  it('e-mail duplicado no portal devolve null, nunca o primeiro da lista', async () => {
+    const { resolveOwnBitrixUserId } = await import('../userMapping.js');
+    const users = [
+      { id: '1', name: 'Ana', email: 'comercial@birthhub360.com.br' },
+      { id: '2', name: 'Bruno', email: 'Comercial@birthhub360.com.br ' },
+    ];
+    expect(resolveOwnBitrixUserId(users, 'comercial@birthhub360.com.br', 'Ana')).toBeNull();
+  });
+
+  it('normaliza caixa/espaços do e-mail vindo do Bitrix', async () => {
+    const { resolveOwnBitrixUserId } = await import('../userMapping.js');
+    const users = [{ id: '1', name: 'Ana', email: ' Ana@Birthhub360.com.br ' }];
+    expect(resolveOwnBitrixUserId(users, 'ana@birthhub360.com.br')).toBe('1');
+  });
+});

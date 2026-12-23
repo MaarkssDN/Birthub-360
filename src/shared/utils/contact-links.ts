@@ -16,9 +16,11 @@ export function getTelephoneLink(value?: string | null): string {
   return digits.length >= 10 && digits.length <= 15 ? `tel:+${digits}` : '';
 }
 
-export function getWhatsAppLink(value?: string | null): string {
+export function getWhatsAppLink(value?: string | null, options?: { text?: string }): string {
   const digits = internationalPhoneDigits(value);
-  return digits.length >= 10 && digits.length <= 15 ? `https://wa.me/${digits}` : '';
+  if (digits.length < 10 || digits.length > 15) return '';
+  const text = options?.text ? `?text=${encodeURIComponent(options.text)}` : '';
+  return `https://wa.me/${digits}${text}`;
 }
 
 export function validContactEmails(values?: Array<string | null | undefined> | null): string[] {
@@ -29,6 +31,20 @@ export function validContactEmails(values?: Array<string | null | undefined> | n
         .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
     ),
   );
+}
+
+export function getEmailLink(
+  value?: string | null,
+  options?: { subject?: string; body?: string },
+): string {
+  const [email] = validContactEmails([value]);
+  if (value?.trim() && !email) return '';
+
+  const params = new URLSearchParams();
+  if (options?.subject) params.set('subject', options.subject);
+  if (options?.body) params.set('body', options.body);
+  const query = params.toString();
+  return `mailto:${email || ''}${query ? `?${query}` : ''}`;
 }
 
 export function validContactPhones(values?: Array<string | null | undefined> | null): string[] {

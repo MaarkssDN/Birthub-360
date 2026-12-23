@@ -29,6 +29,12 @@ export type ProviderInput = string;
  */
 export type ProviderContext = Record<string, unknown> | null;
 
+/** Opções por chamada vindas da config da sessão (ex.: temperature). */
+export interface ProviderOptions {
+  temperature?: number;
+  speed?: number;
+}
+
 export abstract class BaseProvider {
   public abstract id: string;
   public abstract name: string;
@@ -38,6 +44,7 @@ export abstract class BaseProvider {
   public abstract process(
     input: ProviderInput,
     context?: ProviderContext,
+    options?: ProviderOptions,
   ): Promise<ProviderResponse>;
   public abstract checkHealth(): Promise<boolean>;
   public abstract destroy(): Promise<void>;

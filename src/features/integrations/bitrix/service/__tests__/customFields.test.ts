@@ -52,8 +52,8 @@ describe('resolveEnumMaps', () => {
   it('cacheia em memória por (webhookUrl, entity) — uma segunda chamada dentro do TTL não bate na rede de novo', async () => {
     clientMock.callBitrix.mockResolvedValue({ result: {} });
     const { resolveEnumMaps } = await import('../customFields.js');
-    await resolveEnumMaps('https://portal/rest/1/token/', 'lead');
-    await resolveEnumMaps('https://portal/rest/1/token/', 'lead');
+    await resolveEnumMaps('https://portal-cache/rest/1/token/', 'lead');
+    await resolveEnumMaps('https://portal-cache/rest/1/token/', 'lead');
     expect(clientMock.callBitrix).toHaveBeenCalledTimes(1);
   });
 });
@@ -202,15 +202,16 @@ describe('applyInboundCustomFields — Bitrix → Atlas', () => {
     expect(Object.keys(leadFields)).toHaveLength(0);
   });
 
-  it('quando o ID recebido não tem tradução conhecida, mantém o ID bruto em vez de descartar o dado (campo sem enum Prisma)', async () => {
-    // corretora (String? no Prisma, não enum) — o dado bruto é seguro de gravar.
+  it('quando o ID recebido não tem tradução conhecida, OMITE o campo (nunca grava o ID bruto)', async () => {
+    // ID bruto em qualification poluía o dado e voltava como texto sem correspondência no
+    // outbound; omitir preserva o valor local anterior no merge do webhook.
     const { applyInboundCustomFields } = await import('../customFields.js');
     const { qualification } = applyInboundCustomFields(
       { UF_CRM_1770149252221: '999' },
       'lead',
       new Map(),
     );
-    expect(qualification.seguradora).toBe('999');
+    expect(qualification.seguradora).toBeUndefined();
   });
 
   it('quando temperature (enum LeadTemperature no Prisma) não tem tradução conhecida, OMITE o campo em vez de gravar o ID bruto (evita rejeitar o update inteiro do Lead)', async () => {
@@ -265,5 +266,232 @@ describe('applyInboundCustomFields — Bitrix → Atlas', () => {
     expect(result.qualification).toEqual({});
     expect(result.leadFields).toEqual({});
     expect(result.contactRole).toBeNull();
+  });
+});
+
+describe('mapeamento sem perda silenciosa (FIX-MAPEAMENTO-BITRIX)', () => {
+  it('url (Linkedin) sincroniza nas duas direções e cai em contactFields.linkedin', async () => {
+    const { buildOutboundCustomFields, applyInboundCustomFields } = await import(
+      '../customFields.js'
+    );
+    const fields = buildOutboundCustomFields(
+      {},
+      null,
+      { linkedin: 'https://www.linkedin.com/in/exemplo' },
+      'lead',
+      new Map(),
+    );
+    expect(fields.UF_CRM_1770152500250).toBe('https://www.linkedin.com/in/exemplo');
+
+    const inbound = applyInboundCustomFields(
+      {
+        UF_CRM_1770152500250: 'https://www.linkedin.com/in/exemplo',
+        UF_CRM_1770152565002: 'Gerente',
+      },
+      'lead',
+      new Map(),
+    );
+    expect(inbound.contactFields).toEqual({
+      linkedin: 'https://www.linkedin.com/in/exemplo',
+      role: 'Gerente',
+    });
+    expect(inbound.contactRole).toBe('Gerente');
+  });
+
+  it('enum multi-select preserva todos os itens nos dois sentidos', async () => {
+    const { resolveEnumMaps, buildOutboundCustomFields, applyInboundCustomFields } = await import(
+      '../customFields.js'
+    );
+    clientMock.callBitrix.mockResolvedValue({
+      result: {
+        UF_CRM_1770146353739: {
+          type: 'enumeration',
+          items: [
+            { ID: '11', VALUE: 'Graneleiro' },
+            { ID: '12', VALUE: 'Frigorífico' },
+          ],
+        },
+      },
+    });
+    const enumMaps = await resolveEnumMaps('https://portal-multi/rest/1/token/', 'lead');
+    const inbound = applyInboundCustomFields(
+      { UF_CRM_1770146353739: ['11', '12'] },
+      'lead',
+      enumMaps,
+    );
+    expect(inbound.qualification.tipoCarga).toBe('Graneleiro; Frigorífico');
+
+    const fields = buildOutboundCustomFields(
+      {},
+      { tipoCarga: 'Graneleiro; Frigorífico' },
+      null,
+      'lead',
+      enumMaps,
+    );
+    expect(fields.UF_CRM_1770146353739).toEqual(['11', '12']);
+  });
+
+  it('double pt-BR de qualification não é descartado', async () => {
+    const { buildOutboundCustomFields } = await import('../customFields.js');
+    const fields = buildOutboundCustomFields(
+      {},
+      { mediaContratacaoTerceiros: '1.234,56' },
+      null,
+      'lead',
+      new Map(),
+    );
+    expect(fields.UF_CRM_1770147938904).toBe(1234.56);
+  });
+
+  it('campo preenchido não convertível entra no relatório de dropped', async () => {
+    const { buildOutboundCustomFieldsWithReport } = await import('../customFields.js');
+    const { fields, dropped } = buildOutboundCustomFieldsWithReport(
+      { temperature: 'Inexistente' },
+      { viagensPorMes: 'abc' },
+      { linkedin: 'nao-e-url' },
+      'lead',
+      new Map(),
+    );
+    expect(Object.keys(fields)).toHaveLength(0);
+    expect(dropped.map((d) => d.label).sort()).toEqual(
+      ['Linkedin', 'Média de viagem / mês', 'Temperatura'].sort(),
+    );
+  });
+
+  it('boolean_sim_nao desconhecido é omitido, nunca vira false', async () => {
+    const { resolveEnumMaps, applyInboundCustomFields } = await import('../customFields.js');
+    clientMock.callBitrix.mockResolvedValue({
+      result: {
+        UF_CRM_1770225838272: {
+          type: 'enumeration',
+          items: [{ ID: '9', VALUE: 'Talvez' }],
+        },
+      },
+    });
+    const enumMaps = await resolveEnumMaps('https://portal-bool/rest/1/token/', 'deal');
+    const { leadFields } = applyInboundCustomFields(
+      { UF_CRM_1770225838272: '9' },
+      'deal',
+      enumMaps,
+    );
+    expect(leadFields.qualificationValidatedByAM).toBeUndefined();
+  });
+
+  it('enum outbound casa sem acento/caixa', async () => {
+    const { resolveEnumMaps, buildOutboundCustomFields } = await import('../customFields.js');
+    clientMock.callBitrix.mockResolvedValue({
+      result: {
+        UF_CRM_1770225838272: {
+          type: 'enumeration',
+          items: [
+            { ID: '1', VALUE: 'Sim' },
+            { ID: '2', VALUE: 'Não' },
+          ],
+        },
+      },
+    });
+    const enumMaps = await resolveEnumMaps('https://portal-acento/rest/1/token/', 'deal');
+    const fields = buildOutboundCustomFields(
+      { qualificationValidatedByAM: 'nao' },
+      null,
+      null,
+      'deal',
+      enumMaps,
+    );
+    expect(fields.UF_CRM_1770225838272).toBe('2');
+  });
+});
+
+describe('Origem Bitrix preservada (origemBitrix)', () => {
+  it('inbound guarda em qualification.origemBitrix e outbound tem precedência sobre a tag', async () => {
+    const { resolveEnumMaps, applyInboundCustomFields, buildOutboundCustomFieldsWithReport } =
+      await import('../customFields.js');
+    clientMock.callBitrix.mockResolvedValue({
+      result: {
+        UF_CRM_1750448346: {
+          type: 'enumeration',
+          items: [{ ID: '77', VALUE: 'Indicação' }],
+        },
+      },
+    });
+    const enumMaps = await resolveEnumMaps('https://portal-origem/rest/1/token/', 'lead');
+    const inbound = applyInboundCustomFields({ UF_CRM_1750448346: '77' }, 'lead', enumMaps);
+    expect(inbound.leadFields.source).toBeUndefined();
+    expect(inbound.qualification.origemBitrix).toBe('Indicação');
+
+    const { fields, dropped } = buildOutboundCustomFieldsWithReport(
+      { source: 'Bitrix24 (importado)' },
+      { origemBitrix: 'Indicação' },
+      null,
+      'lead',
+      enumMaps,
+    );
+    expect(fields.UF_CRM_1750448346).toBe('77');
+    expect(dropped).toEqual([]);
+  });
+});
+
+describe('translateEnumFieldValues (writeback Copiloto)', () => {
+  it('traduz texto para ID, mantém ID válido e campo não-enum, lista o que não traduz', async () => {
+    const { translateEnumFieldValues } = await import('../customFields.js');
+    clientMock.callBitrix.mockResolvedValue({
+      result: {
+        UF_CRM_999: {
+          type: 'enumeration',
+          items: [
+            { ID: '10', VALUE: 'Sim' },
+            { ID: '11', VALUE: 'Não' },
+          ],
+        },
+        UF_CRM_888: { type: 'string' },
+      },
+    });
+    const ok = await translateEnumFieldValues('https://portal-wb/rest/1/token/', 'lead', {
+      UF_CRM_999: 'nao',
+      UF_CRM_888: 'texto livre',
+    });
+    expect(ok).toEqual({
+      fields: { UF_CRM_999: '11', UF_CRM_888: 'texto livre' },
+      untranslated: [],
+    });
+
+    const byId = await translateEnumFieldValues('https://portal-wb/rest/1/token/', 'lead', {
+      UF_CRM_999: '10',
+    });
+    expect(byId.fields.UF_CRM_999).toBe('10');
+
+    const bad = await translateEnumFieldValues('https://portal-wb/rest/1/token/', 'lead', {
+      UF_CRM_999: 'Talvez',
+      UF_CRM_777: 'x',
+    });
+    expect(bad.untranslated.sort()).toEqual(['UF_CRM_777', 'UF_CRM_999']);
+  });
+});
+
+describe('translateEnumFieldValues — company/contact', () => {
+  it('usa crm.company.fields / crm.contact.fields e traduz igual', async () => {
+    const { translateEnumFieldValues } = await import('../customFields.js');
+    clientMock.callBitrix.mockResolvedValue({
+      result: {
+        UF_CRM_555: { type: 'enumeration', items: [{ ID: '3', VALUE: 'Ativo' }] },
+      },
+    });
+    const company = await translateEnumFieldValues('https://portal-cc/rest/1/token/', 'company', {
+      UF_CRM_555: 'ativo',
+    });
+    expect(company.fields.UF_CRM_555).toBe('3');
+    expect(clientMock.callBitrix).toHaveBeenCalledWith(
+      'https://portal-cc/rest/1/token/',
+      'crm.company.fields',
+      {},
+    );
+    await translateEnumFieldValues('https://portal-cc/rest/1/token/', 'contact', {
+      UF_CRM_555: 'Ativo',
+    });
+    expect(clientMock.callBitrix).toHaveBeenCalledWith(
+      'https://portal-cc/rest/1/token/',
+      'crm.contact.fields',
+      {},
+    );
   });
 });

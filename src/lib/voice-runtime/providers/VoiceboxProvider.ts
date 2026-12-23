@@ -3,6 +3,7 @@ import {
   type ProviderResponse,
   type ProviderInput,
   type ProviderContext,
+  type ProviderOptions,
 } from './BaseProvider.js';
 import { logger } from '../../logger.js';
 
@@ -27,7 +28,7 @@ export class VoiceboxProvider extends BaseProvider {
     }
   }
 
-  public async process(input: ProviderInput, context?: ProviderContext): Promise<ProviderResponse> {
+  public async process(input: ProviderInput, context?: ProviderContext, options?: ProviderOptions): Promise<ProviderResponse> {
     const start = Date.now();
     // No caller currently threads a voice selection through `context`; keep
     // the previous default while allowing a future `{ voiceId }` context.
@@ -37,7 +38,9 @@ export class VoiceboxProvider extends BaseProvider {
       const response = await fetch(`${this.apiUrl}/generate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: input, voice: voiceId, ...(options?.speed !== undefined ? { speed: options.speed } : {}) }),
         body: JSON.stringify({ text: input, voice: voiceId }),
+        signal: AbortSignal.timeout(30_000),
       });
 
       if (!response.ok) {
@@ -68,7 +71,7 @@ export class VoiceboxProvider extends BaseProvider {
   public async checkHealth(): Promise<boolean> {
     if (!this.isAvailable) return false;
     try {
-      const res = await fetch(`${this.apiUrl}/docs`, { method: 'GET' });
+      const res = await fetch(`${this.apiUrl}/docs`, { method: 'GET', signal: AbortSignal.timeout(5_000) });
       return res.ok;
     } catch {
       return false;

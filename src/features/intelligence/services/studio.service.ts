@@ -18,6 +18,7 @@ import { generateScript } from './studio/generators/script.js';
 import { generateSuperagent } from './studio/generators/superagent.js';
 import { generateTraining } from './studio/generators/training.js';
 import type { StudioGenerationRequest } from './studio/schema.js';
+import type { StudioInvokeOptions } from './studio/shared.js';
 
 export {
   assistantRequestSchema,
@@ -26,34 +27,37 @@ export {
 } from './studio/schema.js';
 
 export class StudioService {
-  async generate(request: StudioGenerationRequest): Promise<unknown> {
+  async generate(
+    request: StudioGenerationRequest,
+    options?: StudioInvokeOptions,
+  ): Promise<unknown> {
     switch (request.kind) {
       case 'email':
-        return generateEmail(request);
+        return generateEmail(request, options);
       case 'call_script':
-        return generateCallScript(request);
+        return generateCallScript(request, options);
       case 'message':
-        return generateMessage(request);
+        return generateMessage(request, options);
       case 'ocr_extract':
-        return generateOcrExtract(request);
+        return generateOcrExtract(request, options);
       case 'b2b_matrix':
-        return generateB2bMatrix(request);
+        return generateB2bMatrix(request, options);
       case 'training':
-        return generateTraining(request);
+        return generateTraining(request, options);
       case 'methodology':
-        return generateMethodology(request);
+        return generateMethodology(request, options);
       case 'script':
-        return generateScript(request);
+        return generateScript(request, options);
       case 'automation':
-        return generateAutomation(request);
+        return generateAutomation(request, options);
       case 'assistant':
-        return generateAssistant(request);
+        return generateAssistant(request, options);
       case 'roleplay':
-        return generateRoleplay(request);
+        return generateRoleplay(request, options);
       case 'roleplay_evaluation':
-        return generateRoleplayEvaluation(request);
+        return generateRoleplayEvaluation(request, options);
       case 'superagent':
-        return generateSuperagent(request);
+        return generateSuperagent(request, options);
     }
   }
 }

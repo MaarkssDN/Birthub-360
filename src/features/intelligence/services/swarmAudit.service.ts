@@ -66,9 +66,21 @@ export async function logSwarmAction(params: {
   ipAddress?: string;
   userAgent?: string;
 }): Promise<void> {
+  // B2-05: organizationId precisa vir do contexto autenticado/confiável.
+  // Um organizationId dentro de parameters (ex.: argumentos de LLM) nunca
+  // substitui esse campo; vazio/espaços não persiste auditoria tenantless.
+  const organizationId = params.organizationId?.trim();
+  if (!organizationId) {
+    logger.error(
+      { agentType: params.agentType, action: params.action },
+      '[SwarmAudit] Ação rejeitada sem organizationId confiável — não persistida',
+    );
+    return;
+  }
+
   if (!swarmAuditLogDelegate) {
     logger.warn(
-      { organizationId: params.organizationId, agentType: params.agentType, action: params.action },
+      { organizationId, agentType: params.agentType, action: params.action },
       '[SwarmAudit] Delegate swarmAuditLog indisponível — ação não persistida',
     );
     return;
@@ -76,7 +88,7 @@ export async function logSwarmAction(params: {
   try {
     await swarmAuditLogDelegate.create({
       data: {
-        organizationId: params.organizationId,
+        organizationId,
         agentType: params.agentType,
         action: params.action,
         parameters: params.parameters as Prisma.InputJsonObject,
@@ -91,7 +103,7 @@ export async function logSwarmAction(params: {
     });
 
     logger.info(
-      { organizationId: params.organizationId, agentType: params.agentType, action: params.action },
+      { organizationId, agentType: params.agentType, action: params.action },
       '[SwarmAudit] Ação registrada',
     );
   } catch (error: any) {

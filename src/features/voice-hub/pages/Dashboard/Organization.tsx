@@ -314,16 +314,18 @@ export default function OrganizationPage() {
                 <div className="flex gap-4 items-center">
                   <input
                     id={`${fieldId}-cor`}
+                    name="cor-marca"
                     type="color"
                     value={branding.color}
+                    aria-describedby={`${fieldId}-cor-ajuda`}
                     onChange={(e) => setBranding({ ...branding, color: e.target.value })}
-                    className="h-10 w-20 p-1 rounded border border-slate-300 cursor-pointer"
+                    className="h-11 w-20 p-1 rounded border border-slate-300 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
                   />
                   <span className="font-mono text-slate-500 text-sm bg-slate-100 px-2 py-1 rounded">
                     {branding.color}
                   </span>
                 </div>
-                <p className="text-xs text-slate-400 mt-2">
+                <p id={`${fieldId}-cor-ajuda`} className="text-xs text-slate-400 mt-2">
                   Escolha uma cor principal da marca. Isso atualizará o tema da plataforma em tempo
                   real.
                 </p>
@@ -378,7 +380,7 @@ export default function OrganizationPage() {
                       }
                     }}
                     onClick={() => fileInputRef.current?.click()}
-                    className="border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:bg-slate-50 transition-colors cursor-pointer"
+                    className="group border-2 border-dashed border-slate-300 rounded-lg p-8 text-center hover:bg-slate-50 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
                     {selectedImage ? (
                       <div className="relative">
@@ -389,7 +391,7 @@ export default function OrganizationPage() {
                           width={192}
                           height={192}
                         />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 flex items-center justify-center transition-opacity rounded">
+                        <div className="absolute inset-0 bg-black/40 opacity-0 hover:opacity-100 group-focus-within:opacity-100 flex items-center justify-center transition-opacity rounded">
                           <span className="text-white text-sm font-bold">Trocar Imagem</span>
                         </div>
                       </div>
@@ -449,12 +451,15 @@ export default function OrganizationPage() {
 
                 {videoUrl ? (
                   <div className="space-y-4">
+                    {/* Sem autoPlay/loop: vídeo com áudio não deve tocar sozinho
+                        (WCAG 1.4.2/2.2.2); reprodução só pelos controles. */}
                     <video
                       src={videoUrl}
                       controls
+                      playsInline
+                      preload="metadata"
+                      aria-label="Vídeo de avatar gerado"
                       className="w-full rounded-lg border border-slate-200"
-                      autoPlay
-                      loop
                     />
                     <a
                       href={videoUrl}
@@ -575,6 +580,7 @@ export default function OrganizationPage() {
               ) : (
                 <div className="space-y-4">
                   <Table>
+                    <caption className="sr-only">Trilha de auditoria da organização</caption>
                     <TableHead>
                       <TableRow>
                         <TableCell isHeader>Ação</TableCell>
@@ -613,8 +619,8 @@ export default function OrganizationPage() {
                       })}
                     </tbody>
                   </Table>
-                  <div className="flex items-center justify-between pt-2">
-                    <span className="text-xs text-slate-500">
+                  <nav aria-label="Paginação de eventos de auditoria" className="flex items-center justify-between pt-2">
+                    <span role="status" className="text-xs text-slate-500">
                       Página {auditState.data.page} de {auditState.data.totalPages} ·{' '}
                       {auditState.data.total} evento(s)
                     </span>
@@ -623,6 +629,8 @@ export default function OrganizationPage() {
                         size="sm"
                         variant="outline"
                         disabled={auditState.data.page <= 1}
+                        aria-label={auditState.data.page <= 1 ? 'Anterior (indisponível: primeira página)' : 'Anterior'}
+                        title={auditState.data.page <= 1 ? 'Primeira página' : undefined}
                         onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
                       >
                         Anterior
@@ -631,12 +639,14 @@ export default function OrganizationPage() {
                         size="sm"
                         variant="outline"
                         disabled={auditState.data.page >= auditState.data.totalPages}
+                        aria-label={auditState.data.page >= auditState.data.totalPages ? 'Próxima (indisponível: última página)' : 'Próxima'}
+                        title={auditState.data.page >= auditState.data.totalPages ? 'Última página' : undefined}
                         onClick={() => setAuditPage((p) => p + 1)}
                       >
                         Próxima
                       </Button>
                     </div>
-                  </div>
+                  </nav>
                 </div>
               )}
             </div>

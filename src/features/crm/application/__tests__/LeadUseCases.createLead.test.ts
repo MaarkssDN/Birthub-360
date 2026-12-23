@@ -182,6 +182,23 @@ describe('LeadUseCases.createLead — atribuição automática via Round-Robin',
     expect(result.owner).toBe('closer-round-robin');
   });
 
+  it('owner só com espaços é sem dono: normaliza e atribui via Round-Robin', async () => {
+    assignLeadRoundRobin.mockResolvedValue('closer-round-robin');
+    const { useCases, repository } = makeUseCases({ id: 'lead-new' });
+
+    const result = await useCases.createLead('org-1', {
+      status: 'Lead Recebido',
+      owner: '   ',
+    });
+
+    expect(repository.create).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ owner: null }),
+    );
+    expect(assignLeadRoundRobin).toHaveBeenCalledWith('org-1', 'lead-new');
+    expect(result.owner).toBe('closer-round-robin');
+  });
+
   it('não tenta Round-Robin quando o lead já foi criado com dono', async () => {
     const { useCases } = makeUseCases({ id: 'lead-new' });
 

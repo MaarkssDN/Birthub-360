@@ -121,13 +121,20 @@ export function NotificationCenter({ className = '' }: { className?: string }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        aria-label="Notificações"
+        aria-label={
+          unreadCount > 0
+            ? `Notificações, ${unreadCount} ${unreadCount === 1 ? 'não lida' : 'não lidas'}`
+            : 'Notificações'
+        }
         aria-expanded={open}
         className="p-1.5 hover:bg-slate-800 rounded-lg text-slate-400 hover:text-white transition-colors relative cursor-pointer"
       >
         <Bell className="h-4.5 w-4.5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-red-500 text-[9px] font-bold text-white flex items-center justify-center">
+          <span
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 h-4 w-4 rounded-full bg-red-500 text-[9px] font-bold text-white flex items-center justify-center"
+          >
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -153,17 +160,30 @@ export function NotificationCenter({ className = '' }: { className?: string }) {
             </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 text-left">
+          <div
+            className="flex-1 overflow-y-auto space-y-2.5 pr-1 text-left"
+            aria-busy={state.status === 'loading'}
+          >
             {state.status === 'loading' && (
-              <div className="space-y-2.5" aria-label="Carregando notificações">
+              <div
+                className="space-y-2.5"
+                role="status"
+                aria-live="polite"
+                aria-label="Carregando notificações"
+              >
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-16 rounded-lg bg-slate-900 animate-pulse" />
+                  <div key={i} className="h-16 rounded-lg bg-slate-900 motion-safe:animate-pulse" />
+                  <div
+                    key={i}
+                    aria-hidden="true"
+                    className="h-16 rounded-lg bg-slate-900 animate-pulse"
+                  />
                 ))}
               </div>
             )}
 
             {state.status === 'error' && (
-              <div className="py-10 text-center text-slate-400">
+              <div className="py-10 text-center text-slate-400" role="alert">
                 <p className="text-xs font-bold mb-2">Não foi possível carregar as notificações.</p>
                 <button
                   type="button"
@@ -176,7 +196,7 @@ export function NotificationCenter({ className = '' }: { className?: string }) {
             )}
 
             {state.status === 'ready' && state.items.length === 0 && (
-              <div className="py-12 text-center text-slate-500">
+              <div className="py-12 text-center text-slate-500" role="status" aria-live="polite">
                 <p className="text-xs font-bold">Nenhuma notificação</p>
                 <p className="text-[10px] text-slate-600 mt-1">
                   Você será avisado aqui quando algo importante acontecer.

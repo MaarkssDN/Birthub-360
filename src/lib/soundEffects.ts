@@ -1,3 +1,4 @@
+import { safeStorageGet, safeStorageSet } from './safeStorage.js';
 export type UiSound =
   | 'navigate'
   | 'focus'
@@ -19,7 +20,7 @@ class SoundEngine {
 
   constructor() {
     if (typeof window !== 'undefined') {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
+      const stored = safeStorageGet(STORAGE_KEY);
       this.enabled = stored == null ? true : stored === 'true';
     }
   }
@@ -79,7 +80,7 @@ class SoundEngine {
   setEnabled(next: boolean) {
     this.enabled = next;
     if (typeof window !== 'undefined') {
-      window.localStorage.setItem(STORAGE_KEY, String(next));
+      safeStorageSet(STORAGE_KEY, String(next));
     }
     if (next) this.play('confirm');
   }

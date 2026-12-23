@@ -1,5 +1,5 @@
 import { Bug } from 'lucide-react';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { type BugReportSeverity, bugReportApi } from '../../features/bug-reports/bugReport.api.js';
 import { useActivePlaybook } from '../../hooks/useActivePlaybook.js';
 import { useFeatureFlag } from '../../hooks/useFeatureFlags.js';
@@ -31,6 +31,11 @@ export function BugReportButton() {
   const [description, setDescription] = useState('');
   const [severity, setSeverity] = useState<BugReportSeverity>('MEDIUM');
   const { playbook } = useActivePlaybook();
+  const uid = useId();
+  const formId = `${uid}-form`;
+  const titleId = `${uid}-title`;
+  const descriptionId = `${uid}-description`;
+  const severityId = `${uid}-severity`;
 
   const isVisible = useFeatureFlag('bug_report_module', true);
 
@@ -74,15 +79,31 @@ export function BugReportButton() {
                 interação real (foi exatamente o que quebrou tests/e2e/crm-kanban.spec.ts quando
                 este botão estava em bottom-6 left-6). A faixa vertical à direita (chatbot + voz)
                 já convive com o board sem esse problema. */}
-      <div className="fixed bottom-16 right-4 z-[900]">
+      <div className="fixed bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] right-[calc(1rem+env(safe-area-inset-right,0px))] z-[900]">
         <button
           type="button"
           onClick={() => setIsOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
           aria-label="Reportar um problema"
-          className="group relative flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-2 hover:text-ink hover:scale-105 active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer"
+          className="group relative flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-2 hover:text-ink motion-safe:hover:scale-105 motion-safe:active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer"
+          className="group relative flex items-center justify-center w-11 h-11 rounded-xl bg-surface text-ink-2 hover:text-ink hover:scale-105 active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer"
         >
           <Bug className="w-4 h-4" />
-          <div className="absolute right-12 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line">
+          <div className="absolute right-14 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line">
+          className="group relative flex items-center justify-center w-9 h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 rounded-xl bg-surface text-ink-2 hover:text-ink hover:scale-105 active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer"
+          <div className="absolute right-12 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line">
+          aria-describedby="bug-report-tooltip"
+          className="group relative flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-2 hover:text-ink hover:scale-105 active:scale-95 transition-colors duration-300 border border-line shadow-card cursor-pointer"
+          <div
+            id="bug-report-tooltip"
+            role="tooltip"
+            className="absolute right-12 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity pointer-events-none shadow-xl border border-line">
+          className="group relative flex items-center justify-center w-9 h-9 rounded-xl bg-surface text-ink-2 hover:text-ink motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-safe:transition-colors motion-safe:duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface border border-line shadow-card cursor-pointer"
+          <Bug className="w-4 h-4" aria-hidden="true" />
+            aria-hidden="true"
+            className="absolute right-12 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg bg-surface text-ink text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:transition-opacity pointer-events-none shadow-xl border border-line"
+          >
             Reportar problema
           </div>
         </button>
@@ -105,65 +126,59 @@ export function BugReportButton() {
               <Button type="button" variant="outline" onClick={handleClose} disabled={isSubmitting}>
                 Cancelar
               </Button>
-              <Button type="submit" form="bug-report-form" disabled={isSubmitting}>
+              <Button type="submit" form={formId} disabled={isSubmitting}>
                 {isSubmitting ? 'Enviando…' : 'Enviar relato'}
               </Button>
             </>
           }
         >
-          <form id="bug-report-form" onSubmit={handleSubmit} className="space-y-4">
+          <form id={formId} onSubmit={handleSubmit} className="space-y-4">
             <p className="text-xs text-ink-2">
               URL, navegador e os últimos avisos técnicos desta aba são anexados automaticamente —
               você só precisa descrever o que aconteceu.
             </p>
 
             <div>
-              <label htmlFor="bug-report-title" className="block text-sm font-bold text-ink mb-1.5">
+              <label htmlFor={titleId} className="block text-sm font-bold text-ink mb-1.5">
                 Título
               </label>
               <input
-                id="bug-report-title"
+                id={titleId}
                 type="text"
                 required
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Ex.: Botão de salvar não responde na tela de Leads"
-                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="bug-report-description"
-                className="block text-sm font-bold text-ink mb-1.5"
-              >
+              <label htmlFor={descriptionId} className="block text-sm font-bold text-ink mb-1.5">
                 O que aconteceu?
               </label>
               <textarea
-                id="bug-report-description"
+                id={descriptionId}
                 required
                 maxLength={5000}
                 rows={4}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="O que você esperava que acontecesse, e o que aconteceu de fato"
-                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand resize-none"
+                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink placeholder:text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface resize-none"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="bug-report-severity"
-                className="block text-sm font-bold text-ink mb-1.5"
-              >
+              <label htmlFor={severityId} className="block text-sm font-bold text-ink mb-1.5">
                 Gravidade
               </label>
               <select
-                id="bug-report-severity"
+                id={severityId}
                 value={severity}
                 onChange={(e) => setSeverity(e.target.value as BugReportSeverity)}
-                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="w-full rounded-card border border-line bg-surface-2 px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
               >
                 {SEVERITY_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>

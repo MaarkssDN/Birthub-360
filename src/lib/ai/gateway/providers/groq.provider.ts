@@ -28,6 +28,7 @@ export const groqProvider: ProviderAdapter = {
 
     let lastError: unknown;
     for (const groqModel of modelCandidates) {
+      params.signal?.throwIfAborted();
       try {
         const effectiveMaxTokens =
           groqModel === 'qwen/qwen3.8-27b'
@@ -51,9 +52,11 @@ export const groqProvider: ProviderAdapter = {
                 jsonMode: params.jsonMode,
                 tools: params.tools,
                 toolChoice: params.toolChoice,
+                signal: params.signal,
               },
             ),
           params.retries,
+          params.signal,
         );
 
         const latencyMs = Date.now() - startTime;
@@ -73,6 +76,8 @@ export const groqProvider: ProviderAdapter = {
 
         return result;
       } catch (err: any) {
+        // Abort do chamador encerra a cadeia de modelos: sem próximo candidato.
+        params.signal?.throwIfAborted();
         const msg = String(err?.message || err);
         // Preserva erro 429 útil caso um modelo posterior falhe com 404 genérico
         if (!lastError || msg.includes('429')) {
@@ -91,7 +96,17 @@ export const groqProvider: ProviderAdapter = {
           if (msg.includes('429') && !msg.includes('TPD') && !msg.includes('tokens per day')) {
             const match = msg.match(/try again in ([0-9.]+)s/i);
             const waitMs = match ? Math.ceil(Number(match[1]) * 1000) + 200 : 1500;
-            await new Promise((resolve) => setTimeout(resolve, Math.min(waitMs, 5000)));
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(resolve, Math.min(waitMs, 5000));
+              params.signal?.addEventListener(
+                'abort',
+                () => {
+                  clearTimeout(timer);
+                  reject(params.signal?.reason);
+                },
+                { once: true },
+              );
+            });
           }
           continue;
         }

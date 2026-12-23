@@ -24,6 +24,16 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
     }
   }, [isOpen]);
 
+  // Modal customizado (sem Radix): Escape fecha, como nos demais diálogos.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   const handleGoogleLogin = async () => {
     setIsLoading(true);
     setStep('loading');
@@ -61,6 +71,9 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
 
         {/* Modal */}
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="google-login-modal-title"
           initial={{ scale: 0.9, opacity: 0, y: 20 }}
           animate={{ scale: 1, opacity: 1, y: 0 }}
           exit={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -79,7 +92,7 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
           <div className="p-8 flex flex-col items-center text-center">
             {/* Google Logo SVG */}
             <div className="w-12 h-12 mb-6">
-              <svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+              <svg aria-hidden="true" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
                 <path
                   fill="#EA4335"
                   d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -100,7 +113,9 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
               </svg>
             </div>
 
-            <h2 className="text-2xl font-semibold text-ink mb-2">Fazer login</h2>
+            <h2 id="google-login-modal-title" className="text-2xl font-semibold text-ink mb-2">
+              Fazer login
+            </h2>
             <p className="text-ink-2 mb-8 text-xs">
               Use sua Conta do Google para acessar a plataforma
             </p>
@@ -112,7 +127,7 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
                   onClick={handleGoogleLogin}
                   className="w-full flex items-center justify-center gap-3 bg-surface border border-line text-ink font-medium py-3 px-4 rounded-xl hover:bg-surface-2 active:bg-surface-2 transition-colors shadow-sm"
                 >
-                  <svg className="w-5 h-5" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+                  <svg aria-hidden="true" className="w-5 h-5" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
                     <path
                       fill="#EA4335"
                       d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -144,7 +159,7 @@ export function GoogleLoginModal({ isOpen, onClose, selectedBrand }: GoogleLogin
               {step === 'success' && (
                 <div className="py-4 flex flex-col items-center justify-center">
                   <div className="w-12 h-12 bg-ok/15 text-ok-active dark:text-ok rounded-full flex items-center justify-center mb-4">
-                    <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
                         strokeLinecap="round"
                         strokeLinejoin="round"

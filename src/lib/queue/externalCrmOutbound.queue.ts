@@ -6,6 +6,7 @@ import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 export const EXTERNAL_CRM_OUTBOUND_QUEUE_NAME = 'external-crm-outbound-sync';
 
@@ -104,10 +105,14 @@ export async function queueLeadPushToExternalCrms(
   );
 }
 
+// Global 5, teto de 2 por tenant (push externo é o recurso escasso).
+const externalCrmTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export function createExternalCrmOutboundWorker() {
   const worker = new Worker<ExternalCrmOutboundJobData>(
     EXTERNAL_CRM_OUTBOUND_QUEUE_NAME,
-    async (job: Job<ExternalCrmOutboundJobData>) => {
+    async (job: Job<ExternalCrmOutboundJobData>) =>
+      externalCrmTenantLimiter.run(job.data.organizationId, async () => {
       const { organizationId, leadId, payload } = job.data;
       logger.info(
         { jobId: job.id, organizationId, leadId },
@@ -126,7 +131,24 @@ export function createExternalCrmOutboundWorker() {
           throw error;
         }
       });
-    },
+        const { organizationId, leadId, payload } = job.data;
+        logger.info(
+          { jobId: job.id, organizationId, leadId },
+          'Processing external CRM outbound sync job',
+        );
+        await requestContext.run({ tenantId: organizationId }, async () => {
+          try {
+            await ExternalCrmService.pushLeadToAllConnections(organizationId, leadId, payload);
+            logger.info(
+              { organizationId, leadId },
+              'External CRM outbound job completed successfully',
+            );
+          } catch (error: any) {
+            logger.error({ err: error, jobId: job.id, leadId }, 'External CRM outbound job failed');
+            throw error;
+          }
+        });
+      }),
     { connection, concurrency: 5 },
   );
 

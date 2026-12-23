@@ -4,8 +4,8 @@ import { logger } from '../../../lib/logger.js';
 import { LEAD_STATUS } from '../../../lib/zod.js';
 import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
-import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { automationEngine } from '../../automations/automation.engine.js';
 import type { LeadUseCases } from '../application/LeadUseCases.js';
 
@@ -257,9 +257,25 @@ export class LeadController {
   triggerStaleFollowups = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
+      // Inteiro estrito com teto: days negativo/parcial/gigante não dispara automação errada.
+      const days = clampQueryLimit(req.query.days, { defaultLimit: 3, maxLimit: 365 });
+      // days inválido não vira 3 em silêncio nem aceita negativo/enorme:
+      // a automação dispararia para a janela errada com sucesso declarado.
+      const rawDays = req.query.days;
+      if (rawDays !== undefined && (typeof rawDays !== 'string' || !/^\d+$/.test(rawDays))) {
+        throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
+      }
+      const days = rawDays === undefined ? 3 : Number(rawDays);
+      if (!Number.isInteger(days) || days < 1 || days > 365) {
+        throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
+      }
+      // FIX-LEADS-48: days copiado fullwidth/invisível caía no padrão 3 em
+      // silêncio; só-invisível/ausente segue o padrão.
+      const days =
+        parseInt(typeof req.query.days === 'string' ? cleanCopyFilter(req.query.days) : '', 10) ||
+        3;
       // FIX-LEADS-48 + Ravi: limpa artefatos de cópia (fullwidth/zero-width) antes de validar
       // o inteiro estrito entre 1 e 365 — inválido rejeita com 400 sem mascarar como 3.
-      const rawDays = req.query.days;
       let days = 3;
       if (rawDays !== undefined) {
         if (typeof rawDays !== 'string') {
@@ -273,7 +289,6 @@ export class LeadController {
         if (!Number.isInteger(days) || days < 1 || days > 365) {
           throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
         }
-      }
 
       // Dispara a automação para leads que não mudam de status há X dias
       fireAutomations({

@@ -129,7 +129,7 @@ export default function DevelopersPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 font-mono text-xs bg-white border border-amber-200 rounded px-3 py-2 overflow-x-auto select-all">
+                    <code className="flex-1 font-mono text-xs bg-white border border-amber-200 rounded px-3 py-2 overflow-x-auto select-all" tabIndex={0} role="group" aria-label="Chave de API criada (área com rolagem)">
                       {createdKeyReveal.key}
                     </code>
                     <button
@@ -212,8 +212,11 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleRevokeKey(k.id, k.name)}
                         disabled={k.revoked || revokingId === k.id}
-                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
                         title={k.revoked ? 'Chave já revogada' : 'Revogar chave de API'}
+                        aria-label={
+                          k.revoked ? `Chave ${k.name} já revogada` : `Revogar chave ${k.name}`
+                        }
                       >
                         {k.revoked ? (
                           <ShieldOff className="h-4 w-4" />
@@ -274,7 +277,7 @@ export default function DevelopersPage() {
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 font-mono text-xs bg-white border border-amber-200 rounded px-3 py-2 overflow-x-auto select-all">
+                    <code className="flex-1 font-mono text-xs bg-white border border-amber-200 rounded px-3 py-2 overflow-x-auto select-all" tabIndex={0} role="group" aria-label="Segredo do webhook criado (área com rolagem)">
                       {createdWebhookSecretReveal.secret}
                     </code>
                     <button
@@ -375,7 +378,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleRegenerateWebhookSecret(w.id, w.url)}
                         disabled={regeneratingWebhookId === w.id || deletingWebhookId === w.id}
-                        className="p-2 hover:bg-slate-100 rounded text-red-900 hover:text-slate-700 border border-slate-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-slate-100 rounded text-red-900 hover:text-slate-700 border border-slate-200 bg-white shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
                         title="Regenerar segredo do webhook"
                       >
                         <RefreshCw
@@ -386,7 +389,7 @@ export default function DevelopersPage() {
                         type="button"
                         onClick={() => handleDeleteWebhook(w.id, w.url)}
                         disabled={deletingWebhookId === w.id || regeneratingWebhookId === w.id}
-                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
+                        className="p-2 hover:bg-red-100 rounded text-red-900 hover:text-red-650 border border-slate-200 hover:border-red-200 bg-white shadow-sm transition-[transform,opacity,background-color,border-color,box-shadow,color] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-white"
                         title="Remover endpoint de webhook"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -402,7 +405,7 @@ export default function DevelopersPage() {
 
       {/* Create Key Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 motion-safe:animate-fade-in">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center">
               <h3 className="font-bold text-slate-900 flex items-center gap-2">
@@ -473,7 +476,7 @@ export default function DevelopersPage() {
 
       {/* Create Webhook Endpoint Modal */}
       {showCreateWebhookModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4 motion-safe:animate-fade-in">
           <div className="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
             <div className="p-6 border-b border-slate-100 flex justify-between items-center">
               <h3 className="font-bold text-slate-900 flex items-center gap-2">
@@ -520,6 +523,9 @@ export default function DevelopersPage() {
                   </label>
                   <input
                     id={`${fieldId}-webhook-eventos`}
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     type="text"
                     value={newWebhookEvents}
                     placeholder="agent.call.ended ou * para todos os eventos"

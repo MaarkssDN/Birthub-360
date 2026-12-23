@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { AlertCircle, Bot, RotateCcw, Send, Sparkles, Square, X } from 'lucide-react';
-import { type CSSProperties, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react';
 import './ModuleAgentWidget.css';
 import {
   CHARACTER_CATALOG,
@@ -38,6 +38,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
   const reduceMotion = useReducedMotion();
   const [isHovered, setIsHovered] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const panelId = useId();
   const [pipelineStep, setPipelineStep] = useState<AiReasoningStep>('CONTEXT');
   const [inputText, setInputText] = useState('');
   const [lastPrompt, setLastPrompt] = useState<string | null>(null);
@@ -48,6 +49,13 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
   const [activeSubAgent, setActiveSubAgent] = useState<string | null>(null);
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const disabledReasonId = useId().replace(/:/g, '');
+  const inputDisabledReasonId = `${disabledReasonId}-input-disabled-reason`;
+  const sendDisabledReasonId = `${disabledReasonId}-send-disabled-reason`;
+  const inputDisabledReason = isStreaming
+    ? 'Aguarde a resposta do copiloto para enviar outra mensagem'
+    : undefined;
+  const sendDisabledReason = !inputText.trim() ? 'Digite uma mensagem para enviar' : undefined;
 
   const { currentUser, isAdmin, canAccessCommercialIntelligence, canAccessCopilotoIa } = useAuth();
 
@@ -285,7 +293,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
 
   return (
     <section
-      className="fixed bottom-4 left-4 z-50 flex flex-col-reverse items-start gap-4"
+      className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-4 z-50 flex flex-col-reverse items-start gap-4"
       aria-label={agent.ariaLabel}
     >
       {/* Botão Flutuante */}
@@ -293,14 +301,18 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
         type="button"
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
+        onFocus={() => setIsHovered(true)}
+        onBlur={() => setIsHovered(false)}
         onClick={handleInteract}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.95 }}
         aria-expanded={isExpanded}
+        aria-label={`Abrir copiloto ${agent.name} — copiloto IA ativo`}
+        aria-controls={panelId}
         aria-label={`Abrir copiloto ${agent.name}`}
         className="relative flex items-center bg-surface-elevated/95 backdrop-blur-xl border border-white/10 p-1.5 pr-4 rounded-full shadow-2xl overflow-hidden group cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand"
       >
-        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0 translate-x-[-100%] group-hover:animate-[shimmer_1.5s_infinite]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/5 to-white/0 translate-x-[-100%] motion-safe:group-hover:animate-[shimmer_1.5s_infinite]" />
 
         <div
           className={`relative flex items-center justify-center w-10 h-10 rounded-full bg-gradient-to-br ${agent.badgeGradient} shadow-inner bh-character-avatar`}
@@ -308,13 +320,17 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
         >
           <img
             src={agent.svg}
-            alt={agent.ariaLabel}
+            alt=""
+            aria-hidden="true"
             className="w-7 h-7 drop-shadow-md"
             onError={(e) => {
               (e.currentTarget as HTMLImageElement).src = FALLBACK_CHARACTER_SVG;
             }}
           />
-          <div className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border border-surface shadow-[0_0_8px_rgba(34,197,94,0.6)]" />
+          <div
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border border-surface shadow-[0_0_8px_rgba(34,197,94,0.6)]"
+          />
         </div>
 
         <div className="ml-3 flex flex-col items-start justify-center">
@@ -330,7 +346,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             >
               {agent.name}
             </span>
-            <Sparkles className="w-3 h-3 text-brand opacity-80" />
+            <Sparkles className="w-3 h-3 text-brand opacity-80" aria-hidden="true" />
           </div>
 
           <AnimatePresence mode="wait">
@@ -376,6 +392,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
       <AnimatePresence>
         {isExpanded && (
           <motion.div
+            id={panelId}
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -395,7 +412,8 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                 >
                   <img
                     src={agent.svg}
-                    alt={agent.ariaLabel}
+                    alt=""
+                    aria-hidden="true"
                     className="w-7 h-7"
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).src = FALLBACK_CHARACTER_SVG;
@@ -407,7 +425,7 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                     className="font-bold text-sm flex items-center gap-1.5"
                     style={{ color: agent.headingColor }}
                   >
-                    {agent.name} <Sparkles className="w-3.5 h-3.5 text-brand" />
+                    {agent.name} <Sparkles className="w-3.5 h-3.5 text-brand" aria-hidden="true" />
                   </h3>
                   <p
                     className="text-[11px] font-mono mt-0.5"
@@ -424,7 +442,8 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                   setIsExpanded(false);
                 }}
                 aria-label="Fechar painel do copiloto"
-                className="p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
+                className="p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="grid h-11 w-11 shrink-0 place-items-center p-1.5 rounded-md hover:bg-[#F8F9FF]/10 text-[#F8F9FF]/40 hover:text-[#F8F9FF] transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -433,7 +452,8 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
             {/* Contexto & Pipeline */}
             <div className="px-5 py-4 border-b border-[#F8F9FF]/10 overflow-y-auto">
               <p className="text-[#F8F9FF]/70 text-xs mb-4 flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-green-500 motion-safe:animate-pulse" />
+                <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
                 {agent.contextMsg}
               </p>
 
@@ -497,15 +517,24 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                     }
                   }}
                   aria-label={`Mensagem ou instrução para o copiloto ${agent.name}`}
+                  aria-describedby={inputDisabledReason ? inputDisabledReasonId : undefined}
+                  title={inputDisabledReason}
                   placeholder={`Pergunte ao ${agent.name} sobre este módulo...`}
-                  className="w-full bg-[#F8F9FF]/5 border border-[#F8F9FF]/10 rounded-xl px-4 py-3 pr-12 text-sm text-[#F8F9FF] placeholder-[#F8F9FF]/30 focus:outline-none focus:border-brand/50 focus:ring-1 focus:ring-brand/50 resize-none h-16 disabled:opacity-50"
+                  className="w-full bg-[#F8F9FF]/5 border border-[#F8F9FF]/10 rounded-xl px-4 py-3 pr-12 text-sm text-[#F8F9FF] placeholder-[#F8F9FF]/60 focus:outline-none focus:border-brand/50 focus:ring-1 focus:ring-brand/50 resize-none h-16 disabled:opacity-50"
+                  className="w-full bg-[#F8F9FF]/5 border border-[#F8F9FF]/10 rounded-xl px-4 py-3 pr-12 text-sm text-[#F8F9FF] placeholder-[#F8F9FF]/30 focus-visible:outline-none focus:border-brand/50 focus-visible:ring-2 focus-visible:ring-brand/50 resize-none h-16 disabled:opacity-50"
+                  className="w-full bg-[#F8F9FF]/5 border border-[#F8F9FF]/10 rounded-xl px-4 py-3 pr-12 text-sm text-[#F8F9FF] placeholder-[#F8F9FF]/30 focus:outline-none focus:border-brand/50 focus:ring-1 focus:ring-brand/50 resize-none h-16 disabled:cursor-not-allowed disabled:opacity-50"
                 />
+                {inputDisabledReason && (
+                  <span id={inputDisabledReasonId} className="sr-only">
+                    {inputDisabledReason}
+                  </span>
+                )}
                 {isStreaming ? (
                   <button
                     type="button"
                     onClick={handleCancel}
                     aria-label="Cancelar comando do copiloto"
-                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-red-600/80 text-white font-bold hover:bg-red-600 transition-colors focus:outline-none focus:ring-1 focus:ring-red-400"
+                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-red-600/80 text-white font-bold hover:bg-red-600 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
                   >
                     <Square className="w-3.5 h-3.5 fill-current" />
                   </button>
@@ -515,10 +544,32 @@ export function ModuleAgentWidget({ activeTab }: ModuleAgentWidgetProps) {
                     onClick={() => handleSend()}
                     disabled={!inputText.trim()}
                     aria-label="Enviar comando para o copiloto"
-                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-brand text-midnight font-bold hover:bg-brand-hover disabled:opacity-40 disabled:hover:bg-brand transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
+                    className="absolute right-2 bottom-2 p-2 rounded-lg bg-brand text-midnight font-bold hover:bg-brand-hover disabled:opacity-40 disabled:hover:bg-brand transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                   >
                     <Send className="w-3.5 h-3.5" />
                   </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSend()}
+                      disabled={!inputText.trim()}
+                      aria-label={
+                        sendDisabledReason
+                          ? `Enviar comando para o copiloto (indisponível: ${sendDisabledReason.toLowerCase()})`
+                          : 'Enviar comando para o copiloto'
+                      }
+                      aria-describedby={sendDisabledReason ? sendDisabledReasonId : undefined}
+                      title={sendDisabledReason}
+                      className="absolute right-2 bottom-2 p-2 rounded-lg bg-brand text-midnight font-bold hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-brand transition-colors focus:outline-none focus:ring-1 focus:ring-brand"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                    </button>
+                    {sendDisabledReason && (
+                      <span id={sendDisabledReasonId} className="sr-only">
+                        {sendDisabledReason}
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
             </div>

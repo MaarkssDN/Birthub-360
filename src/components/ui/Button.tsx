@@ -9,7 +9,9 @@ import { cn } from '../../lib/utils.js';
 import { Magnetic } from './Magnetic.js';
 
 const buttonVariants = cva(
-  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
+  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent motion-safe:active:scale-[0.97]',
+  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
+  'bh-official-control inline-flex items-center justify-center gap-2 whitespace-nowrap pointer-coarse:min-h-11 text-[13px] font-semibold tracking-[-0.015em] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] motion-safe:ease-[var(--ease-operational)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:bg-surface-subtle disabled:text-ink-2 disabled:border-transparent active:scale-[0.97]',
   {
     variants: {
       variant: {
@@ -23,8 +25,8 @@ const buttonVariants = cva(
         // Acento Elétrico Lime/Chartreuse — legado mapeado p/ tokens --neon-lime*
         // (pendência registrada no de-para 07 §9.1: lime não tem equivalente Neon).
         electric:
-          'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
-        lime: 'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
+          'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] motion-safe:hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
+        lime: 'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] motion-safe:hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
 
         // Dourado/Âmbar Executivo — gradiente lime → tokens --neon-lime*/hover
         brand:
@@ -32,7 +34,7 @@ const buttonVariants = cva(
 
         // Card Superfície / Secundário Flutuante
         secondary:
-          'aurora-glass-subtle rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[var(--depth-1)] hover:border-line-strong hover:scale-[1.01]',
+          'aurora-glass-subtle rounded-2xl border border-line bg-surface/90 hover:bg-surface text-ink shadow-[var(--depth-1)] hover:border-line-strong motion-safe:hover:scale-[1.01]',
 
         tertiary:
           'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
@@ -57,13 +59,18 @@ const buttonVariants = cva(
           'aurora-glass-subtle rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 px-3 text-xs rounded-xl',
+        default: 'h-11 px-4 py-2',
+        sm: 'h-11 px-3 text-xs rounded-xl',
         lg: 'h-11 px-6 text-sm rounded-2xl',
         pill: 'h-10 px-6 rounded-full font-display font-bold',
         'pill-sm': 'h-8 px-4 text-xs rounded-full font-medium',
-        icon: 'h-9 w-9 p-0 rounded-full',
-        'icon-sm': 'h-8 w-8 p-0 rounded-full',
+        icon: 'h-9 w-9 p-0 rounded-full pointer-coarse:min-w-11',
+        'icon-sm': 'h-8 w-8 p-0 rounded-full pointer-coarse:min-w-11',
+        'icon-lg': 'h-11 w-11 p-0 rounded-full pointer-coarse:min-w-11',
+        pill: 'h-11 px-6 rounded-full font-display font-bold',
+        'pill-sm': 'h-11 px-4 text-xs rounded-full font-medium',
+        icon: 'h-11 w-11 p-0 rounded-full',
+        'icon-sm': 'h-11 w-11 p-0 rounded-full',
         'icon-lg': 'h-11 w-11 p-0 rounded-full',
       },
     },
@@ -99,21 +106,59 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       sound,
       shine = false,
       magnetic = false,
+      type,
       disabled,
+      onClick,
+      type,
       children,
+      title,
+      'aria-label': ariaLabel,
       ...props
     },
     ref,
   ) => {
     const Comp = asChild ? Slot : 'button';
+    const isDisabled = loading || disabled;
+    // Com asChild o filho pode ser <a>/<div>/<span>, onde o atributo
+    // `disabled` é inválido e não bloqueia ativação nem é anunciado.
+    // Nesses casos o estado vai como aria-disabled + guarda de clique;
+    // filho nativo que suporta disabled mantém o atributo.
+    const childType =
+      asChild && React.isValidElement(children) ? (children as React.ReactElement).type : null;
+    const childSupportsDisabled =
+      typeof childType === 'string' &&
+      ['button', 'input', 'select', 'textarea', 'fieldset'].includes(childType);
+    const ariaDisabled = Boolean(asChild && isDisabled && !childSupportsDisabled);
+    const isIconSize = size === 'icon' || size === 'icon-sm' || size === 'icon-lg';
 
     const buttonContent = (
       <Comp
         {...(props as any)}
+        className={cn(
+          buttonVariants({ variant, size, className }),
+          ariaDisabled &&
+            'aria-disabled:pointer-events-none aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+        )}
+        title={title}
+        aria-label={ariaLabel ?? (isIconSize ? title : undefined)}
+        {...(!asChild || type ? { type: type ?? 'button' } : {})}
+        // type="button" por padrão: evita submit acidental em formulários
+        // (paridade com ui/v2/Button). Submit exige type="submit" explícito.
+        type={asChild ? undefined : (type ?? 'button')}
         className={cn(buttonVariants({ variant, size, className }))}
         ref={ref}
-        disabled={loading || disabled}
+        disabled={asChild && !childSupportsDisabled ? undefined : isDisabled}
+        aria-disabled={ariaDisabled || undefined}
+        data-disabled={ariaDisabled || undefined}
         aria-busy={loading || undefined}
+        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+          if (ariaDisabled) {
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+          }
+          onClick?.(event);
+        }}
       >
         {asChild ? (
           children

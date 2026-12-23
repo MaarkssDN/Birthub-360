@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { logger } from '../../lib/logger.js';
 import type {
   OutboundCallResult,
@@ -35,8 +36,21 @@ export class AiVoiceOrchestratorService {
       pbxUrl?: string;
     },
   ): Promise<OutboundCallResult> {
-    const sessionId = `livekit-sess-${leadId}-${Date.now()}`;
-    const callSid = sipOptions?.callId || `livekit-call-${leadId}`;
+    if (!organizationId || !leadId || !targetNumber) {
+      throw new Error('organizationId, leadId e targetNumber são obrigatórios.');
+    }
+    // callSid é identidade do provedor: sem callId/ramal/PBX reais não há
+    // chamada — id determinístico por lead colidia entre chamadas e
+    // fabricava evidência. sessionId interno é gerado único por tentativa.
+    const callSid = sipOptions?.callId?.trim();
+    const extension = sipOptions?.extension?.trim();
+    const pbxUrl = sipOptions?.pbxUrl?.trim();
+    if (!callSid || !extension || !pbxUrl) {
+      throw new Error(
+        'callId, extension e pbxUrl reais (SIP/3CX) são obrigatórios para iniciar chamada de voz.',
+      );
+    }
+    const sessionId = `livekit-sess-${randomUUID()}`;
 
     logger.info(
       { organizationId, leadId, targetNumber, agentType, sessionId },
@@ -44,24 +58,39 @@ export class AiVoiceOrchestratorService {
     );
 
     // 1. Establish WebRTC + SIP channel bridge
-    await webRTCChannelService.connectSession(sessionId, targetNumber, {
+    const handshake = await webRTCChannelService.connectSession(sessionId, targetNumber, {
       callId: callSid,
-      extension: sipOptions?.extension,
-      pbxUrl: sipOptions?.pbxUrl,
+      extension,
+      pbxUrl,
       organizationId,
       leadId,
     });
 
-    // 2. Prepare context for LLM routing (Flowise)
-    const initialContext = {
-      leadId,
-      organizationId,
-      agentType,
-      sessionId,
-    };
+    // Sem conexão comprovada não há chamada em andamento: desfaz a sessão e
+    // falha de forma observável em vez de declarar 'in-progress' fabricado.
+    if (handshake.state !== 'connected' && handshake.state !== 'streaming') {
+      await webRTCChannelService.disconnectSession(sessionId, 'handshake_incomplete');
+      throw new Error(
+        `Chamada não estabelecida: handshake SIP/WebRTC em estado '${handshake.state}'.`,
+      );
+    }
 
-    // Initial system prompt routing
-    await flowiseRouterService.routePrompt(sessionId, 'SYSTEM_INIT', initialContext);
+    try {
+      // 2. Prepare context for LLM routing (Flowise)
+      const initialContext = {
+        leadId,
+        organizationId,
+        agentType,
+        sessionId,
+      };
+
+      // Initial system prompt routing
+      await flowiseRouterService.routePrompt(sessionId, 'SYSTEM_INIT', initialContext);
+    } catch (err) {
+      // Falha no roteamento não deixa sessão de voz vazando no bridge.
+      await webRTCChannelService.disconnectSession(sessionId, 'routing_failed');
+      throw err;
+    }
 
     return {
       sessionId,

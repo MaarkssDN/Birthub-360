@@ -147,6 +147,7 @@ export default function TelephonyPage() {
       <h3 className="font-bold text-slate-800 mb-4">Meus Números</h3>
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
         <table className="w-full text-sm text-left">
+          <caption className="sr-only">Meus números de telefone</caption>
           <thead className="bg-slate-50 text-slate-500 font-medium">
             <tr>
               <th scope="col" className="p-3">

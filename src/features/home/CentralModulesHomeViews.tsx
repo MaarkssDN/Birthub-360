@@ -97,10 +97,10 @@ export function BentoEditorialView({
             transition={{ duration: 0.25 }}
             className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border ${
               themeStyles.border
-            } ${themeStyles.borderHover} ${themeStyles.surface} p-6 transition-all duration-300 ${
+            } ${themeStyles.borderHover} ${themeStyles.surface} p-6 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${
               theme.hoverGlow
             } ${getBentoSpan(m.id)} ${
-              isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
+              isMobileOnly ? 'opacity-85' : 'cursor-pointer motion-safe:hover:-translate-y-1'
             }`}
             onClick={() => onNavigate(m)}
             {...(hasDirectEntries
@@ -115,7 +115,7 @@ export function BentoEditorialView({
             <div>
               <div className="flex items-start justify-between gap-4 mb-4">
                 <span
-                  className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-transparent shadow-sm transition-transform duration-300 group-hover:scale-105"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-transparent shadow-sm transition-transform duration-300 motion-safe:group-hover:scale-105"
                   style={{
                     backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 16%, transparent)`,
                     color: getModuleTextColor(theme, isDark),
@@ -153,16 +153,19 @@ export function BentoEditorialView({
 
             {/* Recursos principais / Features reais */}
             <div className="mt-6 pt-4 border-t border-line/40">
-              <div className="flex flex-wrap gap-1.5 mb-4">
+              <ul
+                className="flex flex-wrap gap-1.5 mb-4 list-none"
+                aria-label="Recursos principais"
+              >
                 {theme.features.slice(0, isHero ? 4 : 3).map((feat, idx) => (
-                  <span
+                  <li
                     key={idx}
                     className="inline-block rounded-md bg-surface-2/80 px-2 py-0.5 text-[10px] font-medium text-ink-2"
                   >
                     {feat}
-                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
               {/* Entradas diretas (só nos heróis P01/P06 — Agente 31, jornada P01):
                   o catálogo facilita a escolha: em vez de um card idêntico aos
@@ -212,7 +215,7 @@ export function BentoEditorialView({
                     className="inline-flex items-center gap-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring group-hover:underline"
                   >
                     <span>Acessar Workspace</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform motion-safe:group-hover:translate-x-1" />
                   </button>
                 ) : (
                   <span
@@ -227,7 +230,7 @@ export function BentoEditorialView({
                     ) : (
                       <>
                         <span>Acessar Workspace</span>
-                        <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform motion-safe:group-hover:translate-x-1" />
                       </>
                     )}
                   </span>
@@ -270,8 +273,8 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
               themeStyles.border
             } ${themeStyles.borderHover} ${
               themeStyles.surface
-            } p-5 transition-all duration-300 ${theme.hoverGlow} ${
-              isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
+            } p-5 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 ${theme.hoverGlow} ${
+              isMobileOnly ? 'opacity-85' : 'cursor-pointer motion-safe:hover:-translate-y-1'
             }`}
             onClick={() => onNavigate(m)}
             role="button"
@@ -312,16 +315,16 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
             </div>
 
             <div className="mt-5 pt-3.5 border-t border-line/40">
-              <div className="flex flex-wrap gap-1 mb-3">
+              <ul className="flex flex-wrap gap-1 mb-3 list-none" aria-label="Recursos principais">
                 {theme.features.slice(0, 2).map((feat, idx) => (
-                  <span
+                  <li
                     key={idx}
                     className="rounded bg-surface-2/80 px-1.5 py-0.5 text-[9px] text-ink-2"
                   >
                     {feat}
-                  </span>
+                  </li>
                 ))}
-              </div>
+              </ul>
 
               <div
                 style={{ color: getModuleTextColor(theme, isDark) }}
@@ -329,7 +332,7 @@ export function GridModularView({ modules, onNavigate, isDark }: ProposalProps) 
               >
                 <span>{isMobileOnly ? 'Disponível no Mobile' : 'Entrar no Módulo'}</span>
                 {!isMobileOnly && (
-                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="h-3 w-3 transition-transform motion-safe:group-hover:translate-x-1" />
                 )}
               </div>
             </div>
@@ -381,7 +384,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
             <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-brand/15 border border-brand/40 shadow-[0_0_25px_rgba(0,212,255,0.25)]">
               <BirthHubLogo variant="mark" animated className="h-9 w-9" />
               <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
+                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
                 <span className="relative inline-flex rounded-full h-3 w-3 bg-brand" />
               </span>
             </div>
@@ -462,8 +465,10 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                         themeStyles.border
                       } ${themeStyles.borderHover} ${
                         themeStyles.surface
-                      } p-4 transition-all duration-200 ${theme.hoverGlow} ${
-                        isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                      } p-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${theme.hoverGlow} ${
+                        isMobileOnly
+                          ? 'opacity-85'
+                          : 'cursor-pointer motion-safe:hover:-translate-y-1'
                       }`}
                     >
                       <div>
@@ -499,7 +504,7 @@ export function HubOrbitalView({ modules, onNavigate, isDark }: ProposalProps) {
                       >
                         <span>{isMobileOnly ? 'App Mobile' : 'Abrir'}</span>
                         {!isMobileOnly && (
-                          <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+                          <ArrowRight className="h-3 w-3 transition-transform motion-safe:group-hover:translate-x-1" />
                         )}
                       </div>
                     </div>
@@ -596,7 +601,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
           return (
             <div
               key={stage.id}
-              className="rounded-2xl border border-line/70 bg-surface/60 p-5 md:p-6 backdrop-blur-sm transition-all"
+              className="rounded-2xl border border-line/70 bg-surface/60 p-5 md:p-6 backdrop-blur-sm transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             >
               <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line/40 pb-3">
                 <div className="flex items-center gap-3">
@@ -649,14 +654,16 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                         themeStyles.border
                       } ${themeStyles.borderHover} ${
                         themeStyles.surface
-                      } p-4 transition-all duration-200 ${theme.hoverGlow} ${
-                        isMobileOnly ? 'opacity-85' : 'cursor-pointer hover:-translate-y-1'
+                      } p-4 transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 ${theme.hoverGlow} ${
+                        isMobileOnly
+                          ? 'opacity-85'
+                          : 'cursor-pointer motion-safe:hover:-translate-y-1'
                       }`}
                     >
                       <div>
                         <div className="flex items-center justify-between mb-3">
                           <span
-                            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl shadow-sm transition-transform duration-200 group-hover:scale-105"
+                            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl shadow-sm transition-transform duration-200 motion-safe:group-hover:scale-105"
                             style={{
                               backgroundColor: `color-mix(in srgb, ${theme.primaryColor} 16%, transparent)`,
                               color: getModuleTextColor(theme, isDark),
@@ -689,16 +696,19 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-line/40">
-                        <div className="flex flex-wrap gap-1 mb-2.5">
+                        <ul
+                          className="flex flex-wrap gap-1 mb-2.5 list-none"
+                          aria-label="Recursos principais"
+                        >
                           {theme.features.slice(0, 2).map((feat, idx) => (
-                            <span
+                            <li
                               key={idx}
                               className="rounded bg-surface-2/80 px-1.5 py-0.5 text-[9px] text-ink-2"
                             >
                               {feat}
-                            </span>
+                            </li>
                           ))}
-                        </div>
+                        </ul>
 
                         <div
                           style={{ color: getModuleTextColor(theme, isDark) }}
@@ -708,7 +718,7 @@ export function WorkflowPipelineView({ modules, onNavigate, isDark }: ProposalPr
                             {isMobileOnly ? 'App Mobile (Capacitor)' : 'Acessar Workspace'}
                           </span>
                           {!isMobileOnly && (
-                            <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-1" />
+                            <ArrowRight className="h-3 w-3 transition-transform motion-safe:group-hover:translate-x-1" />
                           )}
                         </div>
                       </div>

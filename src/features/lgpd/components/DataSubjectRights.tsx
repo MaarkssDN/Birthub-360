@@ -210,7 +210,7 @@ export function DataSubjectRights() {
         )}
 
         {exportResult != null && (
-          <pre className="bg-surface-2 border border-line rounded-xl p-3 text-[11px] text-ink-2 overflow-x-auto max-h-64 overflow-y-auto">
+          <pre className="bg-surface-2 border border-line rounded-xl p-3 text-[11px] text-ink-2 overflow-x-auto max-h-64 overflow-y-auto" tabIndex={0} role="group" aria-label="Resultado da exportação de dados (área com rolagem)">
             {JSON.stringify(exportResult, null, 2)}
           </pre>
         )}

@@ -38,7 +38,12 @@ export function mountMetricsEndpoint(app: Express): void {
       res.end(await client.register.metrics());
     } catch (ex: any) {
       logger.error({ err: ex }, 'mountMetricsEndpoint: failed to collect metrics');
-      res.status(500).end('Falha ao coletar métricas.');
+      res.status(500).json({
+        success: false,
+        code: 'INTERNAL_ERROR',
+        error: 'Falha ao coletar métricas.',
+        retryable: true,
+      });
     }
   });
 }

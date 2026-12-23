@@ -40,29 +40,29 @@ export function DealCard({
       : 'bg-surface text-ink-2 border border-line/80';
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: feedback sonoro opcional de hover em card visual
-    <div
+    <li
       onMouseEnter={() => {
         if (soundHover) SoundFX.play('hover');
       }}
       className={cn(
-        'group relative flex flex-col justify-between gap-2.5 rounded-2xl border border-l-[3.5px] bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md transition-all duration-300 hover:scale-[1.02] hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
+        'group relative flex flex-col justify-between gap-2.5 rounded-2xl border border-l-[3.5px] bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
+        'group relative flex flex-col justify-between gap-2.5 rounded-2xl border border-l-4 bg-surface-elevated/85 p-4 shadow-sm backdrop-blur-md motion-safe:transition-all motion-safe:duration-300 motion-safe:hover:scale-[1.02] motion-safe:hover:-translate-y-0.5 hover:shadow-card-hover overflow-hidden',
         borderTone,
-        isWon && 'shadow-[0_4px_20px_rgba(16,185,129,0.12)]',
+        isWon && 'shadow-card',
       )}
     >
       {/* Luz especular de topo para negócios ganhos */}
       {isWon && (
-        <div className="absolute top-0 inset-x-3 h-[1.5px] bg-gradient-to-r from-transparent via-ok/60 to-transparent pointer-events-none rounded-t-2xl" />
+        <div className="absolute top-0 inset-x-3 h-0.5 bg-gradient-to-r from-transparent via-ok/60 to-transparent pointer-events-none rounded-t-2xl" />
       )}
 
       <div className="flex items-start gap-2">
         {isWon && (
-          <span className="shrink-0 mt-0.5">
+          <span aria-hidden="true" className="shrink-0 mt-0.5">
             <Trophy3DIcon size={18} animate />
           </span>
         )}
-        <p className="min-h-[2.2em] text-xs font-bold leading-snug text-ink line-clamp-2 group-hover:text-brand transition-colors">
+        <p className="min-h-[2.2em] text-xs font-bold leading-snug text-ink line-clamp-2 group-hover:text-brand motion-safe:transition-colors">
           {title}
         </p>
       </div>
@@ -70,7 +70,7 @@ export function DealCard({
       <div className="flex items-center justify-between gap-2 pt-1 border-t border-line/60">
         <span
           className={cn(
-            'whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider',
+            'whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-black uppercase tracking-wider',
             badgeClass,
           )}
         >
@@ -85,7 +85,7 @@ export function DealCard({
           {formatValue(value)}
         </span>
       </div>
-    </div>
+    </li>
   );
 }
 
@@ -102,10 +102,10 @@ export function DealsGrid({
     return <p className="text-xs text-ink-2">{emptyLabel}</p>;
   }
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {deals.map((deal) => (
         <DealCard key={deal.id} deal={deal} formatValue={formatValue} />
       ))}
-    </div>
+    </ul>
   );
 }

@@ -62,9 +62,8 @@ export const useRedisAuthState = async (
             ids.map(async (id) => {
               let value = await readData(`${type}-${id}`);
               if (type === 'app-state-sync-key' && value) {
-                value = import('@whiskeysockets/baileys').then((b) =>
-                  b.proto.Message.AppStateSyncKeyData.fromObject(value),
-                );
+                const b = await import('@whiskeysockets/baileys');
+                value = b.proto.Message.AppStateSyncKeyData.fromObject(value);
               }
               data[id] = value;
             }),

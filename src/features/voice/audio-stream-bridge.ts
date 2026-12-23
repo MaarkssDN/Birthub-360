@@ -26,9 +26,13 @@ const DEFAULT_BARGE_IN_CONFIG: BargeInConfig = {
  * SIP/3CX telephony and WebRTC / LiveKit sessions.
  * Implements real-time Voice Activity Detection (VAD) and Barge-In interruption.
  */
+const DEFAULT_MAX_OUTBOUND_QUEUE_PACKETS = 500; // ~10s de áudio a 20ms/pacote
+const MAX_RECORDING_CHUNKS = 10_000;
+
 export class AudioStreamBridge extends EventEmitter {
   readonly sessionId: string;
   private config: BargeInConfig;
+  private readonly maxOutboundQueuePackets: number;
   private outboundQueue: AudioPacket[] = [];
   private isAgentSpeaking = false;
   private lastBargeInTime = 0;
@@ -46,10 +50,29 @@ export class AudioStreamBridge extends EventEmitter {
 
   private recordingChunks: { timestamp: number; direction: string; size: number }[] = [];
 
-  constructor(sessionId: string, config: Partial<BargeInConfig> = {}) {
+  constructor(
+    sessionId: string,
+    config: Partial<BargeInConfig> & { maxOutboundQueuePackets?: number } = {},
+  ) {
     super();
     this.sessionId = sessionId;
-    this.config = { ...DEFAULT_BARGE_IN_CONFIG, ...config };
+    const { maxOutboundQueuePackets, ...bargeInConfig } = config;
+    this.config = { ...DEFAULT_BARGE_IN_CONFIG, ...bargeInConfig };
+    this.maxOutboundQueuePackets =
+      maxOutboundQueuePackets &&
+      Number.isFinite(maxOutboundQueuePackets) &&
+      maxOutboundQueuePackets > 0
+        ? Math.floor(maxOutboundQueuePackets)
+        : DEFAULT_MAX_OUTBOUND_QUEUE_PACKETS;
+  }
+
+  private isOwnPacket(packet: AudioPacket): boolean {
+    // Pacote de outra sessão nunca entra nesta bridge (contaminação cruzada).
+    return packet.sessionId === this.sessionId;
+  }
+
+  private static safeDurationMs(packet: AudioPacket): number {
+    return Number.isFinite(packet.durationMs) && packet.durationMs > 0 ? packet.durationMs : 0;
   }
 
   /**
@@ -57,23 +80,27 @@ export class AudioStreamBridge extends EventEmitter {
    * Runs VAD to detect speech and trigger instant barge-in if agent is speaking.
    */
   pushInboundPacket(packet: AudioPacket): void {
+    if (!this.isOwnPacket(packet)) return;
+    const durationMs = AudioStreamBridge.safeDurationMs(packet);
     this.stats.inboundPackets += 1;
     const packetSize =
       typeof packet.payload === 'string' ? packet.payload.length : packet.payload.byteLength;
     this.stats.inboundBytes += packetSize;
 
     // Track for recording summary
-    this.recordingChunks.push({
-      timestamp: packet.timestamp,
-      direction: 'inbound_lead',
-      size: packetSize,
-    });
+    if (this.recordingChunks.length < MAX_RECORDING_CHUNKS) {
+      this.recordingChunks.push({
+        timestamp: packet.timestamp,
+        direction: 'inbound_lead',
+        size: packetSize,
+      });
+    }
 
     const energy = packet.energyLevel ?? this.calculatePacketEnergy(packet.payload);
 
     if (energy >= this.config.vadThreshold) {
-      this.consecutiveSpeechMs += packet.durationMs;
-      this.stats.totalLeadSpeechDurationMs += packet.durationMs;
+      this.consecutiveSpeechMs += durationMs;
+      this.stats.totalLeadSpeechDurationMs += durationMs;
 
       // Check if lead has spoken enough to trigger barge-in while AI is speaking
       if (
@@ -95,19 +122,24 @@ export class AudioStreamBridge extends EventEmitter {
    * Pushes an outbound audio packet from the AI Agent (TTS via WebRTC/LiveKit).
    */
   pushOutboundPacket(packet: AudioPacket): boolean {
-    // If agent was interrupted and queue was purged, check status
+    if (!this.isOwnPacket(packet)) return false;
+    // Fila limitada: cheia, o pacote é recusado (retorno verdadeiro) em vez
+    // de crescer sem bound durante chamada longa.
+    if (this.outboundQueue.length >= this.maxOutboundQueuePackets) return false;
     this.stats.outboundPackets += 1;
     const packetSize =
       typeof packet.payload === 'string' ? packet.payload.length : packet.payload.byteLength;
     this.stats.outboundBytes += packetSize;
-    this.stats.totalAgentSpeechDurationMs += packet.durationMs;
+    this.stats.totalAgentSpeechDurationMs += AudioStreamBridge.safeDurationMs(packet);
     this.isAgentSpeaking = true;
 
-    this.recordingChunks.push({
-      timestamp: packet.timestamp,
-      direction: 'outbound_agent',
-      size: packetSize,
-    });
+    if (this.recordingChunks.length < MAX_RECORDING_CHUNKS) {
+      this.recordingChunks.push({
+        timestamp: packet.timestamp,
+        direction: 'outbound_agent',
+        size: packetSize,
+      });
+    }
 
     this.outboundQueue.push(packet);
     this.emit('outbound_audio', packet);
@@ -187,6 +219,8 @@ export class AudioStreamBridge extends EventEmitter {
   clear(): void {
     this.outboundQueue = [];
     this.recordingChunks = [];
+    this.isAgentSpeaking = false;
+    this.consecutiveSpeechMs = 0;
     this.removeAllListeners();
   }
 }

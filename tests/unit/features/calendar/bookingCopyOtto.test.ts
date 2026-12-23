@@ -13,11 +13,13 @@ const publicBookingLinkFindUnique = vi.fn();
 const userFindUnique = vi.fn();
 const organizationFindUnique = vi.fn();
 const companyUpsert = vi.fn();
+const contactFindFirst = vi.fn();
 const contactCreate = vi.fn();
 const leadCreate = vi.fn();
 const activityFindMany = vi.fn();
 const activityCreate = vi.fn();
 const activityUpdate = vi.fn();
+const cadenceRunFindMany = vi.fn();
 const cadenceRunFindFirst = vi.fn();
 
 vi.mock('../../../../src/lib/prisma.js', () => ({
@@ -26,6 +28,15 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
     user: { findUnique: (...a: unknown[]) => userFindUnique(...a) },
     organization: { findUnique: (...a: unknown[]) => organizationFindUnique(...a) },
     company: { upsert: (...a: unknown[]) => companyUpsert(...a) },
+    contact: {
+      findFirst: (...a: unknown[]) => contactFindFirst(...a),
+      create: (...a: unknown[]) => contactCreate(...a),
+    },
+    lead: {
+      findFirst: async () => null,
+      create: (...a: unknown[]) => leadCreate(...a),
+      update: async () => ({ id: 'lead-1' }),
+    },
     contact: { create: (...a: unknown[]) => contactCreate(...a) },
     lead: { create: (...a: unknown[]) => leadCreate(...a) },
     activity: {
@@ -33,6 +44,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
       create: (...a: unknown[]) => activityCreate(...a),
       update: (...a: unknown[]) => activityUpdate(...a),
     },
+    cadenceRun: { findMany: (...a: unknown[]) => cadenceRunFindMany(...a), update: vi.fn() },
     cadenceRun: { findFirst: (...a: unknown[]) => cadenceRunFindFirst(...a), update: vi.fn() },
     cadenceCalendarEvent: { create: vi.fn() },
   },
@@ -84,10 +96,12 @@ beforeEach(() => {
   });
   organizationFindUnique.mockResolvedValue({ name: 'Birth Hub 360' });
   companyUpsert.mockResolvedValue({ id: 'company-1' });
+  contactFindFirst.mockResolvedValue(null);
   contactCreate.mockResolvedValue({ id: 'contact-1' });
   leadCreate.mockResolvedValue({ id: 'lead-1' });
   activityFindMany.mockResolvedValue([]);
   activityCreate.mockResolvedValue({ id: 'activity-1', observations: '' });
+  cadenceRunFindMany.mockResolvedValue([]);
   cadenceRunFindFirst.mockResolvedValue(null);
 });
 
@@ -121,6 +135,10 @@ describe('FIX-AGENDA-49 booking público cópia', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           name: 'Maria Silva',
+          // FIX-AGENDA-65: e-mail grava na forma canônica em minúsculas.
+          email: 'maria@empresa.com.br',
+          // FIX-AGENDA-66: telefone grava na forma canônica (só dígitos).
+          phone: '11999998888',
           email: 'Maria@Empresa.com.br',
           phone: '(11) 99999-8888',
         }),

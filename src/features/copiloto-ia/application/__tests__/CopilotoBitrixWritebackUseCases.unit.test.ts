@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { aroundEach, beforeEach, describe, expect, it } from 'vitest';
+import { requestContext } from '../../../../lib/async-context.js';
 import type { BitrixLeadWritebackPort } from '../../../../shared/contracts/bitrixWriteback.contract.js';
 import type {
   CopilotoBitrixFieldMappingDTO,
@@ -9,6 +10,7 @@ import type {
   UpsertBitrixFieldMappingInput,
 } from '../../domain/CopilotoIa.js';
 import { CopilotoBitrixWritebackUseCases } from '../CopilotoBitrixWritebackUseCases.js';
+import { runWithCopilotoSystemActor } from '../CopilotoIaUseCases.js';
 
 const ORG_ID = 'org-1';
 
@@ -154,6 +156,9 @@ class FakeBitrixPort implements BitrixLeadWritebackPort {
 }
 
 describe('CopilotoBitrixWritebackUseCases', () => {
+  aroundEach(async (runTest) => {
+    await requestContext.run({ tenantId: ORG_ID, userId: 'gestor-1', role: 'GESTOR' }, runTest);
+  });
   let repository: FakeRepository;
   let bitrixPort: FakeBitrixPort;
   let useCases: CopilotoBitrixWritebackUseCases;
@@ -168,6 +173,128 @@ describe('CopilotoBitrixWritebackUseCases', () => {
   });
 
   describe('writebackSuggestion', () => {
+    it('sem ator HTTP nem system actor, não executa writeback nem mapping', async () => {
+      repository.suggestions.set('sugg-1', baseSuggestion());
+      repository.fieldMappings.set('LEAD:principal_dor', {
+        id: 'map-1',
+        entityType: 'LEAD',
+        semanticField: 'principal_dor',
+        bitrixFieldCode: 'UF_CRM_X',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      repository.leadBitrixIds.set('lead-1', 'bitrix-1');
+      await expect(
+        requestContext.run({ tenantId: ORG_ID }, () =>
+          useCases.writebackSuggestion(ORG_ID, 'sugg-1'),
+        ),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      await expect(
+        requestContext.run({ tenantId: ORG_ID }, () => useCases.listFieldMappings(ORG_ID)),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      expect(bitrixPort.calls).toHaveLength(0);
+    });
+
+    it.each(['SDR', 'CLOSER', 'VISUALIZADOR', 'UNVERIFIED', 'gestor', ' GESTOR '])(
+      'papel %s não executa writeback nem mapping (matriz de rotas/ator)',
+      async (role) => {
+        repository.suggestions.set('sugg-1', baseSuggestion());
+        repository.fieldMappings.set('LEAD:principal_dor', {
+          id: 'map-1',
+          entityType: 'LEAD',
+          semanticField: 'principal_dor',
+          bitrixFieldCode: 'UF_CRM_X',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        });
+        repository.leadBitrixIds.set('lead-1', 'bitrix-1');
+        const asRole = <T>(fn: () => Promise<T>) =>
+          requestContext.run({ tenantId: ORG_ID, userId: 'user-1', role }, fn);
+        await expect(
+          asRole(() => useCases.writebackSuggestion(ORG_ID, 'sugg-1')),
+        ).rejects.toMatchObject({ statusCode: 404 });
+        await expect(asRole(() => useCases.listFieldMappings(ORG_ID))).rejects.toMatchObject({
+          statusCode: 404,
+        });
+        await expect(
+          asRole(() =>
+            useCases.upsertFieldMapping(ORG_ID, {
+              entityType: 'LEAD',
+              semanticField: 'outro',
+              bitrixFieldCode: 'UF_CRM_Y',
+            }),
+          ),
+        ).rejects.toMatchObject({ statusCode: 404 });
+        await expect(
+          asRole(() => useCases.deleteFieldMapping(ORG_ID, 'LEAD:principal_dor')),
+        ).rejects.toMatchObject({ statusCode: 404 });
+        expect(bitrixPort.calls).toHaveLength(0);
+        expect(repository.fieldMappings.size).toBe(1);
+        expect(repository.suggestions.get('sugg-1')?.status).toBe('APPROVED');
+      },
+    );
+
+    it('gestor de outro tenant (ALS) não opera writeback/mapping desta organização', async () => {
+      repository.suggestions.set('sugg-1', baseSuggestion());
+      repository.leadBitrixIds.set('lead-1', 'bitrix-1');
+      const asOtherTenant = <T>(fn: () => Promise<T>) =>
+        requestContext.run({ tenantId: 'org-2', userId: 'gestor-2', role: 'GESTOR' }, fn);
+      await expect(
+        asOtherTenant(() => useCases.writebackSuggestion(ORG_ID, 'sugg-1')),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      await expect(asOtherTenant(() => useCases.listFieldMappings(ORG_ID))).rejects.toMatchObject({
+        statusCode: 404,
+      });
+      await expect(
+        asOtherTenant(() =>
+          useCases.upsertFieldMapping(ORG_ID, {
+            entityType: 'LEAD',
+            semanticField: 'principal_dor',
+            bitrixFieldCode: 'UF_CRM_X',
+          }),
+        ),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      await expect(
+        asOtherTenant(() => useCases.deleteFieldMapping(ORG_ID, 'map-1')),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      expect(bitrixPort.calls).toHaveLength(0);
+      expect(repository.fieldMappings.size).toBe(0);
+    });
+
+    it('sem tenant no ALS, gestor e system actor não disparam efeito externo', async () => {
+      repository.suggestions.set('sugg-1', baseSuggestion());
+      repository.leadBitrixIds.set('lead-1', 'bitrix-1');
+      await expect(
+        requestContext.run({ userId: 'gestor-1', role: 'GESTOR' }, () =>
+          useCases.writebackSuggestion(ORG_ID, 'sugg-1'),
+        ),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      await expect(
+        runWithCopilotoSystemActor(() =>
+          requestContext.run({}, () => useCases.listFieldMappings(ORG_ID)),
+        ),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      expect(bitrixPort.calls).toHaveLength(0);
+    });
+
+    it('system actor com tenant amarrado lista mapping e executa writeback', async () => {
+      repository.suggestions.set('sugg-1', baseSuggestion());
+      repository.leadBitrixIds.set('lead-1', 'bitrix-1');
+      await repository.upsertBitrixFieldMapping(ORG_ID, {
+        entityType: 'LEAD',
+        semanticField: 'principal_dor',
+        bitrixFieldCode: 'UF_CRM_X',
+      });
+      const result = await requestContext.run({ tenantId: ORG_ID }, () =>
+        runWithCopilotoSystemActor(async () => {
+          expect(await useCases.listFieldMappings(ORG_ID)).toHaveLength(1);
+          return useCases.writebackSuggestion(ORG_ID, 'sugg-1');
+        }),
+      );
+      expect(result.status).toBe('WRITTEN_BACK');
+      expect(bitrixPort.calls).toHaveLength(1);
+    });
+
     it('rejeita sugestão que não está APPROVED nem FAILED', async () => {
       repository.suggestions.set('sugg-1', baseSuggestion({ status: 'PENDING' }));
       await expect(useCases.writebackSuggestion(ORG_ID, 'sugg-1')).rejects.toThrow(
@@ -341,6 +468,23 @@ describe('CopilotoBitrixWritebackUseCases', () => {
           bitrixFieldCode: '  ',
         }),
       ).rejects.toThrow('bitrixFieldCode');
+    });
+
+    it('rejeita bitrixFieldCode fora do formato UF_CRM_* e normaliza minúsculas', async () => {
+      await expect(
+        useCases.upsertFieldMapping(ORG_ID, {
+          entityType: 'LEAD',
+          semanticField: 'principal_dor',
+          bitrixFieldCode: 'TITLE',
+        }),
+      ).rejects.toThrow('UF_CRM_*');
+
+      const mapping = await useCases.upsertFieldMapping(ORG_ID, {
+        entityType: 'LEAD',
+        semanticField: 'principal_dor',
+        bitrixFieldCode: ' uf_crm_1700000000009 ',
+      });
+      expect(mapping.bitrixFieldCode).toBe('UF_CRM_1700000000009');
     });
 
     it('cria o mapeamento com sucesso', async () => {

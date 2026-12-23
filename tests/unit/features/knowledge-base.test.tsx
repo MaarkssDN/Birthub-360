@@ -263,4 +263,22 @@ describe('Base de Conhecimento', () => {
     // Assistente de Redação IA (EditorIA) também some por completo.
     expect(screen.queryByText('Assistente de Redação IA')).toBeNull();
   });
+
+  it('erro inicial é alert canônico e não vira "nenhum documento"', async () => {
+    server.use(
+      http.get(KNOWLEDGE_URL, () =>
+        HttpResponse.json({ success: false, error: 'Banco indisponível' }, { status: 500 }),
+      ),
+    );
+    render(<Base />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Não foi possível carregar os documentos');
+    expect(screen.queryByText('Nenhum documento ainda')).toBeNull();
+  });
+
+  it('loading inicial anuncia role=status com aria-busy', () => {
+    server.use(http.get(KNOWLEDGE_URL, () => new Promise(() => {})));
+    render(<Base />);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+  });
 });

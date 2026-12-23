@@ -13,6 +13,12 @@ export class ABTestingService {
     promptVariant: 'A' | 'B',
     promptName: string,
   ): Promise<void> {
+    return this.repository.recordPromptUsage({
+      organizationId,
+      leadId,
+      promptVariant,
+      promptName,
+    });
     return this.repository.recordPromptUsage({ organizationId, leadId, promptVariant, promptName });
   }
 

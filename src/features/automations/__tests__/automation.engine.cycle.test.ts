@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   automationUpdate: vi.fn(),
   notificationCreate: vi.fn(),
   loggerError: vi.fn(),
+  historyRecord: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
@@ -68,6 +69,9 @@ describe('AutomationEngine — detecção de ciclos', () => {
     // Fluxo esperado: A→(B aninhado), depois B→(A aninhado) = 4 execuções; toda reentrada na própria
     // cadeia é abortada. Valor exato detecta tanto recursão sem guarda quanto bloqueio excessivo.
     expect(mocks.notificationCreate.mock.calls.length).toBe(4);
+    expect(mocks.historyRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'blocked_cycle', reason: 'cycle_detected' }),
+    );
     expect(mocks.loggerError).toHaveBeenCalledWith(
       expect.objectContaining({ automationId: 'A', chain: ['A', 'B', 'A'] }),
       expect.stringContaining('Ciclo de automação detectado'),

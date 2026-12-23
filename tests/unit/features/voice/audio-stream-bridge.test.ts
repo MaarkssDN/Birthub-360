@@ -120,4 +120,38 @@ describe('AudioStreamBridge', () => {
     bridge.pushInboundPacket(packet);
     expect(bridge.getStats().inboundPackets).toBe(1);
   });
+  it('ignora pacote de outra sessão (sem contaminação cruzada)', () => {
+    const listener = vi.fn();
+    bridge.on('inbound_audio', listener);
+    bridge.pushInboundPacket({
+      id: 'x', sessionId: 'outra-sessao', direction: 'inbound_lead',
+      sequenceNumber: 1, timestamp: Date.now(), payload: Buffer.from([1]), durationMs: 20,
+    });
+    expect(listener).not.toHaveBeenCalled();
+    expect(bridge.getStats().inboundPackets).toBe(0);
+    expect(bridge.pushOutboundPacket({
+      id: 'y', sessionId: 'outra-sessao', direction: 'outbound_agent',
+      sequenceNumber: 1, timestamp: Date.now(), payload: Buffer.from([1]), durationMs: 20,
+    })).toBe(false);
+  });
+
+  it('fila outbound limitada recusa pacote excedente com retorno falso', () => {
+    const small = new AudioStreamBridge(sessionId, { maxOutboundQueuePackets: 2 });
+    const pkt = (seq: number): AudioPacket => ({
+      id: `o-${seq}`, sessionId, direction: 'outbound_agent',
+      sequenceNumber: seq, timestamp: Date.now(), payload: Buffer.from([1]), durationMs: 20,
+    });
+    expect(small.pushOutboundPacket(pkt(1))).toBe(true);
+    expect(small.pushOutboundPacket(pkt(2))).toBe(true);
+    expect(small.pushOutboundPacket(pkt(3))).toBe(false);
+    expect(small.getStats().outboundPackets).toBe(2);
+  });
+
+  it('duração inválida não corrompe estatísticas', () => {
+    bridge.pushInboundPacket({
+      id: 'nan', sessionId, direction: 'inbound_lead', sequenceNumber: 1,
+      timestamp: Date.now(), payload: Buffer.from([1]), durationMs: Number.NaN, energyLevel: 0.9,
+    });
+    expect(bridge.getStats().totalLeadSpeechDurationMs).toBe(0);
+  });
 });

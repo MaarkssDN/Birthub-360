@@ -1,6 +1,6 @@
 import { contactSearchIndexClauses } from '../../../lib/crypto/piiIndex.js';
 import { prisma } from '../../../lib/prisma.js';
-import { parseLeadLookupQuery } from '../application/leadLookup.js';
+import { cleanLeadLookupQuery, parseLeadLookupQuery } from '../application/leadLookup.js';
 import type { WhatsAppMessageTiming } from '../application/whatsappResponseTime.js';
 import type {
   AddTranscriptSegmentInput,
@@ -38,26 +38,81 @@ const CONVERSATION_DETAIL_INCLUDE = {
   consentRecords: { orderBy: { createdAt: 'asc' as const } },
 };
 
+// FIX-LEADS-68: mesma fronteira para os demais métodos — chamador direto (importação/IA/job)
+// pode trazer organização/id de conversa/lead/empresa/contato com artefato de cópia
+// (fullwidth/invisível); casa a forma limpa gravada. Leitura só-invisível vale ausente sem
+// consultar tenant fantasma; escrita com id obrigatório só-invisível falha explícito sem gravar;
+// id opcional só-invisível vale ausente (não inventa vínculo).
+const cleanId = cleanLeadLookupQuery;
+
+function requireId(raw: string, field: string): string {
+  const value = cleanId(raw);
+  if (!value) throw new Error(`${field} inválido: id só com artefato invisível de cópia`);
+  return value;
+}
+
+function optionalId(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  return cleanId(raw) || undefined;
+}
+
+function cleanIds(raw: string[] | undefined): string[] {
+  return [...new Set((raw ?? []).map(cleanId).filter(Boolean))];
+}
+
 export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
-  async leadExists(organizationId: string, id: string): Promise<boolean> {
+  // Fronteira do repositório: chamador direto (importação/IA/job) pode trazer organização/id/
+  // nome com artefato de cópia (fullwidth/invisível) — casa a forma limpa gravada; só-invisível
+  // vale ausente e não consulta tenant fantasma (fail-closed, sem inventar id).
+  async leadExists(rawOrganizationId: string, rawId: string): Promise<boolean> {
+    const organizationId = cleanLeadLookupQuery(rawOrganizationId);
+    const id = cleanLeadLookupQuery(rawId);
+    if (!organizationId || !id) return false;
     const count = await prisma.lead.count({ where: { id, organizationId } });
     return count > 0;
   }
 
+  async leadOwnership(
+    organizationId: string,
+    leadId: string,
+    userId: string,
+  ): Promise<'missing' | 'own' | 'other'> {
+    const lead = await prisma.lead.findFirst({
+      where: { id: leadId, organizationId },
+      select: { owner: true },
+    });
+    if (!lead) return 'missing';
+    if (lead.owner === userId) return 'own';
+    if (lead.owner) {
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+      if (user?.name && user.name === lead.owner) return 'own';
+    }
+    return 'other';
+  }
+
   async companyExists(organizationId: string, id: string): Promise<boolean> {
+  async companyExists(rawOrganizationId: string, rawId: string): Promise<boolean> {
+    const organizationId = cleanLeadLookupQuery(rawOrganizationId);
+    const id = cleanLeadLookupQuery(rawId);
+    if (!organizationId || !id) return false;
     const count = await prisma.company.count({ where: { id, organizationId } });
     return count > 0;
   }
 
-  async contactExists(organizationId: string, id: string): Promise<boolean> {
+  async contactExists(rawOrganizationId: string, rawId: string): Promise<boolean> {
+    const organizationId = cleanLeadLookupQuery(rawOrganizationId);
+    const id = cleanLeadLookupQuery(rawId);
+    if (!organizationId || !id) return false;
     const count = await prisma.contact.count({ where: { id, organizationId } });
     return count > 0;
   }
 
   async findLeadByLookup(
-    organizationId: string,
+    rawOrganizationId: string,
     query: string,
   ): Promise<LeadLookupResultDTO | null> {
+    const organizationId = cleanLeadLookupQuery(rawOrganizationId);
+    if (!organizationId || !cleanLeadLookupQuery(query)) return null;
     const parsed = parseLeadLookupQuery(query);
     const include = { company: true, contact: true } as const;
 
@@ -109,13 +164,28 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async searchLeadsByName(
-    organizationId: string,
-    query: string,
+    rawOrganizationId: string,
+    rawQuery: string,
     limit: number,
+    ownerUserId?: string,
   ): Promise<LeadLookupResultDTO[]> {
+    // Mesmo critério de leadOwnership: dono por User.id ou nome legado Bitrix. O nome só é
+    // aceito de usuário da mesma organização; sem isso, só o id casa (fail-closed).
+    let ownerValues: string[] | undefined;
+    if (ownerUserId) {
+      const user = await prisma.user.findFirst({
+        where: { id: ownerUserId, organizationId },
+        select: { name: true },
+      });
+      ownerValues = user?.name ? [ownerUserId, user.name] : [ownerUserId];
+    }
+    const organizationId = cleanLeadLookupQuery(rawOrganizationId);
+    const query = cleanLeadLookupQuery(rawQuery);
+    if (!organizationId || !query) return [];
     const leads = await prisma.lead.findMany({
       where: {
         organizationId,
+        ...(ownerValues ? { owner: { in: ownerValues } } : {}),
         OR: [
           { title: { contains: query, mode: 'insensitive' } },
           { contact: { name: { contains: query, mode: 'insensitive' } } },
@@ -124,7 +194,7 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
         ],
       },
       include: { company: true, contact: true },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
     return leads.map((lead) => ({
@@ -136,28 +206,31 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async createConversation(
-    organizationId: string,
+    rawOrganizationId: string,
     data: CreateConversationInput & { consentStatus: CopilotoConsentStatus; createdBy?: string },
   ): Promise<CopilotoConversationDTO> {
     return prisma.copilotoConversation.create({
       data: {
-        organizationId,
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
         source: data.source,
         title: data.title,
-        externalMeetingId: data.externalMeetingId,
-        leadId: data.leadId,
-        companyId: data.companyId,
-        contactId: data.contactId,
+        externalMeetingId: optionalId(data.externalMeetingId),
+        leadId: optionalId(data.leadId),
+        companyId: optionalId(data.companyId),
+        contactId: optionalId(data.contactId),
         consentStatus: data.consentStatus,
-        createdBy: data.createdBy,
+        createdBy: optionalId(data.createdBy),
       },
     });
   }
 
   async getConversationState(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
   ): Promise<ConversationStateDTO | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const id = cleanId(rawId);
+    if (!organizationId || !id) return null;
     return prisma.copilotoConversation.findFirst({
       where: { id, organizationId },
       select: {
@@ -167,14 +240,18 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
         audioObjectKey: true,
         audioMimeType: true,
         leadId: true,
+        createdBy: true,
       },
     });
   }
 
   async getConversationById(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
   ): Promise<CopilotoConversationDetailDTO | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const id = cleanId(rawId);
+    if (!organizationId || !id) return null;
     return prisma.copilotoConversation.findFirst({
       where: { id, organizationId },
       include: CONVERSATION_DETAIL_INCLUDE,
@@ -182,87 +259,125 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async listConversations(
-    organizationId: string,
+    rawOrganizationId: string,
     filter: ConversationFilter,
   ): Promise<CopilotoConversationDTO[]> {
+    const organizationId = cleanId(rawOrganizationId);
+    // Filtro informado mas só-invisível não pode virar "sem filtro" (alargaria a lista).
+    const leadId = optionalId(filter.leadId);
+    const companyId = optionalId(filter.companyId);
+    const contactId = optionalId(filter.contactId);
+    if (
+      !organizationId ||
+      (filter.leadId !== undefined && !leadId) ||
+      (filter.companyId !== undefined && !companyId) ||
+      (filter.contactId !== undefined && !contactId)
+    ) {
+      return [];
+    }
     return prisma.copilotoConversation.findMany({
       where: {
         organizationId,
+        createdBy: filter.createdBy,
         status: filter.status,
-        leadId: filter.leadId,
-        companyId: filter.companyId,
-        contactId: filter.contactId,
+        leadId,
+        companyId,
+        contactId,
       },
       orderBy: { createdAt: 'desc' },
     });
   }
 
   async updateConversationStatus(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
     data: { status: CopilotoConversationStatus; startedAt?: Date; endedAt?: Date },
   ): Promise<CopilotoConversationDTO> {
     return prisma.copilotoConversation.update({
-      where: { id, organizationId },
+      where: {
+        id: requireId(rawId, 'id'),
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+      },
       data,
     });
   }
 
   async updateConversationConsentStatus(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
     consentStatus: CopilotoConsentStatus,
   ): Promise<CopilotoConversationDTO> {
     return prisma.copilotoConversation.update({
-      where: { id, organizationId },
+      where: {
+        id: requireId(rawId, 'id'),
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+      },
       data: { consentStatus },
     });
   }
 
   async updateConversationAudio(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
     data: CompleteAudioUploadInput,
   ): Promise<CopilotoConversationDTO> {
-    return prisma.copilotoConversation.update({
+    const current = await prisma.copilotoConversation.findFirst({
       where: { id, organizationId },
+      select: { audioObjectKey: true },
+    });
+    // Áudio novo invalida o checkpoint da transcrição anterior: sem isso,
+    // retry reusava segmentos/texto vazio do áudio antigo como se fosse
+    // do novo. Segmentos/insights antigos seguem persistidos (limpeza é
+    // decisão de retenção), mas o checkpoint de conclusão é zerado.
+    const audioChanged = current !== null && current.audioObjectKey !== data.objectKey;
+    return prisma.copilotoConversation.update({
+      where: {
+        id: requireId(rawId, 'id'),
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+      },
       data: {
         audioObjectKey: data.objectKey,
         audioMimeType: data.mimeType,
         audioSizeBytes: data.sizeBytes,
         audioDurationMs: data.durationMs,
+        ...(audioChanged
+          ? { transcriptionCompletedAt: null, transcriptionError: null }
+          : {}),
       },
     });
   }
 
   async updateTranscriptionStatus(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
     data: {
       transcriptionStartedAt?: Date;
-      transcriptionCompletedAt?: Date;
+      transcriptionCompletedAt?: Date | null;
       transcriptionError?: string | null;
     },
   ): Promise<CopilotoConversationDTO> {
     return prisma.copilotoConversation.update({
-      where: { id, organizationId },
+      where: {
+        id: requireId(rawId, 'id'),
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+      },
       data,
     });
   }
 
   async createConsentRecord(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
     data: RecordConsentInput,
   ): Promise<CopilotoConsentRecordDTO> {
     const now = new Date();
     return prisma.copilotoConsentRecord.create({
       data: {
-        organizationId,
-        conversationId,
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+        conversationId: requireId(rawConversationId, 'conversationId'),
         method: data.method,
         textVersion: data.textVersion,
-        actorId: data.actorId,
+        actorId: optionalId(data.actorId),
         grantedAt: data.granted ? now : null,
         declinedAt: data.granted ? null : now,
       },
@@ -270,10 +385,12 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async addTranscriptSegments(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
     segments: AddTranscriptSegmentInput[],
   ): Promise<CopilotoTranscriptSegmentDTO[]> {
+    const organizationId = requireId(rawOrganizationId, 'organizationId');
+    const conversationId = requireId(rawConversationId, 'conversationId');
     await prisma.copilotoTranscriptSegment.createMany({
       data: segments.map((segment) => ({
         organizationId,
@@ -292,9 +409,12 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async listTranscriptSegmentIds(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
   ): Promise<string[]> {
+    const organizationId = cleanId(rawOrganizationId);
+    const conversationId = cleanId(rawConversationId);
+    if (!organizationId || !conversationId) return [];
     const rows = await prisma.copilotoTranscriptSegment.findMany({
       where: { organizationId, conversationId },
       select: { id: true },
@@ -303,26 +423,29 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async createInsight(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
     data: CreateInsightInput,
   ): Promise<CopilotoInsightDTO> {
     return prisma.copilotoInsight.create({
       data: {
-        organizationId,
-        conversationId,
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+        conversationId: requireId(rawConversationId, 'conversationId'),
         type: data.type,
         valueJson: data.valueJson as never,
         confidence: data.confidence,
-        evidenceSegmentIds: data.evidenceSegmentIds ?? [],
+        evidenceSegmentIds: cleanIds(data.evidenceSegmentIds),
       },
     });
   }
 
   async listInsights(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
   ): Promise<CopilotoInsightDTO[]> {
+    const organizationId = cleanId(rawOrganizationId);
+    const conversationId = cleanId(rawConversationId);
+    if (!organizationId || !conversationId) return [];
     return prisma.copilotoInsight.findMany({
       where: { organizationId, conversationId },
       orderBy: { createdAt: 'asc' },
@@ -330,17 +453,17 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async createCrmFieldSuggestion(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
     data: CreateCrmFieldSuggestionInput,
   ): Promise<CopilotoCrmFieldSuggestionDTO> {
     return prisma.copilotoCrmFieldSuggestion.create({
       data: {
-        organizationId,
-        conversationId,
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+        conversationId: requireId(rawConversationId, 'conversationId'),
         entityType: data.entityType,
-        entityId: data.entityId,
-        fieldCode: data.fieldCode,
+        entityId: requireId(data.entityId, 'entityId'),
+        fieldCode: requireId(data.fieldCode, 'fieldCode'),
         previousValue: data.previousValue,
         suggestedValue: data.suggestedValue,
         confidence: data.confidence,
@@ -349,15 +472,18 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async getCrmFieldSuggestionById(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
   ): Promise<CopilotoCrmFieldSuggestionDTO | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const id = cleanId(rawId);
+    if (!organizationId || !id) return null;
     return prisma.copilotoCrmFieldSuggestion.findFirst({ where: { id, organizationId } });
   }
 
   async updateCrmFieldSuggestionStatus(
-    organizationId: string,
-    id: string,
+    rawOrganizationId: string,
+    rawId: string,
     data: {
       status: CopilotoSuggestionStatus;
       approvedBy?: string;
@@ -367,19 +493,22 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     },
   ): Promise<CopilotoCrmFieldSuggestionDTO> {
     return prisma.copilotoCrmFieldSuggestion.update({
-      where: { id, organizationId },
-      data,
+      where: {
+        id: requireId(rawId, 'id'),
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+      },
+      data: { ...data, approvedBy: optionalId(data.approvedBy) },
     });
   }
 
   async createDealHealthSnapshot(
-    organizationId: string,
+    rawOrganizationId: string,
     data: CreateDealHealthSnapshotInput,
   ): Promise<CopilotoDealHealthSnapshotDTO> {
     return prisma.copilotoDealHealthSnapshot.create({
       data: {
-        organizationId,
-        leadId: data.leadId,
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+        leadId: requireId(data.leadId, 'leadId'),
         score: data.score,
         factorsJson: data.factorsJson as never,
         forecastProbabilityAi: data.forecastProbabilityAi,
@@ -391,9 +520,12 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async listDealHealthSnapshots(
-    organizationId: string,
-    leadId: string,
+    rawOrganizationId: string,
+    rawLeadId: string,
   ): Promise<CopilotoDealHealthSnapshotDTO[]> {
+    const organizationId = cleanId(rawOrganizationId);
+    const leadId = cleanId(rawLeadId);
+    if (!organizationId || !leadId) return [];
     return prisma.copilotoDealHealthSnapshot.findMany({
       where: { organizationId, leadId },
       orderBy: { createdAt: 'desc' },
@@ -401,43 +533,56 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async upsertBitrixFieldMapping(
-    organizationId: string,
+    rawOrganizationId: string,
     data: UpsertBitrixFieldMappingInput,
   ): Promise<CopilotoBitrixFieldMappingDTO> {
+    const organizationId = requireId(rawOrganizationId, 'organizationId');
+    const semanticField = requireId(data.semanticField, 'semanticField');
+    const bitrixFieldCode = requireId(data.bitrixFieldCode, 'bitrixFieldCode');
     return prisma.copilotoBitrixFieldMapping.upsert({
       where: {
         organizationId_entityType_semanticField: {
           organizationId,
           entityType: data.entityType,
-          semanticField: data.semanticField,
+          semanticField,
         },
       },
       create: {
         organizationId,
         entityType: data.entityType,
-        semanticField: data.semanticField,
-        bitrixFieldCode: data.bitrixFieldCode,
+        semanticField,
+        bitrixFieldCode,
       },
-      update: { bitrixFieldCode: data.bitrixFieldCode },
+      update: { bitrixFieldCode },
     });
   }
 
-  async listBitrixFieldMappings(organizationId: string): Promise<CopilotoBitrixFieldMappingDTO[]> {
+  async listBitrixFieldMappings(
+    rawOrganizationId: string,
+  ): Promise<CopilotoBitrixFieldMappingDTO[]> {
+    const organizationId = cleanId(rawOrganizationId);
+    if (!organizationId) return [];
     return prisma.copilotoBitrixFieldMapping.findMany({
       where: { organizationId },
       orderBy: [{ entityType: 'asc' }, { semanticField: 'asc' }],
     });
   }
 
-  async deleteBitrixFieldMapping(organizationId: string, id: string): Promise<void> {
+  async deleteBitrixFieldMapping(rawOrganizationId: string, rawId: string): Promise<void> {
+    const organizationId = cleanId(rawOrganizationId);
+    const id = cleanId(rawId);
+    if (!organizationId || !id) return;
     await prisma.copilotoBitrixFieldMapping.deleteMany({ where: { id, organizationId } });
   }
 
   async getBitrixFieldCode(
-    organizationId: string,
+    rawOrganizationId: string,
     entityType: CopilotoCrmEntityType,
-    semanticField: string,
+    rawSemanticField: string,
   ): Promise<string | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const semanticField = cleanId(rawSemanticField);
+    if (!organizationId || !semanticField) return null;
     const mapping = await prisma.copilotoBitrixFieldMapping.findFirst({
       where: { organizationId, entityType, semanticField },
       select: { bitrixFieldCode: true },
@@ -445,7 +590,10 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return mapping?.bitrixFieldCode ?? null;
   }
 
-  async getLeadBitrixId(organizationId: string, leadId: string): Promise<string | null> {
+  async getLeadBitrixId(rawOrganizationId: string, rawLeadId: string): Promise<string | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const leadId = cleanId(rawLeadId);
+    if (!organizationId || !leadId) return null;
     const lead = await prisma.lead.findFirst({
       where: { id: leadId, organizationId },
       select: { bitrixLeadId: true },
@@ -453,7 +601,13 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return lead?.bitrixLeadId ?? null;
   }
 
-  async getCompanyBitrixId(organizationId: string, companyId: string): Promise<string | null> {
+  async getCompanyBitrixId(
+    rawOrganizationId: string,
+    rawCompanyId: string,
+  ): Promise<string | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const companyId = cleanId(rawCompanyId);
+    if (!organizationId || !companyId) return null;
     const company = await prisma.company.findFirst({
       where: { id: companyId, organizationId },
       select: { bitrixCompanyId: true },
@@ -461,7 +615,13 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return company?.bitrixCompanyId ?? null;
   }
 
-  async getContactBitrixId(organizationId: string, contactId: string): Promise<string | null> {
+  async getContactBitrixId(
+    rawOrganizationId: string,
+    rawContactId: string,
+  ): Promise<string | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const contactId = cleanId(rawContactId);
+    if (!organizationId || !contactId) return null;
     const contact = await prisma.contact.findFirst({
       where: { id: contactId, organizationId },
       select: { bitrixContactId: true },
@@ -469,7 +629,10 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
     return contact?.bitrixContactId ?? null;
   }
 
-  async getLeadProbability(organizationId: string, leadId: string): Promise<number | null> {
+  async getLeadProbability(rawOrganizationId: string, rawLeadId: string): Promise<number | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const leadId = cleanId(rawLeadId);
+    if (!organizationId || !leadId) return null;
     const lead = await prisma.lead.findFirst({
       where: { id: leadId, organizationId },
       select: { probability: true },
@@ -478,9 +641,12 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async latestDealHealthSnapshot(
-    organizationId: string,
-    leadId: string,
+    rawOrganizationId: string,
+    rawLeadId: string,
   ): Promise<CopilotoDealHealthSnapshotDTO | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const leadId = cleanId(rawLeadId);
+    if (!organizationId || !leadId) return null;
     return prisma.copilotoDealHealthSnapshot.findFirst({
       where: { organizationId, leadId },
       orderBy: { createdAt: 'desc' },
@@ -488,14 +654,14 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async createCoachingEvaluation(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
     data: CreateCoachingEvaluationInput,
   ): Promise<CopilotoCoachingEvaluationDTO> {
     return prisma.copilotoCoachingEvaluation.create({
       data: {
-        organizationId,
-        conversationId,
+        organizationId: requireId(rawOrganizationId, 'organizationId'),
+        conversationId: requireId(rawConversationId, 'conversationId'),
         rubricJson: data.rubricJson as never,
         overallScore: data.overallScore,
       },
@@ -503,18 +669,24 @@ export class PrismaCopilotoIaRepository implements CopilotoIaRepository {
   }
 
   async getCoachingEvaluationByConversation(
-    organizationId: string,
-    conversationId: string,
+    rawOrganizationId: string,
+    rawConversationId: string,
   ): Promise<CopilotoCoachingEvaluationDTO | null> {
+    const organizationId = cleanId(rawOrganizationId);
+    const conversationId = cleanId(rawConversationId);
+    if (!organizationId || !conversationId) return null;
     return prisma.copilotoCoachingEvaluation.findFirst({
       where: { organizationId, conversationId },
     });
   }
 
   async getWhatsAppMessageTimingsForLead(
-    organizationId: string,
-    leadId: string,
+    rawOrganizationId: string,
+    rawLeadId: string,
   ): Promise<WhatsAppMessageTiming[]> {
+    const organizationId = cleanId(rawOrganizationId);
+    const leadId = cleanId(rawLeadId);
+    if (!organizationId || !leadId) return [];
     const messages = await prisma.whatsAppMessage.findMany({
       where: { organizationId, leadId },
       select: { direction: true, receivedAt: true },

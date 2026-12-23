@@ -278,6 +278,8 @@ export class PrismaCompanyRepository implements CompanyRepository {
       });
       return serializeCompanyStatus(created) as Company;
     } catch (error: unknown) {
+      const err = error as { code?: string; meta?: { target?: string[] | string } };
+      if (err.code === 'P2002' && err.meta?.target?.includes('cnpj')) {
       // FIX-COMPANY-CNPJ: conflito de CNPJ é 409, não erro genérico (500).
       if (isCnpjUniqueViolation(error)) {
         throw new AppError('Já existe uma empresa com este CNPJ nesta organização.', 409);

@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { selectTenantRoundRobinDeterministic } from '../../../../shared/domain/leadRouting.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * FIX-LEADS-56: cópia de PDF/planilha/página traz fullwidth/zero-width —
  * organização/lead em variante consultavam fantasma (lead sem dono em
  * silêncio), a chave do round-robin fragmentava por grafia, closer legado
  * com role/id em variante ficava fora da rotação e owner em variante gravava
+ * com role em variante ficava fora da rotação e owner em variante gravava
  * incasável. Só-invisível vale ausente: sem consultar nem atribuir.
  */
 const prismaMock = {
   user: { findMany: vi.fn() },
   lead: { findFirst: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
+  lead: { update: vi.fn() },
 };
 vi.mock('../../../../lib/prisma.js', () => ({ prisma: prismaMock }));
 
@@ -71,12 +74,19 @@ describe('assignLeadRoundRobin com artefato de cópia', () => {
     expect(prismaMock.lead.updateMany).toHaveBeenCalledWith({
       where: { id: 'lead-1', organizationId: 'org-1', owner: null, deletedAt: null },
       data: { owner: expected },
+    expect(result).toBe('closer-a');
+      expect.objectContaining({ where: { organizationId: 'org-1' } }),
+    expect(connectionMock.incr).toHaveBeenCalledWith('roundrobin:org-1:last_assigned_index');
+    expect(prismaMock.lead.update).toHaveBeenCalledWith({
+      where: { id: 'lead-1' },
+      data: { owner: 'closer-a' },
     });
     expect(recordLeadFieldChanges).toHaveBeenCalledWith(
       'org-1',
       'lead-1',
       { owner: null },
       { owner: expected },
+      { owner: 'closer-a' },
       { source: 'round_robin' },
     );
   });
@@ -89,6 +99,10 @@ describe('assignLeadRoundRobin com artefato de cópia', () => {
     expect(prismaMock.user.findMany).not.toHaveBeenCalled();
     expect(connectionMock.incr).not.toHaveBeenCalled();
     expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+  it('organização ou lead só-invisível é ausente: não consulta nem atribui', async () => {
+    await expect(assignLeadRoundRobin('\u200b\ufeff', 'lead-1')).resolves.toBeNull();
+    await expect(assignLeadRoundRobin('org-1', '\u200b')).resolves.toBeNull();
+    expect(prismaMock.lead.update).not.toHaveBeenCalled();
     expect(recordLeadFieldChanges).not.toHaveBeenCalled();
   });
 
@@ -121,6 +135,7 @@ describe('assignLeadRoundRobin com artefato de cópia', () => {
         },
       ]),
     );
+    expect(result).toBe('closer-b');
   });
 
   it('contador textual em variante casa o índice; sem closer real retorna null sem INCR', async () => {
@@ -134,6 +149,7 @@ describe('assignLeadRoundRobin com artefato de cópia', () => {
 
     vi.clearAllMocks();
     prismaMock.lead.findFirst.mockResolvedValue({ owner: null });
+    await expect(assignLeadRoundRobin('org-1', 'lead-1')).resolves.toBe('closer-b');
     prismaMock.user.findMany.mockResolvedValue([
       { id: '\u200b', role: 'CLOSER', createdAt: new Date('2026-01-01') },
       { id: 'sdr-1', role: 'SDR', createdAt: new Date('2026-01-02') },
@@ -142,5 +158,6 @@ describe('assignLeadRoundRobin com artefato de cópia', () => {
     await expect(assignLeadRoundRobin('org-1', 'lead-1')).resolves.toBeNull();
     expect(connectionMock.incr).not.toHaveBeenCalled();
     expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+    expect(prismaMock.lead.update).not.toHaveBeenCalled();
   });
 });

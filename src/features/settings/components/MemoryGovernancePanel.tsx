@@ -373,7 +373,11 @@ export function MemoryGovernancePanel() {
                 <Label htmlFor="memory-source-execution">Execução de origem</Label>
                 <Input
                   id="memory-source-execution"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   inputSize="sm"
+                  aria-required="true"
                   placeholder="Id da AgentExecution de origem"
                   error={!!newCandidateErrors.sourceExecutionId}
                   aria-describedby={
@@ -398,6 +402,7 @@ export function MemoryGovernancePanel() {
                   <Label htmlFor="memory-target-scope">Escopo</Label>
                   <select
                     id="memory-target-scope"
+                    aria-required="true"
                     {...registerNewCandidate('targetScope')}
                     className="bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     aria-invalid={!!newCandidateErrors.targetScope}
@@ -416,6 +421,7 @@ export function MemoryGovernancePanel() {
                   <Label htmlFor="memory-category">Categoria</Label>
                   <select
                     id="memory-category"
+                    aria-required="true"
                     {...registerNewCandidate('category')}
                     className="bg-surface-2 border border-line rounded-lg px-2.5 py-1.5 text-xs text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     aria-invalid={!!newCandidateErrors.category}
@@ -448,7 +454,11 @@ export function MemoryGovernancePanel() {
                   <Label htmlFor="memory-topic">Tópico</Label>
                   <Input
                     id="memory-topic"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     inputSize="sm"
+                    aria-required="true"
                     placeholder="Tópico (ex: sdr.follow_up.melhor_horario)"
                     error={!!newCandidateErrors.topic}
                     aria-describedby={newCandidateErrors.topic ? 'memory-topic-error' : undefined}
@@ -469,6 +479,7 @@ export function MemoryGovernancePanel() {
                 <Label htmlFor="memory-summary">Resumo do aprendizado</Label>
                 <Textarea
                   id="memory-summary"
+                  aria-required="true"
                   placeholder="O que foi aprendido (resumo curto e factual)"
                   className="min-h-[50px] text-xs"
                   aria-invalid={!!newCandidateErrors.summary}
@@ -489,6 +500,7 @@ export function MemoryGovernancePanel() {
                 <Label htmlFor="memory-rationale">Racional</Label>
                 <Textarea
                   id="memory-rationale"
+                  aria-required="true"
                   placeholder="Por que vale a pena lembrar disso (racional)"
                   className="min-h-[50px] text-xs"
                   aria-invalid={!!newCandidateErrors.rationale}
@@ -615,6 +627,7 @@ export function MemoryGovernancePanel() {
                     )}
 
                     <Textarea
+                      aria-label="Nota da decisão (opcional)"
                       placeholder="Nota da decisão (opcional)"
                       value={notesByCandidate[candidate.id] ?? ''}
                       onChange={(e) =>

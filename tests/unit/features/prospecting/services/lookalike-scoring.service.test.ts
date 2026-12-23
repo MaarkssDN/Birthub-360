@@ -24,6 +24,13 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
   withRlsContext: (fn: (tx: unknown) => unknown) => withRlsContextMock(fn as never),
 }));
 
+const hasVectorSupport = vi.fn().mockResolvedValue(true);
+const noteVectorSupportLost = vi.fn().mockReturnValue(false);
+vi.mock('../../../../../src/features/knowledge/vector-support.js', () => ({
+  hasVectorSupport: (...args: unknown[]) => hasVectorSupport(...args),
+  noteVectorSupportLost: (...args: unknown[]) => noteVectorSupportLost(...args),
+}));
+
 const generateEmbedding = vi.fn();
 vi.mock('../../../../../src/lib/ai/gateway.js', () => ({
   generateEmbedding: (...args: unknown[]) => generateEmbedding(...args),
@@ -38,6 +45,8 @@ const { buildCompanyProfileText, updateCompanyProfileEmbedding, computeLookalike
 
 afterEach(() => {
   vi.clearAllMocks();
+  hasVectorSupport.mockResolvedValue(true);
+  noteVectorSupportLost.mockReturnValue(false);
 });
 
 describe('buildCompanyProfileText', () => {
@@ -99,6 +108,30 @@ describe('updateCompanyProfileEmbedding', () => {
     expect(ok).toBe(true);
     expect(withRlsContextMock).toHaveBeenCalledTimes(1);
     expect(txExecuteRaw).toHaveBeenCalledTimes(1);
+  });
+
+  it('CONSUMIDORES: sem pgvector não paga embedding nem tenta cast ::vector', async () => {
+    hasVectorSupport.mockResolvedValueOnce(false);
+    findFirst.mockResolvedValueOnce({
+      tradeName: 'Transportadora Exemplo', segment: 'Cargas', cnae: null, city: null,
+      state: null, size: null, employeeCount: null, technologies: [], keywords: [],
+    });
+    await expect(updateCompanyProfileEmbedding('company-1', 'org-1')).resolves.toBe(false);
+    expect(generateEmbedding).not.toHaveBeenCalled();
+    expect(txExecuteRaw).not.toHaveBeenCalled();
+  });
+
+  it('CONSUMIDORES: perda da extensão no UPDATE invalida o cache compartilhado', async () => {
+    findFirst.mockResolvedValueOnce({
+      tradeName: 'Transportadora Exemplo', segment: 'Cargas', cnae: null, city: null,
+      state: null, size: null, employeeCount: null, technologies: [], keywords: [],
+    });
+    generateEmbedding.mockResolvedValueOnce([0.1, 0.2]);
+    const lost = new Error('type "vector" does not exist');
+    txExecuteRaw.mockRejectedValueOnce(lost);
+    noteVectorSupportLost.mockReturnValueOnce(true);
+    await expect(updateCompanyProfileEmbedding('company-1', 'org-1')).resolves.toBe(false);
+    expect(noteVectorSupportLost).toHaveBeenCalledWith(lost);
   });
 });
 
@@ -221,5 +254,18 @@ describe('computeLookalikeScore', () => {
     // os SELECTs (target fetch + busca de vizinhos) = 3 no total, todas via withRlsContext.
     expect(withRlsContextMock).toHaveBeenCalledTimes(3);
     expect(txQueryRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it('CONSUMIDORES: perda da extensão na busca de vizinhos invalida o cache e devolve null', async () => {
+    findFirst.mockResolvedValueOnce({
+      tradeName: 'Empresa X', segment: 'Cargas', cnae: null, city: null,
+      state: null, size: null, employeeCount: null, technologies: [], keywords: [],
+    });
+    generateEmbedding.mockResolvedValueOnce([0.1, 0.2]);
+    const lost = new Error('operator does not exist: vector <=> vector');
+    txQueryRaw.mockResolvedValueOnce([{ profileEmbedding: '[0.1,0.2]' }]).mockRejectedValueOnce(lost);
+    noteVectorSupportLost.mockReturnValueOnce(true);
+    await expect(computeLookalikeScore('company-1', 'org-1')).resolves.toBeNull();
+    expect(noteVectorSupportLost).toHaveBeenCalledWith(lost);
   });
 });

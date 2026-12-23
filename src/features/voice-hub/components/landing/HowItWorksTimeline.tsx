@@ -93,7 +93,7 @@ export function HowItWorksTimeline(): React.ReactElement {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: idx * 0.1 }}
-                className="relative flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 lg:p-7 hover:border-brand/40 transition-all shadow-sm"
+                className="relative flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.02] p-6 lg:p-7 hover:border-brand/40 transition-[transform,opacity,background-color,border-color,box-shadow,color] shadow-sm"
               >
                 <div>
                   <div className="flex items-center justify-between mb-6">

@@ -6,7 +6,7 @@
 
 import { isDealOpen } from '../pipelineEligibility.js';
 import { roundMoney } from '../shared/mathUtils.js';
-import type { ScoredDeal, StageHistoryRow } from './dealScoring.js';
+import { cleanHistoryId, type ScoredDeal, type StageHistoryRow } from './dealScoring.js';
 
 /** Quantas transições de etapa (2ª+ linha de histórico de um lead) aconteceram dentro de [start, end). */
 export function countAdvancedTransitions(
@@ -16,8 +16,10 @@ export function countAdvancedTransitions(
 ): number {
   const byLead = new Map<string, StageHistoryRow[]>();
   for (const row of history) {
-    if (!byLead.has(row.leadId)) byLead.set(row.leadId, []);
-    byLead.get(row.leadId)?.push(row);
+    const leadId = cleanHistoryId(row.leadId);
+    if (!leadId) continue;
+    if (!byLead.has(leadId)) byLead.set(leadId, []);
+    byLead.get(leadId)?.push(row);
   }
   let advanced = 0;
   for (const rows of byLead.values()) {
@@ -50,17 +52,30 @@ export function computeHistoricalStageReach(
   history: StageHistoryRow[],
   openStages: Array<{ id: string; sortOrder: number }>,
 ): Map<string, { count: number; amount: number }> {
-  const sortOrderByOpenStageId = new Map(openStages.map((s) => [s.id, s.sortOrder]));
+  // Etapa nas duas grafias é a mesma etapa (primeira ocorrência vence); só-invisível não entra.
+  const cleanOpenStages: Array<{ id: string; sortOrder: number }> = [];
+  const seenStageIds = new Set<string>();
+  for (const stage of openStages) {
+    const id = cleanHistoryId(stage.id);
+    if (!id || seenStageIds.has(id)) continue;
+    seenStageIds.add(id);
+    cleanOpenStages.push({ id, sortOrder: stage.sortOrder });
+  }
+  const sortOrderByOpenStageId = new Map(cleanOpenStages.map((s) => [s.id, s.sortOrder]));
   const historyByLead = new Map<string, StageHistoryRow[]>();
   for (const row of history) {
-    if (!historyByLead.has(row.leadId)) historyByLead.set(row.leadId, []);
-    historyByLead.get(row.leadId)?.push(row);
+    const leadId = cleanHistoryId(row.leadId);
+    if (!leadId) continue;
+    if (!historyByLead.has(leadId)) historyByLead.set(leadId, []);
+    historyByLead.get(leadId)?.push(row);
   }
 
   const reachedByDeal = inScope.map((s) => {
     const reached = new Set<number>();
-    for (const row of historyByLead.get(s.deal.id) ?? []) {
-      const so = row.stageId ? sortOrderByOpenStageId.get(row.stageId) : undefined;
+    const dealId = cleanHistoryId(s.deal.id);
+    for (const row of (dealId ? historyByLead.get(dealId) : undefined) ?? []) {
+      const stageId = cleanHistoryId(row.stageId);
+      const so = stageId ? sortOrderByOpenStageId.get(stageId) : undefined;
       if (so != null) reached.add(so);
     }
     if (isDealOpen(s.deal) && s.deal.stageSortOrder != null) reached.add(s.deal.stageSortOrder);
@@ -68,7 +83,7 @@ export function computeHistoricalStageReach(
   });
 
   const result = new Map<string, { count: number; amount: number }>();
-  for (const stage of openStages) {
+  for (const stage of cleanOpenStages) {
     const dealsThatReached = reachedByDeal.filter(({ reached }) =>
       [...reached].some((so) => so >= stage.sortOrder),
     );

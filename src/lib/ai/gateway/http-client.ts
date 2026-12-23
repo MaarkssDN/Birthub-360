@@ -14,6 +14,8 @@ import type {
 
 const DEFAULT_GATEWAY_TIMEOUT_MS = 30_000;
 const DEFAULT_FALLBACK_TIMEOUT_MS = 60_000;
+export const DEFAULT_GATEWAY_DEADLINE_MS = 180_000;
+export const MAX_GATEWAY_DEADLINE_MS = 300_000;
 
 export function readBoundedInteger(
   value: string | undefined,
@@ -48,7 +50,46 @@ export function resolveFallbackTimeoutMs(): number {
   );
 }
 
+/**
+ * Deadline da invocação completa do gateway (provider + fallback/retries + rounds de tools),
+ * configurável por chamada ou via `AI_GATEWAY_DEADLINE_MS`. Valor inválido cai no default
+ * seguro; valor abusivo é limitado ao teto. Sem deadline explícito nunca fica sem bound.
+ */
+export function resolveGatewayDeadlineMs(requestedMs?: number): number {
+  if (requestedMs !== undefined && Number.isFinite(requestedMs) && requestedMs > 0) {
+    return Math.min(MAX_GATEWAY_DEADLINE_MS, Math.max(1, Math.round(requestedMs)));
+  }
+  return readBoundedInteger(
+    process.env.AI_GATEWAY_DEADLINE_MS,
+    DEFAULT_GATEWAY_DEADLINE_MS,
+    5_000,
+    MAX_GATEWAY_DEADLINE_MS,
+  );
+}
+
 /** Timeout usado para chamadas de embedding, configurável via `AI_EMBEDDING_TIMEOUT_MS`. */
+/**
+ * Orçamento absoluto compartilhado (ex.: rota HTTP com chamadas sequenciais de reparo/fallback):
+ * `deadlineAt` é o teto da rota inteira e cada invocação só recebe o RESTANTE — sem ele, cada
+ * chamada reiniciaria o deadline e a rota duraria N× o orçamento. Retorna null se já estourou
+ * (quem chama lança o erro 504 do seu contrato); `deadlineMs` efetivo é o menor entre o pedido
+ * e o restante. `deadlineAt` inválido é ignorado (cai no deadlineMs/default seguro).
+ */
+export function resolveInvocationDeadline(
+  requestedMs?: number,
+  deadlineAt?: number,
+  now: number = Date.now(),
+): { deadlineMs: number; deadlineAt: number } | null {
+  const baseMs = resolveGatewayDeadlineMs(requestedMs);
+  if (deadlineAt === undefined || !Number.isFinite(deadlineAt)) {
+    return { deadlineMs: baseMs, deadlineAt: now + baseMs };
+  }
+  const remainingMs = Math.floor(deadlineAt - now);
+  if (remainingMs <= 0) return null;
+  const deadlineMs = Math.min(baseMs, remainingMs);
+  return { deadlineMs, deadlineAt: now + deadlineMs };
+}
+
 export function resolveEmbeddingTimeoutMs(): number {
   return readBoundedInteger(
     process.env.AI_EMBEDDING_TIMEOUT_MS,
@@ -78,6 +119,8 @@ export async function requestChatCompletion(
     jsonMode?: boolean;
     tools?: ChatCompletionToolDefinition[];
     toolChoice?: 'auto' | 'none';
+    /** Abort do chamador, combinado ao timeout: o que disparar primeiro cancela o fetch. */
+    signal?: AbortSignal;
   },
 ): Promise<ChatCompletionResponse> {
   const body: Record<string, unknown> = {
@@ -96,6 +139,8 @@ export async function requestChatCompletion(
     body.metadata = { agent: agentContext.slice(0, 128) };
   }
 
+  options?.signal?.throwIfAborted();
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -103,7 +148,7 @@ export async function requestChatCompletion(
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: options?.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal,
   });
 
   if (!response.ok) {

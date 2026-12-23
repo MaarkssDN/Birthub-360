@@ -1,9 +1,12 @@
+import path from 'node:path';
 import { z } from 'zod';
 import 'dotenv/config';
 import { logger } from '../lib/logger.js';
 import { productionHttpsUrlViolation } from './network.js';
 
-const envSchema = z
+// Exportado só para teste de validação (parse direto, sem subir o processo);
+// o consumo normal continua sendo `env` abaixo.
+export const envSchema = z
   .object({
     // Sem default: um deployment que esqueça de definir NODE_ENV deve falhar ao subir
     // em vez de silenciosamente assumir 'development' (e, com isso, habilitar bypasses
@@ -104,6 +107,10 @@ const envSchema = z
     // Limite do agendamento público /api/calendar/book, por IP — 10/15min contém scraping
     // de slots e spam de reservas sem atrapalhar um convidado real.
     PUBLIC_BOOKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    // Limite dedicado do POST /api/integrations/external-crm/:id/test, por tenant+usuário —
+    // cada teste dispara chamada autenticada ao CRM externo com a credencial do tenant;
+    // 10/15min é folgado para validar conexão e contém abuso/enumeração de credenciais.
+    EXTERNAL_CRM_TEST_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     // Organização dona dos leads da landing institucional. O endpoint público NÃO aceita
     // tenantId/organizationId do cliente — só este valor, configurado no servidor, resolve o
     // tenant. Sem ele o POST responde 503 (fail-closed). Use o id (cuid) da Organization, não um
@@ -271,6 +278,37 @@ const envSchema = z
     SDR_MAX_CALLS_PER_RUN: z.coerce.number().int().positive().default(10),
     SDR_MAX_ATTEMPTS_PER_LEAD: z.coerce.number().int().positive().default(3),
 
+    // ── Feature flags: kill-switch global (fatia B1) ─────────────────────────
+    // Chaves do catálogo (src/features/feature-flags/domain/FeatureFlag.ts) separadas por
+    // vírgula, desligadas para TODAS as organizações em emergência — vence override de
+    // tenant, rollout percentual e default global. Não existe papel de plataforma, então
+    // quem aciona é quem opera o deploy (editar a env + restart/redeploy); de propósito
+    // NÃO há rota para isso, para nenhum ADMIN de tenant desligar flag dos demais.
+    // Vazio/ausente = nenhum kill-switch. Desligar restaura o estado anterior intacto.
+    FEATURE_KILL_SWITCHES: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? '')
+          .split(',')
+          .map((key) => key.trim())
+          .filter((key) => key.length > 0),
+      ),
+    // ── Feature flags: kill switch global (todas as flags) ───────────────────
+    // `1`/`true` (trim + case-insensitive) desliga TODAS as flags para TODAS as
+    // organizações — válvula de emergência de quem opera o deploy (editar a env +
+    // restart/redeploy); de propósito NÃO há rota nem UI para isso. Ausente ou
+    // qualquer outro valor = inativo, sem falhar o boot (mesma semântica de
+    // isFeatureFlagsKillSwitchActive em FeatureFlagsUseCases.ts, que lê process.env).
+    // Precedência vs FEATURE_KILL_SWITCHES (RES-050, por chave): os dois só desligam,
+    // nenhum liga nada — se qualquer um estiver ativo, a flag resolve desligada; este
+    // é o mais amplo (todas as chaves de uma vez).
+    FEATURE_FLAGS_KILL_SWITCH: z
+      .transform((value) => {
+        const normalized = value?.trim().toLowerCase();
+        return normalized === '1' || normalized === 'true';
+      }),
+
     // Segredo do webhook /api/webhooks/voice-result (Bland AI). Fail-closed: sem ele o webhook
     // responde 503 (ver voiceResult.webhook.ts) — nunca cai para um valor default versionado.
     BIRTHHUB360_WEBHOOK_SECRET: z.string().optional(),
@@ -354,9 +392,11 @@ const envSchema = z
     // Onda 6, Agente 01A: o schema não precisa esperar a decisão humana de prazo pra existir, só o
     // parâmetro. Mesmo padrão de janela já usado no worker de anonimização de leads desqualificados
     // (autoAnonymizeDisqualified.worker.ts, 90 dias hardcoded) — aqui o valor é configurável em vez
-    // de fixo no código, e o worker de expurgo correspondente fica DESLIGADO por padrão (mesmo
-    // padrão de dois-fatores do SDR/enxame acima: a flag sozinha não move nada sem esta variável, e
-    // o valor de dias sozinho não expurga nada sem a flag). Confirmado pelo dono do produto em
+    // de fixo no código. ATENÇÃO ao default da flag abaixo: `BITRIX_EXTRACTION_PURGE_ENABLED`
+    // nasce LIGADA ('true') quando a env está ausente — desligar exige 'false' explícito no
+    // deploy (divergência comentário×código corrigida em DSP-H50-SPOOL-PURGE-DEFAULT-20261219;
+    // o comportamento não mudou, só a documentação; valor efetivo em produção é da operação).
+    // Confirmado pelo dono do produto em
     // 2026-08-15: 45 dias — ver .agents/handoffs/onda-6/01A-para-06-bitrix-extraction-run-schema.md.
     BITRIX_EXTRACTION_RETENTION_DAYS: z.coerce.number().int().positive().default(45),
     BITRIX_EXTRACTION_PURGE_ENABLED: z
@@ -370,7 +410,32 @@ const envSchema = z
     // pode deixar de existir depois de um restart, mesmo com o histórico (BitrixExtractionRun)
     // continuando íntegro no Postgres. O download trata isso como 410 (não como erro silencioso),
     // nunca finge que o arquivo ainda existe.
+    // O default é RELATIVO (resolvido contra o cwd em extractionFiles.ts): em produção isso
+    // gravaria PII num diretório dependente de onde o processo foi lançado — o refine no fim
+    // do schema exige caminho absoluto com NODE_ENV=production (fail-closed na subida, nunca
+    // mover PII automaticamente de um storage antigo; migração é via varredura de órfãos).
     BITRIX_EXTRACTION_STORAGE_DIR: z.string().default('./data/bitrix-extractions'),
+    // Varredura disco×banco de órfãos do storage acima (DSP-H50-SPOOL-ORFAOS-EXEC-20261218):
+    // flag própria default DESLIGADA — ligar o expurgo não liga órfãos. Mesmo ligada, o
+    // dry-run default LIGADO só reporta o que apagaria; remoção exige DRY_RUN=false explícito
+    // após conferência humana do relatório (decisão Marcelo/operação + Dora 08/LGPD).
+    BITRIX_EXTRACTION_ORPHAN_SWEEP_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    BITRIX_EXTRACTION_ORPHAN_SWEEP_DRY_RUN: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
+    // Quota de bytes do spool de extrações (DSP-H50-SPOOL-QUOTA-20261218): tetos por run e
+    // por org (soma spools+finais no storage). 0/ausente = desligado declarado — os números
+    // são decisão de Marcelo/operação (volume real), nenhum teto nasce ligado daqui. Mesmo
+    // com teto definido, o modo default é `warn` (mede e alerta a 80%, sem interromper);
+    // `enforce` só após ciclo de medição e decisão expressa — aí a página que cruzaria o
+    // teto não é gravada e a run termina PARCIAL, nunca truncando em silêncio.
+    BITRIX_EXTRACTION_SPOOL_MAX_BYTES_PER_RUN: z.coerce.number().int().nonnegative().default(0),
+    BITRIX_EXTRACTION_SPOOL_MAX_BYTES_PER_ORG: z.coerce.number().int().nonnegative().default(0),
+    BITRIX_EXTRACTION_SPOOL_QUOTA_MODE: z.enum(['warn', 'enforce']).default('warn'),
 
     // DEBT-0006: fallback global de portal Bitrix. Antes era lido via process.env direto e
     // valia para QUALQUER organização sem BitrixConnection — risco cross-tenant. Agora a env
@@ -432,7 +497,19 @@ const envSchema = z
   .refine((cfg) => cfg.SDR_CALL_WINDOW_START < cfg.SDR_CALL_WINDOW_END, {
     message: 'SDR_CALL_WINDOW_START precisa ser menor que SDR_CALL_WINDOW_END',
     path: ['SDR_CALL_WINDOW_START'],
-  });
+  })
+  // Storage de extrações Bitrix guarda PII em claro (finais + spool): caminho relativo em
+  // produção depende do cwd do lançamento e pode espalhar PII fora do volume esperado (e o
+  // expurgo/órfãos varreriam outra raiz). Exigir absoluto só em produção — dev/teste seguem
+  // com o default relativo. DSP-H50-SPOOL-STORAGE-20261218 (item 5 do plano spool restantes).
+  .refine(
+    (cfg) => cfg.NODE_ENV !== 'production' || path.isAbsolute(cfg.BITRIX_EXTRACTION_STORAGE_DIR),
+    {
+      message:
+        'BITRIX_EXTRACTION_STORAGE_DIR precisa ser caminho absoluto em produção (o default relativo depende do cwd)',
+      path: ['BITRIX_EXTRACTION_STORAGE_DIR'],
+    },
+  );
 
 const _env = envSchema.safeParse(process.env);
 

@@ -14,6 +14,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   automationFindMany: vi.fn(),
+  automationFindFirst: vi.fn(async ({ where }: any) => ({
+    id: where.id,
+    updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+  })),
+  automationFindFirst: vi.fn(),
   automationUpdate: vi.fn(),
   activityCreate: vi.fn(),
   notificationCreate: vi.fn(),
@@ -140,6 +145,236 @@ describe('AutomationEngine — retry com backoff', () => {
     expect(history.status).toBe('failed');
     expect(history.retryCount).toBe(2);
     expect(history.error).toBeInstanceOf(Error);
+    // Sem a chave do claim no histórico/DLQ, um replay manual não sabe qual marca
+    // Redis correlacionar/liberar após conferir efeitos parciais.
+    expect(history.idempotencyKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(history.claim).toBe('claimed');
+    // DLQ durável registrada e claim liberado após falha final: replay do mesmo evento reprocessa.
+    // DLQ durável registrada e claim liberado: replay do mesmo evento reprocessa.
+    expect(mocks.deadLetterRecord).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queue: 'automation-action',
+        organizationId: 'org-1',
+        attemptsMade: 3,
+      }),
+    );
+    expect(mocks.redisStore.has(`automation:trigger:${history.idempotencyKey}`)).toBe(false);
+    mocks.sendEmail.mockReset().mockResolvedValue({ id: 'email-ok' });
+    const replay = await automationEngine.handle(baseEvent);
+    expect(replay).toBe(1);
+    expect(mocks.redisStore.has(`automation:trigger:${history.idempotencyKey}`)).toBe(true);
+  }, 10_000);
+
+  it('kill-switch na janela lote→1ª tentativa: desativada após circuit/rate/claim não executa a 1ª tentativa', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    // 1ª releitura (vez no lote, antes de circuit/rate/claim): ativa.
+    // 2ª (janela até a 1ª tentativa): operador desligou/excluiu nesse meio-tempo.
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce(null);
+    mocks.sendEmail.mockResolvedValue({ id: 'email-1' });
+
+    const executed = await automationEngine.handle(baseEvent);
+
+    expect(executed).toBe(0);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(mocks.notificationCreate).not.toHaveBeenCalled();
+    expect(mocks.historyRecord).toHaveBeenCalledTimes(1);
+    const history = mocks.historyRecord.mock.calls[0][0];
+    expect(history.status).toBe('skipped_disabled');
+    expect(history.reason).toContain('primeira tentativa');
+    expect(history.claim).toBe('claimed');
+    expect(history.idempotencyKey).toMatch(/^[a-f0-9]{64}$/);
+    // Nenhuma tentativa executou: telemetria de execução não avança.
+    expect(mocks.automationUpdate).not.toHaveBeenCalled();
+  }, 10_000);
+
+  it('falha ao revalidar na janela lote→1ª tentativa é fail-closed: não executa a 1ª tentativa', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockRejectedValueOnce(new Error('banco fora do ar'));
+    mocks.sendEmail.mockResolvedValue({ id: 'email-1' });
+
+    const executed = await automationEngine.handle(baseEvent);
+
+    expect(executed).toBe(0);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    expect(mocks.notificationCreate).not.toHaveBeenCalled();
+    const history = mocks.historyRecord.mock.calls[0][0];
+    expect(history.status).toBe('skipped_disabled');
+    expect(history.reason).toContain('revalidação');
+    expect(history.reason).toContain('primeira tentativa');
+    expect(mocks.automationUpdate).not.toHaveBeenCalled();
+  }, 10_000);
+
+  it('kill-switch na janela libera claim e cota: reativada, o replay do mesmo evento executa', async () => {
+    process.env.AUTOMATION_RATE_LIMIT_MAX_PER_WINDOW = '1';
+    process.env.AUTOMATION_RATE_LIMIT_WINDOW_SECONDS = '60';
+    try {
+      mocks.automationFindMany.mockResolvedValue([
+        makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+      ]);
+      // Lote: ativa. Janela: desativada — nenhum efeito acontece, então claim
+      // (dedupe de 30min) e cota (limite 1) não podem ficar consumidos.
+      mocks.automationFindFirst
+        .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+        .mockResolvedValueOnce(null);
+      mocks.sendEmail.mockResolvedValue({ id: 'email-1' });
+
+      await expect(automationEngine.handle(baseEvent)).resolves.toBe(0);
+      expect(mocks.sendEmail).not.toHaveBeenCalled();
+      expect(mocks.redisStore.size).toBe(0);
+
+      // Operador reativa e o mesmo evento é reprocessado: executa de verdade.
+      await expect(automationEngine.handle(baseEvent)).resolves.toBe(1);
+      expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    } finally {
+      delete process.env.AUTOMATION_RATE_LIMIT_MAX_PER_WINDOW;
+      delete process.env.AUTOMATION_RATE_LIMIT_WINDOW_SECONDS;
+    }
+  }, 10_000);
+
+  it('falha ao revalidar na janela também libera o claim: replay posterior executa', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockRejectedValueOnce(new Error('banco fora do ar'));
+    mocks.sendEmail.mockResolvedValue({ id: 'email-1' });
+
+    await expect(automationEngine.handle(baseEvent)).resolves.toBe(0);
+    expect(mocks.redisStore.size).toBe(0);
+
+    await expect(automationEngine.handle(baseEvent)).resolves.toBe(1);
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+  }, 10_000);
+
+  it('release transitório na janela é retentado: replay posterior executa', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce(null);
+    mocks.releaseFailuresRemaining = 1;
+    mocks.sendEmail.mockResolvedValue({ id: 'email-1' });
+
+    await expect(automationEngine.handle(baseEvent)).resolves.toBe(0);
+    expect(mocks.redisStore.size).toBe(0);
+    expect(mocks.historyRecord.mock.calls[0][0].reason).toContain('claim liberado');
+
+    await expect(automationEngine.handle(baseEvent)).resolves.toBe(1);
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+  }, 10_000);
+
+  it('release persistente na janela declara parcial: cota estornada, claim segue dedupando', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce(null);
+    mocks.releaseFailuresRemaining = 99;
+    mocks.sendEmail.mockResolvedValue({ id: 'email-1' });
+
+    await expect(automationEngine.handle(baseEvent)).resolves.toBe(0);
+    const history = mocks.historyRecord.mock.calls[0][0];
+    expect(history.reason).toContain('cota estornada');
+    expect(history.reason).toContain(
+      'claim não liberado ainda (cleanup diferido agendado; dedupe segue valendo até liberar)',
+    );
+    expect(mocks.redisStore.has(`automation:trigger:${history.idempotencyKey}`)).toBe(true);
+    expect(mocks.sendEmail).not.toHaveBeenCalled();
+    // Descritor durável do cleanup diferido: restart não perde a liberação.
+    expect(mocks.auditLogCreate).toHaveBeenCalledTimes(1);
+    const descriptor = mocks.auditLogCreate.mock.calls[0][0].data;
+    expect(descriptor.action).toBe('AUTOMATION_CLEANUP_PENDING');
+    expect(descriptor.tenantId).toBe('org-1');
+    const details = JSON.parse(descriptor.details);
+    expect(details.claimDeferred).toBe(true);
+    expect(details.idempotencyKey).toBe(history.idempotencyKey);
+    expect(details.correlationId).toBe(history.correlationId);
+  }, 10_000);
+
+  it('kill-switch durante a ação: regra desativada após a 1ª tentativa não executa o retry', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    // Releituras do lote e da janela lote→1ª tentativa: ativa.
+    // Antes do retry: desativada/excluída.
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce(null);
+    mocks.sendEmail
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockResolvedValueOnce({ id: 'email-1' });
+
+    const executed = await automationEngine.handle(baseEvent);
+
+    expect(executed).toBe(0);
+    // O retry não pode disparar e-mail de regra que o operador já desligou.
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.historyRecord).toHaveBeenCalledTimes(1);
+    const history = mocks.historyRecord.mock.calls[0][0];
+    expect(history.status).toBe('skipped_disabled');
+    expect(history.retryCount).toBe(0);
+    expect(history.reason).toContain('retry');
+    expect(history.claim).toBe('claimed');
+    expect(history.idempotencyKey).toMatch(/^[a-f0-9]{64}$/);
+    // A 1ª tentativa executou de verdade: telemetria de execução avança como numa falha.
+    expect(mocks.automationUpdate).toHaveBeenCalledTimes(1);
+    // E o claim NÃO é liberado: houve efeito, replay do mesmo evento segue duplicado.
+    expect(mocks.redisStore.has(`automation:trigger:${history.idempotencyKey}`)).toBe(true);
+  }, 10_000);
+
+  it('kill-switch durante o backoff: desativada antes da 3ª tentativa para com retryCount das tentativas feitas', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce(null);
+    mocks.sendEmail.mockRejectedValue(new Error('ECONNRESET'));
+
+    const executed = await automationEngine.handle(baseEvent);
+
+    expect(executed).toBe(0);
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(2);
+    const history = mocks.historyRecord.mock.calls[0][0];
+    expect(history.status).toBe('skipped_disabled');
+    expect(history.retryCount).toBe(1);
+  }, 10_000);
+
+  it('falha ao revalidar antes do retry é fail-closed: não executa a tentativa seguinte', async () => {
+    mocks.automationFindMany.mockResolvedValue([
+      makeAutomation({ actionConfig: { channel: 'email', to: 'time@birthhub360.com.br' } }),
+    ]);
+    // Lote + janela: ativa. Antes do retry: releitura falha.
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockResolvedValueOnce({ id: 'auto-1', updatedAt: new Date('2026-08-01T00:00:00.000Z') })
+      .mockRejectedValueOnce(new Error('banco fora do ar'));
+    mocks.sendEmail
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockResolvedValueOnce({ id: 'email-1' });
+
+    const executed = await automationEngine.handle(baseEvent);
+
+    expect(executed).toBe(0);
+    expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
+    const history = mocks.historyRecord.mock.calls[0][0];
+    expect(history.status).toBe('skipped_disabled');
+    expect(history.reason).toContain('revalidação');
+    expect(history.reason).toContain('retry');
   }, 10_000);
 
   it('erro de configuração da própria regra (destinatário de e-mail ausente) não entra em retry: falha uma única vez, sem tentar de novo', async () => {
@@ -154,6 +389,50 @@ describe('AutomationEngine — retry com backoff', () => {
     const history = mocks.historyRecord.mock.calls[0][0];
     expect(history.status).toBe('failed');
     expect(history.retryCount).toBe(0);
+  });
+
+  it('telemetria preserva updatedAt guardado por tenant e, se edição real venceu, preserva o novo instante', async () => {
+    const editedAt = new Date('2026-08-01T00:05:00.000Z');
+    mocks.automationFindMany.mockResolvedValue([makeAutomation()]);
+    mocks.automationUpdate.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+    // Revalidações kill-switch do lote e da janela (regra ainda no snapshot);
+    // a edição vence durante a ação e a releitura da telemetria vê o novo instante.
+    mocks.automationFindFirst
+      .mockResolvedValueOnce({
+        id: 'auto-1',
+        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+      })
+      .mockResolvedValueOnce({
+        id: 'auto-1',
+        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+      })
+      .mockResolvedValue({ updatedAt: editedAt });
+  it('telemetria preserva updatedAt e, se edição real venceu a corrida, preserva o novo instante', async () => {
+    mocks.automationFindFirst.mockResolvedValue({ updatedAt: editedAt });
+
+    const executed = await automationEngine.handle(baseEvent);
+
+    expect(executed).toBe(1);
+    expect(mocks.automationUpdate).toHaveBeenNthCalledWith(1, {
+      where: {
+        id: 'auto-1',
+        organizationId: 'org-1',
+        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+      },
+      data: {
+        lastRunAt: expect.any(Date),
+        runCount: { increment: 1 },
+        updatedAt: new Date('2026-08-01T00:00:00.000Z'),
+      },
+    });
+    expect(mocks.automationFindFirst).toHaveBeenCalledWith({
+      where: { id: 'auto-1', organizationId: 'org-1' },
+      select: { updatedAt: true },
+    });
+    expect(mocks.automationUpdate).toHaveBeenLastCalledWith({
+      where: { id: 'auto-1', organizationId: 'org-1', updatedAt: editedAt },
+      data: { lastRunAt: expect.any(Date), runCount: { increment: 1 }, updatedAt: editedAt },
+    });
   });
 });
 
@@ -177,6 +456,17 @@ describe('AutomationEngine — idempotência de disparo', () => {
     // A segunda chamada nem chega a rodar a ação, então não deveria nem passar por
     // `automation.update`/histórico de execução novamente.
     expect(mocks.automationUpdate).toHaveBeenCalledTimes(1);
+    expect(mocks.historyRecord).toHaveBeenCalledTimes(2);
+    const skip = mocks.historyRecord.mock.calls[1][0];
+    expect(skip.status).toBe('skipped_duplicate');
+    expect(skip.claim).toBe('duplicate');
+    expect(skip.idempotencyKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(skip.reason).toContain('dedupe');
+    // A segunda chamada não roda a ação nem telemetria de sucesso, mas deixa
+    // estado estruturado skipped_duplicate (não só log).
+    expect(mocks.historyRecord.mock.calls[1][0]).toEqual(
+      expect.objectContaining({ status: 'skipped_duplicate', reason: 'duplicate_trigger_claim' }),
+    );
     expect(mocks.historyRecord).toHaveBeenCalledTimes(1);
   });
 

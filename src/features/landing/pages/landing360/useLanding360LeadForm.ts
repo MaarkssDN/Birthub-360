@@ -61,6 +61,7 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
 
   const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (leadLoading) return;
     setLeadError('');
 
     const nextFieldErrors: LeadFormFieldErrors = {};
@@ -132,6 +133,10 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
               'É necessário concordar com o tratamento de dados (LGPD) para continuar.';
           setFieldErrors(serverFields);
         }
+      // Verdade de estado: sucesso só com confirmação explícita do servidor
+      // (contrato real: 202 { ok: true }). Um 2xx com corpo vazio/ambíguo
+      // (proxy, HTML, JSON inesperado) NÃO é solicitação recebida.
+      if (!res.ok || (data?.ok !== true && data?.success !== true)) {
         setLeadError(leadSubmitErrorMessage(data?.error));
         return;
       }

@@ -140,6 +140,18 @@ async function persistColdEmailDispatch(
     subject: campaign.subject,
     body: campaign.body,
     leadId: campaign.leadId ?? null,
+  await prisma.emailMessage.create({
+    data: {
+      organizationId: campaign.organizationId,
+      providerMessageId: coldEmailDedupeKey(campaign),
+      direction: 'outbound',
+      fromEmail,
+      toEmail: campaign.targetEmail,
+      subject: campaign.subject,
+      body: campaign.body,
+      leadId: campaign.leadId ?? null,
+      receivedAt: new Date(),
+    },
   });
   if (outcome === 'duplicate') {
     logger.warn(

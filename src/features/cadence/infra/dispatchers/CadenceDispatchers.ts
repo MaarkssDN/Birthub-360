@@ -475,6 +475,8 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
       const sendResult = await sendEmail({ to: email, subject, text: body });
       // messageId só-espaços é truthy mas não é prova do provedor.
       const messageId = nonBlank(sendResult?.messageId);
+      const { messageId: rawMessageId } = await sendEmail({ to: email, subject, text: body });
+      const messageId = nonBlank(rawMessageId);
       if (!messageId) {
         return {
           result: 'failed' as const,

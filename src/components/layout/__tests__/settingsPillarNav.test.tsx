@@ -67,6 +67,9 @@ describe('deriveActiveTabFromPath — /app/settings/pillars/<slug>', () => {
     ['/app/market-intelligence/hub', 'market-intelligence'],
     ['/app', 'dashboard'],
     ['/app/dashboard', 'dashboard'],
+    ['/app/home', 'dashboard'],
+    ['/app/rota-removida', 'dashboard'],
+    ['/app/market-intelligence/accounts/123', 'market-intelligence'],
   ])('não regride rotas comuns: %s → %s', (path, expected) => {
     expect(deriveActiveTabFromPath(path)).toBe(expected);
   });

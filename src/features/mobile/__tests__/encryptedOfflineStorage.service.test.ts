@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type StorageAdapter, OfflineSyncService } from '../offlineSync.service.js';
 import {
   createDefaultOfflineStorage,
   EncryptedStorageAdapter,
   isEncryptedValue,
 } from '../services/encryptedOfflineStorage.service.js';
+import { MemoryOnlyStorageAdapter } from '../services/offlineStorageAdapter.js';
 
 /** StorageAdapter em memória para isolar os testes de localStorage/IndexedDB. */
 class MemoryStorageAdapter implements StorageAdapter {
@@ -130,6 +131,11 @@ describe('OfflineSyncService com storage criptografado', () => {
       audioMimeType: 'audio/webm',
       audioSizeBytes: 7,
       meetingNotes: 'PII: paciente João, plano Ouro',
+      leadId: 'lead-real-1',
+      durationMs: 1000,
+      recordedAt: new Date().toISOString(),
+      consentGrantedAt: new Date().toISOString(),
+      participantNames: ['Maria Silva'],
       consentGranted: true,
     });
     // Aguarda persistência assíncrona (enqueue dispara persistQueue fire-and-forget;
@@ -164,5 +170,53 @@ describe('OfflineSyncService com storage criptografado', () => {
   it('storage default usa adaptador criptografado quando WebCrypto existe', () => {
     const storage = createDefaultOfflineStorage();
     expect(storage).toBeInstanceOf(EncryptedStorageAdapter);
+  });
+});
+
+describe('quarentena de valor indecifrável', () => {
+  it('chave errada: ciphertext vai para quarentena, não é sobrescrito em silêncio', async () => {
+    const base = new MemoryStorageAdapter();
+    const writer = new EncryptedStorageAdapter({ baseStorage: base });
+    await writer.setItem('fila', '[{"id":1}]');
+    const ciphertext = base.rawGet('fila');
+    expect(ciphertext).toBeTruthy();
+
+    const wrongKey = await crypto.subtle.generateKey(
+      { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt'],
+    );
+    const reader = new EncryptedStorageAdapter({ baseStorage: base, cryptoKey: wrongKey });
+    await expect(reader.getItem('fila')).resolves.toBeNull();
+    expect(base.rawGet('fila')).toBeNull();
+    const quarantineKeys = [...(base as unknown as { map: Map<string, string> }).map.keys()]
+      .filter((k) => k.includes(':undecryptable:'));
+    expect(quarantineKeys).toHaveLength(1);
+    expect(base.rawGet(quarantineKeys[0])).toBe(ciphertext);
+describe('createDefaultOfflineStorage sem WebCrypto (fail-closed)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+  it('não persiste fila em texto claro: só memória da sessão', async () => {
+    vi.stubGlobal('crypto', {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const storage = createDefaultOfflineStorage();
+    expect(storage).toBeInstanceOf(MemoryOnlyStorageAdapter);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('NÃO será persistida'));
+    const pii = '[{"payload":{"meetingNotes":"João Silva CPF 123"}}]';
+    await storage.setItem('queue_sem_crypto', pii);
+    // Roundtrip na sessão funciona, mas nada vai para o disco.
+    expect(await storage.getItem('queue_sem_crypto')).toBe(pii);
+    expect(window.localStorage.getItem('queue_sem_crypto')).toBeNull();
+  });
+  it('removeItem apaga memória e valor legado em localStorage', async () => {
+    vi.stubGlobal('crypto', {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    window.localStorage.setItem('queue_legada', 'texto claro antigo');
+    const storage = createDefaultOfflineStorage();
+    await storage.setItem('queue_legada', 'novo');
+    await storage.removeItem('queue_legada');
+    expect(await storage.getItem('queue_legada')).toBeNull();
+    expect(window.localStorage.getItem('queue_legada')).toBeNull();
   });
 });

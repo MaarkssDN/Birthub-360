@@ -126,12 +126,12 @@ export function CompanyForm({ company, onClose, onSave }: CompanyFormProps) {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="space-y-2">
             <Label htmlFor="company-legalName">Razão Social *</Label>
-            <Input id="company-legalName" type="text" {...register('legalName')} />
+            <Input id="company-legalName" type="text" aria-required="true" {...register('legalName')} />
             {errors.legalName && <p className={errorClass}>{errors.legalName.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="company-tradeName">Nome Fantasia *</Label>
-            <Input id="company-tradeName" type="text" {...register('tradeName')} />
+            <Input id="company-tradeName" type="text" aria-required="true" {...register('tradeName')} />
             {errors.tradeName && <p className={errorClass}>{errors.tradeName.message}</p>}
           </div>
           <div className="space-y-2">

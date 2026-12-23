@@ -9,15 +9,27 @@ const m = vi.hoisted(() => ({
   redact: vi.fn(),
   streamText: vi.fn(),
   prisma: {
-    report: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
+    report: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+    auditLog: {
+      create: vi.fn(),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
+      findMany: vi.fn(),
+    },
+    assistantMessage: { deleteMany: vi.fn() },
   },
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
-vi.mock('../../../../lib/ai/gateway.js', () => ({
-  getAiModel: (...a: unknown[]) => m.getAiModel(...a),
-  logAiUsage: (...a: unknown[]) => m.logAiUsage(...a),
-}));
+vi.mock('../../../../lib/ai/gateway.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../lib/ai/gateway.js')>();
+  return {
+    getAiModel: (...a: unknown[]) => m.getAiModel(...a),
+    logAiUsage: (...a: unknown[]) => m.logAiUsage(...a),
+    createRequestAbortSignal: actual.createRequestAbortSignal,
+    runWithinRequestBudget: actual.runWithinRequestBudget,
+  };
+});
 vi.mock('../../../../lib/logger.js', () => ({ logger: m.logger }));
 vi.mock('../../../../lib/prisma.js', () => ({ prisma: m.prisma }));
 vi.mock('../../services/guardrails.service.js', () => ({
@@ -63,6 +75,10 @@ beforeEach(() => {
     response_metadata: { model: 'llama', tokenUsage: { total: 10 } },
   });
   m.redact.mockResolvedValue('Relatório saneado');
+  m.prisma.auditLog.create.mockResolvedValue({ id: 'intent-1' });
+  m.prisma.auditLog.updateMany.mockResolvedValue({ count: 1 });
+  m.prisma.auditLog.deleteMany.mockResolvedValue({ count: 1 });
+  m.prisma.auditLog.findMany.mockResolvedValue([]);
   m.prisma.report.create.mockResolvedValue({
     id: 'rep-1',
     content: 'Relatório saneado',
@@ -142,7 +158,10 @@ describe('POST /report', () => {
       reportId: 'rep-1',
       createdAt: '2026-01-01T00:00:00.000Z',
     });
-    expect(m.getAiModel).toHaveBeenCalledWith('local-llama3-fast', 0.4, 'report_interpretation');
+    expect(m.getAiModel).toHaveBeenCalledWith('local-llama3-fast', 0.4, 'report_interpretation', {
+      signal: expect.any(AbortSignal),
+      deadlineAt: expect.any(Number),
+    });
     const messages = m.invoke.mock.calls[0]?.[0] as Array<{ content: string }>;
     expect(messages[0]?.content).toContain('REGRAS-SISTEMA');
     expect(messages[1]?.content).toContain('"leads": 12');
@@ -150,8 +169,15 @@ describe('POST /report', () => {
       expect.objectContaining({ model: 'llama', usage: { total: 10 } }),
     );
     expect(m.redact).toHaveBeenCalledWith('Relatório bruto', 'report');
+    // Intent durável gravado antes da escrita, com id pré-gerado do relatório.
+    expect(m.prisma.auditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ action: 'PENDING', tenantId: 'org-a' }),
+      }),
+    );
     expect(m.prisma.report.create).toHaveBeenCalledWith({
       data: {
+        id: expect.any(String),
         organizationId: 'org-a',
         brandId: 'geral',
         content: 'Relatório saneado',
@@ -212,7 +238,13 @@ describe('POST /report/stream', () => {
     expect(res.text).toContain('"reportId":"rep-1"');
     expect(m.streamText.mock.calls[0]?.[0]).toContain('REGRAS-SISTEMA');
     expect(m.prisma.report.create).toHaveBeenCalledWith({
-      data: { organizationId: 'org-z', brandId: 'geral', content: 'Olá mundo', metrics },
+      data: {
+        id: expect.any(String),
+        organizationId: 'org-z',
+        brandId: 'geral',
+        content: 'Olá mundo',
+        metrics,
+      },
     });
   });
 

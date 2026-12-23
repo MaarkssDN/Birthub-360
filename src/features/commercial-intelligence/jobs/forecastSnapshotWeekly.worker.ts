@@ -53,8 +53,11 @@ export async function runForecastSnapshotWeeklyJob(
   // conhecido o tenant, roda com RLS real de tenant (`requestContext.run({ tenantId })`).
   const orgRows = await requestContext.run({ bypassRls: true }, () =>
     prisma.lead.findMany({
+      // Org só com leads soft-deletados não gera snapshot; ordem determinística.
+      where: { deletedAt: null },
       distinct: ['organizationId'],
       select: { organizationId: true },
+      orderBy: { organizationId: 'asc' },
     }),
   );
   const orgIds = [
@@ -66,6 +69,7 @@ export async function runForecastSnapshotWeeklyJob(
   }
 
   const results: ForecastSnapshotOrgResult[] = [];
+  const failures: unknown[] = [];
 
   for (const organizationId of orgIds) {
     try {
@@ -76,6 +80,7 @@ export async function runForecastSnapshotWeeklyJob(
       });
       results.push({ organizationId, status: 'saved' });
     } catch (err: any) {
+      failures.push(err);
       logger.error(
         { err, organizationId, period },
         'Falha ao calcular/gravar snapshot de forecast desta organização',
@@ -85,6 +90,11 @@ export async function runForecastSnapshotWeeklyJob(
   }
 
   logger.info({ period, results }, 'Snapshot semanal de forecast processado (por organização)');
+  // Nenhum snapshot gravado com organizações elegíveis = falha do job (retry/DLQ),
+  // nunca "completed" com tudo falhando. Falha parcial mantém results explícito.
+  if (failures.length > 0 && !results.some((r) => r.status === 'saved')) {
+    throw failures[0];
+  }
   return { status: 'completed', results };
 }
 

@@ -41,29 +41,35 @@ export class PrismaAssistantHistoryRepository implements AssistantHistoryReposit
     brand: PlaybookKey,
     userText: string,
     assistantText: string,
-  ): Promise<void> {
+    ids?: [string, string],
+  ): Promise<string[]> {
     try {
       // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-      await prisma.$transaction([
+      const rows = await prisma.$transaction([
         prisma.assistantMessage.create({
           data: {
+            id: ids?.[0],
             organizationId,
             userId,
             brand,
             role: 'user',
             content: userText,
           },
+          select: { id: true },
         }),
         prisma.assistantMessage.create({
           data: {
+            id: ids?.[1],
             organizationId,
             userId,
             brand,
             role: 'assistant',
             content: assistantText,
           },
+          select: { id: true },
         }),
       ]);
+      return rows.map((row) => row.id);
     } catch (err: any) {
       logger.error(
         {
@@ -74,7 +80,15 @@ export class PrismaAssistantHistoryRepository implements AssistantHistoryReposit
         },
         'Failed to persist assistant history turn',
       );
+      return [];
     }
+  }
+
+  async deleteTurn(organizationId: string, userId: string, ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await prisma.assistantMessage.deleteMany({
+      where: { id: { in: ids }, organizationId, userId },
+    });
   }
 }
 

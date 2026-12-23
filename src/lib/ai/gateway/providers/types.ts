@@ -19,6 +19,8 @@ export interface ProviderChatParams {
    * decide se usa esse valor direto ou o remapeia para o nome específico do provedor. */
   resolvedModel: string;
   timeoutMs: number;
+  /** Abort do chamador: combinado ao timeout no fetch; abortar não é falha do provedor. */
+  signal?: AbortSignal;
   maxTokens?: number;
   jsonMode?: boolean;
   retries?: number;

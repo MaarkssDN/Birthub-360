@@ -285,11 +285,16 @@ export function UnifiedTimelineWidget() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Buscar por contato, empresa, responsável ou evento..."
-              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-surface border border-line text-xs text-ink placeholder:text-ink-2 focus:outline-hidden focus:ring-1 focus:ring-brand font-interface transition-all"
+              className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-surface border border-line text-xs text-ink placeholder:text-ink-2 focus:outline-hidden focus:ring-1 focus:ring-brand font-interface transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             />
           </div>
 
-          <div className="flex items-center gap-1 self-start md:self-auto p-1 rounded-xl bg-surface border border-line">
+          {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões toggle, não fieldset */}
+          <div
+            role="group"
+            aria-label="Período da timeline"
+            className="flex items-center gap-1 self-start md:self-auto p-1 rounded-xl bg-surface border border-line"
+          >
             <span className="text-[11px] font-semibold text-ink-2 px-2 flex items-center gap-1">
               <Calendar className="w-3 h-3 text-brand" />
               Período:
@@ -301,6 +306,8 @@ export function UnifiedTimelineWidget() {
                   key={p}
                   type="button"
                   onClick={() => setPeriod(p)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
+                  aria-pressed={isSelected}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-brand text-white font-bold shadow-xs'
@@ -316,7 +323,12 @@ export function UnifiedTimelineWidget() {
 
         {/* Row 2: Entity Types & Outcomes */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-line/60">
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões toggle, não fieldset */}
+          <div
+            role="group"
+            aria-label="Tipo de registro"
+            className="flex flex-wrap items-center gap-1.5"
+          >
             <span className="text-[11px] font-semibold text-ink-2 mr-1 flex items-center gap-1">
               <Filter className="w-3 h-3 text-brand" />
               Tipo:
@@ -324,6 +336,8 @@ export function UnifiedTimelineWidget() {
             <button
               type="button"
               onClick={() => setEntityType('all')}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
+              aria-pressed={entityType === 'all'}
               className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 entityType === 'all'
                   ? 'bg-ink text-surface shadow-xs'
@@ -341,6 +355,8 @@ export function UnifiedTimelineWidget() {
                   key={typeKey}
                   type="button"
                   onClick={() => setEntityType(typeKey)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
+                  aria-pressed={isSelected}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-brand text-white font-bold shadow-xs'
@@ -354,11 +370,14 @@ export function UnifiedTimelineWidget() {
             })}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões toggle, não fieldset */}
+          <div role="group" aria-label="Resultado" className="flex items-center gap-1.5">
             <span className="text-[11px] font-semibold text-ink-2 mr-1">Resultado:</span>
             <button
               type="button"
               onClick={() => setOutcome('all')}
+              className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
+              aria-pressed={outcome === 'all'}
               className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                 outcome === 'all'
                   ? 'bg-ink text-surface'
@@ -375,6 +394,8 @@ export function UnifiedTimelineWidget() {
                   key={outKey}
                   type="button"
                   onClick={() => setOutcome(outKey)}
+                  className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer ${
+                  aria-pressed={isSelected}
                   className={`px-2 py-0.5 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
                     isSelected
                       ? cfg.badge + ' font-extrabold ring-1 ring-brand'
@@ -410,7 +431,7 @@ export function UnifiedTimelineWidget() {
 
         {error && (
           <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center justify-between">
-            <span>{error}</span>
+            <span role="alert">{error}</span>
             <Button
               type="button"
               variant="outline"
@@ -465,7 +486,7 @@ export function UnifiedTimelineWidget() {
                   <motion.div
                     key={event.id}
                     variants={staggerItem}
-                    className="relative group rounded-2xl border border-line bg-surface p-4 hover:border-brand/40 hover:shadow-xs transition-all"
+                    className="relative group rounded-2xl border border-line bg-surface p-4 hover:border-brand/40 hover:shadow-xs transition-[transform,opacity,background-color,border-color,box-shadow,color]"
                   >
                     {/* Node marker pin on timeline track */}
                     <div

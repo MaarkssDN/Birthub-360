@@ -1,10 +1,20 @@
 import type { StudioGenerationRequest } from '../schema.js';
 import { callScriptResultSchema } from '../schema.js';
 import { invokeStructured, jsonOnlyInstruction, SYSTEM_RULES } from '../shared.js';
+import { normalizeLeadOutreachRequest } from './leadOutreach.js';
 
 export async function generateCallScript(
+  rawRequest: Extract<StudioGenerationRequest, { kind: 'call_script' }>,
+import {
+  invokeStructured,
+  jsonOnlyInstruction,
+  type StudioInvokeOptions,
+  SYSTEM_RULES,
+} from '../shared.js';
   request: Extract<StudioGenerationRequest, { kind: 'call_script' }>,
+  options?: StudioInvokeOptions,
 ) {
+  const request = normalizeLeadOutreachRequest(rawRequest);
   const prompt = `${SYSTEM_RULES}
 
 Crie um roteiro de ligação fria (cold call) para ${request.brand.name}, cuja solução é: ${request.brand.description}.
@@ -22,5 +32,6 @@ ${jsonOnlyInstruction('{"opening":"string","discoveryQuestions":["3 a 5 strings"
     callScriptResultSchema,
     '{"opening":"string","discoveryQuestions":["string"],"objectionTips":[{"objection":"string","response":"string"}],"closing":"string","icpAnalysis":"string"}',
     0.55,
+    options,
   );
 }

@@ -14,9 +14,9 @@ request:
     type: json
     content: |-
       {
-        "provider": "string",
-        "label": "string",
-        "config": {},
+        "provider": "hubspot",
+        "label": "HubSpot (exemplo)",
+        "config": { "accessToken": "SEU_ACCESS_TOKEN" },
         "inboundEventsEnabled": true
       }
 response:
@@ -29,12 +29,17 @@ response:
     content: |-
       {
         "id": "string",
-        "provider": "string",
-        "label": "string"
+        "provider": "hubspot",
+        "label": "HubSpot (exemplo)"
       }
     $type: |-
       {
         "type": "object",
+        "required": [
+          "id",
+          "provider",
+          "label"
+        ],
         "properties": {
           "id": {
             "type": "string"

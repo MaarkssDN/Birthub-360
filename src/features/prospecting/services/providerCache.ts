@@ -92,6 +92,41 @@ function normalizeCacheValue(value: unknown): unknown {
 }
 
 /**
+ * Limpeza de artefato de cópia (FIX-PROSPECCAO-46): cópia de PDF/planilha/página traz
+ * domínio/nome/critério em largura total ou com zero-width — NFKC dobra fullwidth/NBSP
+ * para ASCII e zero-width/BOM/hífen suave saem. Sem isso a mesma busca real gerava
+ * chave distinta e o provider pago era chamado de novo dentro do TTL.
+ */
+function cleanCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff\u00ad]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Normaliza um valor de parâmetro recursivamente: string limpa (só-invisível vale
+ * como ausente/`null`), array item a item e objeto com chaves limpas e ordenadas —
+ * critério aninhado copiado ou em outra ordem é a mesma busca real.
+ */
+function normalizeCacheValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const cleaned = cleanCopyText(value);
+    return cleaned === '' ? null : cleaned;
+  }
+  if (Array.isArray(value)) return value.map(normalizeCacheValue);
+  if (value != null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([key, entryValue]) => [cleanCopyText(key), normalizeCacheValue(entryValue)] as const)
+      .filter(([key]) => key !== '')
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return Object.fromEntries(entries);
+  }
+  return value ?? null;
+}
+
+/**
  * Normaliza (provider, operação, parâmetros) numa chave estável e determinística: ordena as chaves
  * do objeto e faz trim/lowercase de valores string, então `{domain:"Foo.com "}` e
  * `{domain:"foo.com"}` (mesma busca real, escrita diferente) colidem na mesma entrada de cache.
@@ -117,6 +152,10 @@ export function buildProviderCacheKey(
   // guarda só o hash — quem lista chaves não lê quem foi consultado.
   const paramsHash = createHash('sha256').update(normalized).digest('hex').slice(0, 32);
   return `${CACHE_KEY_PREFIX}${tenantId}:${cleanCopyText(provider)}:${cleanCopyText(operation)}:${paramsHash}`;
+  return `${CACHE_KEY_PREFIX}${tenantId}:${cleanCopyText(provider)}:${cleanCopyText(operation)}:${normalized}`;
+  // dados de contato de uma pessoa — vazaria entre tenants via cache.
+  const tenantId = getTenantId() ?? NO_TENANT_CACHE_SEGMENT;
+  return `${CACHE_KEY_PREFIX}${tenantId}:${provider}:${operation}:${paramsHash}`;
 }
 
 // Fallback em memória — bounded (nunca cresce sem limite num processo de vida longa) e com

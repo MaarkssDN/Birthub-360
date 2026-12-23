@@ -10,6 +10,7 @@ export function unavailableLegacyModule(
       code: 'MODULE_NOT_READY',
       module,
       error: 'Módulo indisponível: integração segura por organização ainda não concluída.',
+      retryable: false,
     });
   };
 }

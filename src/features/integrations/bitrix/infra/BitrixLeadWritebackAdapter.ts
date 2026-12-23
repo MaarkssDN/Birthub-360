@@ -6,6 +6,7 @@ import type {
 } from '../../../../shared/contracts/bitrixWriteback.contract.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { callBitrix } from '../service/client.js';
+import { translateEnumFieldValues } from '../service/customFields.js';
 
 /**
  * Implementação real de `BitrixLeadWritebackPort`.
@@ -116,10 +117,11 @@ export class BitrixLeadWritebackAdapter implements BitrixLeadWritebackPort {
       entityType: 'lead',
       bitrixRecordId: bitrixLeadId,
     });
+    const translatedFields = await this.translateOrThrow(webhookUrl, 'lead', fields);
     await callBitrix(
       webhookUrl,
       'crm.lead.update',
-      { id: bitrixLeadId, fields },
+      { id: bitrixLeadId, fields: translatedFields },
       { correlationId: randomUUID() },
     );
   }
@@ -135,10 +137,11 @@ export class BitrixLeadWritebackAdapter implements BitrixLeadWritebackPort {
       entityType: 'company',
       bitrixRecordId: bitrixCompanyId,
     });
+    const translatedFields = await this.translateOrThrow(webhookUrl, 'company', fields);
     await callBitrix(
       webhookUrl,
       'crm.company.update',
-      { id: bitrixCompanyId, fields },
+      { id: bitrixCompanyId, fields: translatedFields },
       { correlationId: randomUUID() },
     );
   }
@@ -154,11 +157,33 @@ export class BitrixLeadWritebackAdapter implements BitrixLeadWritebackPort {
       entityType: 'contact',
       bitrixRecordId: bitrixContactId,
     });
+    const translatedFields = await this.translateOrThrow(webhookUrl, 'contact', fields);
     await callBitrix(
       webhookUrl,
       'crm.contact.update',
-      { id: bitrixContactId, fields },
+      { id: bitrixContactId, fields: translatedFields },
       { correlationId: randomUUID() },
     );
+  }
+
+  // Campo enumeration espera ID, não texto: traduz contra o portal de destino e recusa
+  // (fail-closed) o que não traduz, em vez de a API aceitar e não gravar nada.
+  private async translateOrThrow(
+    webhookUrl: string,
+    entity: 'lead' | 'company' | 'contact',
+    fields: Record<string, string>,
+  ): Promise<Record<string, string>> {
+    const { fields: translated, untranslated } = await translateEnumFieldValues(
+      webhookUrl,
+      entity,
+      fields,
+    );
+    if (untranslated.length > 0) {
+      throw new AppError(
+        `Writeback recusado: campo(s) sem correspondência no portal Bitrix24 (${untranslated.join(', ')}). Confira o mapeamento do Copiloto.`,
+        422,
+      );
+    }
+    return translated;
   }
 }

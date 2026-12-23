@@ -117,7 +117,7 @@ export function NewsTool(_props: { configured: boolean }) {
             key={`${mention.url}-${idx}`}
             href={mention.url}
             target="_blank"
-            rel="noreferrer"
+            rel="noopener noreferrer"
             data-accent="blue"
             className="bh-platform-card block bg-surface p-5 rounded-2xl border border-line shadow-sm  transition-colors"
           >

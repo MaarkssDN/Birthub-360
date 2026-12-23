@@ -17,45 +17,24 @@ function DefaultSkeletonV2() {
   return (
     <div className="w-full space-y-3" aria-hidden="true">
       {['w-1/3', 'w-full', 'w-5/6', 'w-2/3'].map((w) => (
-        <div key={w} className={cn('h-4 animate-pulse rounded bg-offwhite-200', w)} />
+        <div key={w} className={cn('h-4 motion-safe:animate-pulse rounded bg-offwhite-200', w)} />
       ))}
     </div>
   );
 }
 
 /**
- * LoadingState v2 — Agente 32 (Ema). role="status" + aria-live="polite" +
- * aria-busy; spinner usa a animação CSS v2 (desligada por
- * prefers-reduced-motion via motion-v2.css).
+ * @deprecated Use `LoadingState` de `src/components/feedback/` — sistema de
+ * estados canônico único (FIX-ESTADOS-UI-4-20261215, Agente 32 Ema).
+ *
+ * Este arquivo era uma implementação paralela completa (chrome/paleta v2)
+ * com props idênticas às do canônico e zero usos em features. Para acabar
+ * com a divergência sem quebrar imports existentes, o alias abaixo apenas
+ * re-exporta o componente canônico; código novo deve importar de
+ * `components/feedback`. Remoção definitiva do alias: lote próprio após
+ * zerar os imports legados (hoje só o teste axe v2).
  */
-export function LoadingStateV2({
-  label = 'Carregando…',
-  variant = 'spinner',
-  skeleton,
-  className,
-}: LoadingStateV2Props) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      aria-busy="true"
-      data-testid="v2-loading-state"
-      className={cn('w-full', className)}
-    >
-      {variant === 'spinner' ? (
-        <div className="flex items-center gap-2 text-muted-foreground">
-          <span
-            aria-hidden="true"
-            className="motion-v2-spinner inline-block h-4 w-4 rounded-full border-2 border-border-strong border-t-gold-500"
-          />
-          <span className="text-sm">{label}</span>
-        </div>
-      ) : (
-        <>
-          <span className="sr-only">{label}</span>
-          <div aria-hidden="true">{skeleton ?? <DefaultSkeletonV2 />}</div>
-        </>
-      )}
-    </div>
-  );
-}
+export {
+  LoadingState as LoadingStateV2,
+  type LoadingStateProps as LoadingStateV2Props,
+} from '../../feedback/LoadingState.js';

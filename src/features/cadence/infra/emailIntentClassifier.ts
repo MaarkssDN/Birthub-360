@@ -1,5 +1,7 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
+import { redactBasicPii } from '../../../lib/ai/nlp/conversationSummary.js';
+import { assertPiiExternalConsent } from '../../../shared/services/aiPiiConsent.service.js';
 import { logger } from '../../../lib/logger.js';
 import type {
   IntentClassificationResult,
@@ -73,16 +75,51 @@ function parseModelOutput(raw: string): IntentClassificationResult {
         ? Math.max(0, Math.min(1, confidence))
         : null,
     raw: parsed,
+          .filter((o: unknown): o is string => typeof o === 'string')
+          .map((o) => redactBasicPii(o.trim()).slice(0, 200))
+    budgetMentioned: parsed.budgetMentioned === true,
+    nextStep:
+      typeof parsed.nextStep === 'string' && parsed.nextStep.trim()
+        ? redactBasicPii(parsed.nextStep.trim()).slice(0, 280)
+    summary:
+      typeof parsed.summary === 'string' && parsed.summary.trim()
+        ? redactBasicPii(parsed.summary.trim()).slice(0, 500)
+      typeof parsed.confidence === 'number' ? Math.max(0, Math.min(1, parsed.confidence)) : null,
+    raw: null, // preenchido abaixo com o sinal sanitizado, nunca a saída crua
   };
 }
 
 export const emailIntentClassifier: IntentClassifierPort = {
-  async classify(transcript: string): Promise<IntentClassificationResult> {
+  async classify(
+    transcript: string,
+    organizationId?: string,
+  ): Promise<IntentClassificationResult> {
+    // Mesmo gate LGPD do WhatsApp: sem base legal da organização, o texto
+    // do lead não vai ao provedor de IA — resultado neutro, sem invocar modelo.
+    try {
+      assertPiiExternalConsent(organizationId);
+    } catch {
+      logger.warn(
+        { organizationId: organizationId ?? null },
+        'Classificação de réplica de e-mail bloqueada: sem base legal LGPD para IA externa.',
+      );
+      return {
+        intent: null,
+        urgency: null,
+        objections: [],
+        budgetMentioned: false,
+        nextStep: null,
+        summary: null,
+        confidence: null,
+        raw: { consentBlocked: true },
+      };
+    }
     const model = getAiModel('local-llama3', 0.2, 'emailReplyIntelligence');
     const startTime = Date.now();
     const response = await model.invoke([
       new SystemMessage(EXTRACTION_SYSTEM_PROMPT),
-      new HumanMessage(`Conversa:\n${transcript}`),
+      // PII básica redigida antes de qualquer envio ao provedor de IA.
+      new HumanMessage(`Conversa:\n${redactBasicPii(transcript)}`),
     ]);
 
     await logAiUsage({
@@ -92,7 +129,8 @@ export const emailIntentClassifier: IntentClassifierPort = {
     });
 
     try {
-      return parseModelOutput(response.content);
+      const result = parseModelOutput(response.content);
+      return { ...result, raw: { ...result, raw: undefined } };
     } catch (error: any) {
       logger.warn({ err: error }, 'Falha ao interpretar sinal de réplica de e-mail gerado pela IA');
       return {
@@ -103,7 +141,7 @@ export const emailIntentClassifier: IntentClassifierPort = {
         nextStep: null,
         summary: null,
         confidence: null,
-        raw: { raw: response.content },
+        raw: { parseError: true }, // nunca o texto cru do modelo
       };
     }
   },
@@ -115,5 +153,5 @@ export const classifyEmailReplyIntent = async (params: {
   body: string;
 }): Promise<IntentClassificationResult> => {
   const transcript = `Assunto: ${params.subject || 'Sem assunto'}\nCorpo: ${params.body}`;
-  return emailIntentClassifier.classify(transcript);
+  return emailIntentClassifier.classify(transcript, params.organizationId);
 };

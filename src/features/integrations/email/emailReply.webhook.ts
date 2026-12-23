@@ -15,6 +15,7 @@ import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
 import { prismaOptOutRepository } from '../../../shared/infra/PrismaOptOutRepository.js';
 import {
   claimWebhookDelivery,
+  releaseWebhookDelivery,
   validateWebhookTimestamp,
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
@@ -91,6 +92,17 @@ function cleanFreeText(value: unknown): string | null {
 
 function asString(value: unknown): string | null {
   return cleanCopyValue(value);
+}
+
+/** Provedores entregam Message-ID/In-Reply-To com ou sem `<...>`; o parser MIME e o
+ * registro outbound gravam sem colchetes. Normalizar na entrada mantém dedup e
+ * threading consistentes entre os três caminhos. */
+function normalizeMessageId(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const bracketed = trimmed.match(/<([^<>\s]+)>/);
+  const cleaned = (bracketed ? bracketed[1] : trimmed.replace(/^<|>$/g, '')).trim();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 /** Comparação em tempo constante da assinatura HMAC — mesmo esquema de `birthVoice.webhook.ts`. */
@@ -363,8 +375,17 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
   const fromEmail = cleanCopyEmail(payload.fromEmail);
   const toEmail = cleanCopyEmail(payload.toEmail) ?? '';
   const body = cleanFreeText(payload.body);
+  const providerMessageId = normalizeMessageId(asString(payload.providerMessageId));
+  const fromEmail = asString(payload.fromEmail);
+  const toEmail = asString(payload.toEmail) ?? '';
+  const body = asString(payload.body);
 
-  if (!organizationId || !providerMessageId || !fromEmail) {
+  if (
+    !organizationId ||
+    !providerMessageId ||
+    !fromEmail ||
+    !/^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(fromEmail.trim())
+  ) {
     res.status(400).json({
       success: false,
       error: 'organizationId, providerMessageId e fromEmail são obrigatórios.',
@@ -386,15 +407,22 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
     organizationId,
     leadId: asString(payload.leadId) ?? '',
     providerMessageId,
-    inReplyTo: asString(payload.inReplyTo),
+    inReplyTo: normalizeMessageId(asString(payload.inReplyTo)),
     fromEmail,
     subject: cleanFreeText(payload.subject),
+    // Assunto é cabeçalho (RFC 5322: linha ≤998 octetos); sem teto, um payload
+    // assinado poderia persistir ~1 MB de "assunto" e poluir timeline/classificação.
+    subject: asString(payload.subject)?.slice(0, 998) ?? null,
     body: sanitizedBody,
     autoSubmittedHeader: asString(payload.autoSubmittedHeader),
     receivedAt: (() => {
       const raw = asString(payload.receivedAt);
       const parsed = raw ? new Date(raw) : new Date();
-      return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+      if (Number.isNaN(parsed.getTime())) return new Date();
+      // Mesmo critério do inboundAdapter (caminho IMAP): Date além de 5 min no
+      // futuro é relógio/forja do remetente — vira o instante de recebimento,
+      // senão envenena ordenação do histórico e a janela de mensagens prévias.
+      return parsed.getTime() > Date.now() + 5 * 60_000 ? new Date() : parsed;
     })(),
   };
 
@@ -408,6 +436,9 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
 
     res.status(200).json({ success: true, outcome: outcome.status });
   } catch (error: any) {
+    // Libera o claim de replay: sem isto a reentrega do provedor (após o 5xx abaixo)
+    // seria descartada como duplicada e a mensagem se perderia por 30 min.
+    if (replayResult === 'fresh') await releaseWebhookDelivery('email', fp);
     // 5xx de propósito: um provedor real reentrega com backoff, e a idempotência por
     // providerMessageId garante que a reentrega não duplica a mensagem já persistida.
     logger.error(

@@ -62,12 +62,14 @@ export function ProductivityHeatmapWidget() {
         className="shadow-card border-rose-500/20 bg-rose-500/5"
       >
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-rose-600 dark:text-rose-400">
+          <span role="alert" className="text-sm font-semibold text-rose-600 dark:text-rose-400">
             Falha ao carregar mapa de calor de produtividade
           </span>
           <button
             type="button"
             onClick={() => refetch()}
+            aria-label="Tentar novamente"
+            title="Tentar novamente"
             className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 transition-colors cursor-pointer"
           >
             <RotateCw className="w-4 h-4" />
@@ -162,10 +164,18 @@ export function ProductivityHeatmapWidget() {
         </div>
 
         {/* Botões de Filtro */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-2 border border-line text-xs">
+        {/* Grupo de filtro (botões toggle, não campos) — role=group + aria-pressed,
+            mesmo padrão do filtro de período do Analytics. */}
+        {/* biome-ignore lint/a11y/useSemanticElements: grupo de botões toggle, não fieldset */}
+        <div
+          role="group"
+          aria-label="Camada do heatmap"
+          className="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-surface-2 border border-line text-xs"
+        >
           <button
             type="button"
             onClick={() => setMetric('all')}
+            aria-pressed={metric === 'all'}
             className={`px-3 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
               metric === 'all' ? 'bg-brand text-white shadow-sm' : 'text-ink-2 hover:text-ink'
             }`}
@@ -175,6 +185,7 @@ export function ProductivityHeatmapWidget() {
           <button
             type="button"
             onClick={() => setMetric('calls')}
+            aria-pressed={metric === 'calls'}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               metric === 'calls' ? 'bg-brand text-white shadow-sm' : 'text-ink-2 hover:text-ink'
             }`}
@@ -185,6 +196,7 @@ export function ProductivityHeatmapWidget() {
           <button
             type="button"
             onClick={() => setMetric('meetings')}
+            aria-pressed={metric === 'meetings'}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               metric === 'meetings' ? 'bg-iris text-white shadow-sm' : 'text-ink-2 hover:text-ink'
             }`}
@@ -195,6 +207,7 @@ export function ProductivityHeatmapWidget() {
           <button
             type="button"
             onClick={() => setMetric('messages')}
+            aria-pressed={metric === 'messages'}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               metric === 'messages'
                 ? 'bg-cyan-500 text-white shadow-sm'
@@ -207,6 +220,7 @@ export function ProductivityHeatmapWidget() {
           <button
             type="button"
             onClick={() => setMetric('conversions')}
+            aria-pressed={metric === 'conversions'}
             className={`px-2.5 py-1 rounded-lg font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
               metric === 'conversions'
                 ? 'bg-emerald-500 text-white shadow-sm'
@@ -223,7 +237,7 @@ export function ProductivityHeatmapWidget() {
       {bestSlot && bestVal > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-surface-2 border border-line text-xs">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-brand animate-pulse" />
+            <Sparkles className="w-4 h-4 text-brand motion-safe:animate-pulse" />
             <span className="font-semibold text-ink">
               Janela de Ouro:{' '}
               <strong className="text-brand">
@@ -278,7 +292,7 @@ export function ProductivityHeatmapWidget() {
                     type="button"
                     onMouseEnter={() => slot && setActiveSlot(slot)}
                     onFocus={() => slot && setActiveSlot(slot)}
-                    className={`flex-1 h-9 rounded-lg flex items-center justify-center text-xs transition-all cursor-pointer font-mono ${getColorClasses(
+                    className={`flex-1 h-9 rounded-lg flex items-center justify-center text-xs transition-[transform,opacity,background-color,border-color,box-shadow,color] cursor-pointer font-mono ${getColorClasses(
                       count,
                     )} ${isSelected ? 'ring-2 ring-brand scale-105 z-10' : ''}`}
                     title={`${d.full} às ${String(h).padStart(2, '0')}:00 — ${count} ${

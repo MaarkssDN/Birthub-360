@@ -1,6 +1,10 @@
-import { BaseProvider, type ProviderResponse } from './BaseProvider.js';
+import { BaseProvider, type ProviderContext, type ProviderOptions, type ProviderResponse } from './BaseProvider.js';
 import { ElevenLabsClient } from 'elevenlabs';
 import { logger } from '../../logger.js';
+import { withTimeout } from '../../http.js';
+
+const ELEVENLABS_TIMEOUT_MS = 30_000;
+const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
 
 export class ElevenLabsProvider extends BaseProvider {
   public id = 'ElevenLabs';
@@ -16,7 +20,7 @@ export class ElevenLabsProvider extends BaseProvider {
     logger.debug(`[${this.name}] Initialized`);
   }
 
-  public async process(input: string): Promise<ProviderResponse> {
+  public async process(input: string, _context?: ProviderContext, options?: ProviderOptions): Promise<ProviderResponse> {
     const start = Date.now();
 
     if (!this.client) {
@@ -28,26 +32,47 @@ export class ElevenLabsProvider extends BaseProvider {
     }
 
     try {
-      const responseStream = await this.client.textToSpeech.convertAsStream(
-        'cgSgspJ2msm6clMCkdW9',
-        {
+      const responseStream = await withTimeout(
+        this.client.textToSpeech.convertAsStream('cgSgspJ2msm6clMCkdW9', {
           output_format: 'mp3_44100_128',
           text: input,
           model_id: 'eleven_multilingual_v2',
+          // Faixa suportada pela ElevenLabs é 0.7–1.2; config permite 0.25–4.
+          ...(options?.speed !== undefined
+            ? { voice_settings: { speed: Math.max(0.7, Math.min(1.2, options.speed)) } }
+            : {}),
         },
+        }),
+        ELEVENLABS_TIMEOUT_MS,
       );
 
+      // Áudio real do stream (antes: 1024 bytes fabricados). Teto de tamanho e de
+      // tempo: stream infinito/pendurado vira falha e libera o failover.
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      const collect = (async () => {
+        for await (const chunk of responseStream as AsyncIterable<Uint8Array>) {
+          total += chunk.byteLength;
+          if (total > MAX_AUDIO_BYTES) {
+            throw new Error('ElevenLabs: áudio excedeu o teto de 10MB.');
+          }
+          chunks.push(chunk);
+        }
+      })();
+      await withTimeout(collect, ELEVENLABS_TIMEOUT_MS);
+      if (total === 0) {
+        throw new Error('ElevenLabs: stream de áudio vazio.');
+      }
+      const data = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) {
+        data.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+
       return {
-        // We simulate returning the stream as standard Uint8Array for pipeline compatibility
-        // In reality, this stream would be piped directly to StreamingEngine output stream, but `ProviderResponse` expects static data currently.
-        // We process the first chunk to measure TTFB (Time To First Byte), which is what matters for latency.
-        audio: {
-          data: new Uint8Array(1024),
-          timestamp: Date.now(),
-          isSpeech: true,
-        },
+        audio: { data, timestamp: Date.now(), isSpeech: true },
         latencyMs: Date.now() - start,
-        stream: responseStream,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);

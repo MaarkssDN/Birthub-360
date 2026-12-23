@@ -73,6 +73,69 @@ export const ESTADO_OPTIONS = [
   'Tocantins',
 ];
 
+// Siglas na mesma ordem de ESTADO_OPTIONS — o campo Estado das tools de prospecção é
+// texto livre com datalist (Apollo/Google Places/LinkedIn), então "SP", "sp" ou
+// "Sao Paulo" precisam virar o nome canônico antes de compor `localizacao`/busca,
+// igual ao <select> fechado do DiscoveryFilterPanel.
+export const ESTADO_UF_OPTIONS = [
+  'AC',
+  'AL',
+  'AP',
+  'AM',
+  'BA',
+  'CE',
+  'DF',
+  'ES',
+  'GO',
+  'MA',
+  'MT',
+  'MS',
+  'MG',
+  'PA',
+  'PB',
+  'PR',
+  'PE',
+  'PI',
+  'RJ',
+  'RN',
+  'RS',
+  'RO',
+  'RR',
+  'SC',
+  'SP',
+  'SE',
+  'TO',
+];
+
+function foldEstado(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, ' ')
+    .trim();
+}
+
+/**
+ * Normaliza o texto livre do campo Estado para o nome canônico de ESTADO_OPTIONS.
+ * Aceita sigla (qualquer caixa), nome sem acento/caixa/espaços extras e formas
+ * "Nome - UF" / "UF - Nome". Texto não reconhecido volta só aparado (não apaga o
+ * que o usuário digitou); vazio volta vazio.
+ */
+export function normalizeEstadoOption(value: string | null | undefined): string {
+  const raw = (value ?? '').trim().replace(/\s+/g, ' ');
+  if (!raw) return '';
+  const parts = raw.split(/\s*[-/]\s*/).filter(Boolean);
+  for (const part of parts.length > 1 ? parts : [raw]) {
+    const folded = foldEstado(part);
+    const byUf = ESTADO_UF_OPTIONS.findIndex((uf) => uf.toLowerCase() === folded);
+    if (byUf >= 0) return ESTADO_OPTIONS[byUf];
+    const byName = ESTADO_OPTIONS.findIndex((name) => foldEstado(name) === folded);
+    if (byName >= 0) return ESTADO_OPTIONS[byName];
+  }
+  return raw;
+}
+
 // Faixas de funcionários no formato exigido pela Apollo Organization Search API
 // (organization_num_employees_ranges: "min,max").
 export const PORTE_OPTIONS = [

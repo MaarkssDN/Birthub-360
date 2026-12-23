@@ -115,7 +115,8 @@ describe('Landing360Impeccable', () => {
     expect(screen.getByRole('link', { name: 'Privacidade' })).toHaveAttribute('href', '/privacy');
     expect(screen.getByRole('link', { name: 'Termos' })).toHaveAttribute('href', '/terms');
     expect(screen.getByText(/Feito com excelência no Brasil/i)).toBeInTheDocument();
-  });
+    // Timeout explícito: render completo da landing, 5.535ms na medição etapa 3 sob contenção (etapa 4).
+  }, 60_000);
 
   it('alterna o tema pelo botão do header', () => {
     renderPage('/', 'intro');
@@ -157,6 +158,7 @@ describe('Landing360Impeccable', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Criar$/i }));
     const nome = screen.getByLabelText('Nome');
     expect(nome).toHaveAttribute('id', 'landing-auth-name');
+    expect(nome).toHaveAttribute('type', 'text');
     expect(nome).toHaveAttribute('autoComplete', 'name');
     expect(screen.getByLabelText('Senha')).toHaveAttribute('autoComplete', 'new-password');
   });
@@ -220,7 +222,7 @@ describe('Landing360Impeccable', () => {
     submit();
     expect(await screen.findByText(/Credenciais inválidas/i)).toBeInTheDocument();
 
-    signInEmailMock.mockResolvedValueOnce({ error: null });
+    signInEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     submit();
     await waitFor(() => {
       expect(signInEmailMock).toHaveBeenCalledWith(
@@ -245,14 +247,14 @@ describe('Landing360Impeccable', () => {
     fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
     expect(await screen.findByText(/Domínio já registrado/i)).toBeInTheDocument();
 
-    signUpEmailMock.mockResolvedValueOnce({ error: null });
+    signUpEmailMock.mockResolvedValueOnce({ data: { user: { id: 'user-1' } }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Criar conta/i }));
     expect(await screen.findByText(/Conta criada! Verifique seu e-mail/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Entrar$/i }));
     fireEvent.click(screen.getByRole('button', { name: /Esqueci a senha/i }));
     fireEvent.change(email, { target: { value: 'ana@empresa.com.br' } });
-    requestPasswordResetMock.mockResolvedValueOnce({});
+    requestPasswordResetMock.mockResolvedValueOnce({ data: { status: true }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Enviar link/i }));
     expect(await screen.findByText(/Link enviado! Verifique seu e-mail/i)).toBeInTheDocument();
     fireEvent.click(screen.getByText(/^Voltar$/));
@@ -284,7 +286,12 @@ describe('Landing360Impeccable', () => {
   it('alterna para SSO, inicia o fluxo Microsoft e trata falha', async () => {
     renderPage('/login', 'login');
     fireEvent.click(screen.getByRole('tab', { name: /^SSO$/i }));
-    expect(screen.getByPlaceholderText('empresa.com.br')).toBeInTheDocument();
+    const dominio = screen.getByLabelText('Domínio corporativo');
+    expect(dominio).toHaveAttribute('id', 'landing-sso-domain');
+    expect(dominio).toHaveAttribute('name', 'sso-domain');
+    expect(dominio).toHaveAttribute('type', 'text');
+    expect(dominio).toHaveAttribute('autoComplete', 'organization');
+    expect(dominio).toHaveAttribute('inputMode', 'url');
 
     signInSocialMock.mockRejectedValueOnce(new Error('sso'));
     fireEvent.click(screen.getByRole('button', { name: /Conectar via SSO/i }));
@@ -294,7 +301,7 @@ describe('Landing360Impeccable', () => {
     expect(screen.getByPlaceholderText('seu@email.com')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /^SSO$/i }));
-    signInSocialMock.mockResolvedValueOnce({});
+    signInSocialMock.mockResolvedValueOnce({ data: { url: 'https://idp.example' }, error: null });
     fireEvent.click(screen.getByRole('button', { name: /Conectar via SSO/i }));
     await waitFor(() => {
       expect(signInSocialMock).toHaveBeenCalledWith(

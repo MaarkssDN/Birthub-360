@@ -3,6 +3,7 @@
 import { Filter, Info, X } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useRef } from 'react';
+import { useFocusTrap } from '../../lib/useFocusTrap.js';
 import type { TechToolInfo } from './TechToolLogo.js';
 
 interface ToolTechPopoverProps {
@@ -17,23 +18,54 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
   onFilterByTool,
 }) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useFocusTrap<HTMLDivElement>(Boolean(info), onClose);
+  const panelRef = useRef<HTMLDivElement>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   // Escape fecha; foco vai pro botão Fechar ao abrir e volta pro controle que abriu ao fechar.
-  // Escopo do popover em si (sem tocar a API pública nem os 3 consumidores) — o listener é
-  // registrado de novo a cada abertura e sempre removido no cleanup, nunca acumula.
+  // Tab fica preso no painel (aria-modal): circula entre os focáveis e recaptura se o
+  // foco escapar para trás do modal. Escopo do popover em si (sem tocar a API pública nem
+  // os 3 consumidores) — o listener é registrado de novo a cada abertura e sempre
+  // removido no cleanup, nunca acumula.
   useEffect(() => {
     if (!info) return;
     previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.tabIndex >= 0);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const focusOutside = !active || !panel.contains(active);
+      if (event.shiftKey && (focusOutside || active === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (focusOutside || active === last)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      previouslyFocusedRef.current?.focus?.();
+      const previous = previouslyFocusedRef.current;
+      if (previous?.isConnected) previous.focus?.();
     };
   }, [info, onClose]);
 
@@ -44,19 +76,31 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
     // equivalente de teclado é o Escape (tratado no useEffect acima) — o padrão de dismiss
     // por overlay não-focável é o mesmo endossado pelas ARIA Authoring Practices para diálogos,
     // por isso o disable pontual abaixo (mesmo raciocínio já documentado em CrmBoard.tsx).
-    <button
-      type="button"
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+      {/* Backdrop não-focável: Escape é o equivalente de teclado. */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 bg-black/60 backdrop-blur-xs"
+        onClick={onClose}
+      />
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop modal não-focável; equivalente de teclado é o Escape no listener acima.
+    // biome-ignore lint/a11y/useKeyWithClickEvents: idem — fechar por teclado é o Escape, não o clique no backdrop.
+    <div
+      data-testid="tool-tech-popover-backdrop"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
       onClick={(event) => {
         // Só fecha se o clique foi no próprio backdrop, não em algo dentro do painel.
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="tool-tech-popover-title"
-        className="bg-surface border border-line text-ink rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-300 relative overflow-hidden"
+        className="relative bg-surface border border-line text-ink rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95 duration-300 relative overflow-hidden"
         style={{
           boxShadow: `0 20px 50px -10px ${info.color}25`,
         }}
@@ -128,7 +172,7 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
                 onFilterByTool(info.name);
                 onClose();
               }}
-              className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-slate-950 font-bold py-2.5 px-4 rounded-xl transition-colors shadow-md hover:shadow-blue-500/25 active:scale-95"
+              className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-500 text-slate-950 font-bold py-2.5 px-4 rounded-xl transition-colors shadow-md hover:shadow-blue-500/25 motion-safe:active:scale-95"
             >
               <Filter className="w-4 h-4" />
               Filtrar empresas com esta ferramenta
@@ -143,6 +187,6 @@ export const ToolTechPopover: React.FC<ToolTechPopoverProps> = ({
           </button>
         </div>
       </div>
-    </button>
+    </div>
   );
 };

@@ -8,8 +8,8 @@
  */
 
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
-import { logger } from '../../../lib/logger.js';
 import { getAiModel } from '../../../lib/ai/gateway.js';
+import { logger } from '../../../lib/logger.js';
 import type { ProspectCriteria } from '../domain/prospectTypes.js';
 
 export interface AIProviderStatus {
@@ -20,6 +20,65 @@ export interface AIProviderStatus {
   latencyMs?: number;
   lastChecked: string;
   error?: string;
+}
+
+/** Artefato de cópia (fullwidth/zero-width) casa a forma limpa; só-invisível vale ausente. */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+function cleanOptionalText(value: unknown): string | undefined {
+  return cleanCopyText(value) || undefined;
+}
+
+function cleanTextList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of value) {
+    const text = cleanCopyText(item);
+    const key = text.toLocaleLowerCase('pt-BR');
+    if (!text || seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(text);
+  }
+  return cleaned.length ? cleaned : undefined;
+}
+
+function normalizeParsedKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeParsedKeys);
+  if (!value || typeof value !== 'object') return value;
+  const entries = Object.entries(value as Record<string, unknown>);
+  const normalized: Record<string, unknown> = {};
+  // Variante primeiro: a ocorrência já limpa vence sem duplicar o campo.
+  for (const pass of [0, 1]) {
+    for (const [key, item] of entries) {
+      const cleanKey = cleanCopyText(key);
+      if (!cleanKey || (pass === 0 && key === cleanKey) || (pass === 1 && key !== cleanKey)) {
+        continue;
+      }
+      normalized[cleanKey] = normalizeParsedKeys(item);
+    }
+  }
+  return normalized;
+}
+
+function parseAiJson(content: string): Record<string, unknown> {
+  const withoutFence = content
+    .normalize('NFKC')
+    .replace(/```(?:json)?\s*/gi, '')
+    .replace(/```\s*$/gi, '')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+  const parsed: unknown = JSON.parse(withoutFence);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Resposta da IA não é um objeto JSON.');
+  }
+  return normalizeParsedKeys(parsed) as Record<string, unknown>;
 }
 
 export interface NlpSearchIntentResult {
@@ -44,7 +103,7 @@ export class AIProviderRouter {
    * Checa o status e disponibilidade do Groq
    */
   public async checkGroqHealth(): Promise<AIProviderStatus> {
-    const configured = !!process.env.GROQ_API_KEY;
+    const configured = !!cleanCopyText(process.env.GROQ_API_KEY);
     if (!configured) {
       return {
         provider: 'groq',
@@ -88,7 +147,8 @@ export class AIProviderRouter {
    * Checa o status e disponibilidade do Ollama Local
    */
   public async checkOllamaHealth(): Promise<AIProviderStatus> {
-    const baseUrl = process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
+    const configuredBaseUrl = cleanCopyText(process.env.OLLAMA_BASE_URL);
+    const baseUrl = configuredBaseUrl || 'http://127.0.0.1:11434';
     const start = Date.now();
 
     try {
@@ -101,7 +161,7 @@ export class AIProviderRouter {
 
       if (res.ok) {
         const data = (await res.json()) as { models?: Array<{ name: string }> };
-        const model = data.models?.[0]?.name || 'llama3:latest';
+        const model = cleanCopyText(data.models?.[0]?.name) || 'llama3:latest';
         return {
           provider: 'ollama',
           configured: true,
@@ -123,7 +183,7 @@ export class AIProviderRouter {
     } catch (err: any) {
       return {
         provider: 'ollama',
-        configured: !!process.env.OLLAMA_BASE_URL,
+        configured: !!configuredBaseUrl,
         available: false,
         model: 'llama3:latest',
         latencyMs: Date.now() - start,
@@ -162,49 +222,49 @@ Responda APENAS com um JSON válido no formato:
 
       const res = await model.invoke([
         new SystemMessage(systemPrompt),
-        new HumanMessage(`Analise a seguinte busca: "${prompt}"`),
+        new HumanMessage(`Analise a seguinte busca: "${cleanCopyText(prompt)}"`),
       ]);
 
       const content = typeof res.content === 'string' ? res.content : JSON.stringify(res.content);
-      const cleaned = content
-        .replace(/```json\s*/gi, '')
-        .replace(/```\s*$/gi, '')
-        .trim();
-      const parsed = JSON.parse(cleaned);
+      const parsed = parseAiJson(content);
+      const palavrasChave = cleanOptionalText(parsed.palavrasChave);
+      const subsegmento = cleanOptionalText(parsed.subsegmento);
+      const cnaePrincipal = cleanOptionalText(parsed.cnaePrincipal);
+      const estado = cleanOptionalText(parsed.estado);
 
       return {
         criteria: {
-          segmento: parsed.segmento || '',
-          cidade: parsed.cidade || undefined,
-          estado: parsed.estado || undefined,
-          porte: parsed.porte || undefined,
-          decisorCargos: Array.isArray(parsed.decisorCargos) ? parsed.decisorCargos : undefined,
-          palavrasChave: parsed.palavrasChave || undefined,
+          segmento: cleanCopyText(parsed.segmento),
+          cidade: cleanOptionalText(parsed.cidade),
+          estado: estado && estado.length === 2 ? estado.toUpperCase() : estado,
+          porte: cleanOptionalText(parsed.porte),
+          decisorCargos: cleanTextList(parsed.decisorCargos),
+          palavrasChave,
           segmentoDetalhes:
-            parsed.subsegmento || parsed.cnaePrincipal
+            subsegmento || cnaePrincipal
               ? {
-                  nicho: parsed.subsegmento,
-                  cnaePrincipal: parsed.cnaePrincipal,
+                  nicho: subsegmento,
+                  cnaePrincipal,
                 }
               : undefined,
         },
-        explanation: parsed.explanation || 'Critérios interpretados por IA.',
-        suggestedKeywords: parsed.palavrasChave
-          ? parsed.palavrasChave.split(',').map((s: string) => s.trim())
-          : [],
+        explanation: cleanOptionalText(parsed.explanation) || 'Critérios interpretados por IA.',
+        suggestedKeywords: palavrasChave ? (cleanTextList(palavrasChave.split(',')) ?? []) : [],
       };
     } catch (error: any) {
       logger.warn(
         { err: error, prompt },
         'Falha na interpretação via IA, fallback para busca por texto',
       );
+      const cleanPrompt = cleanCopyText(prompt);
       return {
         criteria: {
-          segmento: prompt,
-          palavrasChave: prompt,
+          segmento: cleanPrompt,
+          palavrasChave: cleanPrompt,
         },
         explanation: 'Interpretação fallback por palavras-chave.',
-        suggestedKeywords: prompt.split(' ').filter((w) => w.length > 3),
+        suggestedKeywords:
+          cleanTextList(cleanPrompt.split(/\s+/).filter((w) => w.length > 3)) ?? [],
       };
     }
   }

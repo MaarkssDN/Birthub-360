@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { type BaseMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { MessagesAnnotation, StateGraph } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
@@ -26,6 +27,8 @@ import { universalMessagingTool } from '../tools/universalMessagingTool.js';
 import { universalNotificationsTool } from '../tools/universalNotificationsTool.js';
 import { universalTasksAndNotesTool } from '../tools/universalTasksAndNotesTool.js';
 import { recordAgentFailure, saveAgentMemory } from './agentMemory.store.js';
+import { windowAgentHistory } from './historyWindow.js';
+import { buildScopedAgentSessionKey } from './sessionKey.js';
 import { getLearningProfile } from './learning.agent.js';
 import {
   appendLearnedStyle,
@@ -148,7 +151,10 @@ ${SWARM_UNTRUSTED_CONTENT_GUARD}`,
   );
 
   const startTime = Date.now();
-  const response = await getModelWithTools().invoke([systemPrompt, ...state.messages]);
+  const response = await getModelWithTools().invoke([
+    systemPrompt,
+    ...windowAgentHistory(state.messages),
+  ]);
 
   // Este agente fala direto com LiteLLM/Groq via LangChain (bindTools exige isso — o gateway.ts
   // não transporta tool calls), então precisa logar o uso manualmente para não ficar invisível
@@ -204,12 +210,19 @@ const app = workflow.compile({ checkpointer });
 
 export class SDRQualificationAgent {
   async run(leadId: string, sessionId?: string, instruction?: string) {
-    const sid = sessionId || `session-${leadId}-${Date.now()}`;
+    const sid = sessionId?.trim() || randomUUID();
 
     // Este agente busca o Contact real do lead via get_lead_context e o envia (minimizado, mas
     // ainda pseudonimizado — reversível) a um provedor de IA externo. Ponto único de
     // verificação de base legal, antes de qualquer chamada ao modelo — ver guardrails.service.ts.
     const organizationId = getTenantId();
+    const userId = getUserId();
+    // Checkpoint/AgentMemory nunca usam o sessionId cru: a chave interna é
+    // tenant:usuário:session (job sem usuário cai em `system`). Sem tenant, o gate de
+    // consentimento abaixo bloqueia antes do grafo; a falha é registrada numa chave
+    // `system:` para não colidir no bucket sem tenant de outro chamador. A rota de status
+    // reconstrói exatamente esta chave a partir do usuário autenticado.
+    const scopedSessionId = buildScopedAgentSessionKey(organizationId, userId, sid);
     try {
       assertPiiExternalConsent(organizationId);
     } catch (error: any) {
@@ -222,7 +235,7 @@ export class SDRQualificationAgent {
       // reportava "pending" para sempre em vez de "failed", indistinguível de uma execução
       // ainda em andamento.
       await recordAgentFailure({
-        sessionId: sid,
+        sessionId: scopedSessionId,
         agentType: 'SDR',
         organizationId,
         errorMessage: message,
@@ -241,10 +254,10 @@ export class SDRQualificationAgent {
       messages: [new HumanMessage(humanContent)],
     };
 
-    // thread_id prefixado pelo tenant (AI-002, onda 20): o checkpointer é compartilhado por
-    // TODAS as organizações do processo — sem isto, um `sessionId` coincidente entre duas
-    // organizações reaproveitaria o checkpoint de outra.
-    const config = { configurable: { thread_id: `${organizationId}:${sid}` } };
+    // thread_id namespaceado por tenant+usuário+agente: o checkpointer é compartilhado por
+    // TODAS as organizações/usuários do processo — sem isto, um `sessionId` coincidente
+    // reaproveitaria o checkpoint de outro usuário/tenant/agente.
+    const config = { configurable: { thread_id: `${scopedSessionId}:SDR` } };
     let finalState: Awaited<ReturnType<typeof app.invoke>>;
 
     try {
@@ -256,7 +269,7 @@ export class SDRQualificationAgent {
     } catch (error: any) {
       logger.error({ err: error, leadId, sessionId }, 'SDR Agent run failed');
       await recordAgentFailure({
-        sessionId: sid,
+        sessionId: scopedSessionId,
         agentType: 'SDR',
         organizationId,
         errorMessage: 'Falha na execução do agente (grafo LangGraph).',
@@ -275,18 +288,20 @@ export class SDRQualificationAgent {
       contactName ? rehydratePii(text, [{ token: '[NOME_DO_CONTATO]', value: contactName }]) : text;
 
     // Persistindo no nosso banco relacional de memória a longo prazo (AgentMemory)
-    const serializedMessages = messages.map((m: BaseMessage): SerializedMessage => {
-      const toolCalls = (m as BaseMessage & { tool_calls?: unknown[] }).tool_calls;
-      const content = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
-      return {
-        role: m.type,
-        content: rehydrate(content),
-        toolCalls: toolCalls ? JSON.stringify(toolCalls) : undefined,
-      };
-    });
+    const serializedMessages = windowAgentHistory(messages).map(
+      (m: BaseMessage): SerializedMessage => {
+        const toolCalls = (m as BaseMessage & { tool_calls?: unknown[] }).tool_calls;
+        const content = typeof m.content === 'string' ? m.content : JSON.stringify(m.content);
+        return {
+          role: m.type,
+          content: rehydrate(content),
+          toolCalls: toolCalls ? JSON.stringify(toolCalls) : undefined,
+        };
+      },
+    );
 
     try {
-      await this.updateMemory(sid, serializedMessages);
+      await this.updateMemory(scopedSessionId, serializedMessages);
     } catch (error: any) {
       // AI-003: reportar sucesso aqui seria mentir — a qualificação rodou, mas o resultado
       // nunca ficou disponível para quem está fazendo polling em

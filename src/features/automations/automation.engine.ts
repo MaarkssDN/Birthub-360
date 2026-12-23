@@ -4,6 +4,9 @@ import { requestContext } from '../../lib/async-context.js';
 import { fromPrismaAutomationAction, toPrismaAutomationTrigger } from '../../lib/enumMap.js';
 import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
+import { recordDeadLetter } from '../../lib/queue/deadLetter.js';
+import { assertSafeOutboundUrl } from '../../lib/security/ssrfGuard.js';
+import { assertLeadInTenant } from '../../lib/tenantFkGuard.js';
 import {
   type NotificationKind,
   notificationService,
@@ -114,6 +117,12 @@ function isConditionOperator(value: unknown): value is ConditionOperator {
  */
 export function matchesConditions(conditions: unknown, data: Record<string, unknown>): boolean {
   if (conditions == null) return true;
+  // Fail-closed (G5): condição malformada (número, string, array, boolean) vinda de dado
+  // legado/corrompido NUNCA dispara a ação — antes retornava true e a regra executava sem filtro.
+  // Fail-closed: condição malformada (string/número/array gravados por importação ou
+  // edição manual) NÃO é "sem filtro" — disparar ação externa por config inválida é
+  // pior do que não disparar e deixar a regra visível para correção.
+  if (typeof conditions !== 'object' || Array.isArray(conditions)) return false;
   if (typeof conditions !== 'object' || Array.isArray(conditions)) return true;
 
   const entries = Object.entries(conditions as Record<string, unknown>);
@@ -266,6 +275,133 @@ export class AutomationEngine {
             },
             'Ciclo de automação detectado (A→B→A): execução abortada na 2ª iteração.',
           );
+          await this.recordSkipHistory(automation, action, event, correlationId, {
+            status: 'skipped_cycle',
+            reason: `ciclo de automação detectado: ${[...chain, automation.id].join('→')}`,
+          });
+          continue;
+        }
+
+        // Kill-switch: o lote é snapshot `enabled: true` executado em sequência
+        // (ações anteriores podem levar segundos/minutos com retry/webhook).
+        // Sem reler a regra na vez dela, desativar/excluir durante o lote não
+        // impedia a ação (e-mail/webhook/ligação) de disparar pelo snapshot.
+        // Releitura tenant-scoped antes de circuit/rate/claim: pular aqui não
+        // consome claim nem cota. Falha da releitura é fail-closed pelo mesmo
+        // motivo — sem provar que a regra segue ativa, não executa.
+        let revalidatedUpdatedAt = automation.updatedAt;
+        const revalidation = await this.revalidateAutomationStillActive(
+          automation.id,
+          event.organizationId,
+          prismaTrigger,
+          'lote',
+        );
+        if (!revalidation.active) {
+          if (revalidation.error) {
+            logger.error(
+              {
+                err: revalidation.error,
+                automationId: automation.id,
+                organizationId: event.organizationId,
+              },
+              'Falha ao revalidar automação ativa; ação não executada por segurança.',
+            );
+          } else {
+            logger.warn(
+              {
+                automationId: automation.id,
+                name: automation.name,
+                organizationId: event.organizationId,
+                correlationId,
+              },
+              'Automação desativada/excluída após o carregamento do lote; ação não executada.',
+            );
+          }
+          await this.recordSkipHistory(automation, action, event, correlationId, {
+            status: 'skipped_disabled',
+            reason: revalidation.reason,
+          });
+          continue;
+        }
+        revalidatedUpdatedAt = revalidation.updatedAt;
+
+        // Circuit-breaker distribuído por tenant+regra, checado ANTES do rate-limit e do
+        // claim: pular não consome claim nem cota da janela.
+        const circuit = await checkAutomationCircuit({
+          organizationId: event.organizationId,
+          automationId: automation.id,
+        });
+        if (circuit.open) {
+          logger.warn(
+            {
+              automationId: automation.id,
+              name: automation.name,
+              organizationId: event.organizationId,
+              correlationId,
+              failures: circuit.failures,
+              source: circuit.source,
+            },
+            'Automação pulada: circuit-breaker aberto após falhas consecutivas.',
+          );
+          await this.recordSkipHistory(automation, action, event, correlationId, {
+            status: 'skipped_circuit_open',
+            reason: `circuit-breaker aberto após ${circuit.failures} falhas consecutivas (${circuit.source})`,
+          });
+          continue;
+        }
+
+        // Rate-limit por tenant+regra (G4): bound de volume de execuções na janela, checado
+        // ANTES do claim de idempotência e da ação — excesso pula sem executar e sem
+        // consumir o claim, então o mesmo evento pode executar na janela seguinte.
+        const rateLimit = await checkAutomationRateLimit({
+          organizationId: event.organizationId,
+          automationId: automation.id,
+          // Membro = correlationId: vaga reconstruível após restart a partir
+          // do descritor durável de cleanup diferido.
+          memberId: correlationId,
+        });
+        if (!rateLimit.allowed) {
+          // Probe half-open barrado aqui não executou: libera para o próximo evento.
+          if (circuit.probe) {
+            await releaseAutomationCircuitProbe(
+              { organizationId: event.organizationId, automationId: automation.id },
+              circuit.probeUntil,
+            );
+          }
+          logger.warn(
+            {
+              automationId: automation.id,
+              name: automation.name,
+              organizationId: event.organizationId,
+              correlationId,
+              entityId: event.entityId,
+              count: rateLimit.count,
+              limit: rateLimit.limit,
+              windowSeconds: rateLimit.windowSeconds,
+              source: rateLimit.source,
+            },
+            'Automação pulada: rate-limit por tenant+regra excedido nesta janela.',
+          );
+          await this.recordSkipHistory(automation, action, event, correlationId, {
+            status: 'skipped_rate_limited',
+            reason: `rate-limit excedido: ${rateLimit.count}/${rateLimit.limit} em ${rateLimit.windowSeconds}s (${rateLimit.source})`,
+          await this.recordHistorySafely({
+            automationId: automation.id,
+            automationName: automation.name,
+            organizationId: event.organizationId,
+            correlationId,
+            trigger: event.trigger,
+            entity: event.entity,
+            entityId: event.entityId,
+            action,
+            actionConfig: automation.actionConfig,
+            eventData: event.data,
+            status: 'blocked_cycle',
+            reason: 'cycle_detected',
+            startedAt: new Date(),
+            finishedAt: new Date(),
+            retryCount: 0,
+          });
           continue;
         }
 
@@ -292,6 +428,33 @@ export class AutomationEngine {
             },
             'Disparo de automação ignorado: mesmo evento já processado dentro da janela de dedupe.',
           );
+          await this.recordSkipHistory(automation, action, event, correlationId, {
+            status: 'skipped_duplicate',
+            reason:
+              'mesmo evento já processado dentro da janela de dedupe' +
+              (quotaRefund === 'refunded'
+                ? '; sem efeito: cota estornada'
+                : quotaRefund === 'deferred'
+                  ? '; sem efeito: cota não estornada ainda (cleanup diferido agendado; segue consumida até estornar)'
+                  : '; sem efeito: cota não estornada (segue consumida na janela)'),
+            idempotencyKey,
+            claim,
+          await this.recordHistorySafely({
+            automationId: automation.id,
+            automationName: automation.name,
+            organizationId: event.organizationId,
+            correlationId,
+            trigger: event.trigger,
+            entity: event.entity,
+            entityId: event.entityId,
+            action,
+            actionConfig: automation.actionConfig,
+            eventData: event.data,
+            reason: 'duplicate_trigger_claim',
+            startedAt: new Date(),
+            finishedAt: new Date(),
+            retryCount: 0,
+          });
           continue;
         }
 
@@ -299,6 +462,43 @@ export class AutomationEngine {
         const result = await automationChain.run([...chain, automation.id], () =>
           this.runActionWithRetry({ ...automation, action }, event),
         );
+        if (result.success) {
+          await recordAutomationCircuitSuccess({
+            organizationId: event.organizationId,
+            automationId: automation.id,
+          });
+        } else if (result.disabled) {
+          // Parada pelo kill-switch entre tentativas não é falha final do provider:
+          // não alimenta o circuit-breaker; probe half-open é liberado como nos skips.
+          if (circuit.probe) {
+            await releaseAutomationCircuitProbe(
+              { organizationId: event.organizationId, automationId: automation.id },
+              circuit.probeUntil,
+            );
+          }
+        } else {
+          const recorded = await recordAutomationCircuitFailure({
+            organizationId: event.organizationId,
+            automationId: automation.id,
+          });
+          if (recorded.open) {
+            logger.error(
+              {
+                automationId: automation.id,
+                name: automation.name,
+                organizationId: event.organizationId,
+                failures: recorded.failures,
+                source: recorded.source,
+              },
+              'Circuit-breaker da automação aberto; regra pausada temporariamente.',
+            );
+          }
+        }
+
+        // Contador/última execução avançam em sucesso E falha (observabilidade G4) e nunca
+        // derrubam o lote: antes, um erro neste update abortava as automações restantes e
+        // o histórico de sucesso nem era gravado, com a ação já executada.
+        await this.markRunSafely(automation.id, event.organizationId, revalidatedUpdatedAt);
 
         if (result.success) {
           await prisma.automation.update({
@@ -306,6 +506,12 @@ export class AutomationEngine {
             data: { lastRunAt: new Date(), runCount: { increment: 1 } },
           });
           executed++;
+          await this.recordTelemetrySafely(
+            automation.id,
+            event.organizationId,
+            true,
+            automation.updatedAt,
+          );
 
           await this.recordHistorySafely({
             automationId: automation.id,
@@ -341,6 +547,37 @@ export class AutomationEngine {
             error: result.error,
             retryCount: result.attempts - 1,
           });
+          // Verdade de estado + DLQ: falha final não some no log. O registro
+          // dead-letter (AuditLog QUEUE_DEAD_LETTER, sanitizado, com reprocessKey)
+          // é a trilha durável para reprocessamento manual governado; a fila de
+          // execução durável completa (outbox/BullMQ) segue como frente do dono
+          // de filas, sem fingir que este registro já reexecuta sozinho.
+          await recordDeadLetter({
+            queue: 'automation-action',
+            jobId: correlationId,
+            jobName: action,
+            organizationId: event.organizationId,
+            attemptsMade: result.attempts,
+            error: result.error,
+            correlationId,
+            data: {
+              automationId: automation.id,
+              automationName: automation.name,
+              trigger: event.trigger,
+              entity: event.entity,
+              entityId: event.entityId,
+              idempotencyKey,
+            },
+          });
+          // Claim feito antes de executar não pode bloquear o replay legítimo
+          // após falha final (perda silenciosa pelo TTL).
+          if (claim === 'claimed') await releaseAutomationTrigger(idempotencyKey);
+          await this.recordTelemetrySafely(
+            automation.id,
+            event.organizationId,
+            false,
+            automation.updatedAt,
+          );
           logger.error(
             {
               err: result.error,
@@ -357,6 +594,134 @@ export class AutomationEngine {
       logger.error({ err, trigger: event.trigger }, 'Falha ao avaliar automações');
     }
     return executed;
+  }
+
+  /**
+   * Telemetria tenant-scoped e fail-safe: `lastRunAt` avança também em falha final
+   * (regra que só falha não pode parecer "nunca rodou"), `runCount` só em sucesso.
+   * Falha aqui não desfaz a ação nem impede o histórico das demais regras.
+   */
+  private async recordTelemetrySafely(
+    automationId: string,
+    organizationId: string,
+    success: boolean,
+  private async markRunSafely(
+    loadedUpdatedAt: Date,
+  ): Promise<void> {
+    try {
+      // `updatedAt` (@updatedAt) é a versão otimista do PUT: telemetria não é edição e
+      // não pode avançá-lo, senão regra ativa gera 409 espúrio para quem está editando.
+      // Grava o mesmo instante explicitamente, guardado por tenant/id/valor lido; se uma
+      // edição real venceu a corrida (count 0), relê o novo instante e preserva esse —
+      // sem sobrescrever a edição nem vazar para outro tenant.
+      // Grava o mesmo instante explicitamente, guardado pelo valor lido; se uma edição
+      // real venceu a corrida (count 0), relê o novo instante e preserva esse.
+      let expectedUpdatedAt = loadedUpdatedAt;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const { count } = await prisma.automation.updateMany({
+          where: { id: automationId, organizationId, updatedAt: expectedUpdatedAt },
+          data: success
+            ? { lastRunAt: new Date(), runCount: { increment: 1 }, updatedAt: expectedUpdatedAt }
+            : { lastRunAt: new Date(), updatedAt: expectedUpdatedAt },
+          data: {
+            lastRunAt: new Date(),
+            runCount: { increment: 1 },
+            updatedAt: expectedUpdatedAt,
+          },
+        });
+        if (count > 0) return;
+        const current = await prisma.automation.findFirst({
+          where: { id: automationId, organizationId },
+          select: { updatedAt: true },
+        });
+        if (!current) return;
+        expectedUpdatedAt = current.updatedAt;
+      }
+    } catch (err: any) {
+      logger.error(
+        { err, automationId, organizationId },
+        'Falha ao atualizar lastRunAt/runCount da automação (execução já concluída)',
+        'Falha ao atualizar telemetria da automação',
+      );
+    }
+  }
+
+  /**
+   * Não-execução por proteção do motor (circuit/rate-limit/ciclo/duplicado) também é
+   * fato operacional auditável (G4): sem isto, regra pulada só existia no log e a
+   * leitura de histórico não distinguia "não disparou" de "foi barrada". Não avança
+   * runCount/lastRunAt — telemetria de execução continua só de quem executou.
+   * Condição que não casa NÃO entra aqui: é filtro normal de alto volume, não skip.
+   */
+  private async recordSkipHistory(
+    automation: { id: string; name: string; actionConfig: unknown },
+    action: string,
+    event: AutomationEvent,
+    correlationId: string,
+    skip: {
+      status:
+        | 'skipped_circuit_open'
+        | 'skipped_rate_limited'
+        | 'skipped_cycle'
+        | 'skipped_duplicate'
+        | 'skipped_disabled';
+      reason: string;
+      idempotencyKey?: string;
+      claim?: 'claimed' | 'duplicate' | 'unavailable';
+    },
+  ): Promise<void> {
+    const now = new Date();
+    await this.recordHistorySafely({
+      automationId: automation.id,
+      automationName: automation.name,
+      organizationId: event.organizationId,
+      correlationId,
+      trigger: event.trigger,
+      entity: event.entity,
+      entityId: event.entityId,
+      action,
+      actionConfig: automation.actionConfig,
+      eventData: event.data,
+      status: skip.status,
+      reason: skip.reason,
+      idempotencyKey: skip.idempotencyKey,
+      claim: skip.claim,
+      startedAt: now,
+      finishedAt: now,
+    });
+  }
+
+  /**
+   * Skip de disparo sem regra carregada (divergência de tenant, trigger não
+   * suportado, teto de regras): um registro por evento, `automationId` null — as
+   * regras excedentes/desconhecidas não foram carregadas e não são inventadas.
+   * `organizationId` é quem responde pela trilha (contexto na divergência).
+   */
+  private async recordEventSkipHistory(
+    event: AutomationEvent,
+    organizationId: string,
+    skip: {
+      status: 'skipped_tenant_mismatch' | 'skipped_unsupported_trigger' | 'skipped_cap_exceeded';
+      reason: string;
+    },
+  ): Promise<void> {
+    const now = new Date();
+    await this.recordHistorySafely({
+      automationId: null,
+      automationName: null,
+      organizationId,
+      correlationId: randomUUID(),
+      trigger: event.trigger,
+      entity: event.entity,
+      entityId: event.entityId,
+      action: null,
+      // Divergência: payload é de outro tenant, não entra na trilha do contexto.
+      eventData: skip.status === 'skipped_tenant_mismatch' ? undefined : event.data,
+      status: skip.status,
+      reason: skip.reason,
+      startedAt: now,
+      finishedAt: now,
+    });
   }
 
   private async recordHistorySafely(
@@ -494,6 +859,18 @@ export class AutomationEngine {
         // Dado do evento, não instabilidade de rede/DB — retentar não cria um lead do nada.
         throw new PermanentAutomationError(
           'A ação "Criar atividade" precisa de um lead vinculado ao evento.',
+        );
+      }
+      await this.assertLeadBelongsToTenant(leadId, event.organizationId);
+      // leadId pode vir de event.data (payload do evento), não só da entidade
+      // disparadora: conferir contra o tenant antes de gravar Activity com
+      // organizationId do evento e lead estrangeiro (FK simples, sem amarra).
+      // Lead fora do tenant é erro de dado permanente — retry não resolve.
+      try {
+        await assertLeadInTenant(event.organizationId, leadId);
+      } catch {
+        throw new PermanentAutomationError(
+          'A ação "Criar atividade" referencia lead fora da organização do evento.',
         );
       }
       const c = config as CreateActivityConfig;
@@ -634,6 +1011,16 @@ export class AutomationEngine {
           'Ação "Enrich lead" precisa de um lead vinculado ao evento.',
         );
       }
+      await this.assertLeadBelongsToTenant(leadId, event.organizationId);
+      // leadId pode vir de event.data: não publicar pedido de enriquecimento
+      // para lead de outra organização (consumidor gastaria provider no alvo errado).
+      try {
+        await assertLeadInTenant(event.organizationId, leadId);
+      } catch {
+        throw new PermanentAutomationError(
+          'Ação "Enrich lead" referencia lead fora da organização do evento.',
+        );
+      }
       const { domainEventMesh } = await import('../../lib/queue/domainEventMesh.service.js');
       await domainEventMesh.publish(
         {
@@ -678,6 +1065,16 @@ export class AutomationEngine {
       if (!leadId) {
         throw new PermanentAutomationError(
           'Ação "Mover para outra etapa de cadência" precisa de um leadId.',
+        );
+      }
+      await this.assertLeadBelongsToTenant(leadId, event.organizationId);
+      // leadId pode vir da config da regra ou de event.data: enrollment de
+      // cadência usa FK simples — lead estrangeiro não entra na cadência do tenant.
+      try {
+        await assertLeadInTenant(event.organizationId, leadId);
+      } catch {
+        throw new PermanentAutomationError(
+          'Ação "Mover para outra etapa de cadência" referencia lead fora da organização do evento.',
         );
       }
       await cadenceIntegrationService.executeCadenceAction(event.organizationId, leadId, c);

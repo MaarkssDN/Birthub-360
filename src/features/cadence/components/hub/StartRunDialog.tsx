@@ -131,6 +131,9 @@ export function StartRunDialog({
           </label>
           <input
             id="run-lead-id"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             type="text"
             value={leadId}
             onChange={(e) => setLeadId(e.target.value)}

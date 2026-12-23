@@ -152,7 +152,7 @@ export function GroqTelemetryPanel() {
             <div className="flex items-center gap-2">
               <h2 className="text-base font-bold text-title-iris">Groq Cloud Inference Engine</h2>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
                 LPU LPUs Ativas
               </span>
             </div>
@@ -167,7 +167,7 @@ export function GroqTelemetryPanel() {
           <button
             type="button"
             onClick={() => setAutoRefresh((prev) => !prev)}
-            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
               autoRefresh
                 ? 'bg-brand/10 text-brand border-brand/30 shadow-xs'
                 : 'bg-surface-2 text-ink-2 border-line hover:text-ink'

@@ -203,6 +203,7 @@ describe('selectTenantRoundRobinDeterministic', () => {
   });
 
   it('rejeita cursor negativo (contagem de atribuições não retrocede)', () => {
+  it('cursor negativo é inválido (contagem de atribuições não retrocede)', () => {
     expect(() =>
       selectTenantRoundRobinDeterministic({
         tenantId: 'tenant-1',
@@ -230,6 +231,7 @@ describe('selectTenantRoundRobinDeterministic', () => {
   });
 
   it('ids duplicados contam uma vez só', () => {
+  it('candidato duplicado por id entra uma vez só nos elegíveis', () => {
     const d = selectTenantRoundRobinDeterministic({
       tenantId: 'tenant-1',
       candidates: [rep('rep-a'), rep('rep-a'), rep('rep-b')],

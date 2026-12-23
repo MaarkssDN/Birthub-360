@@ -102,12 +102,19 @@ export function getRateLimitPerMinute(
   // Teto alto evita env errada desligar a proteção; limite fracionário > 0
   // (< 1/min) é seguro porque tryConsumeToken garante capacidade mínima de 1 token.
   if (Number.isFinite(parsed) && parsed > 0) return Math.min(parsed, 10_000);
+  if (Number.isFinite(parsed) && parsed > 0) return parsed;
   // Provider desconhecido/só-invisível: antes o default era `undefined` e o limite não
   // finito desligava o bucket (passe livre). Cai no teto mais restritivo documentado.
   return (
     DEFAULT_RATE_LIMIT_PER_MINUTE[clean as ProspectingRateLimitedProvider] ??
     DEFAULT_RATE_LIMIT_PER_MINUTE.github
   );
+  const raw = environment[envVarNameFor(provider)];
+  const parsed = raw != null ? Number(raw) : NaN;
+  // Limite fracionário < 1/min travaria o bucket para sempre (capacidade < 1 token
+  // nunca libera chamada); teto alto evita env errada desligar a proteção.
+  if (Number.isFinite(parsed) && parsed >= 1) return Math.min(Math.floor(parsed), 10_000);
+  return DEFAULT_RATE_LIMIT_PER_MINUTE[provider];
 }
 
 export interface TokenBucketResult {
@@ -159,9 +166,15 @@ export function tryConsumeToken(
         lastRefillMs: Number.isFinite(storedRefill) ? storedRefill : now,
       }
     : { tokens: capacity, lastRefillMs: now };
+  // Capacidade mínima de 1 token: limite fracionário (<1/min, ex. env 0.5)
+  // com capacidade = limite nunca acumula 1 token e bloqueia para sempre.
+  const current: TokenBucket = bucket ?? { tokens: capacity, lastRefillMs: now };
+  if (!Number.isFinite(current.tokens)) current.tokens = capacity;
+  // Relógio para trás (skew/NTP): não move lastRefillMs para trás, senão o
+  // próximo refill conta o mesmo intervalo duas vezes.
   const elapsedMs = Math.max(0, now - current.lastRefillMs);
-  current.tokens = Math.min(capacity, current.tokens + elapsedMs * refillPerMs);
-  current.lastRefillMs = now;
+  current.tokens = Math.min(capacity, Math.max(0, current.tokens) + elapsedMs * refillPerMs);
+  current.lastRefillMs = Math.max(current.lastRefillMs, now);
 
   if (current.tokens >= 1) {
     current.tokens -= 1;

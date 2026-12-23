@@ -3,8 +3,10 @@ import {
   MAX_RUNTIME_TOOL_TIMEOUT_MS,
   type ToolDefinition,
   type ToolExecutionContext,
+  ToolExecutionEngine,
   toolRegistry,
   ToolPermissionError,
+  ToolRegistrationConflictError,
   ToolTimeoutError,
 } from '../registry.js';
 import { toolEngine } from '../../../voice-runtime/ToolEngine.js';
@@ -24,6 +26,20 @@ describe('B-08 tool calling via src/lib/ai/tools registry', () => {
 
   it('usa o mesmo engine canônico do voice-runtime (registry único, sem split-brain)', () => {
     expect(toolRegistry).toBe(toolEngine);
+  });
+
+  it('recusa registro duplicado com instância diferente; mesma instância é idempotente', () => {
+    const tool: ToolDefinition = {
+      name: 'b08DupTool',
+      description: 'original',
+      parameters: {},
+      execute: async () => 'original',
+    };
+    toolRegistry.registerTool(tool);
+    expect(() => toolRegistry.registerTool(tool)).not.toThrow();
+    expect(() =>
+      toolRegistry.registerTool({ ...tool, description: 'impostora', execute: async () => 'x' }),
+    ).toThrow('registro duplicado recusado');
   });
 
   it('executa tool registrada quando o tenant a habilitou em allowedTools', async () => {
@@ -108,5 +124,57 @@ describe('B-08 tool calling via src/lib/ai/tools registry', () => {
     await expect(
       toolRegistry.executeTool('session-b08-5', 'b08DoesNotExist', {}, baseCtx()),
     ).rejects.toThrow('Tool b08DoesNotExist not found');
+  });
+
+  it('registro duplicado conflitante não sobrescreve a tool existente', async () => {
+    const engine = new ToolExecutionEngine();
+    const original: ToolDefinition = {
+      name: 'adaDupTool',
+      description: 'Original restrita',
+      parameters: {},
+      requiredPermission: 'tools:admin',
+      execute: async () => 'original',
+    };
+    engine.registerTool(original);
+    // Re-registro idêntico é no-op idempotente.
+    expect(() => engine.registerTool(original)).not.toThrow();
+    // Trocar implementação ou rebaixar permissão pelo mesmo nome: conflito.
+    expect(() => engine.registerTool({ ...original, execute: async () => 'substituída' })).toThrow(
+      ToolRegistrationConflictError,
+    );
+    expect(() => engine.registerTool({ ...original, requiredPermission: undefined })).toThrow(
+      ToolRegistrationConflictError,
+    );
+    // A tool original segue intacta e restrita.
+    const ctx = baseCtx({ allowedTools: ['adaDupTool'] });
+    await expect(engine.executeTool('s-dup', 'adaDupTool', {}, ctx)).rejects.toThrow(
+      ToolPermissionError,
+    );
+    await expect(
+      engine.executeTool(
+        's-dup',
+        'adaDupTool',
+        {},
+        {
+          ...ctx,
+          grantedPermissions: ['tools:admin'],
+        },
+      ),
+    ).resolves.toBe('original');
+  });
+
+  it('getAvailableTools sem contexto não anuncia nenhuma tool (fail-closed)', () => {
+    const engine = new ToolExecutionEngine();
+    engine.registerTool({
+      name: 'adaCatalogTool',
+      description: 'Não deve vazar sem contexto',
+      parameters: {},
+      requiredPermission: 'tools:admin',
+      execute: async () => 'x',
+    });
+    expect(engine.getAvailableTools(undefined as unknown as { allowedTools: string[] })).toEqual(
+      [],
+    );
+    expect(engine.getAvailableTools({ allowedTools: [] })).toEqual([]);
   });
 });

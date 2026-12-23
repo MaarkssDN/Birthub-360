@@ -1,4 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../../../components/ui/Card.js';
 import { api } from '../../../lib/api.js';
 import { toast } from '../../../lib/toast.js';
@@ -14,8 +22,27 @@ export function CohortAnalysis() {
   const [cohortData, setCohortData] = useState<CohortRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const requestSeq = useRef(0);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<{ cohorts: CohortRow[] }>('/api/analytics/cohort');
+      setCohortData(res.cohorts || []);
+      setError('');
+      setHasLoaded(true);
+    } catch (err) {
+      console.error(err);
+      setError('Erro ao carregar dados de cohort.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const load = useCallback(() => {
+    const seq = ++requestSeq.current;
+    setLoading(true);
     // `api.get` já desembrulha o envelope `{success,data}` do backend — ver `apiFetch` em
     // `src/lib/api.ts`. Antes desta correção o backend devolvia `{success,cohorts}` (sem
     // `data`), então `res.data` aqui sempre resolvia `undefined` e a tela nunca mostrava nada
@@ -23,14 +50,28 @@ export function CohortAnalysis() {
     api
       .get<{ cohorts: CohortRow[] }>('/api/analytics/cohort')
       .then((res) => {
+        if (seq !== requestSeq.current) return;
         setCohortData(res.cohorts || []);
+        setError('');
+        setHasLoaded(true);
       })
       .catch((err) => {
+        if (seq !== requestSeq.current) return;
         console.error(err);
+        // Erro não apaga dado já carregado: com hasLoaded, a tabela
+        // continua visível com banner de desatualizado + retry.
         setError('Erro ao carregar dados de cohort.');
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (seq === requestSeq.current) setLoading(false);
+      });
   }, []);
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
 
   // `api.get`/`apiFetch` sempre chamam `response.json()` (ver `src/lib/api.ts`) — não servem
   // para baixar um arquivo cru. Mesmo padrão de `fetch` bruto + `Blob` já usado em
@@ -58,8 +99,39 @@ export function CohortAnalysis() {
     }
   };
 
-  if (loading) return <div>Carregando cohort...</div>;
-  if (error) return <div className="text-red-500">{error}</div>;
+  if (loading && !hasLoaded) return <div>Carregando cohort...</div>;
+  if (error && !hasLoaded) {
+    return (
+      <div role="alert" className="mt-6 text-sm text-red-400">
+        <p>{error}</p>
+        <button
+          type="button"
+          onClick={load}
+          className="mt-2 bg-[#8B7DFF] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#8B7DFF]/90 transition-colors"
+        >
+          Tentar novamente
+        </button>
+      </div>
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: Boolean(error),
+    hasData: hasLoaded,
+    isEmpty: hasLoaded && cohortData.length === 0,
+  });
+
+  if (uiState.kind === 'loading') {
+    return <LoadingState variant="skeleton" label="Carregando cohort…" className="mt-6" />;
+  }
+  if (uiState.kind === 'error') {
+      <ErrorState
+        title="Erro ao carregar dados de cohort"
+        message="Não foi possível buscar a conversão por mês de criação."
+        onRetry={() => void load()}
+        className="mt-6"
+      />
+    );
+  }
 
   return (
     <Card
@@ -74,6 +146,14 @@ export function CohortAnalysis() {
         <CardTitle>Análise de Cohort (Conversão por mês de criação)</CardTitle>
         <button
           type="button"
+          onClick={load}
+          disabled={loading}
+          className="text-slate-300 px-4 py-2 rounded-xl text-sm font-semibold border border-white/10 hover:bg-white/5 transition-colors disabled:opacity-50"
+        >
+          {loading ? 'Atualizando…' : 'Atualizar'}
+        </button>
+        <button
+          type="button"
           onClick={downloadCsv}
           className="bg-[#8B7DFF] text-white px-4 py-2 rounded-xl text-sm font-semibold hover:bg-[#8B7DFF]/90 transition-colors"
         >
@@ -81,10 +161,31 @@ export function CohortAnalysis() {
         </button>
       </CardHeader>
       <CardContent>
-        {cohortData.length === 0 ? (
-          <div className="text-sm text-slate-400 text-center py-4">
-            Nenhum dado de cohort disponível.
+        {error && hasLoaded && (
+          <div role="alert" className="mb-3 text-sm text-amber-300">
+            {error} Exibindo os dados anteriores.{' '}
+            <button type="button" onClick={load} className="underline font-semibold">
+              Tentar novamente
+            </button>
           </div>
+        )}
+        {cohortData.length === 0 ? (
+          <div className="text-sm text-slate-400 text-center py-4" role="status">
+            <p>Nenhum dado de cohort disponível.</p>
+            <p className="text-xs mt-1">
+              Assim que leads forem criados, a conversão por mês aparece aqui.
+            </p>
+          </div>
+        {uiState.kind === 'stale' && (
+          <StaleDataIndicator
+            message="Falha ao atualizar — exibindo os últimos dados de cohort carregados."
+            onRefresh={() => void load()}
+            isRefreshing={uiState.isRefreshing}
+          />
+          <EmptyState
+            title="Nenhum dado de cohort disponível"
+            description="Assim que houver leads criados, a conversão por mês aparece aqui."
+          />
         ) : (
           <div className="overflow-x-auto rounded-xl border border-white/5">
             <table className="w-full text-sm text-left">

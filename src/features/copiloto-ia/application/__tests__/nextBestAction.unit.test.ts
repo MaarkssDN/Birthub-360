@@ -1,14 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { CopilotoIaUseCases } from '../CopilotoIaUseCases.js';
+import { aroundEach, describe, expect, it } from 'vitest';
+import { requestContext } from '../../../../lib/async-context.js';
 import type {
-  CopilotoIaRepository,
   CopilotoDealHealthSnapshotDTO,
+  CopilotoIaRepository,
 } from '../../domain/CopilotoIa.js';
+import { CopilotoIaUseCases } from '../CopilotoIaUseCases.js';
 import type { WhatsAppMessageTiming } from '../whatsappResponseTime.js';
 
 class MockCopilotoRepository implements Partial<CopilotoIaRepository> {
   dealHealthSnapshot: CopilotoDealHealthSnapshotDTO | null = null;
   timings: WhatsAppMessageTiming[] = [];
+
+  async leadExists(): Promise<boolean> {
+    return true;
+  }
 
   async latestDealHealthSnapshot(): Promise<CopilotoDealHealthSnapshotDTO | null> {
     return this.dealHealthSnapshot;
@@ -20,6 +25,9 @@ class MockCopilotoRepository implements Partial<CopilotoIaRepository> {
 }
 
 describe('Trilha C.1 — CopilotoIaUseCases.getNextBestAction', () => {
+  aroundEach(async (runTest) => {
+    await requestContext.run({ tenantId: 'org-1', userId: 'gestor-1', role: 'GESTOR' }, runTest);
+  });
   it('sugere resposta imediata quando há mensagem pendente do lead no WhatsApp', async () => {
     const repo = new MockCopilotoRepository();
     repo.timings = [

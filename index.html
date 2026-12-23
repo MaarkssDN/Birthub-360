@@ -9,6 +9,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <!-- Cor inicial do tema light oficial; ThemeProvider acompanha a alternância. -->
   <meta name="theme-color" content="#F4F7FB" />
+  <!-- Divulgação pública bloqueada (DEC-06/DEC-07): sem indexação até decisão separada de Marcelo. -->
+  <meta name="robots" content="noindex, nofollow" />
+  <!-- Referrer declarado no documento: sem ele, Vite dev/Capacitor/hospedagem estática
+       não herdam o header do Helmet e rotas sensíveis (/reset-password, DSR, /book/:slug)
+       dependem do default implícito do navegador. Cross-origin só vaza a origem. -->
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="description"
     content="Veja onde suas vendas travam e o que fazer a seguir. Conecte Bitrix24, WhatsApp e telefonia no Birth Hub 360° para acompanhar negociações e priorizar o próximo passo." />
   <meta property="og:type" content="website" />
@@ -16,11 +22,80 @@
   <meta property="og:site_name" content="Birth Hub 360°" />
   <meta property="og:title" content="Birth Hub 360° | Veja onde suas vendas travam e o que fazer a seguir" />
   <meta property="og:description" content="Conecte Bitrix24, WhatsApp e telefonia para acompanhar negociações e priorizar o próximo passo." />
+    content="Birth Hub 360° conecta dados, CRM, automação e execução comercial em um único centro de comando." />
   <!-- Variante de ícone (não o símbolo completo): abaixo de ~96px a coroa de traços
          do emblema vira ruído. Ver identidade-visual/birthhub360/README.md. -->
   <link rel="icon" type="image/svg+xml" href="/brand/birthhub360-icone.svg" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <title>Birth Hub 360° | Veja onde suas vendas travam e o que fazer a seguir</title>
+  <link rel="icon" type="image/svg+xml" sizes="any" href="/brand/birthhub360-icone.svg" />
+  <!-- Fallback raster p/ navegador sem favicon SVG: o arquivo é PNG 64x64
+       (extensão .ico histórica); type/sizes declaram o conteúdo real. -->
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <title>Birth Hub 360° | Commercial Intelligence & Execution Platform</title>
+  <title>Birth Hub 360° · Operação Comercial Conectada</title>
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:title" content="Birth Hub 360° · Operação Comercial Conectada" />
+  <meta property="og:description" content="Birth Hub 360° conecta dados, CRM, automação e execução comercial em um único centro de comando." />
+  <meta name="twitter:card" content="summary" />
+  <!-- JSON-LD mínimo (id4337): só nome, descrição e logo já publicados nesta página.
+       Sem url/@id absoluto, sameAs, offers, rating, endereço ou contato — domínio
+       canônico e dados oficiais não estão registrados no repo; não inventar.
+       WebPage/BreadcrumbList por rota exigem prerender/head por rota. -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "#organization",
+          "name": "Birth Hub 360°",
+          "description": "Birth Hub 360° conecta dados, inteligência artificial, CRM, automação e execução comercial em um único centro de comando.",
+          "logo": "/brand/birthhub360-icone.svg"
+        },
+        {
+          "@type": "WebSite",
+          "@id": "#website",
+          "name": "Birth Hub 360°",
+          "inLanguage": "pt-BR",
+          "publisher": { "@id": "#organization" }
+        },
+        {
+          "@type": "SoftwareApplication",
+          "@id": "#software",
+          "name": "Birth Hub 360°",
+          "description": "Birth Hub 360° conecta dados, inteligência artificial, CRM, automação e execução comercial em um único centro de comando.",
+          "applicationCategory": "BusinessApplication",
+          "operatingSystem": "Web",
+          "inLanguage": "pt-BR",
+          "publisher": { "@id": "#organization" }
+        }
+      ]
+    }
+  </script>
+  <!-- PWA iOS: sem estas metas o "Adicionar à Tela de Início" abre com barra do
+       Safari e título longo. Título curto = short_name do manifest (vite.config.ts);
+       status-bar "default" (barra clara, texto escuro) casa com o theme-color light
+       sem sobrepor o conteúdo como "black-translucent" faria. -->
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Birth Hub 360" />
+  <meta name="application-name" content="Birth Hub 360" />
+  <!-- Compartilhamento (OG/Twitter): reaproveita título/descrição já publicados acima
+       e o ícone 512 existente; sem og:url porque o domínio canônico não está
+       registrado no repo — não inventar. Imagem relativa pelo mesmo motivo. -->
+  <meta property="og:site_name" content="Birth Hub 360" />
+  <meta property="og:title" content="Birth Hub 360° | Commercial Intelligence &amp; Execution Platform" />
+  <meta property="og:description"
+    content="Birth Hub 360° conecta dados, inteligência artificial, CRM, automação e execução comercial em um único centro de comando." />
+  <meta property="og:image" content="/icons/icon-512.png" />
+  <meta name="twitter:title" content="Birth Hub 360° | Commercial Intelligence &amp; Execution Platform" />
+  <meta name="twitter:description"
+    content="Birth Hub 360° conecta dados, inteligência artificial, CRM, automação e execução comercial em um único centro de comando." />
+  <meta name="twitter:image" content="/icons/icon-512.png" />
   <!-- Fontes oficiais self-hosted são carregadas por globals.css. -->
   <script>
     try {

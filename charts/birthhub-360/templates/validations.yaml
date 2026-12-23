@@ -1200,6 +1200,23 @@
        virgula renderizava — o controlador ignorava a annotation e
        os metodos/headers CORS ou a pagina de erro customizada
        pretendidos ficavam no default/desligados em silencio.
+       FIX-KUBERNETES-168: cors-expose-headers, ssl-protocols e
+       proxy-busy-buffers-size do operador tambem nao eram
+       validados e valor fora de lista de nomes de header, de
+       lista de protocolos TLS separados por espaco ou de tamanho
+       do nginx renderizava — o controlador ignorava a annotation
+       e os headers CORS expostos, os protocolos TLS ou o tamanho
+       dos buffers ocupados do proxy pretendidos ficavam no
+       default em silencio.
+       FIX-KUBERNETES-169: auth-tls-match-cn,
+       proxy-buffers-number e proxy-ssl-protocols do operador
+       tambem nao eram validados e valor fora de true/false, de
+       inteiro positivo ou de lista de protocolos TLS separados
+       por espaco renderizava — o controlador ignorava a
+       annotation e a conferencia do CN do certificado de
+       cliente, o numero de buffers do proxy ou os protocolos
+       TLS do backend pretendidos ficavam no default em
+       silencio.
        e o controlador nginx ignorava a
        annotation (rate limit de borda desligado em silencio) ou
        rejeitava a config. So valida annotation presente com ingress
@@ -1279,6 +1296,7 @@
 {{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-http-version fora de 1.0/1.1 (%q): o controlador ignora versao fora de 1.0 ou 1.1 e vale 1.1 em silencio; use 1.0 ou 1.1 ou remova a annotation" $proxyHttpVersion) }}
 {{- end }}
 {{- end }}
+{{- range $boolKey := list "nginx.ingress.kubernetes.io/use-regex" "nginx.ingress.kubernetes.io/from-to-www-redirect" "nginx.ingress.kubernetes.io/enable-cors" "nginx.ingress.kubernetes.io/canary" "nginx.ingress.kubernetes.io/ssl-passthrough" "nginx.ingress.kubernetes.io/service-upstream" "nginx.ingress.kubernetes.io/enable-opentelemetry" "nginx.ingress.kubernetes.io/enable-modsecurity" "nginx.ingress.kubernetes.io/enable-owasp-core-rules" "nginx.ingress.kubernetes.io/cors-allow-credentials" "nginx.ingress.kubernetes.io/use-forwarded-headers" "nginx.ingress.kubernetes.io/use-port-in-redirects" "nginx.ingress.kubernetes.io/preserve-trailing-slash" "nginx.ingress.kubernetes.io/enable-influxdb" "nginx.ingress.kubernetes.io/enable-opentracing" "nginx.ingress.kubernetes.io/ssl-prefer-server-ciphers" "nginx.ingress.kubernetes.io/ssl-session-tickets" "nginx.ingress.kubernetes.io/ssl-early-data" "nginx.ingress.kubernetes.io/enable-access-log" "nginx.ingress.kubernetes.io/session-cookie-secure" "nginx.ingress.kubernetes.io/session-cookie-change-on-failure" "nginx.ingress.kubernetes.io/grpc-backend" "nginx.ingress.kubernetes.io/use-geoip" "nginx.ingress.kubernetes.io/use-geoip2" "nginx.ingress.kubernetes.io/affinity-cookie-secure" "nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span" "nginx.ingress.kubernetes.io/opentracing-trust-incoming-span" }}
 {{- range $boolKey := list "nginx.ingress.kubernetes.io/use-regex" "nginx.ingress.kubernetes.io/from-to-www-redirect" "nginx.ingress.kubernetes.io/enable-cors" "nginx.ingress.kubernetes.io/canary" "nginx.ingress.kubernetes.io/ssl-passthrough" "nginx.ingress.kubernetes.io/service-upstream" "nginx.ingress.kubernetes.io/enable-opentelemetry" "nginx.ingress.kubernetes.io/enable-modsecurity" "nginx.ingress.kubernetes.io/enable-owasp-core-rules" "nginx.ingress.kubernetes.io/cors-allow-credentials" "nginx.ingress.kubernetes.io/use-forwarded-headers" "nginx.ingress.kubernetes.io/use-port-in-redirects" "nginx.ingress.kubernetes.io/preserve-trailing-slash" "nginx.ingress.kubernetes.io/enable-influxdb" "nginx.ingress.kubernetes.io/enable-opentracing" "nginx.ingress.kubernetes.io/ssl-prefer-server-ciphers" "nginx.ingress.kubernetes.io/ssl-session-tickets" "nginx.ingress.kubernetes.io/ssl-early-data" "nginx.ingress.kubernetes.io/enable-access-log" "nginx.ingress.kubernetes.io/session-cookie-secure" "nginx.ingress.kubernetes.io/session-cookie-change-on-failure" "nginx.ingress.kubernetes.io/grpc-backend" "nginx.ingress.kubernetes.io/use-geoip" "nginx.ingress.kubernetes.io/use-geoip2" "nginx.ingress.kubernetes.io/affinity-cookie-secure" "nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span" }}
 {{- if hasKey $ingressAnnotations $boolKey }}
 {{- $boolValue := toString (index $ingressAnnotations $boolKey) }}
@@ -1497,6 +1515,927 @@
 {{- if not (regexMatch "^[45][0-9][0-9](, ?[45][0-9][0-9])*$" $customErrors167) }}
 {{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/custom-http-errors fora de lista de codigos 4xx/5xx (%q): o controlador ignora codigo fora da faixa ou lista malformada e a pagina de erro customizada pretendida fica desligada em silencio; use ex. 404,503 ou remova a annotation" $customErrors167) }}
 {{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-expose-headers" }}
+{{- $corsExpose168 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/cors-expose-headers") }}
+{{- if not (regexMatch "^[!#$%&'*+\\-.^_`|~0-9A-Za-z]+(, ?[!#$%&'*+\\-.^_`|~0-9A-Za-z]+)*$" $corsExpose168) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-expose-headers fora de lista de nomes de header (%q): o controlador ignora nome de header com espaco, separador ou vazio e os headers CORS expostos pretendidos ficam no default em silencio; use ex. X-Custom-Header, Content-Length ou remova a annotation" $corsExpose168) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-protocols" }}
+{{- $sslProtocols168 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-protocols") }}
+{{- if not (regexMatch "^(SSLv2|SSLv3|TLSv1|TLSv1\\.1|TLSv1\\.2|TLSv1\\.3)( (SSLv2|SSLv3|TLSv1|TLSv1\\.1|TLSv1\\.2|TLSv1\\.3))*$" $sslProtocols168) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/ssl-protocols fora de lista de protocolos TLS (%q): o controlador ignora protocolo fora de SSLv2/SSLv3/TLSv1/TLSv1.1/TLSv1.2/TLSv1.3 ou lista malformada e os protocolos TLS pretendidos ficam no default em silencio; use ex. TLSv1.2 TLSv1.3 ou remova a annotation" $sslProtocols168) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-busy-buffers-size" }}
+{{- $busyBuffers168 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-busy-buffers-size") }}
+{{- if not (regexMatch "^[1-9][0-9]*[kKmMgG]?$" $busyBuffers168) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-busy-buffers-size fora da forma de tamanho do nginx (%q): o controlador ignora tamanho fora de inteiro com sufixo k/m/g opcional e vale o default em silencio; use ex. 64k ou remova a annotation" $busyBuffers168) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-match-cn" }}
+{{- $authTlsMatchCn169 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-match-cn") }}
+{{- if not (or (eq $authTlsMatchCn169 "true") (eq $authTlsMatchCn169 "false")) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-match-cn fora de true/false (%q): o controlador ignora valor fora do booleano e a conferencia do CN do certificado de cliente pretendida fica desligada em silencio; use true ou false ou remova a annotation" $authTlsMatchCn169) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-buffers-number" }}
+{{- $buffersNumber169 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-buffers-number") }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $buffersNumber169) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-buffers-number fora de inteiro positivo (%q): o controlador ignora numero de buffers nao numerico, zero ou negativo e vale o default em silencio; use inteiro maior que zero ou remova a annotation" $buffersNumber169) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-protocols" }}
+{{- $proxySslProtocols169 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-protocols") }}
+{{- if not (regexMatch "^(SSLv2|SSLv3|TLSv1|TLSv1\\.1|TLSv1\\.2|TLSv1\\.3)( (SSLv2|SSLv3|TLSv1|TLSv1\\.1|TLSv1\\.2|TLSv1\\.3))*$" $proxySslProtocols169) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-protocols fora de lista de protocolos TLS (%q): o controlador ignora protocolo fora de SSLv2/SSLv3/TLSv1/TLSv1.1/TLSv1.2/TLSv1.3 ou lista malformada e os protocolos TLS do backend pretendidos ficam no default em silencio; use ex. TLSv1.2 TLSv1.3 ou remova a annotation" $proxySslProtocols169) }}
+{{- end }}
+{{- end }}
+{{- range $hostKey170 := list "nginx.ingress.kubernetes.io/proxy-ssl-name" "nginx.ingress.kubernetes.io/upstream-vhost" }}
+{{- if hasKey $ingressAnnotations $hostKey170 }}
+{{- $hostValue170 := toString (index $ingressAnnotations $hostKey170) }}
+{{- if not (regexMatch "^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)*[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $hostValue170) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma de hostname (%q): o controlador ignora nome com scheme, porta, espaco, maiusculas ou vazio e o SNI do backend HTTPS ou o Host do upstream pretendido fica no default em silencio; use ex. backend.example.com ou remova a annotation" $hostKey170 $hostValue170) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/server-alias" }}
+{{- $serverAlias170 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/server-alias") }}
+{{- if not (regexMatch "^(\\*\\.)?([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)*[a-z0-9]([-a-z0-9]*[a-z0-9])?(, ?(\\*\\.)?([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)*[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" $serverAlias170) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/server-alias fora de lista de hostnames (%q): o controlador ignora alias com scheme, porta, espaco no nome ou lista malformada e os aliases pretendidos ficam desligados em silencio; use ex. www.example.com, *.example.com ou remova a annotation" $serverAlias170) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url" }}
+{{- $authUrl171 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url") }}
+{{- if not (regexMatch "^https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(/[^\\s;]*)?$" $authUrl171) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-url fora da forma de URL absoluta (%q): o controlador ignora URL sem scheme, sem host, com espaco ou vazia e a autenticacao externa pretendida fica desligada em silencio; use ex. https://auth.example.com/oauth2/auth ou remova a annotation" $authUrl171) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin" }}
+{{- $authSignin171 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin") }}
+{{- if not (regexMatch "^(https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(/[^\\s;]*)?|/[^\\s;]*)$" $authSignin171) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-signin fora da forma de URL ou caminho absoluto (%q): o controlador ignora destino sem scheme nem barra inicial, com espaco ou vazio e o redirecionamento de login pretendido fica desligado em silencio; use ex. https://auth.example.com/oauth2/start ou /oauth2/start ou remova a annotation" $authSignin171) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-response-headers" }}
+{{- $authRespHeaders171 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-response-headers") }}
+{{- if not (regexMatch "^[A-Za-z0-9-]+(, ?[A-Za-z0-9-]+)*$" $authRespHeaders171) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-response-headers fora de lista de nomes de header (%q): o controlador ignora nome com espaco, ponto-e-virgula ou lista malformada e os headers de autenticacao pretendidos nao sao propagados em silencio; use ex. X-Auth-User, X-Auth-Email ou remova a annotation" $authRespHeaders171) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-origin" }}
+{{- $corsAllowOrigin172 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-origin") }}
+{{- if not (regexMatch "^(\\*|https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(, ?https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?)*)$" $corsAllowOrigin172) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-origin fora da forma de origem (%q): o controlador ignora origem sem scheme, com caminho, espaco ou vazia e o CORS pretendido fica no default em silencio; use ex. https://app.example.com ou * ou remova a annotation" $corsAllowOrigin172) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect" }}
+{{- $temporalRedirect172 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect") }}
+{{- if not (regexMatch "^https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(/[^\\s;]*)?$" $temporalRedirect172) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/temporal-redirect fora da forma de URL absoluta (%q): o controlador ignora destino sem scheme, sem host, com espaco ou vazio e o redirect temporario pretendido fica desligado em silencio; use ex. https://app.example.com/novo ou remova a annotation" $temporalRedirect172) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect" }}
+{{- $permanentRedirect172 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect") }}
+{{- if not (regexMatch "^https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(/[^\\s;]*)?$" $permanentRedirect172) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/permanent-redirect fora da forma de URL absoluta (%q): o controlador ignora destino sem scheme, sem host, com espaco ou vazio e o redirect permanente pretendido fica desligado em silencio; use ex. https://app.example.com/novo ou remova a annotation" $permanentRedirect172) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header" }}
+{{- $canaryByHeader173 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header") }}
+{{- if not (regexMatch "^[A-Za-z0-9-]+$" $canaryByHeader173) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header fora da forma de nome de header (%q): o controlador ignora nome com espaco, separador ou vazio e o canary por header pretendido fica desligado em silencio; use ex. X-Canary ou remova a annotation" $canaryByHeader173) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-domain" }}
+{{- $affinityCookieDomain173 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-domain") }}
+{{- if not (regexMatch "^\\.?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $affinityCookieDomain173) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-domain fora da forma de dominio (%q): o controlador ignora dominio com scheme, porta, espaco ou vazio e o dominio do cookie de afinidade pretendido fica no default em silencio; use ex. example.com ou .example.com ou remova a annotation" $affinityCookieDomain173) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-domain" }}
+{{- $sessionCookieDomain173 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-domain") }}
+{{- if not (regexMatch "^\\.?[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $sessionCookieDomain173) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-domain fora da forma de dominio (%q): o controlador ignora dominio com scheme, porta, espaco ou vazio e o dominio do cookie de sessao pretendido fica no default em silencio; use ex. example.com ou .example.com ou remova a annotation" $sessionCookieDomain173) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-target" }}
+{{- $mirrorTarget174 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-target") }}
+{{- if not (regexMatch "^https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(/[^\\s;]*)?$" $mirrorTarget174) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/mirror-target fora da forma de URL absoluta (%q): o controlador ignora destino sem scheme, sem host, com espaco ou vazio e o espelhamento de trafego pretendido fica desligado em silencio; use ex. https://mirror.example.com/mirror ou remova a annotation" $mirrorTarget174) }}
+{{- end }}
+{{- end }}
+{{- range $pathKey174 := list "nginx.ingress.kubernetes.io/rewrite-target" "nginx.ingress.kubernetes.io/x-forwarded-prefix" }}
+{{- if hasKey $ingressAnnotations $pathKey174 }}
+{{- $pathValue174 := toString (index $ingressAnnotations $pathKey174) }}
+{{- if or (not (hasPrefix "/" $pathValue174)) (regexMatch "[[:space:]#?;]" $pathValue174) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma de caminho (%q): o controlador ignora caminho sem barra inicial, com espaco, separador, # ou ? e a reescrita de caminho ou o prefixo encaminhado pretendido fica desligado em silencio; use ex. /$2 ou /api ou remova a annotation" $pathKey174 $pathValue174) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret" }}
+{{- $authSecret175 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret") }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $authSecret175) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-secret fora da forma de nome de secret (%q): o controlador ignora nome com maiusculas, espaco, barra ou vazio e a autenticacao basica pretendida fica desligada em silencio; use ex. basic-auth ou remova a annotation" $authSecret175) }}
+{{- end }}
+{{- end }}
+{{- range $secretKey175 := list "nginx.ingress.kubernetes.io/auth-tls-secret" "nginx.ingress.kubernetes.io/proxy-ssl-secret" }}
+{{- if hasKey $ingressAnnotations $secretKey175 }}
+{{- $secretValue175 := toString (index $ingressAnnotations $secretKey175) }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?/[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $secretValue175) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma namespace/nome de secret (%q): o controlador ignora referencia sem namespace, com maiusculas, espaco ou vazio e o certificado de cliente ou do backend pretendido fica desligado em silencio; use ex. default/ca-secret ou remova a annotation" $secretKey175 $secretValue175) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/whitelist-source-range" }}
+{{- $whitelist176 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/whitelist-source-range") }}
+{{- range $cidrToken176 := splitList "," $whitelist176 }}
+{{- $cidrToken176 = trim $cidrToken176 }}
+{{- if not (or (regexMatch "^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(3[0-2]|[12][0-9]|[0-9])$" $cidrToken176) (regexMatch "^[0-9a-fA-F:]*:[0-9a-fA-F:]+/(12[0-8]|1[01][0-9]|[1-9]?[0-9])$" $cidrToken176)) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/whitelist-source-range fora de lista de CIDR (%q): o controlador ignora faixa de origem fora da forma CIDR IPv4/IPv6 separada por virgula e a restricao de origem legada pretendida fica desligada em silencio; use ex. 10.0.0.0/24,192.168.0.0/16 ou remova a annotation" $whitelist176) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- range $nameKey176 := list "nginx.ingress.kubernetes.io/custom-headers" "nginx.ingress.kubernetes.io/default-backend" }}
+{{- if hasKey $ingressAnnotations $nameKey176 }}
+{{- $nameValue176 := toString (index $ingressAnnotations $nameKey176) }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$" $nameValue176) }}
+{{- fail (printf "ingress.annotationsNginx annotation %s fora da forma de nome (%q): o controlador ignora nome com maiusculas, espaco, barra ou vazio e os headers customizados ou o backend padrao pretendido fica desligado em silencio; use ex. custom-headers ou default-backend ou remova a annotation" $nameKey176 $nameValue176) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/connection-proxy-header" }}
+{{- $connProxyHeader177 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/connection-proxy-header") }}
+{{- if not (regexMatch "^(keep-alive|upgrade)$" $connProxyHeader177) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/connection-proxy-header fora do enum (%q): o controlador ignora valor fora de keep-alive/upgrade e o header de conexao pretendido fica no default em silencio; use keep-alive ou upgrade ou remova a annotation" $connProxyHeader177) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-ciphers" }}
+{{- $sslCiphers177 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-ciphers") }}
+{{- if not (regexMatch "^[A-Za-z0-9_!-]+(:[A-Za-z0-9_!-]+)*$" $sslCiphers177) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/ssl-ciphers fora de lista de cifras separada por dois-pontos (%q): o controlador ignora lista com espaco, virgula ou vazia e as cifras TLS pretendidas ficam no default em silencio; use ex. ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256 ou remova a annotation" $sslCiphers177) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-cache-duration" }}
+{{- $authCacheDuration177 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-cache-duration") }}
+{{- if not (regexMatch "^[0-9]{3}( [0-9]{3})* [0-9]+[smhd](, *[0-9]{3}( [0-9]{3})* [0-9]+[smhd])*$" $authCacheDuration177) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-cache-duration fora da forma codigo duracao (%q): o controlador ignora valor sem codigo HTTP, sem duracao ou vazio e o cache de autenticacao pretendido fica desligado em silencio; use ex. 200 202 10m, 401 5m ou remova a annotation" $authCacheDuration177) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-method" }}
+{{- $authMethod178 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-method") }}
+{{- if not (regexMatch "^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$" $authMethod178) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-method fora do enum de metodo HTTP (%q): o controlador ignora metodo minusculo, desconhecido ou vazio e a autenticacao externa pretendida usa o metodo default em silencio; use ex. GET ou POST ou remova a annotation" $authMethod178) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-realm" }}
+{{- $authRealm178 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-realm") }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9 ._-]*$" $authRealm178) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-realm fora da forma de realm (%q): o controlador ignora realm vazio, com aspas ou separadores e o desafio de autenticacao pretendido fica no default em silencio; use ex. Area Restrita ou remova a annotation" $authRealm178) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header-value" }}
+{{- $canaryHeaderValue178 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header-value") }}
+{{- if not (regexMatch "^[^ \t;]+$" $canaryHeaderValue178) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header-value fora da forma de valor (%q): o controlador ignora valor vazio ou com espaco e o canary por valor de header pretendido fica desligado em silencio; use ex. beta ou remova a annotation" $canaryHeaderValue178) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-measurement" }}
+{{- $influxMeasurement179 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-measurement") }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_.-]*$" $influxMeasurement179) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-measurement fora da forma de nome (%q): o controlador ignora nome vazio ou com espaco e a medicao InfluxDB pretendida fica no default em silencio; use ex. ingress ou remova a annotation" $influxMeasurement179) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-server-name" }}
+{{- $influxServer179 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-server-name") }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" $influxServer179) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-server-name fora da forma de host (%q): o controlador ignora host com scheme, maiusculas, espaco ou vazio e o servidor InfluxDB pretendido fica no default em silencio; use ex. influxdb.monitoring ou remova a annotation" $influxServer179) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/upstream-hash-by" }}
+{{- $upstreamHashBy179 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/upstream-hash-by") }}
+{{- if not (regexMatch "^\\$[a-z_][a-z0-9_]*$" $upstreamHashBy179) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/upstream-hash-by fora da forma de variavel (%q): o controlador ignora valor sem cifrao, com espaco ou vazio e o hash do upstream pretendido fica desligado em silencio; use ex. $remote_addr ou remova a annotation" $upstreamHashBy179) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-cookie-domain" }}
+{{- $proxyCookieDomain180 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-cookie-domain") }}
+{{- if not (regexMatch "^(off|\\.?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)* \\.?[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)$" $proxyCookieDomain180) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-cookie-domain fora da forma par de dominios (%q): o controlador ignora valor sem o par origem destino, com scheme, maiusculas ou vazio e a reescrita do dominio do cookie pretendida fica desligada em silencio; use ex. backend.internal example.com ou remova a annotation" $proxyCookieDomain180) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-cookie-path" }}
+{{- $proxyCookiePath180 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-cookie-path") }}
+{{- if not (regexMatch "^(off|/[^\\s;]* /[^\\s;]*)$" $proxyCookiePath180) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-cookie-path fora da forma par de caminhos (%q): o controlador ignora valor sem o par origem destino, sem barra inicial ou vazio e a reescrita do caminho do cookie pretendida fica desligada em silencio; use ex. /internal /app ou remova a annotation" $proxyCookiePath180) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-from" }}
+{{- $proxyRedirectFrom180 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-from") }}
+{{- if not (regexMatch "^(off|default|https?://[^\\s;]+|/[^\\s;]*)$" $proxyRedirectFrom180) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-redirect-from fora da forma de URL ou caminho (%q): o controlador ignora valor sem scheme nem barra inicial, com espaco ou vazio e a reescrita do Location pretendida fica desligada em silencio; use ex. http://backend.internal/ ou remova a annotation" $proxyRedirectFrom180) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-to" }}
+{{- $proxyRedirectTo181 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-to") }}
+{{- if not (regexMatch "^(off|default|https?://[^\\s;]+|/[^\\s;]*)$" $proxyRedirectTo181) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-redirect-to fora da forma de URL ou caminho (%q): o controlador ignora valor sem scheme nem barra inicial, com espaco ou vazio e o destino da reescrita do Location pretendido fica desligado em silencio; use ex. https://app.example.com/ ou remova a annotation" $proxyRedirectTo181) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-operation-name" }}
+{{- $otelOperationName181 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-operation-name") }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_./-]*$" $otelOperationName181) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentelemetry-operation-name fora da forma de nome de operacao (%q): o controlador ignora valor com espaco, separador ou vazio e o nome da operacao de trace pretendido fica no default em silencio; use ex. GET_/api ou remova a annotation" $otelOperationName181) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-add-original-uri-header" }}
+{{- $proxyAddOriginalUri181 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-add-original-uri-header") }}
+{{- if not (regexMatch "^(true|false)$" $proxyAddOriginalUri181) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-add-original-uri-header fora de true/false (%q): o controlador ignora valor fora do enum e o header com a URI original pretendido fica desligado em silencio; use true ou false ou remova a annotation" $proxyAddOriginalUri181) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-ciphers" }}
+{{- $proxySslCiphers182 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-ciphers") }}
+{{- if not (regexMatch "^[A-Za-z0-9_!-]+(:[A-Za-z0-9_!-]+)*$" $proxySslCiphers182) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-ciphers fora de lista de cifras separada por dois-pontos (%q): o controlador ignora lista com espaco, virgula ou vazia e as cifras TLS do upstream pretendidas ficam no default em silencio; use ex. ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256 ou remova a annotation" $proxySslCiphers182) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/fastcgi-params-configmap" }}
+{{- $fastcgiParams182 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/fastcgi-params-configmap") }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(/[a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$" $fastcgiParams182) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/fastcgi-params-configmap fora da forma de nome (%q): o controlador ignora nome com maiusculas, espaco ou vazio e os parametros FastCGI pretendidos ficam desligados em silencio; use ex. fastcgi-params ou remova a annotation" $fastcgiParams182) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin-redirect-param" }}
+{{- $authSigninRedirectParam182 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin-redirect-param") }}
+{{- if not (regexMatch "^[A-Za-z0-9_][A-Za-z0-9_.-]*$" $authSigninRedirectParam182) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-signin-redirect-param fora da forma de nome de parametro (%q): o controlador ignora valor com espaco, separador ou vazio e o parametro de retorno do login pretendido fica no default em silencio; use ex. rd ou remova a annotation" $authSigninRedirectParam182) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-cache-key" }}
+{{- $authCacheKey183 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-cache-key") }}
+{{- if not (regexMatch "^(\\$[a-z_][a-z0-9_]*)+$" $authCacheKey183) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-cache-key fora da forma de variaveis (%q): o controlador ignora chave sem cifrao, com espaco ou vazia e o cache de autenticacao pretendido fica na chave default em silencio; use ex. $remote_user$http_authorization ou remova a annotation" $authCacheKey183) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header-pattern" }}
+{{- $canaryHeaderPattern183 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header-pattern") }}
+{{- if not (regexMatch "^[^ \\t;]+$" $canaryHeaderPattern183) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header-pattern fora da forma de padrao (%q): o controlador ignora padrao vazio ou com espaco e o canary por padrao de header pretendido fica desligado em silencio; use ex. beta|alpha ou remova a annotation" $canaryHeaderPattern183) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/fastcgi-index" }}
+{{- $fastcgiIndex183 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/fastcgi-index") }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_-]*\\.[A-Za-z0-9]+$" $fastcgiIndex183) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/fastcgi-index fora da forma de arquivo (%q): o controlador ignora indice com barra, espaco, sem extensao ou vazio e o arquivo FastCGI pretendido fica no default em silencio; use ex. index.php ou remova a annotation" $fastcgiIndex183) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-change-on-failure" }}
+{{- $affinityChange184 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-change-on-failure") }}
+{{- if not (regexMatch "^(true|false)$" $affinityChange184) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-change-on-failure fora de true/false (%q): o controlador ignora valor fora do booleano e a troca de cookie de afinidade em falha pretendida fica desligada em silencio; use true ou false ou remova a annotation" $affinityChange184) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-cookie-flags" }}
+{{- $proxyCookieFlags184 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-cookie-flags") }}
+{{- if not (regexMatch "^[A-Za-z0-9_-]+( (secure|nosecure|httponly|nohttponly|samesite=(strict|lax|none)))+(, [A-Za-z0-9_-]+( (secure|nosecure|httponly|nohttponly|samesite=(strict|lax|none)))+)*$" $proxyCookieFlags184) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-cookie-flags fora da forma nome e flags (%q): o controlador ignora cookie sem flag, flag desconhecida ou valor vazio e as flags de cookie pretendidas ficam desligadas em silencio; use ex. session nosecure samesite=lax ou remova a annotation" $proxyCookieFlags184) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/configuration-snippet" }}
+{{- $configurationSnippet184 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/configuration-snippet") }}
+{{- if regexMatch "^[ \\t\\r\\n]*$" $configurationSnippet184 }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/configuration-snippet vazio (%q): snippet vazio ou so com espacos nao aplica configuracao alguma e o ajuste pretendido fica desligado em silencio; defina o snippet ou remova a annotation" $configurationSnippet184) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/server-snippet" }}
+{{- $serverSnippet185 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/server-snippet") }}
+{{- if regexMatch "^[ \\t\\r\\n]*$" $serverSnippet185 }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/server-snippet vazio (%q): snippet vazio ou so com espacos nao aplica configuracao alguma e o ajuste de servidor pretendido fica desligado em silencio; defina o snippet ou remova a annotation" $serverSnippet185) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/location-snippet" }}
+{{- $locationSnippet185 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/location-snippet") }}
+{{- if regexMatch "^[ \\t\\r\\n]*$" $locationSnippet185 }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/location-snippet vazio (%q): snippet vazio ou so com espacos nao aplica configuracao alguma e o ajuste de location pretendido fica desligado em silencio; defina o snippet ou remova a annotation" $locationSnippet185) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-snippet" }}
+{{- $authSnippet185 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-snippet") }}
+{{- if regexMatch "^[ \\t\\r\\n]*$" $authSnippet185 }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-snippet vazio (%q): snippet vazio ou so com espacos nao aplica configuracao alguma e o ajuste de autenticacao pretendido fica desligado em silencio; defina o snippet ou remova a annotation" $authSnippet185) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-snippet" }}
+{{- $modsecuritySnippet186 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-snippet") }}
+{{- if regexMatch "^[ \\t\\r\\n]*$" $modsecuritySnippet186 }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/modsecurity-snippet vazio (%q): snippet vazio ou so com espacos nao aplica regra alguma e o ajuste de ModSecurity pretendido fica desligado em silencio; defina o snippet ou remova a annotation" $modsecuritySnippet186) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-operation-name" }}
+{{- $opentracingOperationName186 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-operation-name") }}
+{{- if not (regexMatch "^[A-Za-z0-9][A-Za-z0-9_./-]*$" $opentracingOperationName186) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentracing-operation-name fora da forma de nome de operacao (%q): o controlador ignora valor com espaco, separador ou vazio e o nome da operacao de trace pretendido fica no default em silencio; use ex. GET_/api ou remova a annotation" $opentracingOperationName186) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-set-headers" }}
+{{- $proxySetHeaders187 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-set-headers") }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(/[a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$" $proxySetHeaders187) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-set-headers fora da forma de nome (%q): o controlador ignora nome de ConfigMap com maiusculas, espaco ou vazio e os headers de requisicao pretendidos ficam desligados em silencio; use ex. proxy-headers ou remova a annotation" $proxySetHeaders187) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-proxy-set-headers" }}
+{{- $authProxySetHeaders187 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-proxy-set-headers") }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?(/[a-z0-9]([-a-z0-9.]*[a-z0-9])?)?$" $authProxySetHeaders187) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-proxy-set-headers fora da forma de nome (%q): o controlador ignora nome de ConfigMap com maiusculas, espaco ou vazio e os headers ao servico de autenticacao pretendidos ficam desligados em silencio; use ex. auth-headers ou remova a annotation" $authProxySetHeaders187) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-always-set-cookie" }}
+{{- $authAlwaysSetCookie187 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-always-set-cookie") }}
+{{- if not (regexMatch "^(true|false)$" $authAlwaysSetCookie187) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-always-set-cookie fora de true/false (%q): o controlador ignora valor fora do booleano e o repasse de cookie do servico de autenticacao pretendido fica desligado em silencio; use true ou false ou remova a annotation" $authAlwaysSetCookie187) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-request-redirect" }}
+{{- $authRequestRedirect188 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-request-redirect") }}
+{{- if not (regexMatch "^https?://[a-z0-9]([-a-z0-9.]*[a-z0-9])?(:[0-9]+)?(/[^\\s;]*)?$" $authRequestRedirect188) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-request-redirect fora da forma de URL absoluta (%q): o controlador ignora URL sem scheme, sem host, com espaco ou vazia e o redirecionamento apos falha de autenticacao pretendido fica desligado em silencio; use ex. https://auth.example.com/login ou remova a annotation" $authRequestRedirect188) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/client-body-timeout" }}
+{{- $clientBodyTimeout188 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/client-body-timeout") }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $clientBodyTimeout188) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/client-body-timeout fora de inteiro positivo (%q): o controlador ignora timeout nao numerico, zero ou negativo e vale o timeout default de leitura do corpo em silencio; use inteiro maior que zero (segundos) ou remova a annotation" $clientBodyTimeout188) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-stream-timeout" }}
+{{- $proxyStreamTimeout188 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-stream-timeout") }}
+{{- if not (regexMatch "^[1-9][0-9]*$" $proxyStreamTimeout188) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-stream-timeout fora de inteiro positivo (%q): o controlador ignora timeout nao numerico, zero ou negativo e vale o timeout default de stream em silencio; use inteiro maior que zero (segundos) ou remova a annotation" $proxyStreamTimeout188) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-rewrite-log" }}
+{{- $enableRewriteLog189 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-rewrite-log") }}
+{{- if not (regexMatch "^(true|false)$" $enableRewriteLog189) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/enable-rewrite-log fora de true/false (%q): o controlador ignora valor fora do booleano e o log de rewrite pretendido fica desligado em silencio; use true ou false ou remova a annotation" $enableRewriteLog189) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect-code" }}
+{{- $temporalRedirectCode189 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect-code") }}
+{{- if not (regexMatch "^(301|302|303|307)$" $temporalRedirectCode189) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/temporal-redirect-code fora do enum do nginx (%q): o controlador ignora codigo fora de 301/302/303/307 e vale o codigo default 302 do redirect temporario em silencio; use um valor do enum ou remova a annotation" $temporalRedirectCode189) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-max-temp-file-size" }}
+{{- $proxyMaxTempFileSize189 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-max-temp-file-size") }}
+{{- if not (regexMatch "^(0|[1-9][0-9]*[kKmMgG]?)$" $proxyMaxTempFileSize189) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-max-temp-file-size fora da forma de tamanho do nginx (%q): o controlador ignora ou rejeita tamanho fora de inteiro com sufixo k/m/g opcional (0 desliga o arquivo temporario) e vale o default 1024m em silencio; use ex. 512k, 1024m, 0 ou remova a annotation" $proxyMaxTempFileSize189) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/disable-proxy-intercept-errors" }}
+{{- $disableProxyInterceptErrors190 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/disable-proxy-intercept-errors") }}
+{{- if not (regexMatch "^(true|false)$" $disableProxyInterceptErrors190) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/disable-proxy-intercept-errors fora de true/false (%q): o controlador ignora valor fora do booleano e a interceptacao de erros do proxy pretendida desligada fica ativa em silencio; use true ou false ou remova a annotation" $disableProxyInterceptErrors190) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-location-only" }}
+{{- $proxySslLocationOnly190 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-location-only") }}
+{{- if not (regexMatch "^(true|false)$" $proxySslLocationOnly190) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-location-only fora de true/false (%q): o controlador ignora valor fora do booleano e o TLS do backend pretendido so no location fica no server em silencio; use true ou false ou remova a annotation" $proxySslLocationOnly190) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-host" }}
+{{- $mirrorHost190 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-host") }}
+{{- if not (regexMatch "^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)*[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $mirrorHost190) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/mirror-host fora da forma de hostname (%q): o controlador ignora nome com scheme, porta, espaco, maiusculas ou vazio e o Host do espelho pretendido fica no default em silencio; use ex. mirror.example.com ou remova a annotation" $mirrorHost190) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/add-base-url" }}
+{{- $addBaseUrl191 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/add-base-url") }}
+{{- if not (regexMatch "^(true|false)$" $addBaseUrl191) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/add-base-url fora de true/false (%q): o controlador ignora valor fora do booleano e a tag base pretendida nas respostas fica desligada em silencio; use true ou false ou remova a annotation" $addBaseUrl191) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/base-url-scheme" }}
+{{- $baseUrlScheme191 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/base-url-scheme") }}
+{{- if not (regexMatch "^(http|https)$" $baseUrlScheme191) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/base-url-scheme fora de http/https (%q): o controlador ignora scheme fora de http/https e a tag base pretendida usa o scheme da requisicao em silencio; use http, https ou remova a annotation" $baseUrlScheme191) }}
+{{- end }}
+{{- end }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/lua-resty-waf" }}
+{{- $luaRestyWaf191 := toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/lua-resty-waf") }}
+{{- if not (regexMatch "^(active|inactive|simulate)$" $luaRestyWaf191) }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/lua-resty-waf fora do enum do nginx (%q): o controlador ignora modo fora de active/inactive/simulate e o WAF pretendido fica desligado em silencio; use um valor do enum ou remova a annotation" $luaRestyWaf191) }}
+{{- end }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect-code") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/temporal-redirect-code sem nginx.ingress.kubernetes.io/temporal-redirect: o codigo so vale para o redirect temporario da annotation principal e, sem ela, o controlador ignora o codigo pretendido em silencio; adicione temporal-redirect ou remova temporal-redirect-code" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect-code") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/permanent-redirect-code sem nginx.ingress.kubernetes.io/permanent-redirect: o codigo so vale para o redirect permanente da annotation principal e, sem ela, o controlador ignora o codigo pretendido em silencio; adicione permanent-redirect ou remova permanent-redirect-code" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header-value") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header-value sem nginx.ingress.kubernetes.io/canary-by-header: o valor so casa contra o header nomeado na annotation principal e, sem ela, o controlador ignora o canary por valor de header pretendido em silencio; adicione canary-by-header ou remova canary-by-header-value" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header-pattern") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header-pattern sem nginx.ingress.kubernetes.io/canary-by-header: o padrao so casa contra o header nomeado na annotation principal e, sem ela, o controlador ignora o canary por padrao de header pretendido em silencio; adicione canary-by-header ou remova canary-by-header-pattern" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/base-url-scheme") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/add-base-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/base-url-scheme sem nginx.ingress.kubernetes.io/add-base-url: o scheme so vale para a tag base inserida pela annotation principal e, sem ela, o controlador ignora o scheme pretendido em silencio; adicione add-base-url ou remova base-url-scheme" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin-redirect-param") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-signin-redirect-param sem nginx.ingress.kubernetes.io/auth-signin: o parametro so vale para o redirecionamento de login da annotation principal e, sem ela, o controlador ignora o parametro de retorno pretendido em silencio; adicione auth-signin ou remova auth-signin-redirect-param" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-cache-duration") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-cache-duration sem nginx.ingress.kubernetes.io/auth-url: a duracao so vale para o cache da autenticacao externa da annotation principal e, sem ela, o controlador ignora o cache pretendido em silencio; adicione auth-url ou remova auth-cache-duration" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-cache-key") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-cache-key sem nginx.ingress.kubernetes.io/auth-url: a chave so vale para o cache da autenticacao externa da annotation principal e, sem ela, o controlador ignora a chave pretendida em silencio; adicione auth-url ou remova auth-cache-key" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-host") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-target")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/mirror-host sem nginx.ingress.kubernetes.io/mirror-target: o host so vale para a requisicao espelhada da annotation principal e, sem ela, o controlador ignora o host do espelho pretendido em silencio; adicione mirror-target ou remova mirror-host" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-request-body") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/mirror-target")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/mirror-request-body sem nginx.ingress.kubernetes.io/mirror-target: o corpo so vale para a requisicao espelhada da annotation principal e, sem ela, o controlador ignora o espelhamento do corpo pretendido em silencio; adicione mirror-target ou remova mirror-request-body" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-weight sem nginx.ingress.kubernetes.io/canary: o peso so vale para o canary ligado pela annotation principal e, sem ela, o controlador ignora o peso pretendido em silencio; adicione canary ou remova canary-weight" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight-total") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-weight-total sem nginx.ingress.kubernetes.io/canary: o total so vale para o canary ligado pela annotation principal e, sem ela, o controlador ignora o total pretendido em silencio; adicione canary ou remova canary-weight-total" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-origin") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-origin sem nginx.ingress.kubernetes.io/enable-cors: a origem so vale para o CORS ligado pela annotation principal e, sem ela, o controlador ignora o CORS pretendido em silencio; adicione enable-cors ou remova cors-allow-origin" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-methods") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-methods sem nginx.ingress.kubernetes.io/enable-cors: os metodos so vale para o CORS ligado pela annotation principal e, sem ela, o controlador ignora o CORS pretendido em silencio; adicione enable-cors ou remova cors-allow-methods" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-headers") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-headers sem nginx.ingress.kubernetes.io/enable-cors: os headers permitidos so vale para o CORS ligado pela annotation principal e, sem ela, o controlador ignora o CORS pretendido em silencio; adicione enable-cors ou remova cors-allow-headers" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-max-age") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-max-age sem nginx.ingress.kubernetes.io/enable-cors: a idade maxima do preflight so vale para o CORS ligado pela annotation principal e, sem ela, o controlador ignora o CORS pretendido em silencio; adicione enable-cors ou remova cors-max-age" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-credentials") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-credentials sem nginx.ingress.kubernetes.io/enable-cors: as credenciais so valem para o CORS ligado pela annotation principal e, sem ela, o controlador ignora o CORS pretendido em silencio; adicione enable-cors ou remova cors-allow-credentials" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-expose-headers") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-expose-headers sem nginx.ingress.kubernetes.io/enable-cors: os headers expostos so valem para o CORS ligado pela annotation principal e, sem ela, o controlador ignora o CORS pretendido em silencio; adicione enable-cors ou remova cors-expose-headers" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-measurement") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-influxdb")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-measurement sem nginx.ingress.kubernetes.io/enable-influxdb: a medicao so vale para o InfluxDB ligado pela annotation principal e, sem ela, o controlador ignora a medicao pretendida em silencio; adicione enable-influxdb ou remova influxdb-measurement" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-server-name") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-influxdb")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-server-name sem nginx.ingress.kubernetes.io/enable-influxdb: o servidor so vale para o InfluxDB ligado pela annotation principal e, sem ela, o controlador ignora o servidor pretendido em silencio; adicione enable-influxdb ou remova influxdb-server-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-port") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-influxdb")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-port sem nginx.ingress.kubernetes.io/enable-influxdb: a porta so vale para o InfluxDB ligado pela annotation principal e, sem ela, o controlador ignora a porta pretendida em silencio; adicione enable-influxdb ou remova influxdb-port" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-snippet") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-modsecurity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/modsecurity-snippet sem nginx.ingress.kubernetes.io/enable-modsecurity: as regras so valem para o ModSecurity ligado pela annotation principal e, sem ela, o controlador ignora o WAF pretendido em silencio; adicione enable-modsecurity ou remova modsecurity-snippet" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-transaction-id") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-modsecurity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/modsecurity-transaction-id sem nginx.ingress.kubernetes.io/enable-modsecurity: o id da transacao so vale para o ModSecurity ligado pela annotation principal e, sem ela, o controlador ignora o WAF pretendido em silencio; adicione enable-modsecurity ou remova modsecurity-transaction-id" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-operation-name") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentelemetry")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentelemetry-operation-name sem nginx.ingress.kubernetes.io/enable-opentelemetry: o nome da operacao so vale para o OpenTelemetry ligado pela annotation principal e, sem ela, o controlador ignora o tracing pretendido em silencio; adicione enable-opentelemetry ou remova opentelemetry-operation-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentelemetry")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span sem nginx.ingress.kubernetes.io/enable-opentelemetry: confiar no span recebido so vale para o OpenTelemetry ligado pela annotation principal e, sem ela, o controlador ignora o tracing pretendido em silencio; adicione enable-opentelemetry ou remova opentelemetry-trust-incoming-span" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-operation-name") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentracing")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentracing-operation-name sem nginx.ingress.kubernetes.io/enable-opentracing: o nome da operacao so vale para o OpenTracing ligado pela annotation principal e, sem ela, o controlador ignora o tracing pretendido em silencio; adicione enable-opentracing ou remova opentracing-operation-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-trust-incoming-span") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentracing")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentracing-trust-incoming-span sem nginx.ingress.kubernetes.io/enable-opentracing: confiar no span recebido so vale para o OpenTracing ligado pela annotation principal e, sem ela, o controlador ignora o tracing pretendido em silencio; adicione enable-opentracing ou remova opentracing-trust-incoming-span" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-method") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-method sem nginx.ingress.kubernetes.io/auth-url: o metodo so vale para a requisicao de autenticacao externa da annotation principal e, sem ela, o controlador ignora o metodo pretendido em silencio; adicione auth-url ou remova auth-method" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-response-headers") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-response-headers sem nginx.ingress.kubernetes.io/auth-url: os headers so valem para a resposta da autenticacao externa da annotation principal e, sem ela, o controlador ignora os headers pretendidos em silencio; adicione auth-url ou remova auth-response-headers" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-request-redirect") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-request-redirect sem nginx.ingress.kubernetes.io/auth-url: o redirecionamento so vale para a falha da autenticacao externa da annotation principal e, sem ela, o controlador ignora o redirecionamento pretendido em silencio; adicione auth-url ou remova auth-request-redirect" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive sem nginx.ingress.kubernetes.io/auth-url: o keepalive so vale para a conexao com o servico de autenticacao externa da annotation principal e, sem ela, o controlador ignora o keepalive pretendido em silencio; adicione auth-url ou remova auth-keepalive" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-proxy-set-headers") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-proxy-set-headers sem nginx.ingress.kubernetes.io/auth-url: os headers so valem para a requisicao ao servico de autenticacao externa da annotation principal e, sem ela, o controlador ignora os headers pretendidos em silencio; adicione auth-url ou remova auth-proxy-set-headers" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-always-set-cookie") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-always-set-cookie sem nginx.ingress.kubernetes.io/auth-url: o repasse de cookie so vale para a resposta do servico de autenticacao externa da annotation principal e, sem ela, o controlador ignora o repasse pretendido em silencio; adicione auth-url ou remova auth-always-set-cookie" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-snippet") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-snippet sem nginx.ingress.kubernetes.io/auth-url: o snippet so vale para o bloco de autenticacao externa da annotation principal e, sem ela, o controlador ignora o ajuste pretendido em silencio; adicione auth-url ou remova auth-snippet" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-signin") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-signin sem nginx.ingress.kubernetes.io/auth-url: o redirecionamento de login so vale para a falha da autenticacao externa da annotation principal e, sem ela, o controlador ignora o redirecionamento pretendido em silencio; adicione auth-url ou remova auth-signin" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-requests") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-requests sem nginx.ingress.kubernetes.io/auth-url: o maximo de requisicoes por conexao so vale para o keepalive com o servico de autenticacao externa da annotation principal e, sem ela, o controlador ignora o limite pretendido em silencio; adicione auth-url ou remova auth-keepalive-requests" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-share-vars") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-share-vars sem nginx.ingress.kubernetes.io/auth-url: compartilhar variaveis so vale para o keepalive com o servico de autenticacao externa da annotation principal e, sem ela, o controlador ignora o compartilhamento pretendido em silencio; adicione auth-url ou remova auth-keepalive-share-vars" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-timeout") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-url")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-timeout sem nginx.ingress.kubernetes.io/auth-url: o timeout so vale para o keepalive com o servico de autenticacao externa da annotation principal e, sem ela, o controlador ignora o timeout pretendido em silencio; adicione auth-url ou remova auth-keepalive-timeout" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-name") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-name sem nginx.ingress.kubernetes.io/affinity: o nome so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora o nome pretendido em silencio; adicione affinity ou remova affinity-cookie-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-path") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-path sem nginx.ingress.kubernetes.io/affinity: o caminho so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora o caminho pretendido em silencio; adicione affinity ou remova affinity-cookie-path" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-domain") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-domain sem nginx.ingress.kubernetes.io/affinity: o dominio so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora o dominio pretendido em silencio; adicione affinity ou remova affinity-cookie-domain" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-expires") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-expires sem nginx.ingress.kubernetes.io/affinity: a expiracao so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora a expiracao pretendida em silencio; adicione affinity ou remova affinity-cookie-expires" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-max-age") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-max-age sem nginx.ingress.kubernetes.io/affinity: a idade maxima so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora a idade maxima pretendida em silencio; adicione affinity ou remova affinity-cookie-max-age" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-samesite") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-samesite sem nginx.ingress.kubernetes.io/affinity: o SameSite so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora o SameSite pretendido em silencio; adicione affinity ou remova affinity-cookie-samesite" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-secure") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-secure sem nginx.ingress.kubernetes.io/affinity: o Secure so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora o Secure pretendido em silencio; adicione affinity ou remova affinity-cookie-secure" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-change-on-failure") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-change-on-failure sem nginx.ingress.kubernetes.io/affinity: a troca em falha so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora a troca pretendida em silencio; adicione affinity ou remova affinity-cookie-change-on-failure" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-mode") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-mode sem nginx.ingress.kubernetes.io/affinity: o modo so vale para a afinidade ligada pela annotation principal e, sem ela, o controlador ignora o modo pretendido em silencio; adicione affinity ou remova affinity-mode" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-canary-behavior") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-canary-behavior sem nginx.ingress.kubernetes.io/affinity: o comportamento com canary so vale para a afinidade ligada pela annotation principal e, sem ela, o controlador ignora o comportamento pretendido em silencio; adicione affinity ou remova affinity-canary-behavior" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity-cookie-conditional-samesite-none") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/affinity-cookie-conditional-samesite-none sem nginx.ingress.kubernetes.io/affinity: o SameSite=None condicional so vale para o cookie de afinidade ligado pela annotation principal e, sem ela, o controlador ignora o SameSite condicional pretendido em silencio; adicione affinity ou remova affinity-cookie-conditional-samesite-none" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-client") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-verify-client sem nginx.ingress.kubernetes.io/auth-tls-secret: o modo de verificacao de certificado de cliente (mTLS) so vale para a autenticacao por certificado ligada pelo secret da annotation principal e, sem ela, o controlador ignora o modo pretendido em silencio; adicione auth-tls-secret ou remova auth-tls-verify-client" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-depth") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-verify-depth sem nginx.ingress.kubernetes.io/auth-tls-secret: a profundidade da cadeia so vale para a verificacao de certificado de cliente ligada pelo secret da annotation principal e, sem ela, o controlador ignora a profundidade pretendida em silencio; adicione auth-tls-secret ou remova auth-tls-verify-depth" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-error-page") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-error-page sem nginx.ingress.kubernetes.io/auth-tls-secret: a pagina de erro so vale para a falha da verificacao de certificado de cliente ligada pelo secret da annotation principal e, sem ela, o controlador ignora a pagina pretendida em silencio; adicione auth-tls-secret ou remova auth-tls-error-page" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-match-cn") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-match-cn sem nginx.ingress.kubernetes.io/auth-tls-secret: a conferencia do CN so vale para a verificacao de certificado de cliente ligada pelo secret da annotation principal e, sem ela, o controlador ignora a conferencia pretendida em silencio; adicione auth-tls-secret ou remova auth-tls-match-cn" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-type") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-type sem nginx.ingress.kubernetes.io/auth-secret: o tipo basic/digest so vale para a autenticacao ligada pelo secret da annotation principal e, sem ela, o controlador ignora o tipo pretendido em silencio; adicione auth-secret ou remova auth-type" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret-type") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-secret-type sem nginx.ingress.kubernetes.io/auth-secret: o formato auth-file/auth-map so vale para o secret da autenticacao ligada pela annotation principal e, sem ela, o controlador ignora o formato pretendido em silencio; adicione auth-secret ou remova auth-secret-type" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream sem nginx.ingress.kubernetes.io/auth-tls-secret: o repasse do certificado de cliente so vale para a autenticacao por certificado ligada pelo secret da annotation principal e, sem ela, o controlador ignora o repasse pretendido em silencio; adicione auth-tls-secret ou remova auth-tls-pass-certificate-to-upstream" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header sem nginx.ingress.kubernetes.io/canary: o header so vale para o canary ligado pela annotation principal e, sem ela, o controlador ignora o canary por header pretendido em silencio; adicione canary ou remova canary-by-header" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-cookie") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-cookie sem nginx.ingress.kubernetes.io/canary: o cookie so vale para o canary ligado pela annotation principal e, sem ela, o controlador ignora o canary por cookie pretendido em silencio; adicione canary ou remova canary-by-cookie" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/satisfy") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/satisfy sem nginx.ingress.kubernetes.io/auth-secret: o modo any/all so vale para a autenticacao ligada pelo secret da annotation principal e, sem ela, o controlador ignora o modo pretendido em silencio; adicione auth-secret ou remova satisfy" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-realm") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-secret")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-realm sem nginx.ingress.kubernetes.io/auth-secret: o realm so vale para o desafio da autenticacao basica/digest ligada pelo secret da annotation principal e, sem ela, o controlador ignora o realm pretendido em silencio; adicione auth-secret ou remova auth-realm" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-owasp-core-rules") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-modsecurity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/enable-owasp-core-rules sem nginx.ingress.kubernetes.io/enable-modsecurity: as regras OWASP so valem para o ModSecurity ligado pela annotation principal e, sem ela, o controlador ignora o WAF pretendido em silencio; adicione enable-modsecurity ou remova enable-owasp-core-rules" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-whitelist") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-rps")) (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-rpm")) (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-connections")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/limit-whitelist sem nginx.ingress.kubernetes.io/limit-rps, limit-rpm ou limit-connections: a isencao so vale para o rate limit ligado por uma das annotations principais e, sem nenhuma, o controlador ignora a isencao pretendida em silencio; adicione um limite ou remova limit-whitelist" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-name") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-name sem nginx.ingress.kubernetes.io/affinity: o nome so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora o nome pretendido em silencio; adicione affinity ou remova session-cookie-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-path") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-path sem nginx.ingress.kubernetes.io/affinity: o caminho so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora o caminho pretendido em silencio; adicione affinity ou remova session-cookie-path" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-domain") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-domain sem nginx.ingress.kubernetes.io/affinity: o dominio so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora o dominio pretendido em silencio; adicione affinity ou remova session-cookie-domain" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-expires") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-expires sem nginx.ingress.kubernetes.io/affinity: a expiracao so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora a expiracao pretendida em silencio; adicione affinity ou remova session-cookie-expires" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-max-age") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-max-age sem nginx.ingress.kubernetes.io/affinity: a idade maxima so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora a idade maxima pretendida em silencio; adicione affinity ou remova session-cookie-max-age" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-samesite") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-samesite sem nginx.ingress.kubernetes.io/affinity: o SameSite so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora o SameSite pretendido em silencio; adicione affinity ou remova session-cookie-samesite" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-secure") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-secure sem nginx.ingress.kubernetes.io/affinity: o Secure so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora o Secure pretendido em silencio; adicione affinity ou remova session-cookie-secure" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-change-on-failure") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-change-on-failure sem nginx.ingress.kubernetes.io/affinity: a troca em falha so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora a troca pretendida em silencio; adicione affinity ou remova session-cookie-change-on-failure" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/session-cookie-conditional-samesite-none") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/affinity")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/session-cookie-conditional-samesite-none sem nginx.ingress.kubernetes.io/affinity: o SameSite=None condicional so vale para o cookie de sessao da afinidade ligada pela annotation principal e, sem ela, o controlador ignora o SameSite condicional pretendido em silencio; adicione affinity ou remova session-cookie-conditional-samesite-none" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify-depth") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-verify-depth sem nginx.ingress.kubernetes.io/proxy-ssl-verify: a profundidade so vale para a verificacao do certificado do backend ligada pela annotation principal e, sem ela, o controlador ignora a profundidade pretendida em silencio; adicione proxy-ssl-verify ou remova proxy-ssl-verify-depth" }}
+{{- end }}
+{{- $backendProtocol213 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/backend-protocol" }}
+{{- $backendProtocol213 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/backend-protocol") }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/fastcgi-index") (ne $backendProtocol213 "FCGI") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/fastcgi-index sem nginx.ingress.kubernetes.io/backend-protocol FCGI: o indice so vale para o backend FastCGI ligado pela annotation principal e, sem ele, o controlador ignora o arquivo pretendido em silencio; adicione backend-protocol FCGI ou remova fastcgi-index" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/fastcgi-params-configmap") (ne $backendProtocol213 "FCGI") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/fastcgi-params-configmap sem nginx.ingress.kubernetes.io/backend-protocol FCGI: os parametros so valem para o backend FastCGI ligado pela annotation principal e, sem ele, o controlador ignora o ConfigMap pretendido em silencio; adicione backend-protocol FCGI ou remova fastcgi-params-configmap" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-rate-after") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-rate")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/limit-rate-after sem nginx.ingress.kubernetes.io/limit-rate: o limiar so vale para o limite de banda ligado pela annotation principal e, sem ela, o controlador ignora o limiar pretendido em silencio; adicione limit-rate ou remova limit-rate-after" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-burst-multiplier") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-rps")) (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/limit-rpm")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/limit-burst-multiplier sem nginx.ingress.kubernetes.io/limit-rps ou limit-rpm: o multiplicador de burst so vale para o rate limit ligado por uma das annotations principais e, sem nenhuma, o controlador ignora o burst pretendido em silencio; adicione limit-rps ou limit-rpm ou remova limit-burst-multiplier" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-name") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-name sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: o nome SNI so vale para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora o nome pretendido em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-secret") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-secret sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: o certificado de cliente so vale para o mTLS do backend ligado pela annotation principal e, sem ele, o controlador ignora o certificado pretendido em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-secret" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-protocols") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-protocols sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: os protocolos TLS so valem para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora os protocolos pretendidos em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-protocols" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-server-name") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-server-name sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: o SNI so vale para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora o SNI pretendido em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-server-name" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-session-reuse") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-session-reuse sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: o reuso de sessao TLS so vale para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora o reuso pretendido em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-session-reuse" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-ciphers") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-ciphers sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: as cifras TLS so valem para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora as cifras pretendidas em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-ciphers" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-verify sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: a verificacao do certificado so vale para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora a verificacao pretendida em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-verify" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-location-only") (ne $backendProtocol213 "HTTPS") (ne $backendProtocol213 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-location-only sem nginx.ingress.kubernetes.io/backend-protocol HTTPS ou GRPCS: o TLS so no location so vale para o TLS do backend ligado pela annotation principal e, sem ele, o controlador ignora o escopo pretendido em silencio; adicione backend-protocol HTTPS ou GRPCS ou remova proxy-ssl-location-only" }}
+{{- end }}
+{{- $proxyRedirectFrom217 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-from" }}
+{{- $proxyRedirectFrom217 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-from") }}
+{{- end }}
+{{- if and $proxyRedirectFrom217 (ne $proxyRedirectFrom217 "off") (ne $proxyRedirectFrom217 "default") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-to")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-redirect-from sem nginx.ingress.kubernetes.io/proxy-redirect-to: a origem so vale para a reescrita do Location do par de annotations e, sem o destino, o controlador ignora a reescrita pretendida em silencio; adicione proxy-redirect-to ou remova proxy-redirect-from" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-to") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-redirect-from")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-redirect-to sem nginx.ingress.kubernetes.io/proxy-redirect-from: o destino so vale para a reescrita do Location do par de annotations e, sem a origem, o controlador ignora a reescrita pretendida em silencio; adicione proxy-redirect-from ou remova proxy-redirect-to" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/custom-http-errors") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/default-backend")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/custom-http-errors sem nginx.ingress.kubernetes.io/default-backend: os codigos so valem para a pagina de erro do backend padrao ligado pela annotation principal e, sem ela, o controlador ignora a pagina customizada pretendida em silencio; adicione default-backend ou remova custom-http-errors" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/x-forwarded-prefix") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/rewrite-target")) }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/x-forwarded-prefix sem nginx.ingress.kubernetes.io/rewrite-target: o prefixo so vale para a reescrita ligada pela annotation principal e, sem ela, o controlador ignora o prefixo pretendido em silencio; adicione rewrite-target ou remova x-forwarded-prefix" }}
+{{- end }}
+{{- $preserveTrailingSlash218 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/preserve-trailing-slash" }}
+{{- $preserveTrailingSlash218 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/preserve-trailing-slash") }}
+{{- end }}
+{{- $sslRedirect218 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-redirect" }}
+{{- $sslRedirect218 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-redirect") }}
+{{- end }}
+{{- $forceSslRedirect218 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/force-ssl-redirect" }}
+{{- $forceSslRedirect218 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/force-ssl-redirect") }}
+{{- end }}
+{{- if and (eq $preserveTrailingSlash218 "true") (not (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/rewrite-target")) (ne $sslRedirect218 "true") (ne $forceSslRedirect218 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/preserve-trailing-slash true sem nginx.ingress.kubernetes.io/rewrite-target ou ssl-redirect/force-ssl-redirect true: a barra final so vale para a reescrita ou o redirect HTTPS ligados pelas annotations principais e, sem nenhuma, o controlador ignora a preservacao pretendida em silencio; adicione rewrite-target ou ssl-redirect true ou remova preserve-trailing-slash" }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/whitelist-source-range") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/allowlist-source-range") }}
+{{- fail "ingress.annotationsNginx annotations nginx.ingress.kubernetes.io/whitelist-source-range e allowlist-source-range juntas: sao o mesmo controle (nome legado e nome atual) e uma das listas e ignorada em silencio, mascarando as faixas pretendidas; deixe so allowlist-source-range" }}
+{{- end }}
+{{- $enableCors219 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors" }}
+{{- $enableCors219 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-cors") }}
+{{- end }}
+{{- if and (eq $enableCors219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-origin") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-origin com nginx.ingress.kubernetes.io/enable-cors false: a origem so vale para o CORS ligado pela annotation principal e, com ela desligada, o controlador ignora o CORS pretendido em silencio; adicione enable-cors true ou remova cors-allow-origin" }}
+{{- end }}
+{{- $canary219 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary" }}
+{{- $canary219 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/canary") }}
+{{- end }}
+{{- if and (eq $canary219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-header") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-header com nginx.ingress.kubernetes.io/canary false: o header so vale para o canary ligado pela annotation principal e, com ela desligada, o controlador ignora o canary por header pretendido em silencio; adicione canary true ou remova canary-by-header" }}
+{{- end }}
+{{- $enableModsecurity219 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-modsecurity" }}
+{{- $enableModsecurity219 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-modsecurity") }}
+{{- end }}
+{{- if and (eq $enableModsecurity219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-snippet") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/modsecurity-snippet com nginx.ingress.kubernetes.io/enable-modsecurity false: as regras so valem para o ModSecurity ligado pela annotation principal e, com ela desligada, o controlador ignora o WAF pretendido em silencio; adicione enable-modsecurity true ou remova modsecurity-snippet" }}
+{{- end }}
+{{- if and (eq $enableCors219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-methods") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-methods com nginx.ingress.kubernetes.io/enable-cors false: os metodos so valem para o CORS ligado pela annotation principal e, com ela desligada, o controlador ignora o CORS pretendido em silencio; adicione enable-cors true ou remova cors-allow-methods" }}
+{{- end }}
+{{- if and (eq $canary219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-by-cookie") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-by-cookie com nginx.ingress.kubernetes.io/canary false: o cookie so vale para o canary ligado pela annotation principal e, com ela desligada, o controlador ignora o canary por cookie pretendido em silencio; adicione canary true ou remova canary-by-cookie" }}
+{{- end }}
+{{- $enableOpentelemetry220 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentelemetry" }}
+{{- $enableOpentelemetry220 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentelemetry") }}
+{{- end }}
+{{- if and (eq $enableOpentelemetry220 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-operation-name") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentelemetry-operation-name com nginx.ingress.kubernetes.io/enable-opentelemetry false: o nome da operacao so vale para o OpenTelemetry ligado pela annotation principal e, com ela desligada, o controlador ignora o tracing pretendido em silencio; adicione enable-opentelemetry true ou remova opentelemetry-operation-name" }}
+{{- end }}
+{{- if and (eq $enableCors219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-headers") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-headers com nginx.ingress.kubernetes.io/enable-cors false: os headers permitidos so valem para o CORS ligado pela annotation principal e, com ela desligada, o controlador ignora o CORS pretendido em silencio; adicione enable-cors true ou remova cors-allow-headers" }}
+{{- end }}
+{{- if and (eq $enableCors219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-max-age") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-max-age com nginx.ingress.kubernetes.io/enable-cors false: a idade maxima do preflight so vale para o CORS ligado pela annotation principal e, com ela desligada, o controlador ignora o CORS pretendido em silencio; adicione enable-cors true ou remova cors-max-age" }}
+{{- end }}
+{{- $otelTrust221 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span" }}
+{{- $otelTrust221 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span") }}
+{{- end }}
+{{- if and (eq $enableOpentelemetry220 "false") (eq $otelTrust221 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentelemetry-trust-incoming-span true com nginx.ingress.kubernetes.io/enable-opentelemetry false: confiar no span recebido so vale para o OpenTelemetry ligado pela annotation principal e, com ela desligada, o controlador ignora o tracing pretendido em silencio; adicione enable-opentelemetry true ou remova opentelemetry-trust-incoming-span" }}
+{{- end }}
+{{- $owasp221 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-owasp-core-rules" }}
+{{- $owasp221 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-owasp-core-rules") }}
+{{- end }}
+{{- if and (eq $enableModsecurity219 "false") (eq $owasp221 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/enable-owasp-core-rules true com nginx.ingress.kubernetes.io/enable-modsecurity false: as regras OWASP so valem para o ModSecurity ligado pela annotation principal e, com ela desligada, o controlador ignora o WAF pretendido em silencio; adicione enable-modsecurity true ou remova enable-owasp-core-rules" }}
+{{- end }}
+{{- $corsCredentials222 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-credentials" }}
+{{- $corsCredentials222 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/cors-allow-credentials") }}
+{{- end }}
+{{- if and (eq $enableCors219 "false") (eq $corsCredentials222 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-allow-credentials true com nginx.ingress.kubernetes.io/enable-cors false: as credenciais so valem para o CORS ligado pela annotation principal e, com ela desligada, o controlador ignora o CORS pretendido em silencio; adicione enable-cors true ou remova cors-allow-credentials" }}
+{{- end }}
+{{- if and (eq $enableCors219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/cors-expose-headers") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/cors-expose-headers com nginx.ingress.kubernetes.io/enable-cors false: os headers expostos so valem para o CORS ligado pela annotation principal e, com ela desligada, o controlador ignora o CORS pretendido em silencio; adicione enable-cors true ou remova cors-expose-headers" }}
+{{- end }}
+{{- if and (eq $enableModsecurity219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/modsecurity-transaction-id") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/modsecurity-transaction-id com nginx.ingress.kubernetes.io/enable-modsecurity false: o id da transacao so vale para o ModSecurity ligado pela annotation principal e, com ela desligada, o controlador ignora o WAF pretendido em silencio; adicione enable-modsecurity true ou remova modsecurity-transaction-id" }}
+{{- end }}
+{{- $enableOpentracing222 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentracing" }}
+{{- $enableOpentracing222 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-opentracing") }}
+{{- end }}
+{{- if and (eq $enableOpentracing222 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-operation-name") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentracing-operation-name com nginx.ingress.kubernetes.io/enable-opentracing false: o nome da operacao so vale para o OpenTracing ligado pela annotation principal e, com ela desligada, o controlador ignora o tracing pretendido em silencio; adicione enable-opentracing true ou remova opentracing-operation-name" }}
+{{- end }}
+{{- $enableInfluxdb223 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/enable-influxdb" }}
+{{- $enableInfluxdb223 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/enable-influxdb") }}
+{{- end }}
+{{- if and (eq $enableInfluxdb223 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-measurement") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-measurement com nginx.ingress.kubernetes.io/enable-influxdb false: a medicao so vale para o InfluxDB ligado pela annotation principal e, com ela desligada, o controlador ignora a medicao pretendida em silencio; adicione enable-influxdb true ou remova influxdb-measurement" }}
+{{- end }}
+{{- if and (eq $enableInfluxdb223 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-server-name") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-server-name com nginx.ingress.kubernetes.io/enable-influxdb false: o servidor so vale para o InfluxDB ligado pela annotation principal e, com ela desligada, o controlador ignora o servidor pretendido em silencio; adicione enable-influxdb true ou remova influxdb-server-name" }}
+{{- end }}
+{{- if and (eq $enableInfluxdb223 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/influxdb-port") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/influxdb-port com nginx.ingress.kubernetes.io/enable-influxdb false: a porta so vale para o InfluxDB ligado pela annotation principal e, com ela desligada, o controlador ignora a porta pretendida em silencio; adicione enable-influxdb true ou remova influxdb-port" }}
+{{- end }}
+{{- $opentracingTrust224 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-trust-incoming-span" }}
+{{- $opentracingTrust224 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/opentracing-trust-incoming-span") }}
+{{- end }}
+{{- if and (eq $enableOpentracing222 "false") (eq $opentracingTrust224 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/opentracing-trust-incoming-span true com nginx.ingress.kubernetes.io/enable-opentracing false: confiar no span recebido so vale para o OpenTracing ligado pela annotation principal e, com ela desligada, o controlador ignora o tracing pretendido em silencio; adicione enable-opentracing true ou remova opentracing-trust-incoming-span" }}
+{{- end }}
+{{- if and (eq $canary219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-weight com nginx.ingress.kubernetes.io/canary false: o peso so vale para o canary ligado pela annotation principal e, com ela desligada, o controlador ignora o peso pretendido em silencio; adicione canary true ou remova canary-weight" }}
+{{- end }}
+{{- if and (eq $canary219 "false") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/canary-weight-total") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/canary-weight-total com nginx.ingress.kubernetes.io/canary false: o total so vale para o canary ligado pela annotation principal e, com ela desligada, o controlador ignora o total pretendido em silencio; adicione canary true ou remova canary-weight-total" }}
+{{- end }}
+{{- $authTlsVerifyClient225 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-client" }}
+{{- $authTlsVerifyClient225 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-client") }}
+{{- end }}
+{{- if and (eq $authTlsVerifyClient225 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-verify-depth") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-verify-depth com nginx.ingress.kubernetes.io/auth-tls-verify-client off: a profundidade da cadeia so vale para a verificacao de certificado de cliente ligada pela annotation principal e, com ela desligada, o controlador ignora a profundidade pretendida em silencio; adicione auth-tls-verify-client on ou remova auth-tls-verify-depth" }}
+{{- end }}
+{{- if and (eq $authTlsVerifyClient225 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-error-page") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-error-page com nginx.ingress.kubernetes.io/auth-tls-verify-client off: a pagina de erro so vale para a falha da verificacao de certificado de cliente ligada pela annotation principal e, com ela desligada, o controlador ignora a pagina pretendida em silencio; adicione auth-tls-verify-client on ou remova auth-tls-error-page" }}
+{{- end }}
+{{- $authTlsMatchCn225 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-match-cn" }}
+{{- $authTlsMatchCn225 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-match-cn") }}
+{{- end }}
+{{- if and (eq $authTlsVerifyClient225 "off") (eq $authTlsMatchCn225 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-match-cn true com nginx.ingress.kubernetes.io/auth-tls-verify-client off: a conferencia do CN so vale para a verificacao de certificado de cliente ligada pela annotation principal e, com ela desligada, o controlador ignora a conferencia pretendida em silencio; adicione auth-tls-verify-client on ou remova auth-tls-match-cn" }}
+{{- end }}
+{{- $proxySslVerify226 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify" }}
+{{- $proxySslVerify226 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify") }}
+{{- end }}
+{{- if and (eq $proxySslVerify226 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-verify-depth") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-verify-depth com nginx.ingress.kubernetes.io/proxy-ssl-verify off: a profundidade da cadeia so vale para a verificacao do certificado do backend ligada pela annotation principal e, com ela desligada, o controlador ignora a profundidade pretendida em silencio; adicione proxy-ssl-verify on ou remova proxy-ssl-verify-depth" }}
+{{- end }}
+{{- $authTlsPassCert226 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream" }}
+{{- $authTlsPassCert226 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream") }}
+{{- end }}
+{{- if and (eq $authTlsVerifyClient225 "off") (eq $authTlsPassCert226 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-tls-pass-certificate-to-upstream true com nginx.ingress.kubernetes.io/auth-tls-verify-client off: o repasse do certificado de cliente so vale para a verificacao de certificado de cliente ligada pela annotation principal e, com ela desligada, o controlador ignora o repasse pretendido em silencio; adicione auth-tls-verify-client on ou remova auth-tls-pass-certificate-to-upstream" }}
+{{- end }}
+{{- $proxyBuffering227 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-buffering" }}
+{{- $proxyBuffering227 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-buffering") }}
+{{- end }}
+{{- if and (eq $proxyBuffering227 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-buffers-number") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-buffers-number com nginx.ingress.kubernetes.io/proxy-buffering off: o numero de buffers so vale para o buffering da resposta ligado pela annotation principal e, com ele desligado, o controlador ignora o numero pretendido em silencio; adicione proxy-buffering on ou remova proxy-buffers-number" }}
+{{- end }}
+{{- if and (eq $proxyBuffering227 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-busy-buffers-size") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-busy-buffers-size com nginx.ingress.kubernetes.io/proxy-buffering off: o tamanho dos buffers ocupados so vale para o buffering da resposta ligado pela annotation principal e, com ele desligado, o controlador ignora o tamanho pretendido em silencio; adicione proxy-buffering on ou remova proxy-busy-buffers-size" }}
+{{- end }}
+{{- $authKeepalive227 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive" }}
+{{- $authKeepalive227 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive") }}
+{{- end }}
+{{- if and (eq $authKeepalive227 "0") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-requests") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-requests com nginx.ingress.kubernetes.io/auth-keepalive 0: o maximo de requisicoes por conexao so vale para o keepalive de autenticacao ligado pela annotation principal e, com ele desligado, o controlador ignora o limite pretendido em silencio; adicione auth-keepalive maior que zero ou remova auth-keepalive-requests" }}
+{{- end }}
+{{- if and (eq $authKeepalive227 "0") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-timeout") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-timeout com nginx.ingress.kubernetes.io/auth-keepalive 0: o timeout so vale para o keepalive de autenticacao ligado pela annotation principal e, com ele desligado, o controlador ignora o timeout pretendido em silencio; adicione auth-keepalive maior que zero ou remova auth-keepalive-timeout" }}
+{{- end }}
+{{- if and (eq $proxyBuffering227 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-buffer-size") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-buffer-size com nginx.ingress.kubernetes.io/proxy-buffering off: o tamanho do buffer da resposta so vale para o buffering da resposta ligado pela annotation principal e, com ele desligado, o controlador ignora o tamanho pretendido em silencio; adicione proxy-buffering on ou remova proxy-buffer-size" }}
+{{- end }}
+{{- if and (eq $proxyBuffering227 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-max-temp-file-size") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-max-temp-file-size com nginx.ingress.kubernetes.io/proxy-buffering off: o tamanho maximo do arquivo temporario so vale para o buffering da resposta ligado pela annotation principal e, com ele desligado, o controlador ignora o tamanho pretendido em silencio; adicione proxy-buffering on ou remova proxy-max-temp-file-size" }}
+{{- end }}
+{{- $authKeepaliveShareVars228 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-share-vars" }}
+{{- $authKeepaliveShareVars228 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/auth-keepalive-share-vars") }}
+{{- end }}
+{{- if and (eq $authKeepalive227 "0") (eq $authKeepaliveShareVars228 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/auth-keepalive-share-vars true com nginx.ingress.kubernetes.io/auth-keepalive 0: compartilhar variaveis so vale para o keepalive de autenticacao ligado pela annotation principal e, com ele desligado, o controlador ignora o compartilhamento pretendido em silencio; adicione auth-keepalive maior que zero ou remova auth-keepalive-share-vars" }}
+{{- end }}
+{{- $proxyRequestBuffering229 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-request-buffering" }}
+{{- $proxyRequestBuffering229 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-request-buffering") }}
+{{- end }}
+{{- if and (eq $proxyRequestBuffering229 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/client-body-buffer-size") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/client-body-buffer-size com nginx.ingress.kubernetes.io/proxy-request-buffering off: o tamanho do buffer do corpo da requisicao so vale para o buffering da requisicao ligado pela annotation principal e, com ele desligado, o controlador ignora o tamanho pretendido em silencio; adicione proxy-request-buffering on ou remova client-body-buffer-size" }}
+{{- end }}
+{{- $proxySslServerName229 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-server-name" }}
+{{- $proxySslServerName229 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-server-name") }}
+{{- end }}
+{{- if and (eq $proxySslServerName229 "off") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/proxy-ssl-name") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/proxy-ssl-name com nginx.ingress.kubernetes.io/proxy-ssl-server-name off: o nome SNI so vale para o SNI do backend ligado pela annotation principal e, com ele desligado, o controlador ignora o nome pretendido em silencio; adicione proxy-ssl-server-name on ou remova proxy-ssl-name" }}
+{{- end }}
+{{- $sslPassthrough229 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-passthrough" }}
+{{- $sslPassthrough229 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-passthrough") }}
+{{- end }}
+{{- if and (eq $sslPassthrough229 "true") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-protocols") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/ssl-protocols com nginx.ingress.kubernetes.io/ssl-passthrough true: os protocolos TLS so valem para a terminacao TLS no controlador e, com o passthrough ligado, o TLS termina no backend e o controlador ignora os protocolos pretendidos em silencio; adicione ssl-passthrough false ou remova ssl-protocols" }}
+{{- end }}
+{{- if and (eq $sslPassthrough229 "true") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/ssl-ciphers") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/ssl-ciphers com nginx.ingress.kubernetes.io/ssl-passthrough true: as cifras TLS so valem para a terminacao TLS no controlador e, com o passthrough ligado, o TLS termina no backend e o controlador ignora as cifras pretendidas em silencio; adicione ssl-passthrough false ou remova ssl-ciphers" }}
+{{- end }}
+{{- range $sslBool230 := list "ssl-prefer-server-ciphers" "ssl-session-tickets" "ssl-early-data" }}
+{{- $sslBoolValue230 := "" }}
+{{- if hasKey $ingressAnnotations (printf "nginx.ingress.kubernetes.io/%s" $sslBool230) }}
+{{- $sslBoolValue230 = toString (index $ingressAnnotations (printf "nginx.ingress.kubernetes.io/%s" $sslBool230)) }}
+{{- end }}
+{{- if and (eq $sslPassthrough229 "true") (eq $sslBoolValue230 "true") }}
+{{- fail (printf "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/%s true com nginx.ingress.kubernetes.io/ssl-passthrough true: a opcao TLS so vale para a terminacao TLS no controlador e, com o passthrough ligado, o TLS termina no backend e o controlador ignora a opcao pretendida em silencio; adicione ssl-passthrough false ou remova %s" $sslBool230 $sslBool230) }}
+{{- end }}
+{{- end }}
+{{- if and (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/temporal-redirect") (hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/permanent-redirect") }}
+{{- fail "ingress.annotationsNginx annotations nginx.ingress.kubernetes.io/temporal-redirect e nginx.ingress.kubernetes.io/permanent-redirect juntas: sao o mesmo redirect de borda em forma temporaria e permanente e, com as duas, o controlador aplica uma e ignora a outra em silencio; remova uma das duas" }}
+{{- end }}
+{{- $grpcBackend231 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/grpc-backend" }}
+{{- $grpcBackend231 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/grpc-backend") }}
+{{- end }}
+{{- $backendProtocol231 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/backend-protocol" }}
+{{- $backendProtocol231 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/backend-protocol") }}
+{{- end }}
+{{- if and (eq $grpcBackend231 "true") $backendProtocol231 (ne $backendProtocol231 "GRPC") (ne $backendProtocol231 "GRPCS") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/grpc-backend true com nginx.ingress.kubernetes.io/backend-protocol nao-GRPC: o atalho legado so vale para o backend gRPC e, com o protocolo explicito diferente, um dos dois e ignorado em silencio; adicione backend-protocol GRPC ou remova grpc-backend" }}
+{{- end }}
+{{- $http2Push231 := "" }}
+{{- if hasKey $ingressAnnotations "nginx.ingress.kubernetes.io/http2-push-preload" }}
+{{- $http2Push231 = toString (index $ingressAnnotations "nginx.ingress.kubernetes.io/http2-push-preload") }}
+{{- end }}
+{{- if and (eq $sslPassthrough229 "true") (eq $http2Push231 "true") }}
+{{- fail "ingress.annotationsNginx annotation nginx.ingress.kubernetes.io/http2-push-preload true com nginx.ingress.kubernetes.io/ssl-passthrough true: o push HTTP/2 so vale para a terminacao TLS no controlador e, com o passthrough ligado, o TLS termina no backend e o controlador ignora o preload pretendido em silencio; adicione ssl-passthrough false ou remova http2-push-preload" }}
 {{- end }}
 {{- end }}
 {{- /* Annotations nginx com classe nao-nginx (FIX-KUBERNETES-132/134): os

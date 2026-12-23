@@ -126,6 +126,7 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     docFindMany.mockResolvedValue([]);
     await repo.listDocuments('ｏｒｇ-１\ufeff', 'ｌｅａｄ-１\u200b');
     expect(docFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: ORG, deletedAt: null, leadId: 'lead-1' } }),
       expect.objectContaining({ where: { organizationId: ORG, leadId: 'lead-1' } }),
     );
 
@@ -144,10 +145,12 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     );
     expect(result.status).toBe('Enviado');
     expect(docFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG } }),
+      expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG, deletedAt: null } }),
     );
     expect(docUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: DOC_ID, organizationId: ORG, deletedAt: null },
+      expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG } }),
         where: { id: DOC_ID, organizationId: ORG },
         data: expect.objectContaining({ status: 'Enviado' }),
       }),
@@ -194,12 +197,15 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     );
 
     expect(txLeadFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'lead-1', organizationId: ORG } }),
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: ORG, deletedAt: null } }),
     );
     expect(txCompanyFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'company-1', organizationId: ORG } }),
+      expect.objectContaining({ where: { id: 'company-1', organizationId: ORG, deletedAt: null } }),
     );
     expect(txContactFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'contact-1', organizationId: ORG, deletedAt: null } }),
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: ORG } }),
+      expect.objectContaining({ where: { id: 'company-1', organizationId: ORG } }),
       expect.objectContaining({ where: { id: 'contact-1', organizationId: ORG } }),
     );
     expect(txDocCreate).toHaveBeenCalledWith(
@@ -274,6 +280,7 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     );
     expect(txDocUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: DOC_ID, organizationId: ORG, deletedAt: null },
         where: { id: DOC_ID, organizationId: ORG },
         data: expect.objectContaining({ title: 'Proposta revisada', currency: 'BRL' }),
       }),
@@ -295,6 +302,7 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
       signerName: 'Ｃｌｉｅｎｔｅ\u200b Silva',
     });
     expect(docFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG, deletedAt: null } }),
       expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG } }),
     );
     expect(requestSignatureMock).toHaveBeenCalledWith(

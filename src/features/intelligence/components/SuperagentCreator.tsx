@@ -797,9 +797,9 @@ $status | ConvertTo-Json -Depth 3
               />
             )}
             {generating ? (
-              <Cpu size={18} className="animate-pulse" />
+              <Cpu size={18} className="motion-safe:animate-pulse" />
             ) : (
-              <Power size={18} className="group-hover:scale-110 transition-transform" />
+              <Power size={18} className="motion-safe:group-hover:scale-110 transition-transform" />
             )}
             {generating ? 'Projetando Superagente...' : 'Gerar Projeto de Superagente'}
           </button>
@@ -940,7 +940,7 @@ $status | ConvertTo-Json -Depth 3
                 radius={16}
                 glow
               />
-              <div className="overflow-x-auto max-h-96 custom-scrollbar relative z-10">
+              <div className="overflow-x-auto max-h-96 custom-scrollbar relative z-10" tabIndex={0} role="group" aria-label="Saída do superagente (área com rolagem)">
                 <pre className="whitespace-pre-wrap">
                   {activeTabOutput === 'prompt' && result.systemPrompt}
                   {activeTabOutput === 'json' && result.jsonConfig}
@@ -960,6 +960,7 @@ $status | ConvertTo-Json -Depth 3
               </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input
+                  aria-label="Missão real para executar o Superagente ao vivo"
                   type="text"
                   value={liveMission}
                   onChange={(e) => setLiveMission(e.target.value)}

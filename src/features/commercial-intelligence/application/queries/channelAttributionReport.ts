@@ -17,6 +17,7 @@ import type {
 } from '../../domain/CommercialIntelligence.js';
 import { loadScoredDeals, type ScoredDeal } from '../scoring/dealScoring.js';
 import { applyScope } from '../scoring/scopeFilter.js';
+import { cleanCopyValue } from '../shared/copyText.js';
 import { roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
 
@@ -29,8 +30,9 @@ function buildBreakdown(
 ): ChannelAttributionBreakdown[] {
   const byLabel = new Map<string, { count: number; amount: number }>();
   for (const s of won) {
-    const raw = pick(s.deal)?.trim();
-    const label = raw ? raw : NOT_INFORMED;
+    // Artefato de cópia: mesmo canal/origem nas duas grafias é um grupo só;
+    // só-invisível vale ausente, nunca grupo fantasma.
+    const label = cleanCopyValue(pick(s.deal)) ?? NOT_INFORMED;
     const entry = byLabel.get(label) ?? { count: 0, amount: 0 };
     entry.count += 1;
     entry.amount += s.deal.amount;

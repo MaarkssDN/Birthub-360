@@ -1,4 +1,4 @@
-import type { Company, Prisma, Contact, EnrichmentLog } from '@prisma/client';
+import type { Company, Contact, EnrichmentLog, Prisma } from '@prisma/client';
 
 export interface IEnrichmentRepository {
   findCompanyById(id: string, organizationId: string): Promise<Company | null>;
@@ -22,6 +22,8 @@ export interface IEnrichmentRepository {
     companyId: string,
     organizationId: string,
   ): Promise<Pick<Contact, 'email' | 'phone'>[]>;
+  updateCompany(id: string, organizationId: string, data: Prisma.CompanyUpdateInput): Promise<Company>;
+  findContactsEmailsAndPhones(companyId: string, organizationId: string): Promise<Pick<Contact, 'email' | 'phone'>[]>;
   createContacts(data: Prisma.ContactCreateManyInput[]): Promise<number>;
   createEnrichmentLog(data: Prisma.EnrichmentLogUncheckedCreateInput): Promise<EnrichmentLog>;
   /**

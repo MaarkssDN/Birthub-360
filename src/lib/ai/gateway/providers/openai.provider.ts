@@ -23,18 +23,22 @@ export const openaiProvider: ProviderAdapter = {
   async chatCompletion(params: ProviderChatParams): Promise<ChatCompletionResponse> {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error('OpenAI não está configurado (OPENAI_API_KEY ausente).');
-    return callProvider('openai', () =>
-      requestChatCompletion(
-        OPENAI_CHAT_URL,
-        apiKey,
-        OPENAI_FALLBACK_MODEL,
-        params.messages,
-        params.temperature,
-        params.agentContext,
-        params.timeoutMs,
-        false,
-        { tools: params.tools, toolChoice: params.toolChoice },
-      ),
+    return callProvider(
+      'openai',
+      () =>
+        requestChatCompletion(
+          OPENAI_CHAT_URL,
+          apiKey,
+          OPENAI_FALLBACK_MODEL,
+          params.messages,
+          params.temperature,
+          params.agentContext,
+          params.timeoutMs,
+          false,
+          { tools: params.tools, toolChoice: params.toolChoice, signal: params.signal },
+        ),
+      undefined,
+      params.signal,
     );
   },
 };

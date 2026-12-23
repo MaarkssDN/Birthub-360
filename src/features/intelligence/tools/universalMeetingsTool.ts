@@ -2,10 +2,14 @@ import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { generateStructuredOutput } from '../../../lib/ai/gateway.js';
 import { getTenantId } from '../../../lib/context.js';
-import { createCalendarEvent } from '../../integrations/google/google.service.js';
+import {
+  createCalendarEvent,
+  getCalendarEvent,
+} from '../../integrations/google/google.service.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { assertLeadInTenant } from '../../../lib/tenantFkGuard.js';
 import { reconfigurationPayload } from './integrationConfigState.js';
 
 /**
@@ -28,7 +32,7 @@ export const universalMeetingsTool = new DynamicStructuredTool({
     startTime: z.string().optional().describe('Data/hora de início em ISO 8601.'),
     durationMinutes: z.number().min(10).max(240).default(30).describe('Duração em minutos.'),
     leadId: z.string().optional().describe('ID do lead convidado.'),
-    attendeeEmails: z.array(z.string()).optional().describe('E-mails dos participantes.'),
+    attendeeEmails: z.array(z.string().email()).max(50).optional().describe('E-mails dos participantes.'),
     transcript: z
       .string()
       .optional()
@@ -114,6 +118,16 @@ export const universalMeetingsTool = new DynamicStructuredTool({
       }
 
       if (action === 'synthesize_transcript') {
+        // leadId vem dos argumentos da ferramenta e a Note gravada no fim usa FK
+        // simples (sem amarra de tenant): conferir antes de gastar LLM e de
+        // gravar ata na timeline de lead de outra organização.
+        if (leadId) {
+          try {
+            await assertLeadInTenant(organizationId, leadId);
+          } catch {
+            return JSON.stringify({ error: 'Lead vinculado não encontrado nesta organização.' });
+          }
+        }
         if (!transcript || transcript.trim().length < 20) {
           return JSON.stringify({
             error: 'Forneça a transcrição (transcript) da reunião para sintetizar.',
@@ -180,8 +194,17 @@ export const universalMeetingsTool = new DynamicStructuredTool({
           };
         }
 
-        // Salvar resumo como Nota e criar tarefas de follow-up
+        // Salvar resumo como Nota e criar tarefas de follow-up.
+        // FIX-CALENDARIO-REUNIOES-20261215: lead precisa pertencer ao tenant — sem isto, um
+        // leadId de outra organização recebia nota cruzada.
         if (leadId) {
+          const lead = await prisma.lead.findFirst({
+            where: { id: leadId, organizationId },
+            select: { id: true },
+          });
+          if (!lead) {
+            return JSON.stringify({ error: 'Lead não encontrado nesta organização.' });
+          }
           await prisma.note.create({
             data: {
               leadId,
@@ -204,16 +227,49 @@ export const universalMeetingsTool = new DynamicStructuredTool({
       }
 
       // action === 'schedule_meeting'
+      // Mesma guarda, antes de qualquer efeito externo (Google/Teams) e da
+      // Activity com FK simples leadId: lead de outro tenant não agenda nada.
+      if (leadId) {
+        try {
+          await assertLeadInTenant(organizationId, leadId);
+        } catch {
+          return JSON.stringify({ error: 'Lead vinculado não encontrado nesta organização.' });
+        }
+      // FIX-CALENDARIO-REUNIOES-20261215: validar lead/tenant, provedor e data ANTES de criar
+      // qualquer evento externo — antes, evento Google/Teams era criado e só depois o leadId
+      // era exigido (evento órfão + duplicação em retry), data inválida virava +48h em silêncio
+      // e zoom/calendly retornavam sucesso sem agendar nada.
+      if (provider === 'zoom' || provider === 'calendly') {
+        return JSON.stringify({
+          error: `Provedor ${provider} não implementado para agendamento — nenhum evento foi criado.`,
+        });
+      }
+      if (!leadId) {
+        return JSON.stringify({ error: 'leadId é obrigatório para registrar a reunião no CRM.' });
+      }
+      const lead = await prisma.lead.findFirst({
+        where: { id: leadId, organizationId },
+        select: { id: true },
+      });
+      if (!lead) {
+        return JSON.stringify({ error: 'Lead não encontrado nesta organização.' });
+      }
       const meetingTitle = (title || 'Reunião Comercial / Demonstração').trim();
       const start = startTime ? new Date(startTime) : new Date(Date.now() + 48 * 60 * 60 * 1000);
-      const safeStart = Number.isNaN(start.getTime())
-        ? new Date(Date.now() + 48 * 60 * 60 * 1000)
-        : start;
+      if (Number.isNaN(start.getTime())) {
+        return JSON.stringify({ error: 'startTime inválido (esperado ISO 8601).' });
+      }
+      if (start.getTime() <= Date.now()) {
+        return JSON.stringify({ error: 'startTime deve estar no futuro.' });
+      }
+      const safeStart = start;
       const end = new Date(safeStart.getTime() + durationMinutes * 60 * 1000);
 
       let meetingLink: string | null = null;
       let externalEventId: string | null = null;
       let integrationWarning: Record<string, unknown> | null = null;
+      let providerStatus: 'created' | 'not_connected' | 'failed' | 'internal' =
+        provider === 'internal' ? 'internal' : 'failed';
 
       if (provider === 'google_meet') {
         // C-10/ONDA-034: delega ao serviço canônico de Google Calendar — trata refresh de
@@ -223,6 +279,13 @@ export const universalMeetingsTool = new DynamicStructuredTool({
           where: { organizationId },
           select: { id: true },
         });
+        if (!googleConn) {
+          providerStatus = 'not_connected';
+          integrationWarning = {
+            provider,
+            message: 'Google Workspace não conectado — reunião registrada só no CRM, sem evento/Meet.',
+          };
+        }
         if (googleConn) {
           try {
             const event = await createCalendarEvent(organizationId, {
@@ -230,10 +293,36 @@ export const universalMeetingsTool = new DynamicStructuredTool({
               start: safeStart,
               end,
               attendees: attendeeEmails ?? [],
+              idempotencyKey: `universal:${leadId}:${safeStart.toISOString()}`,
             });
             externalEventId = event.googleEventId;
             meetingLink = event.meetUrl;
+            providerStatus = 'created';
+            if (event.meetStatus === 'pending') {
+              // FIX-CALENDARIO-11 (lote 53): reconsulta uma vez antes de avisar pending —
+              // mesmo padrão de cadência (9) e booking (10); link pronto não vira aviso falso.
+              try {
+                const refreshed = await getCalendarEvent(organizationId, event.googleEventId);
+                if (refreshed.meetUrl) {
+                  meetingLink = refreshed.meetUrl;
+                }
+              } catch {
+                // Segue pending com aviso abaixo.
+              }
+            }
+            if (event.meetStatus === 'pending' && !meetingLink) {
+              integrationWarning = {
+                provider,
+                message:
+                  'Evento criado no Google Calendar, mas o link do Meet ainda está provisionando — reconsulte o evento antes de enviar o convite.',
+              };
+            }
           } catch (err) {
+            providerStatus = 'failed';
+            integrationWarning = {
+              provider,
+              message: 'Falha ao criar evento no Google Calendar — reunião registrada só no CRM.',
+            };
             logger.warn(
               { err },
               'Falha ao criar evento no Google Calendar via serviço canônico; registrando no CRM.',
@@ -248,7 +337,35 @@ export const universalMeetingsTool = new DynamicStructuredTool({
         }
         const cfg: Record<string, string> = m365.state === 'configured' ? m365.values : {};
         const accessToken = typeof cfg.accessToken === 'string' ? cfg.accessToken.trim() : '';
-        if (accessToken) {
+        // FIX-CALENDARIO-REUNIOES-6: token estático do Graph expira em ~1h sem refresh —
+        // detectar pelo claim exp do JWT antes de chamar, com aviso acionável.
+        const tokenExpired = (() => {
+          if (!accessToken) return false;
+          try {
+            const payload = JSON.parse(
+              Buffer.from(accessToken.split('.')[1] ?? '', 'base64url').toString('utf8'),
+            ) as { exp?: number };
+            return typeof payload.exp === 'number' && payload.exp * 1000 <= Date.now();
+          } catch {
+            return false;
+          }
+        })();
+        if (tokenExpired && !integrationWarning) {
+          providerStatus = 'not_connected';
+          integrationWarning = {
+            provider,
+            message:
+              'Token do Microsoft 365 expirado — reconecte em Integrações; reunião registrada só no CRM, sem evento Teams.',
+          };
+        }
+        if (!accessToken && !integrationWarning) {
+          providerStatus = 'not_connected';
+          integrationWarning = {
+            provider,
+            message: 'Microsoft 365 não configurado — reunião registrada só no CRM, sem evento Teams.',
+          };
+        }
+        if (accessToken && !tokenExpired) {
           try {
             const res = await fetch('https://graph.microsoft.com/v1.0/me/events', {
               method: 'POST',
@@ -276,18 +393,32 @@ export const universalMeetingsTool = new DynamicStructuredTool({
               };
               externalEventId = eventData.id ?? null;
               meetingLink = eventData.onlineMeeting?.joinUrl ?? null;
+              providerStatus = 'created';
+            } else if (res.status === 401 || res.status === 403) {
+              providerStatus = 'not_connected';
+              integrationWarning = {
+                provider,
+                message: `Token do Microsoft 365 recusado (HTTP ${res.status}) — reconecte em Integrações; reunião registrada só no CRM.`,
+              };
+            } else {
+              providerStatus = 'failed';
+              integrationWarning = {
+                provider,
+                message: `Microsoft Graph recusou a criação do evento (HTTP ${res.status}) — reunião registrada só no CRM.`,
+              };
             }
           } catch (err) {
+            providerStatus = 'failed';
+            integrationWarning = {
+              provider,
+              message: 'Falha ao criar reunião no Microsoft Teams — registrada só no CRM.',
+            };
             logger.warn(
               { err },
               'Falha ao criar reunião no Microsoft Teams Graph API; registrando no CRM.',
             );
           }
         }
-      }
-
-      if (!leadId) {
-        return JSON.stringify({ error: 'leadId é obrigatório para registrar a reunião no CRM.' });
       }
 
       const activity = await prisma.activity.create({
@@ -312,6 +443,8 @@ export const universalMeetingsTool = new DynamicStructuredTool({
           endTime: end.toISOString(),
           meetingLink,
           externalEventId,
+          externalEventCreated: providerStatus === 'created',
+          providerStatus,
           ...(integrationWarning ? { integrationWarning } : {}),
         },
         null,

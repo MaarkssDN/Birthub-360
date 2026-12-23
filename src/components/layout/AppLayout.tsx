@@ -9,11 +9,18 @@ import { Skeleton } from '../ui/Skeleton.js';
 import { MainLayout } from './MainLayout.js';
 import { OnboardingGate } from './OnboardingGate.js';
 import { RequireRole } from './RequireRole.js';
+import { readShellStorage } from './safeStorage.js';
 
 // Router dedicado do shell autenticado (/app/*) — extraído de src/App.tsx
 // (TAREFA-SANEAMENTO-016 / BT360-DT-0016, handoff 00→02, Onda 5): o arquivo de
 // montagem da aplicação fica só com providers e rotas públicas/top-level;
 // aqui ficam o code-splitting (React.lazy) e a árvore de rotas do MainLayout.
+
+const FieldMeetingPage = lazy(() =>
+  import('../../features/mobile/pages/FieldMeetingPage.js').then((m) => ({
+    default: m.FieldMeetingPage,
+  })),
+);
 
 const LiveCopilotHUD = lazy(() =>
   import('../../features/copilot/components/LiveCopilotHUD.js').then((m) => ({
@@ -366,7 +373,7 @@ export function PageFallback() {
     // uma conexão de longa duração impede a rede de ficar ociosa por definição.
     <div
       data-testid="page-fallback"
-      className="p-8 space-y-6 w-full max-w-7xl mx-auto animate-pulse"
+      className="p-8 space-y-6 w-full max-w-7xl mx-auto motion-safe:animate-pulse"
     >
       <div className="flex justify-between items-center">
         <Skeleton className="h-10 w-48 bg-white/10" />
@@ -390,7 +397,7 @@ export function AppLayout() {
   // "já viu?" só existia dentro do próprio componente, tarde demais para evitar o fetch do chunk.
   const [showOnboardingTour] = useState(
     () =>
-      typeof window !== 'undefined' && !window.localStorage.getItem('@prospector:has_seen_tour'),
+      typeof window !== 'undefined' && !readShellStorage('local', '@prospector:has_seen_tour'),
   );
   const navigate = useNavigate();
   // CrmOverview dispara navegação entre tabs a partir de cards de atalho (ex.: KPI -> board de
@@ -475,6 +482,14 @@ export function AppLayout() {
             {/* `voice-hub/*` já casa `/app/voice-hub` (splat vazio) — a rota exata
               `voice-hub` era redundante (MEL-31/Onda 4). */}
             <Route path="voice-hub/*" element={<VoiceHubView />} />
+            <Route
+              path="field-meeting"
+              element={
+                <RequireRole allowedRoles={[...COPILOTO_IA_ROLES]}>
+                  <FieldMeetingPage />
+                </RequireRole>
+              }
+            />
             <Route path="outbound/*" element={<Navigate to="/app/dashboard" replace />} />
 
             <Route path="cadence" element={<CadenceHub />} />

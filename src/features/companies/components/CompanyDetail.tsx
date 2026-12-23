@@ -21,6 +21,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EntityAttachments } from '../../../components/crm/EntityAttachments.js';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { LoadingState } from '../../../components/feedback/LoadingState.js';
 import { EntityNotes } from '../../../components/crm/EntityNotes.js';
 import { ContextualTip } from '../../../components/ui/ContextualTip.js';
 import { LinkedinIcon as Linkedin } from '../../../components/ui/icons/LinkedinIcon.js';
@@ -35,6 +37,7 @@ import {
   isEnrichmentProcessing,
 } from '../../../lib/enrichmentResponse.js';
 import { toast } from '../../../lib/toast.js';
+import { getEmailLink, getTelephoneLink } from '../../../shared/utils/contact-links.js';
 import type { Company } from '../../../types/index.js';
 
 interface CompanyDetailProps {
@@ -54,15 +57,21 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
   const navigate = useNavigate();
   const [company, setCompany] = useState<Company | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [enriching, setEnriching] = useState(false);
   const [activeToolPopover, setActiveToolPopover] = useState<TechToolInfo | null>(null);
 
   const fetchCompany = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const data = await api.get<Company>(`/api/companies/${companyId}`);
       setCompany(data);
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Error fetching company details');
+      // Erro de carga não é "empresa não encontrada": sem isto, falha de rede/API
+      // mascarava como ausência do registro, sem retry.
+      setLoadError(error instanceof Error ? error.message : 'Falha ao carregar a empresa.');
     } finally {
       setLoading(false);
     }
@@ -107,13 +116,30 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
     }
   };
 
-  if (loading) {
+  if (loading && !company) {
     return (
-      <div className="flex-1 flex items-center justify-center bg-bg min-h-screen">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-brand dark:border-brand-2 border-t-transparent rounded-full animate-spin" />
-          <p className="text-ink-2 font-medium text-sm">Carregando inteligência da empresa...</p>
-        </div>
+      <div className="flex-1 flex items-center justify-center bg-bg min-h-screen p-8">
+        <LoadingState variant="skeleton" label="Carregando inteligência da empresa…" />
+      </div>
+    );
+  }
+
+  if (loadError && !company) {
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center bg-bg p-8 gap-4 min-h-screen">
+        <ErrorState
+          title="Não foi possível carregar a empresa"
+          message={loadError}
+          onRetry={() => void fetchCompany()}
+        />
+        <button
+          type="button"
+          onClick={onBack}
+          className="px-5 py-2.5 bg-surface-2 border border-line rounded-2xl hover:bg-surface transition-colors text-ink font-bold flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          Voltar para Empresas
+        </button>
       </div>
     );
   }
@@ -121,13 +147,15 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
   if (!company) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center bg-bg p-8 gap-4 min-h-screen">
-        <p className="text-ink-2 text-lg">🔍 Empresa não encontrada.</p>
+        <p className="text-ink-2 text-lg" role="status">
+          Empresa não encontrada.
+        </p>
         <button
           type="button"
           onClick={onBack}
           className="px-5 py-2.5 bg-surface-2 border border-line rounded-2xl hover:bg-surface transition-colors text-ink font-bold flex items-center gap-2"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
           Voltar para Empresas
         </button>
       </div>
@@ -250,7 +278,7 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
                 <a
                   href={company.website}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 bg-info/10 hover:bg-info/20 text-info-active dark:text-info px-3 py-1.5 rounded-xl border border-info/20 transition-colors font-medium"
                 >
                   <Globe className="w-3.5 h-3.5" /> Site oficial
@@ -260,7 +288,7 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
                 <a
                   href={company.linkedin}
                   target="_blank"
-                  rel="noreferrer"
+                  rel="noopener noreferrer"
                   className="flex items-center gap-1.5 bg-info/10 hover:bg-info/20 text-info-active dark:text-info px-3 py-1.5 rounded-xl border border-info/20 transition-colors font-medium"
                 >
                   <Linkedin className="w-3.5 h-3.5" /> LinkedIn
@@ -348,12 +376,18 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
                         <p className="font-bold text-ink">{contact.name}</p>
                         <p className="text-xs text-ink-2">
                           {contact.role || 'Cargo não especificado'} ·{' '}
-                          {contact.email || contact.phone || 'Sem contato'}
+                          {contact.email && getEmailLink(contact.email) ? (
+                            <a href={getEmailLink(contact.email)} className="hover:underline">
+                              {contact.email}
+                            </a>
+                          ) : (
+                            contact.email || contact.phone || 'Sem contato'
+                          )}
                         </p>
                       </div>
-                      {contact.phone && (
+                      {getTelephoneLink(contact.phone) && (
                         <a
-                          href={`tel:${contact.phone}`}
+                          href={getTelephoneLink(contact.phone)}
                           className="p-2 bg-info/10 hover:bg-info/20 text-info-active dark:text-info rounded-xl transition-colors"
                           title="Ligar"
                           aria-label={`Ligar para ${contact.name}`}
@@ -455,14 +489,14 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
                 <ShieldCheck className="w-4 h-4 text-ink/70 dark:text-ink-2" />
                 Dados Cadastrais
               </h2>
-              <div className="space-y-3 text-xs">
+              <dl className="space-y-3 text-xs">
                 <div>
-                  <span className="text-ink-2">CNAE:</span>
-                  <p className="font-bold text-ink mt-0.5">{company.cnae || 'Não informado'}</p>
+                  <dt className="text-ink-2">CNAE:</dt>
+                  <dd className="font-bold text-ink mt-0.5">{company.cnae || 'Não informado'}</dd>
                 </div>
                 <div>
-                  <span className="text-ink-2">Porte da Empresa:</span>
-                  <p className="font-bold text-ink mt-0.5">{company.size || 'Não informado'}</p>
+                  <dt className="text-ink-2">Porte da Empresa:</dt>
+                  <dd className="font-bold text-ink mt-0.5">{company.size || 'Não informado'}</dd>
                 </div>
                 {/* employeeCount/estimatedRevenue já existiam no schema e na resposta da API,
                     mas nenhuma tela do módulo Companies os mostrava — só apareciam indiretamente
@@ -470,29 +504,29 @@ export function CompanyDetail({ companyId, onBack }: CompanyDetailProps) {
                     própria empresa (achado do Piloto 014). */}
                 {company.employeeCount != null && (
                   <div>
-                    <span className="text-ink-2 flex items-center gap-1">
+                    <dt className="text-ink-2 flex items-center gap-1">
                       <Users className="w-3 h-3" /> Funcionários (estimado):
-                    </span>
-                    <p className="font-bold text-ink mt-0.5">{company.employeeCount}</p>
+                    </dt>
+                    <dd className="font-bold text-ink mt-0.5">{company.employeeCount}</dd>
                   </div>
                 )}
                 {company.estimatedRevenue != null && (
                   <div>
-                    <span className="text-ink-2 flex items-center gap-1">
+                    <dt className="text-ink-2 flex items-center gap-1">
                       <DollarSign className="w-3 h-3" /> Faturamento estimado:
-                    </span>
-                    <p className="font-bold text-ink mt-0.5">
+                    </dt>
+                    <dd className="font-bold text-ink mt-0.5">
                       {formatEstimatedRevenue(company.estimatedRevenue)}
-                    </p>
+                    </dd>
                   </div>
                 )}
                 {company.address && (
                   <div>
-                    <span className="text-ink-2">Endereço:</span>
-                    <p className="font-bold text-ink mt-0.5">{company.address}</p>
+                    <dt className="text-ink-2">Endereço:</dt>
+                    <dd className="font-bold text-ink mt-0.5">{company.address}</dd>
                   </div>
                 )}
-              </div>
+              </dl>
             </div>
 
             {company.observations && (

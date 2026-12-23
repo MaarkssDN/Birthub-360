@@ -87,6 +87,8 @@ describe('ChangePasswordGate', () => {
 
   it('troca revogando as outras sessões, invalida cookie cache e dispara o welcome-email', async () => {
     changePasswordMock.mockResolvedValue({ error: null });
+  it('troca revogando as outras sessões, limpa o gate e dispara o welcome-email', async () => {
+    updateUserMock.mockResolvedValue({ error: null });
     const originalLocation = window.location;
     // jsdom não navega: captura o destino sem sair da página de teste.
     Object.defineProperty(window, 'location', {
@@ -107,6 +109,7 @@ describe('ChangePasswordGate', () => {
       // Reconciliado com dh02 (DEM-20261211-005): flag é limpa pelo servidor, não por updateUser.
       expect(updateUserMock).not.toHaveBeenCalled();
       expect(getSessionMock).toHaveBeenCalledWith({ query: { disableCookieCache: true } });
+      expect(updateUserMock).toHaveBeenCalledWith({ mustChangePassword: false });
       expect(fetchMock).toHaveBeenCalledWith('/api/auth-extra/welcome-email', {
         method: 'POST',
         credentials: 'include',
@@ -146,5 +149,14 @@ describe('ChangePasswordGate', () => {
         configurable: true,
       });
     }
+  it('avisa quando a senha trocou mas o gate não liberou', async () => {
+    updateUserMock.mockResolvedValue({ error: { message: 'falhou' } });
+    render(<ChangePasswordGate />);
+    fill('temporaria', 'nova-senha-1', 'nova-senha-1');
+    submit();
+    expect(
+      await screen.findByText(/Senha trocada, mas não consegui liberar o acesso/),
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

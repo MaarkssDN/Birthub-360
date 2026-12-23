@@ -27,6 +27,7 @@ export function TurboField({
       <input
         id={id}
         type={type}
+        inputMode={type === 'number' ? 'numeric' : undefined}
         list={list}
         maxLength={maxLength}
         value={value ?? ''}

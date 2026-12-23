@@ -51,7 +51,8 @@ describe('REMED-05 registro síncrono no boot', () => {
     expect((domainEventMesh as unknown as { outbox: unknown }).outbox).toBeInstanceOf(PrismaOutboxRepository);
     expect(() => configureDomainEventOutboxFromEnv({ NODE_ENV: 'production' })).toThrow(/fail-closed/);
     domainEventMesh.configure({ outbox: new InMemoryOutboxRepository(), consumptions: new InMemoryConsumptionStore() });
-  });
+    // Timeout explícito: import dinâmico pesado do grafo de DI estoura o global de 15s sob contenção (etapa 4).
+  }, 60_000);
 
   it('setupDI registra DomainEventOutboxUnitOfWork de forma síncrona', () => {
     expect(registerDomainEventOutbox({ NODE_ENV: 'test' })).toBe(false);
@@ -60,7 +61,8 @@ describe('REMED-05 registro síncrono no boot', () => {
     expect(container.resolve('DomainEventOutboxUnitOfWork')).toBeDefined();
     expect(() => registerDomainEventOutbox({ NODE_ENV: 'production' })).toThrow(/fail-closed/);
     domainEventMesh.configure({ outbox: new InMemoryOutboxRepository(), consumptions: new InMemoryConsumptionStore() });
-  });
+    // Timeout explícito: 15.609ms failed na medição etapa 3 sob contenção (etapa 4).
+  }, 60_000);
 });
 
 describe('REMED-05 opções da transação curta (follow-up #40)', () => {

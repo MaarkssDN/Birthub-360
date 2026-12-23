@@ -136,6 +136,7 @@ describe('attachLegacyRecords — pre-check de leads órfãos (TAREFA-SANEAMENTO
         funnel: LeadFunnel.Lead,
         pipelineId: null,
         status: { in: expect.arrayContaining([LeadStatus.Lead_Recebido]) },
+        deletedAt: null,
       },
     });
   });
@@ -155,6 +156,7 @@ describe('attachLegacyRecords — pre-check de leads órfãos (TAREFA-SANEAMENTO
         funnel: LeadFunnel.Lead,
         status: LeadStatus.Lead_Recebido,
         pipelineId: null,
+        deletedAt: null,
       },
       data: { pipelineId: 'pipe-1', pipelineStageId: 'stage-0', probability: 5 },
     });

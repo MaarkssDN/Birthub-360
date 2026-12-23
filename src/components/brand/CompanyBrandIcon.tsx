@@ -1,5 +1,6 @@
 import type React from 'react';
 import type { SVGProps } from 'react';
+import { iconAriaHiddenProps } from '../icons/brandIconBase.js';
 
 export type BrandIconProps = SVGProps<SVGSVGElement> & {
   className?: string;
@@ -16,6 +17,9 @@ export function WhatsAppIcon({ className = 'w-5 h-5', size, ...props }: BrandIco
       className={className}
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -40,6 +44,9 @@ export function Bitrix24Icon({ className = 'w-5 h-5', size, ...props }: BrandIco
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <circle cx="16" cy="16" r="16" fill="#00AEEF" />
@@ -69,6 +76,9 @@ export function GmailIcon({ className = 'w-5 h-5', size, ...props }: BrandIconPr
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -100,6 +110,9 @@ export function GoogleIcon({ className = 'w-5 h-5', size, ...props }: BrandIconP
       height={size}
       className={className}
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -132,6 +145,9 @@ export function GoogleCalendarIcon({ className = 'w-5 h-5', size, ...props }: Br
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect x="3" y="4" width="18" height="17" rx="3" fill="#FFFFFF" />
@@ -162,6 +178,9 @@ export function HubSpotIcon({ className = 'w-5 h-5', size, ...props }: BrandIcon
       className={className}
       fill="#FF7A59"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path d="M18.1 7.2V4.5a1.8 1.8 0 1 0-1.8 0v2.7a5.2 5.2 0 0 0-2.3 1.3L8.3 4.8a2.1 2.1 0 1 0-1.1 1.6l5.5 3.6a5.2 5.2 0 0 0-.2 1.5c0 .6.1 1.1.2 1.6L7.2 14.7a2.1 2.1 0 1 0 1.1 1.6l5.7-3.7a5.2 5.2 0 1 0 4.1-5.4zm-5.7 6.4a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4z" />
@@ -179,6 +198,9 @@ export function PipedriveIcon({ className = 'w-5 h-5', size, ...props }: BrandIc
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <circle cx="12" cy="12" r="11" fill="#00A859" />
@@ -200,6 +222,9 @@ export function RDStationIcon({ className = 'w-5 h-5', size, ...props }: BrandIc
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect width="24" height="24" rx="5" fill="#00C896" />
@@ -222,6 +247,9 @@ export function MondayIcon({ className = 'w-5 h-5', size, ...props }: BrandIconP
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <circle cx="6.5" cy="15" r="3" fill="#FF3D57" />
@@ -246,6 +274,9 @@ export function SlackIcon({ className = 'w-5 h-5', size, ...props }: BrandIconPr
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path
@@ -278,6 +309,9 @@ export function StripeIcon({ className = 'w-5 h-5', size, ...props }: BrandIconP
       className={className}
       fill="#635BFF"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect width="24" height="24" rx="5" fill="#635BFF" />
@@ -299,6 +333,9 @@ export function OmieIcon({ className = 'w-5 h-5', size, ...props }: BrandIconPro
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect width="24" height="24" rx="5" fill="#001E62" />
@@ -319,6 +356,9 @@ export function ThreeCXIcon({ className = 'w-5 h-5', size, ...props }: BrandIcon
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect width="24" height="24" rx="5" fill="#0099DE" />
@@ -340,6 +380,9 @@ export function SalesforceIcon({ className = 'w-5 h-5', size, ...props }: BrandI
       className={className}
       fill="#00A1E0"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z" />
@@ -357,6 +400,9 @@ export function CalendlyIcon({ className = 'w-5 h-5', size, ...props }: BrandIco
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect width="24" height="24" rx="5" fill="#006BFF" />
@@ -379,6 +425,9 @@ export function ZoomIcon({ className = 'w-5 h-5', size, ...props }: BrandIconPro
       className={className}
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <rect width="24" height="24" rx="5" fill="#2D8CFF" />
@@ -398,6 +447,9 @@ export function NotionIcon({ className = 'w-5 h-5', size, ...props }: BrandIconP
       className={className}
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
+      {...iconAriaHiddenProps(props)}
+      aria-hidden="true"
+      focusable="false"
       {...props}
     >
       <path d="M4.46 3.01c.78.07 1.42.3 2.12.87l10.96 8.78V4.86c0-.98-.53-1.57-1.74-1.85L15.8.31l6.73.5-.06.72c-.87.2-1.47.74-1.47 1.77v16.14c0 .88.42 1.4 1.34 1.63l-.06.7-5.96-.36-11.4-9.1v8.28c0 1.25.68 1.79 2.02 1.94l-.06.72-6.42-.47.06-.72c.98-.17 1.55-.77 1.55-1.92V4.86c0-1.07-.63-1.63-1.63-1.85l.06-.7z" />

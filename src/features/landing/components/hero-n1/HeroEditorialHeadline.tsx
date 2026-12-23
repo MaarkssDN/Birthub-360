@@ -1,11 +1,15 @@
+import { scrollBehavior } from '@/lib/scrollBehavior';
 import type React from 'react';
+import { scrollBehavior } from '../../../../lib/motion.js';
+import { Link } from 'react-router-dom';
 import type { HeroVariant } from '@/lib/analytics/conversionTelemetry';
+import { Sigla } from '../Sigla.js';
 
 export interface HeroEditorialHeadlineProps {
   abVariant: HeroVariant;
   onPrimaryCtaClick: () => void;
   onSecondaryCtaClick?: () => void;
-  onGoToLogin: () => void;
+  onGoToLogin: React.MouseEventHandler<HTMLAnchorElement>;
   onOpenRoiSimulator: () => void;
   onOpenCommandSandbox?: () => void;
 }
@@ -25,11 +29,15 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
     const target = document.getElementById(targetId);
     if (target && typeof target.scrollIntoView === 'function') {
       event.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+      const reduce =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       if (targetId === 'demonstracao') {
         const firstInput = document.getElementById('lead-nome') as HTMLInputElement | null;
         if (firstInput) {
-          window.setTimeout(() => firstInput.focus({ preventScroll: true }), 650);
+          window.setTimeout(() => firstInput.focus({ preventScroll: true }), reduce ? 0 : 650);
         }
       }
     }
@@ -85,6 +93,48 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
         >
           <span>Ver demo interativa</span>
         </button>
+          <span>Conhecer os 11 módulos</span>
+        </a>
+      </div>
+
+      <div className="bh-n1-context-strip">
+        <p className="bh-n1-variant-note">
+          {abVariant === 'B'
+            ? 'Pipeline, cadências e copiloto de IA na mesma operação comercial.'
+            : 'Contexto de contas, próxima ação e histórico registrados para a equipe comercial.'}
+        </p>
+        <div className="bh-n1-meta-links">
+          <span className="bh-n1-onboarding-tag">
+            <strong>Isolamento por organização</strong> · Acesso por papel · Consentimento registrado
+            ? 'Multiplique a capacidade de vendas da sua equipe sem precisar dobrar o headcount comercial.'
+            : 'Acelere o ciclo de vendas e aumente a conversão do pipeline com IA aplicada ao dia a dia comercial.'}
+            <strong>Ciclo de Implantação Assistida</strong> · Setup guiado · LGPD Nativo
+            <strong>Ciclo de Implantação Assistida</strong> · Setup guiado · <Sigla sigla="LGPD" expansao="Lei Geral de Proteção de Dados" /> Nativo
+          </span>
+          <span className="bh-n1-meta-sep" aria-hidden="true">
+            ·
+          </span>
+          <button type="button" className="bh-n1-roi-link" onClick={onOpenRoiSimulator}>
+            Simular ROI ↗
+            Simular ROI <span aria-hidden="true">↗</span>
+          </button>
+          <span className="bh-n1-meta-sep" aria-hidden="true">
+            ·
+          </span>
+          <button
+            type="button"
+          <Link
+            to="/login"
+            className="bh-n1-login-link b360-hero-neon-btn"
+            onClick={onGoToLogin}
+          >
+            Acessar Plataforma →
+          </Link>
+          <button
+            type="button"
+            Acessar Plataforma <span aria-hidden="true">→</span>
+          </button>
+        </div>
       </div>
     </div>
   );

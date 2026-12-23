@@ -57,7 +57,7 @@ function isAllowedOrigin(origin: string): boolean {
 }
 
 function deny(res: Response, error: string): void {
-  res.status(403).json({ success: false, error });
+  res.status(403).json({ success: false, code: 'FORBIDDEN', error, retryable: false });
 }
 
 export function csrfGuard(req: Request, res: Response, next: NextFunction): void {

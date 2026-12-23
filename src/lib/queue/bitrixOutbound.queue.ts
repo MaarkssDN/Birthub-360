@@ -5,6 +5,7 @@ import { logger } from '../logger.js';
 import { isFinalAttempt, recordDeadLetter } from './deadLetter.js';
 import { recordQueueJobCompleted, registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
+import { TenantConcurrencyLimiter } from './tenantConcurrency.js';
 
 export const BITRIX_OUTBOUND_QUEUE_NAME = 'bitrix-outbound-sync';
 
@@ -77,10 +78,14 @@ async function removeTerminalJob(
   }
 }
 
+// Global 5, teto de 2 por tenant: push em massa de um tenant não trava os demais.
+const bitrixOutboundTenantLimiter = new TenantConcurrencyLimiter(2);
+
 export function createBitrixOutboundWorker() {
   const worker = new Worker<BitrixOutboundJobData>(
     BITRIX_OUTBOUND_QUEUE_NAME,
-    async (job: Job<BitrixOutboundJobData>) => {
+    async (job: Job<BitrixOutboundJobData>) =>
+      bitrixOutboundTenantLimiter.run(job.data.organizationId, async () => {
       const { organizationId, leadId } = job.data;
       logger.info({ jobId: job.id, organizationId, leadId }, 'Processing bitrix outbound sync job');
 
@@ -93,7 +98,21 @@ export function createBitrixOutboundWorker() {
           throw error;
         }
       });
-    },
+        const { organizationId, leadId } = job.data;
+        logger.info(
+          { jobId: job.id, organizationId, leadId },
+          'Processing bitrix outbound sync job',
+        );
+        await requestContext.run({ tenantId: organizationId }, async () => {
+          try {
+            await pushLeadToBitrix(organizationId, leadId);
+            logger.info({ organizationId, leadId }, 'Bitrix outbound job completed successfully');
+          } catch (error: any) {
+            logger.error({ err: error, jobId: job.id, leadId }, 'Bitrix outbound job failed');
+            throw error;
+          }
+        });
+      }),
     { connection, concurrency: 5 },
   );
 

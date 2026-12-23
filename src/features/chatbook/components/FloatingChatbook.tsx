@@ -1,4 +1,6 @@
+import { scrollBehavior } from '@/lib/scrollBehavior';
 import { AnimatePresence, motion } from 'framer-motion';
+import { scrollBehavior } from '../../../lib/motion.js';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -34,6 +36,8 @@ import { usePlaybookMatrixFilters } from '../../../hooks/usePlaybookMatrixFilter
 import { useRoleplaySimulator } from '../../../hooks/useRoleplaySimulator.js';
 
 interface FloatingChatbookProps {
+  /** id do drawer — alvo do aria-controls do botão que o abre. */
+  id?: string;
   isOpen: boolean;
   onClose: () => void;
 }
@@ -45,7 +49,7 @@ interface FloatingChatbookProps {
  * página cheia `/app/chatbook` (`ChatbookHub`) — as duas são o mesmo copiloto, não implementações
  * duplicadas. Ver TRUST_BLOCKERS_ROADMAP.md P1-5.
  */
-export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
+export function FloatingChatbook({ id, isOpen, onClose }: FloatingChatbookProps) {
   const navigate = useNavigate();
   const { playbook, setPlaybook, info: playbookMeta } = useActivePlaybook();
   const [activeTab, setActiveTab] = useState<'assistant' | 'roleplay' | 'playbook'>('assistant');
@@ -99,9 +103,64 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
   } = usePlaybookMatrixFilters(playbook, objections, qualifications);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Drawer modal (backdrop z-999): foco entra ao abrir, Escape fecha,
+  // Tab fica preso no painel e o foco retorna ao disparador ao fechar.
+  useEffect(() => {
+    if (!isOpen) return;
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    const focusables = () =>
+      panel
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>(
+              'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          )
+        : [];
+    (focusables()[0] ?? panel)?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab' || !panel) return;
+      const items = focusables();
+      if (items.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      if (!panel.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown, true);
+      const previous = previouslyFocusedRef.current;
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [isOpen]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, []);
 
   return (
@@ -114,16 +173,30 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
+            aria-hidden="true"
+            data-testid="floating-chatbook-backdrop"
             className="fixed inset-0 bg-slate-950/70 backdrop-blur-md z-[999]"
           />
 
+          {/* Master Omni-Drawer — painel complementar do shell (mesmo padrão
+              não-modal do Copiloto IA no AssistantsDock): landmark
+              complementary rotulado para navegação por landmarks. */}
+          <motion.aside
+            role="complementary"
+            aria-label="Chatbook — assistente de playbook"
           {/* Master Omni-Drawer */}
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${BRAND.shortName} Copilot`}
+            tabIndex={-1}
+            id={id}
             initial={{ x: '100%', opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: '100%', opacity: 0 }}
             transition={{ type: 'spring', damping: 25, stiffness: 220 }}
-            className="fixed top-0 right-0 h-full w-[540px] max-w-[95vw] bg-surface-elevated/95 backdrop-blur-2xl border-l border-line/80 shadow-[var(--shadow-elevated)] z-[1000] flex flex-col overflow-hidden text-ink"
+            className="fixed top-0 right-0 h-full w-[540px] max-w-[95vw] bg-surface-elevated/95 backdrop-blur-lg border-l border-line/80 shadow-[var(--shadow-elevated)] z-[1000] flex flex-col overflow-hidden text-ink"
           >
             {/* Linha de luz especular 2026 */}
             <div className="absolute top-0 inset-x-0 h-[2px] [background:var(--grad-brand)] pointer-events-none z-20" />
@@ -156,7 +229,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   onClose();
                 }}
                 aria-label="Fechar assistente"
-                className="p-2 text-ink-2 hover:text-ink hover:bg-surface-2 rounded-xl transition-all hover:scale-110 active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="p-2 text-ink-2 hover:text-ink hover:bg-surface-2 rounded-xl transition-[transform,opacity,background-color,border-color,box-shadow,color] motion-safe:hover:scale-110 motion-safe:active:scale-95 outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -171,7 +244,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   setActiveTab('assistant');
                 }}
                 aria-pressed={activeTab === 'assistant'}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === 'assistant'
                     ? 'bg-brand text-on-brand shadow-[var(--shadow-card)] font-extrabold scale-[1.02]'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -186,7 +259,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   setActiveTab('roleplay');
                 }}
                 aria-pressed={activeTab === 'roleplay'}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === 'roleplay'
                     ? 'bg-brand text-on-brand shadow-[var(--shadow-card)] font-extrabold scale-[1.02]'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -201,7 +274,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                   setActiveTab('playbook');
                 }}
                 aria-pressed={activeTab === 'playbook'}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                className={`flex-1 py-2 rounded-xl text-xs font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 cursor-pointer ${
                   activeTab === 'playbook'
                     ? 'bg-brand text-on-brand shadow-[var(--shadow-card)] font-extrabold scale-[1.02]'
                     : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -341,7 +414,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                       <span className="font-bold underline">Roleplay Simulator</span>.
                     </span>
                   </div>
-                  <ArrowUpRight className="w-5 h-5 text-amber-400 shrink-0 group-hover:scale-110 transition-transform" />
+                  <ArrowUpRight className="w-5 h-5 text-amber-400 shrink-0 motion-safe:group-hover:scale-110 transition-transform" />
                 </button>
                 <div className="p-4 rounded-2xl bg-surface-2 border border-line space-y-3">
                   <div className="flex items-center justify-between">
@@ -351,7 +424,8 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                     </h3>
                     {roleplayActive && (
                       <span className="text-[10px] px-2 py-0.5 rounded bg-green-500/20 text-green-300 font-bold border border-green-500/30 flex items-center gap-1">
-                        <Flame className="w-3 h-3 text-green-400 animate-pulse" /> Simulação Ativa
+                        <Flame className="w-3 h-3 text-green-400 motion-safe:animate-pulse" />{' '}
+                        Simulação Ativa
                       </span>
                     )}
                   </div>
@@ -739,7 +813,7 @@ export function FloatingChatbook({ isOpen, onClose }: FloatingChatbookProps) {
                 )}
               </div>
             )}
-          </motion.div>
+          </motion.aside>
         </>
       )}
     </AnimatePresence>

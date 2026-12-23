@@ -36,10 +36,26 @@ import { PiiConsentRequiredError } from '../../../../shared/services/aiPiiConsen
 import { assertPiiExternalConsent } from '../../services/guardrails.service.js';
 import { recordAgentFailure, saveAgentMemory } from '../agentMemory.store.js';
 import { getLearningProfile } from '../learning.agent.js';
+import {
+  AGENT_EXECUTION_DEADLINE_MS,
+  AGENT_RECURSION_LIMIT,
+  wrapToolsWithTimeout,
+} from './toolTimeout.js';
+import { buildScopedAgentSessionKey } from '../sessionKey.js';
 
 export interface SerializedMessage {
   role: string;
   content: string;
+}
+
+/** Janela deslizante do histórico conversacional (mesmo teto de agent.service.ts): só as
+ *  últimas 20 mensagens user/assistant vão ao modelo e à memória serializada. O system
+ *  prompt é sempre fresco, injetado na chamada — nunca persiste no histórico nem é
+ *  herdado de turno anterior (AUDIT-COPILOTO-20261215). */
+export const AGENT_HISTORY_WINDOW = 20;
+
+function windowHistory<T extends { type: string }>(messages: T[]): T[] {
+  return messages.filter((m) => m.type !== 'system').slice(-AGENT_HISTORY_WINDOW);
 }
 
 export interface AgentExecutionContext {
@@ -60,6 +76,26 @@ export interface AgentExecutionConfig {
   buildHumanMessage: (input: string) => string;
 }
 
+/**
+ * Chave interna de checkpoint/memória: tenant + usuário autenticado + sessionId do cliente.
+ * O sessionId cru nunca é chave: outro usuário (ou tenant) que reutilize/adivinhe o mesmo
+ * valor não herda histórico nem sobrescreve a memória alheia. Sem tenant falha fechado;
+ * sem usuário (job interno/scheduler) cai no namespace 'system', inalcançável via HTTP
+ * porque o userId vem sempre da sessão autenticada.
+ */
+export function buildAgentSessionKey(
+  organizationId: string | null | undefined,
+  userId: string | null | undefined,
+  sessionId: string,
+): string {
+  const tenant = organizationId?.trim();
+  if (!tenant) throw new Error('Tenant obrigatório para executar agente.');
+  const user = userId?.trim() || 'system';
+  const session = sessionId?.trim();
+  if (!session) throw new Error('sessionId obrigatório para executar agente.');
+  return `${tenant}:${user}:${session}`;
+}
+
 export interface AgentExecutionResult {
   sessionId: string;
   output?: string;
@@ -73,6 +109,9 @@ export interface AgentExecutionResult {
  */
 async function applySecurityGates(context: AgentExecutionContext): Promise<void> {
   const { agentType, sessionId, organizationId } = context;
+  // Falha de gate é registrada na chave namespaceada (tenant:user:session), nunca no
+  // sessionId cru — mesma fonte única de Ops/SDR/supervisor (sessionKey.ts).
+  const scopedSessionId = buildScopedAgentSessionKey(organizationId, context.userId, sessionId);
 
   // Gate 1: LGPD - consentimento para enviar PII a provedores externos
   try {
@@ -84,7 +123,7 @@ async function applySecurityGates(context: AgentExecutionContext): Promise<void>
       `Agente ${agentType} bloqueado: sem base legal LGPD registrada para enviar dado pessoal a provedor de IA externo.`,
     );
     await recordAgentFailure({
-      sessionId,
+      sessionId: scopedSessionId,
       agentType,
       organizationId,
       errorMessage: message,
@@ -104,7 +143,7 @@ async function applySecurityGates(context: AgentExecutionContext): Promise<void>
       `Agente ${agentType} bloqueado: orçamento de IA excedido.`,
     );
     await recordAgentFailure({
-      sessionId,
+      sessionId: scopedSessionId,
       agentType,
       organizationId,
       errorMessage: message,
@@ -122,7 +161,7 @@ async function applySecurityGates(context: AgentExecutionContext): Promise<void>
       `Agente ${agentType} bloqueado: checkpointer LangGraph não está pronto.`,
     );
     await recordAgentFailure({
-      sessionId,
+      sessionId: scopedSessionId,
       agentType,
       organizationId,
       errorMessage: message,
@@ -389,8 +428,13 @@ export class AgentExecutor {
     const { buildSystemPrompt, buildHumanMessage } = config;
 
     try {
+      const scopedSessionId = buildAgentSessionKey(
+        context.organizationId,
+        context.userId,
+        sessionId,
+      );
       // Aplicar gates de segurança
-      await applySecurityGates(context);
+      await applySecurityGates({ ...context, sessionId: scopedSessionId });
 
       // Carregar perfil de estilo aprendido
       const learnedStyle = await loadLearnedStyle(context);
@@ -402,7 +446,7 @@ export class AgentExecutor {
           const startTime = Date.now();
 
           const systemPrompt = new SystemMessage(buildSystemPrompt(learnedStyle));
-          const response = await model.invoke([systemPrompt, ...state.messages]);
+          const response = await model.invoke([systemPrompt, ...windowHistory(state.messages)]);
 
           await logAiUsage({
             model: response.response_metadata.model,
@@ -417,7 +461,15 @@ export class AgentExecutor {
         .addEdge('process', '__end__');
 
       const compiled = graph.compile({ checkpointer });
-      const graphConfig = { configurable: { thread_id: sessionId } };
+      const graphConfig = { configurable: { thread_id: scopedSessionId } };
+      // thread_id namespaceado por tenant+usuário+agente: o checkpointer é compartilhado
+      // por todas as organizações/usuários — sessionId cru reaproveitaria checkpoint alheio.
+      const scopedSessionId = buildScopedAgentSessionKey(
+        context.organizationId,
+        context.userId,
+        sessionId,
+      );
+      const graphConfig = { configurable: { thread_id: `${scopedSessionId}:${agentType}` } };
 
       const finalState = await compiled.invoke(
         { messages: [new HumanMessage(buildHumanMessage(inputData))] },
@@ -427,7 +479,7 @@ export class AgentExecutor {
       const messages = finalState.messages as BaseMessage[];
       const lastMessage = messages[messages.length - 1];
 
-      const serializedMessages = messages.map(
+      const serializedMessages = windowHistory(messages).map(
         (m: BaseMessage): SerializedMessage => ({
           role: m.type,
           content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
@@ -436,7 +488,7 @@ export class AgentExecutor {
 
       // Persistir memória
       await saveAgentMemory({
-        sessionId,
+        sessionId: scopedSessionId,
         agentType,
         organizationId: context.organizationId,
         messages: serializedMessages,
@@ -470,8 +522,13 @@ export class AgentExecutor {
     const { buildSystemPrompt, buildHumanMessage, tools = [] } = config;
 
     try {
+      const scopedSessionId = buildAgentSessionKey(
+        context.organizationId,
+        context.userId,
+        sessionId,
+      );
       // Aplicar gates de segurança
-      await applySecurityGates(context);
+      await applySecurityGates({ ...context, sessionId: scopedSessionId });
 
       // Carregar perfil de estilo aprendido
       const learnedStyle = await loadLearnedStyle(context);
@@ -479,13 +536,22 @@ export class AgentExecutor {
       const { buildModelWithFallback } = await import('../fallback.util.js');
       const { createReactAgent } = await import('@langchain/langgraph/prebuilt');
 
-      const model = buildModelWithFallback(toolsModelName, tools);
-      const agent = createReactAgent({ llm: model, tools: tools as any });
+      // Timeout por tool + teto de passos + deadline global: o loop ReAct não
+      // pode rodar sem bound de tempo/custo (resíduo P1 da AUDIT-TOOLS).
+      const boundedTools = wrapToolsWithTimeout(tools);
+      const model = buildModelWithFallback(toolsModelName, boundedTools);
+      const agent = createReactAgent({ llm: model, tools: boundedTools as any });
 
+      const scopedSessionId = buildScopedAgentSessionKey(
+        context.organizationId,
+        context.userId,
+        sessionId,
+      );
       const governanceCallback = new ReactLoopGovernanceCallbackHandler({
         organizationId: context.organizationId,
         agentType,
-        sessionId,
+        // Callback registra falha na chave namespaceada, igual aos gates/memória.
+        sessionId: scopedSessionId,
         toolsModelName,
       });
 
@@ -498,13 +564,15 @@ export class AgentExecutor {
         },
         {
           callbacks: [governanceCallback],
+          recursionLimit: AGENT_RECURSION_LIMIT,
+          signal: AbortSignal.timeout(AGENT_EXECUTION_DEADLINE_MS),
         },
       );
 
       const messages = result.messages as BaseMessage[];
       const lastMessage = messages[messages.length - 1];
 
-      const serializedMessages = messages.map(
+      const serializedMessages = windowHistory(messages).map(
         (m): SerializedMessage => ({
           role: m._getType(),
           content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
@@ -513,7 +581,7 @@ export class AgentExecutor {
 
       // Persistir memória
       await saveAgentMemory({
-        sessionId,
+        sessionId: scopedSessionId,
         agentType,
         organizationId: context.organizationId,
         messages: serializedMessages,

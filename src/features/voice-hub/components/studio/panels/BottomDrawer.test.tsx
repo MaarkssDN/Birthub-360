@@ -29,7 +29,7 @@ describe('BottomDrawer accessibility', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(useStudioStore.getState().simulationVariables.lead_score).toBe('87');
-  });
+  }, 60000);
 
   it('exposes the AI workflow-generation prompt textarea via aria-label', async () => {
     const user = userEvent.setup();

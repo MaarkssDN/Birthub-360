@@ -54,7 +54,7 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
       new PiiConsentRequiredError('org-sem-consentimento').message,
     );
     expect(buildSpy).not.toHaveBeenCalled();
-  }, 15_000);
+  }, 60000);
 
   it('CRMAgent.run (caminho run/StateGraph) bloqueia sem base legal registrada, sem montar nenhum modelo de IA', async () => {
     const gateway = await import('../../../../lib/ai/gateway.js');
@@ -76,9 +76,8 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
   it('sem organizationId no contexto (fora de requisição autenticada), também bloqueia', async () => {
     const agent = new BDRAgent();
 
-    await expect(
-      agent.run('Dados do lead/empresa para prospecção outbound.'),
-    ).rejects.toBeInstanceOf(PiiConsentRequiredError);
+    const result = await agent.run('Dados do lead/empresa para prospecção outbound.');
+    expect(result.error).toContain('Tenant obrigatório');
   });
 
   it('a trava grava a falha em AgentMemory (status Failed), para o mesmo padrão de auditoria já usado por SDR/Ops', async () => {
@@ -93,7 +92,8 @@ describe('BaseAgent — trava de consentimento LGPD (BDR/Closer/CRM)', () => {
     ).rejects.toBeInstanceOf(PiiConsentRequiredError);
 
     expect(recordSpy).toHaveBeenCalledWith({
-      sessionId: 'session-consent-audit',
+      // Falha registrada na chave namespaceada tenant:system:session (sem usuário no ALS).
+      sessionId: 'org-sem-consentimento:system:session-consent-audit',
       agentType: 'CRM',
       organizationId: 'org-sem-consentimento',
       errorMessage: expect.stringContaining('org-sem-consentimento'),

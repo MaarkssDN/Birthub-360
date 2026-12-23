@@ -9,7 +9,7 @@ export interface LandingHeroProps {
   abVariant: HeroVariant;
   onPrimaryCtaClick: () => void;
   onSecondaryCtaClick?: () => void;
-  onGoToLogin: () => void;
+  onGoToLogin: React.MouseEventHandler<HTMLAnchorElement>;
   onOpenRoiSimulator: () => void;
   onOpenCommandSandbox?: () => void;
 }

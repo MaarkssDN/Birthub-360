@@ -1,16 +1,7 @@
-import {
-  AlertCircle,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  Loader2,
-  Mail,
-  Phone,
-  User,
-} from 'lucide-react';
+import { Building2, Calendar, CheckCircle2, Clock, Loader2, Mail, Phone, User } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { SkipLink } from '../../../components/a11y/index.js';
 import { api } from '../../../lib/api.js';
 import {
   bookingSuccessDateLabel,
@@ -25,6 +16,8 @@ import {
   pickBookingSlot,
   validatePublicBookingForm,
 } from '../calendar.util.js';
+import { ErrorState, LoadingState } from '../../../components/feedback/index.js';
+import { toLocalDateInputValue } from '../../../shared/utils/date-input.js';
 
 interface BookingLinkData {
   id: string;
@@ -58,8 +51,13 @@ export function PublicBookingPage() {
   const [data, setData] = useState<BookingLinkData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Erro de envio é separado do erro de carga: falhar ao confirmar não pode
+  // derrubar a página para "Agendamento Indisponível" e perder o formulário.
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const [selectedDate, setSelectedDate] = useState(todayCivilInBookingZone);
+  const [selectedDate, setSelectedDate] = useState(() => toLocalDateInputValue(new Date()));
   const [selectedSlot, setSelectedSlot] = useState<string>('10:00');
 
   const [form, setForm] = useState({
@@ -87,6 +85,7 @@ export function PublicBookingPage() {
     // Slots reais do dia escolhido (conflitos/pastado filtrados no servidor).
     // Sem o flag, trocar de data rápido deixava a resposta antiga sobrescrever
     // os slots do dia novo (corrida).
+    setError(null);
     api
       .get<BookingLinkData>(`/api/calendar/book/${slug}?date=${selectedDate}`)
       .then((res) => {
@@ -109,6 +108,8 @@ export function PublicBookingPage() {
       cancelled = true;
     };
   }, [slug, selectedDate]);
+      .finally(() => setLoading(false));
+  }, [slug, reloadKey]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -157,20 +158,23 @@ export function PublicBookingPage() {
           setSelectedSlot((current) => pickBookingSlot(clean.availableSlots, current));
         })
         .catch(() => undefined);
+      setSubmitError(err instanceof Error ? err.message : 'Falha ao realizar agendamento.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
-        <div className="flex flex-col items-center gap-3">
+        <SkipLink />
+        <main id="main-content" tabIndex={-1} className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 text-[var(--color-heading-gold)] animate-spin" />
           <p className="text-sm font-medium text-[var(--color-text-secondary)]">
             Carregando calendário do consultor...
           </p>
-        </div>
+        </main>
+        <LoadingState label="Carregando calendário do consultor…" />
       </div>
     );
   }
@@ -178,7 +182,12 @@ export function PublicBookingPage() {
   if (error || !data) {
     return (
       <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-8 text-center space-y-4 shadow-[var(--shadow-card)]">
+        <SkipLink />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="max-w-md w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-8 text-center space-y-4 shadow-[var(--shadow-card)]"
+        >
           <AlertCircle className="w-12 h-12 text-[var(--color-heading-danger)] mx-auto" />
           <h2 className="text-xl font-bold text-[var(--color-heading-cyan)]">
             Agendamento Indisponível
@@ -186,6 +195,13 @@ export function PublicBookingPage() {
           <p className="text-sm text-[var(--color-text-secondary)]">
             {error || 'Este link de agendamento expirou ou não existe mais.'}
           </p>
+        </main>
+        <div className="max-w-md w-full">
+          <ErrorState
+            title="Agendamento Indisponível"
+            message={error || 'Este link de agendamento expirou ou não existe mais.'}
+            onRetry={() => setReloadKey((k) => k + 1)}
+          />
         </div>
       </div>
     );
@@ -194,7 +210,12 @@ export function PublicBookingPage() {
   if (successData) {
     return (
       <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4">
-        <div className="max-w-lg w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-8 text-center space-y-5 shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:zoom-in-95 duration-300">
+        <SkipLink />
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="max-w-lg w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] p-8 text-center space-y-5 shadow-[var(--shadow-card)] motion-safe:animate-in motion-safe:zoom-in-95 duration-300"
+        >
           <div className="w-16 h-16 rounded-full bg-[color-mix(in_srgb,var(--color-heading-success)_10%,var(--color-surface))] text-[var(--color-heading-success)] border border-[var(--color-heading-success)] flex items-center justify-center mx-auto">
             <CheckCircle2 className="w-8 h-8" />
           </div>
@@ -223,7 +244,7 @@ export function PublicBookingPage() {
             <a
               href={successData.meetUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="block w-full rounded-[var(--radius-control)] bg-brand-active px-4 py-3 text-sm font-bold text-on-brand transition-colors duration-200 hover:bg-brand-2"
             >
               Entrar na reunião (Google Meet)
@@ -233,14 +254,19 @@ export function PublicBookingPage() {
           <p className="text-sm text-[var(--color-text-muted)]">
             {bookingSuccessMessage(successData.emailSent)}
           </p>
-        </div>
+        </main>
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text-primary)] flex items-center justify-center p-4 sm:p-8">
-      <div className="max-w-4xl w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] grid grid-cols-1 md:grid-cols-5 overflow-hidden">
+      <SkipLink />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="max-w-4xl w-full bg-[var(--color-surface)] border border-[var(--color-heading-cyan)] rounded-[var(--radius-card)] shadow-[var(--shadow-card)] grid grid-cols-1 md:grid-cols-5 overflow-hidden"
+      >
         {/* Lateral Esquerda com Info do Host */}
         <div className="md:col-span-2 p-8 border-b md:border-b-0 md:border-r border-[var(--color-border-subtle)] bg-[var(--color-background)] space-y-6">
           <div className="space-y-2">
@@ -295,10 +321,12 @@ export function PublicBookingPage() {
               </label>
               <input
                 id="booking-date"
+                name="booking-date"
                 type="date"
                 value={selectedDate}
                 min={todayCivilInBookingZone()}
                 max={maxBookingDateKey(todayCivilInBookingZone())}
+                min={toLocalDateInputValue(new Date())}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                 required
@@ -343,6 +371,7 @@ export function PublicBookingPage() {
                 <User className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="booking-name"
+                  autoComplete="name"
                   type="text"
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
@@ -365,6 +394,7 @@ export function PublicBookingPage() {
                   <Mail className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="booking-email"
+                    autoComplete="email"
                     type="email"
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
@@ -385,6 +415,7 @@ export function PublicBookingPage() {
                   <Phone className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
                     id="booking-phone"
+                    autoComplete="tel"
                     type="tel"
                     value={form.phone}
                     onChange={(e) => setForm({ ...form, phone: e.target.value })}
@@ -407,6 +438,7 @@ export function PublicBookingPage() {
                 <Building2 className="w-4 h-4 text-[var(--color-text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   id="booking-company"
+                  autoComplete="organization"
                   type="text"
                   value={form.company}
                   onChange={(e) => setForm({ ...form, company: e.target.value })}
@@ -439,6 +471,11 @@ export function PublicBookingPage() {
             <p role="alert" className="text-sm font-semibold text-[var(--color-heading-danger)]">
               {submitError}
             </p>
+            <ErrorState
+              variant="compact"
+              title="Falha ao realizar agendamento"
+              message={submitError}
+            />
           )}
 
           <button
@@ -454,7 +491,7 @@ export function PublicBookingPage() {
             Confirmar Agendamento
           </button>
         </form>
-      </div>
+      </main>
     </div>
   );
 }

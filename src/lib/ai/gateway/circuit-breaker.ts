@@ -29,6 +29,19 @@ interface LocalCircuitState {
   openUntil: number;
 }
 const localCircuitFallback = new Map<string, LocalCircuitState>();
+// Half-open: após o cooldown, um único probe por provedor nesta instância — os demais
+// chamadores concorrentes recebem o erro de circuito em vez de martelar o provedor
+// que acabou de sair do resfriamento.
+const halfOpenProbesInFlight = new Set<string>();
+
+async function getFailureCount(provider: string): Promise<number> {
+  try {
+    const raw = await cacheConnection.get(`${CIRCUIT_KEY_PREFIX}:${provider}:failures`);
+    return raw ? Number.parseInt(raw, 10) || 0 : 0;
+  } catch {
+    return localCircuitFallback.get(provider)?.failures ?? 0;
+  }
+}
 
 /** Só para testes: limpa o estado do circuit breaker (Redis e o fallback local) entre casos. */
 export async function __resetCircuitBreakerForTests(): Promise<void> {
@@ -110,22 +123,37 @@ export async function callProvider<T>(
   provider: string,
   fn: () => Promise<T>,
   retries = MAX_ATTEMPTS_PER_LEG - 1,
+  signal?: AbortSignal,
 ): Promise<T> {
+  signal?.throwIfAborted();
   if (await isCircuitOpen(provider)) {
     throw new Error(
       `Provedor "${provider}" temporariamente desativado após falhas recentes (nova tentativa em breve).`,
     );
   }
+  const isHalfOpenProbe = (await getFailureCount(provider)) >= CIRCUIT_FAILURE_THRESHOLD;
+  if (isHalfOpenProbe) {
+    if (halfOpenProbesInFlight.has(provider)) {
+      throw new Error(
+        `Provedor "${provider}" temporariamente desativado após falhas recentes (nova tentativa em breve).`,
+      );
+    }
+    halfOpenProbesInFlight.add(provider);
+  }
   try {
-    const result = await withRetry(fn, retries, RETRY_BASE_DELAY_MS);
+    const result = await withRetry(fn, retries, RETRY_BASE_DELAY_MS, signal);
     await recordCircuitSuccess(provider);
     return result;
   } catch (error: any) {
+    // Desconexão do chamador não é falha do provedor: não conta para abrir o circuito.
+    if (signal?.aborted) throw error;
     const msg = String(error?.message || error);
     const isRateLimit = msg.includes('429') || msg.toLowerCase().includes('rate limit');
     if (!isRateLimit) {
       await recordCircuitFailure(provider);
     }
     throw error;
+  } finally {
+    if (isHalfOpenProbe) halfOpenProbesInFlight.delete(provider);
   }
 }

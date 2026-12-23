@@ -12,15 +12,21 @@ request:
     type: json
     content: |-
       {
-        "provider": "string",
-        "label": "string",
-        "config": {},
+        "provider": "hubspot",
+        "label": "HubSpot (exemplo)",
+        "config": { "accessToken": "SEU_ACCESS_TOKEN" },
         "inboundEventsEnabled": true
       }
 response:
   statusCode: 401
   statusText: Unauthorized
+  headers:
+    Content-Type: application/json
   body:
-    type: text
-    content: ""
+    type: json
+    content: |-
+      {
+        "success": false,
+        "error": "Autenticação necessária."
+      }
 order: 3000

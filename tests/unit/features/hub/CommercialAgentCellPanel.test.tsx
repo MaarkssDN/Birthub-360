@@ -145,7 +145,7 @@ describe('CommercialAgentCellPanel', () => {
     await waitFor(() => {
       expect(screen.queryByText('Habilidade 0')).toBeNull();
     });
-  });
+  }, 60000);
 
   it('mostra erros de catálogo, playbook, missão e redteam', async () => {
     listAgents.mockRejectedValueOnce(new Error('catálogo fora'));

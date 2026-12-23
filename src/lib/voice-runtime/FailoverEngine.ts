@@ -2,6 +2,10 @@ import { providerManager } from './ProviderManager.js';
 import { observability } from './Observability.js';
 import { otelCollector } from './otel.js';
 import type { BaseProvider } from './providers/BaseProvider.js';
+import { withTimeout } from '../http.js';
+
+/** Teto por tentativa: provedor pendurado vira falha e libera o próximo da cadeia. */
+export const FAILOVER_ATTEMPT_TIMEOUT_MS = 30_000;
 
 export interface FailoverResult<T> {
   result: T;
@@ -22,9 +26,17 @@ export class FailoverEngine {
     fallbacks: string[],
     operation: (provider: BaseProvider) => Promise<T>,
     tenantId?: string,
+    attemptTimeoutMs: number = FAILOVER_ATTEMPT_TIMEOUT_MS,
   ): Promise<FailoverResult<T>> {
     let currentProviderId = preferredProviderId;
-    const attempts = [preferredProviderId, ...fallbacks];
+    // A cadeia montada pelo chamador pode repetir o preferido nos fallbacks
+    // (ex.: SessionManager sempre anexa OpenAI/Anthropic/GoogleGemini):
+    // tentar o mesmo provider de novo não é failover, só multiplica a
+    // latência/erro da chamada e polui failedProviders. Deduplica
+    // preservando a ordem.
+    const attempts = [...new Set([preferredProviderId, ...fallbacks])];
+    // Sem duplicar provedor: preferido repetido nos fallbacks não é retentado à toa.
+    const attempts = Array.from(new Set([preferredProviderId, ...fallbacks]));
     const failedProviders: string[] = [];
 
     for (let i = 0; i < attempts.length; i++) {
@@ -32,7 +44,7 @@ export class FailoverEngine {
         const provider = await providerManager.getHealthyProvider(attempts[i], type, []);
         currentProviderId = provider.id;
 
-        const result = await operation(provider);
+        const result = await withTimeout(operation(provider), attemptTimeoutMs);
         return {
           result,
           providerUsed: currentProviderId,

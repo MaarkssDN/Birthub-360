@@ -148,26 +148,36 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
       prisma.organization.findMany({ select: { id: true } }),
     );
 
+    let failedOrganizations = 0;
+    const orgFailures: unknown[] = [];
     for (const { id: organizationId } of organizations) {
       const now = new Date();
-      const scanFailures = await requestContext.run({ tenantId: organizationId }, async () => {
-        const candidates = await prisma.automation.findMany({
-          where: { organizationId, enabled: true, trigger: 'Lead_Estagnado' },
-        });
+      try {
+        const scanFailures = await requestContext.run({ tenantId: organizationId }, async () => {
+          const candidates = await prisma.automation.findMany({
+            where: { organizationId, enabled: true, trigger: 'Lead_Estagnado' },
+            select: { id: true, conditions: true },
+            orderBy: { id: 'asc' },
+          });
 
         let orgFailures = 0;
         for (const automation of candidates) {
           const stagnation = parseStagnationCondition(automation.conditions);
           if (!stagnation) continue;
           automationsEvaluated++;
+          let orgFailures = 0;
+          for (const automation of candidates) {
+            const stagnation = parseStagnationCondition(automation.conditions);
+            if (!stagnation) continue;
+            automationsEvaluated++;
 
-          try {
-            const cutoff = new Date(
-              now.getTime() - stagnation.daysSinceLastInteraction.gte * 24 * 60 * 60 * 1000,
-            );
-            const statusFilter = stagnation.status
-              ? toPrismaLeadStatus(stagnation.status as LeadStatus)
-              : undefined;
+            try {
+              const cutoff = new Date(
+                now.getTime() - stagnation.daysSinceLastInteraction.gte * 24 * 60 * 60 * 1000,
+              );
+              const statusFilter = stagnation.status
+                ? toPrismaLeadStatus(stagnation.status as LeadStatus)
+                : undefined;
 
             const leads = await prisma.lead.findMany({
               where: {
@@ -221,9 +231,70 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
                   score: lead.score,
                   daysSinceLastInteraction: daysSince(referenceDate, now),
                   streakKey,
+              const leads = await prisma.lead.findMany({
+                where: {
+                  organizationId,
+                  deletedAt: null,
+                  ...(statusFilter
+                    ? { status: statusFilter as never }
+                    : {
+                        status: {
+                          notIn: CLOSED_STATUSES.map((s) => toPrismaLeadStatus(s)) as never[],
+                        },
+                      }),
+                  OR: [
+                    { lastInteraction: { lte: cutoff } },
+                    { lastInteraction: null, createdAt: { lte: cutoff } },
+                  ],
                 },
+                select: {
+                  id: true,
+                  status: true,
+                  owner: true,
+                  temperature: true,
+                  score: true,
+                  lastInteraction: true,
+                  createdAt: true,
+                },
+                orderBy: [{ lastInteraction: 'asc' }, { id: 'asc' }],
+                take: SCAN_LIMIT_PER_AUTOMATION,
               });
-              fired += executed;
+              leadsScanned += leads.length;
+
+              for (const lead of leads) {
+                const referenceDate = lead.lastInteraction ?? lead.createdAt;
+                const streakKey = lead.lastInteraction
+                  ? lead.lastInteraction.toISOString()
+                  : 'never';
+
+                if (
+                  await alreadyNotifiedForStreak(organizationId, automation.id, lead.id, streakKey)
+                ) {
+                  continue;
+                }
+
+                const executed = await automationEngine.handle({
+                  organizationId,
+                  trigger: 'Lead estagnado',
+                  entity: 'Lead',
+                  entityId: lead.id,
+                  data: {
+                    status: fromPrismaLeadStatus(lead.status),
+                    owner: lead.owner,
+                    temperature: lead.temperature,
+                    score: lead.score,
+                    daysSinceLastInteraction: daysSince(referenceDate, now),
+                    streakKey,
+                  },
+                });
+                fired += executed;
+              }
+            } catch (err: any) {
+              orgFailures++;
+              logger.error(
+                { err, runId, organizationId, automationId: automation.id },
+                'Falha ao reavaliar automação de estagnação',
+              );
             }
           } catch (err: any) {
             orgFailures++;
@@ -232,10 +303,19 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
               'Falha ao reavaliar automação de estagnação',
             );
           }
-        }
-        return orgFailures;
-      });
-      failures += scanFailures;
+          return orgFailures;
+        });
+        failures += scanFailures;
+      } catch (err: any) {
+        // Falha ao listar automações de uma organização não aborta as demais.
+        failedOrganizations++;
+        orgFailures.push(err);
+        failures++;
+        logger.error({ err, runId, organizationId }, 'Stagnation scan falhou nesta organização.');
+      }
+    }
+    if (failedOrganizations > 0 && failedOrganizations === organizations.length) {
+      throw orgFailures[0];
     }
 
     logger.info(
@@ -251,8 +331,10 @@ export async function runStagnationScan(): Promise<StagnationScanResult> {
     );
     return { runId, automationsEvaluated, leadsScanned, fired, failures };
   } catch (error: any) {
+    // Falha estrutural/total é falha do job (retry/DLQ), nunca retorno de sucesso —
+    // o worker ignorava o objeto retornado e o BullMQ marcava completed.
     logger.error({ err: error, runId }, 'Stagnation scan falhou.');
-    return { runId, automationsEvaluated, leadsScanned, fired, failures: failures + 1 };
+    throw error;
   } finally {
     await lock.release();
   }

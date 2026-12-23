@@ -57,7 +57,7 @@ describe('VoiceRuntime IntentEngine & PostCallFollowupAutomation', () => {
     expect(followup.followupDraft?.content).toContain('confirmar data e horário');
   });
 
-  it('manages session intents via sessionManager lifecycle', () => {
+  it('manages session intents via sessionManager lifecycle', async () => {
     const runtimeConfig = {
       providerStt: 'whisper',
       providerLlm: 'OpenAI',
@@ -79,7 +79,7 @@ describe('VoiceRuntime IntentEngine & PostCallFollowupAutomation', () => {
     const intentsBefore = sessionManager.getSessionIntents(session.sessionId);
     expect(intentsBefore).toEqual([]);
 
-    sessionManager.endSession(session.sessionId);
+    await sessionManager.endSession(session.sessionId);
     const intentsAfter = sessionManager.getSessionIntents(session.sessionId);
     expect(intentsAfter).toEqual([]);
   });

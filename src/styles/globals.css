@@ -592,19 +592,31 @@
   backdrop-filter: blur(10px);
   border: 2px solid rgba(255, 255, 255, 0.1);
   position: relative;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .balloon-item.explode {
   animation: balloon-explode 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.balloon-item:hover {
-  transform: scale(1.15);
-  box-shadow:
-    0 0 35px currentColor,
-    0 0 70px currentColor;
-  border-color: rgba(255, 255, 255, 0.3);
+/* Hover gate (id4379): sem gate, toque aplica :hover e ele gruda até tocar
+   fora (sticky hover) — transform/reveal de hover só em ponteiro fino com
+   hover real, mesmo critério que o Tailwind aplica aos utilitários hover:.
+   Scrollbar thumb fica fora de propósito: inócuo sem mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .balloon-item:hover {
+    transform: scale(1.15);
+    box-shadow:
+      0 0 35px currentColor,
+      0 0 70px currentColor;
+    border-color: rgba(255, 255, 255, 0.3);
+  }
 }
 
 .dark {
@@ -1144,6 +1156,22 @@
 }
 
 @layer base {
+  /* Toque sem atraso de double-tap-zoom nem flash cinza de tap-highlight
+     (iOS/Android); gesto de pinça/scroll continua livre. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  [role='button'],
+  [role='tab'],
+  [role='switch'],
+  [role='menuitem'] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   body {
     overflow-x: hidden;
     font-family: var(--font-sans);
@@ -1251,7 +1279,13 @@
     box-shadow:
       0 0 25px rgba(255, 45, 155, 0.45),
       0 0 35px rgba(0, 212, 255, 0.35);
-    transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   /* Display 44-72 e Título 28-36 usam Sora (h1-h3); Subtítulo 16-20 e Corpo
@@ -1317,6 +1351,30 @@
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  /* touch-manipulation (id4319): sem isto, toque repetido em controle dispara
+     double-tap-zoom (e o atraso de clique associado) em vez de acionar o
+     controle de novo. `manipulation` = pan-x pan-y pinch-zoom: desliga só o
+     double-tap, preserva rolagem e pinch-zoom (acessibilidade — o viewport
+     não bloqueia zoom e continua sem bloquear). Fica em @layer base, então
+     utilitários touch-none/touch-pan-* (arrasto Kanban/Calendar, Toaster)
+     seguem vencendo onde o gesto é do componente. */
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="menuitem"],
+  [role="option"] {
+    touch-action: manipulation;
+  }
+
   /* Baseline de foco visível — rede de segurança para elementos interativos que não definem seu
      próprio anel de foco. Regras mais específicas (ex.: focus-visible:ring-* dos componentes)
      continuam vencendo por especificidade. */
@@ -1378,10 +1436,12 @@
       box-shadow 0.25s ease;
   }
 
-  .glass-card-interactive:hover {
-    transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--brand) 35%, transparent);
-    box-shadow: 0 14px 32px -12px color-mix(in srgb, var(--brand) 20%, transparent);
+  @media (hover: hover) and (pointer: fine) {
+    .glass-card-interactive:hover {
+      transform: translateY(-3px);
+      border-color: color-mix(in srgb, var(--brand) 35%, transparent);
+      box-shadow: 0 14px 32px -12px color-mix(in srgb, var(--brand) 20%, transparent);
+    }
   }
 
   .text-glow {
@@ -1442,14 +1502,23 @@
       background-color 0.2s ease;
   }
 
-  .bh-interactive:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in srgb, var(--brand) 30%, transparent);
-    box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--brand) 20%, transparent);
+  @media (hover: hover) and (pointer: fine) {
+    .bh-interactive:hover {
+      transform: translateY(-2px);
+      border-color: color-mix(in srgb, var(--brand) 30%, transparent);
+      box-shadow: 0 12px 28px -10px color-mix(in srgb, var(--brand) 20%, transparent);
+    }
   }
 
   .bh-interactive:active {
     transform: scale(0.98);
+  }
+
+  /* Firefox: sem scrollbar-width/color globais a barra padrão (larga/clara)
+     destoa do tema — só a Sidebar definia. Webkit segue nas regras abaixo. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink) 28%, transparent) transparent;
   }
 
   /* Custom Rounded Scrollbar */
@@ -1469,6 +1538,107 @@
 
   ::-webkit-scrollbar-thumb:hover {
     background: var(--brand);
+  }
+}
+
+/* Utilitários de scrollbar usados em src (custom-scrollbar, scrollbar-none/
+   hide/thin/thumb-*/track-*, no-scrollbar) não tinham definição nem plugin
+   (Tailwind v4): eram classes mortas. @utility top-level gera CSS de verdade
+   e a especificidade classe+pseudo vence o ::-webkit-scrollbar global
+   não-layered de aurora-glass.css. Thumb/track compõem via variáveis para
+   scrollbar-color (Firefox) enxergar os dois lados. */
+@utility custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(
+      --scrollbar-thumb-color,
+      color-mix(in srgb, var(--ink) 28%, transparent)
+    )
+    var(--scrollbar-track-color, transparent);
+  &::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--scrollbar-track-color, transparent);
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(
+      --scrollbar-thumb-color,
+      color-mix(in srgb, var(--ink) 28%, transparent)
+    );
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--brand);
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility scrollbar-hide {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(
+      --scrollbar-thumb-color,
+      color-mix(in srgb, var(--ink) 28%, transparent)
+    )
+    var(--scrollbar-track-color, transparent);
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--scrollbar-track-color, transparent);
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(
+      --scrollbar-thumb-color,
+      color-mix(in srgb, var(--ink) 28%, transparent)
+    );
+    border-radius: 9999px;
+  }
+}
+
+@utility scrollbar-thumb-* {
+  --scrollbar-thumb-color: --value(--color-*);
+  scrollbar-color: var(--scrollbar-thumb-color)
+    var(--scrollbar-track-color, transparent);
+  &::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb-color);
+    border-radius: 9999px;
+  }
+}
+
+@utility scrollbar-track-* {
+  --scrollbar-track-color: --value(--color-*);
+  scrollbar-color: var(
+      --scrollbar-thumb-color,
+      color-mix(in srgb, var(--ink) 28%, transparent)
+    )
+    var(--scrollbar-track-color);
+  &::-webkit-scrollbar-track {
+    background: var(--scrollbar-track-color);
   }
 }
 
@@ -1550,8 +1720,10 @@
       box-shadow 0.2s ease;
   }
 
-  .hover-lift:hover {
-    transform: translateY(-2px);
+  @media (hover: hover) and (pointer: fine) {
+    .hover-lift:hover {
+      transform: translateY(-2px);
+    }
   }
 
   /* Estados de interação canônicos */
@@ -1559,8 +1731,10 @@
     opacity: 1;
   }
 
-  .bh-state-hover:hover {
-    background-color: color-mix(in srgb, var(--surface) 92%, var(--brand));
+  @media (hover: hover) and (pointer: fine) {
+    .bh-state-hover:hover {
+      background-color: color-mix(in srgb, var(--surface) 92%, var(--brand));
+    }
   }
 
   .bh-state-active:active {
@@ -1664,6 +1838,66 @@
   }
 }
 
+/* Toggle in-app de reduced-motion (Preferências grava
+   html[data-reduced-motion="true"]): mesma guarda da media query acima.
+   Sem esta regra o toggle não tinha efeito sobre CSS (P1 da auditoria
+   AUDIT-MOTION-A11Y-20261215); o lado JS é coberto por
+   usePrefersReducedMotion()/MotionConfig em App.tsx. */
+@media (forced-colors: active) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: modo de cores forçadas do SO */
+    backdrop-filter: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: modo de cores forçadas do SO */
+    box-shadow: none !important;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: preferência do usuário vence utilitários */
+    backdrop-filter: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: preferência do usuário vence utilitários */
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  animation-duration: 0.01ms !important;
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  animation-iteration-count: 1 !important;
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+  transition-duration: 0.01ms !important;
+  /* biome-ignore lint/complexity/noImportantStyles: mesma justificativa da guarda acima */
+/* Mesmo baseline para o toggle in-app de Preferences
+   (document.documentElement.dataset.reducedMotion = 'true'): sem este bloco,
+   animate-pulse/spin e demais animações CSS seguiam rodando para quem ligou
+   "menos movimento" no app sem ter a preferência no SO. Os hooks JS
+   (usePrefersReducedMotion) já liam os dois sinais; o CSS, só a media query. */
+  /* biome-ignore lint/complexity/noImportantStyles: mesmo baseline acima */
+  /* biome-ignore lint/complexity/noImportantStyles: mesmo baseline acima */
+  /* biome-ignore lint/complexity/noImportantStyles: mesmo baseline acima */
+  /* biome-ignore lint/complexity/noImportantStyles: mesmo baseline acima */
+  scroll-behavior: auto !important;
+}
+
 /* ============================================================
    BH Design System — Additional Utility Classes (v2.0)
    Typography primitives, surface helpers, orbit marker
@@ -1761,15 +1995,23 @@
   box-shadow:
     0 4px 20px -2px rgba(0, 0, 0, 0.05),
     0 12px 32px -8px rgba(0, 0, 0, 0.08);
-  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.vancouver-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--brand) 45%, transparent);
-  box-shadow:
-    0 8px 30px -4px color-mix(in srgb, var(--brand) 25%, transparent),
-    0 20px 45px -10px rgba(0, 0, 0, 0.12);
+@media (hover: hover) and (pointer: fine) {
+  .vancouver-card:hover {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--brand) 45%, transparent);
+    box-shadow:
+      0 8px 30px -4px color-mix(in srgb, var(--brand) 25%, transparent),
+      0 20px 45px -10px rgba(0, 0, 0, 0.12);
+  }
 }
 
 /* Vancouver Glass Container */
@@ -1785,15 +2027,28 @@
   position: absolute;
   bottom: -2px;
   left: 0;
-  width: 0%;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: left;
   height: 2px;
   background: linear-gradient(90deg, var(--brand), var(--iris));
-  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   border-radius: 9999px;
 }
 
 .nav-link-holder:hover .link-block-underline,
 .link-block:hover .link-block-underline {
+  transform: scaleX(1);
+@media (hover: hover) and (pointer: fine) {
+  .nav-link-holder:hover .link-block-underline,
+  .link-block:hover .link-block-underline {
+    width: 100%;
+  }
+}
+
+/* Reveal também por foco de teclado, fora do gate de hover. */
+.nav-link-holder:focus-within .link-block-underline,
+.link-block:focus-visible .link-block-underline {
   width: 100%;
 }
 
@@ -1814,13 +2069,21 @@
   color: var(--on-brand);
   background: linear-gradient(135deg, var(--brand) 0%, var(--iris) 100%);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--brand) 35%, transparent);
-  transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+    color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
   overflow: hidden;
 }
 
-.vancouver-btn-gradient:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--brand) 50%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .vancouver-btn-gradient:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--brand) 50%, transparent);
+  }
 }
 
 .vancouver-btn-gradient:active {
@@ -1905,11 +2168,13 @@
   backdrop-filter: blur(16px);
 }
 
-:root:not(.dark) .vancouver-card:hover {
-  border-color: color-mix(in srgb, var(--brand) 40%, transparent);
-  box-shadow:
-    0 12px 35px -6px color-mix(in srgb, var(--brand) 18%, transparent),
-    0 24px 50px -12px rgba(11, 19, 43, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  :root:not(.dark) .vancouver-card:hover {
+    border-color: color-mix(in srgb, var(--brand) 40%, transparent);
+    box-shadow:
+      0 12px 35px -6px color-mix(in srgb, var(--brand) 18%, transparent),
+      0 24px 50px -12px rgba(11, 19, 43, 0.1);
+  }
 }
 
 :root:not(.dark) .vancouver-glass {
@@ -2054,4 +2319,163 @@ html
     .text-muted-foreground
   ) {
   color: var(--subtitle-color-default);
+}
+
+/* Print (id4254) — sem efeito em tela. Shell h-screen/overflow-hidden cortava a
+   paginação, dark imprimia texto claro sobre branco e nav/botões iam ao papel. */
+@page {
+  margin: 12mm;
+}
+
+@media print {
+  :root,
+  .dark {
+    color-scheme: light;
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --surface-subtle: #e2e8f0;
+    --surface-elevated: #ffffff;
+    --surface-interactive: #f1f5f9;
+    --ink: #0b132b;
+    --ink-2: #475569;
+    --line: rgba(11, 19, 43, 0.25);
+    --subtitle-color-default: #475569;
+  }
+
+  html,
+  body,
+  #root,
+  main,
+  .bh-app-canvas {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  body {
+    background: #ffffff;
+    color: var(--ink);
+  }
+
+  /* Chrome do app e controles não são conteúdo impresso. */
+  nav,
+  aside,
+  button,
+  [role="dialog"],
+  .bh-topbar,
+  .bh-module-rail,
+  .no-print,
+  [data-print="hide"] {
+    display: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+  }
+
+  /* Cor onde ela é informação (severidade, charts) não some no papel. */
+  canvas,
+  [class*="badge" i],
+  [data-print-color] {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  .bh-platform-card {
+    break-inside: avoid;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    break-after: avoid;
+  }
+
+  a[href^="http"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+/* ============================================================
+   prefers-contrast: more (id4211, Mia 35) — reforço da paleta
+   própria quando o usuário pede mais contraste no SO/navegador.
+   Eixo distinto de forced-colors (cores do sistema, head local
+   a88745d3/id4205): aqui só redefinimos tokens, sem tocar os
+   ~300 arquivos com slate/gray/opacity utilitários (varredura
+   própria, fora desta frente). Sem efeito fora do modo "more".
+   ============================================================ */
+@media (prefers-contrast: more) {
+  :root {
+    /* Texto secundário aproxima do primário (rumo a AAA 7:1). */
+    --ink-2: var(--ink);
+    --subtitle-color-default: var(--ink);
+    /* Divisores decorativos (--line ~1,2–1,3:1) sobem ao degrau forte. */
+    --line: var(--line-strong);
+    /* Limite de controle no máximo do tema. */
+    --border-input: var(--ink);
+    --ink-2: var(--ink);
+    --subtitle-color-default: var(--ink);
+    --line: var(--line-strong);
+    --border-input: var(--ink);
+  /* Foco reforçado: outline mais espesso na cor de texto do tema. */
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  /* Disabled sem depender só de opacidade: cor/borda próprias. */
+  :disabled,
+  [aria-disabled="true"] {
+    opacity: 1;
+    color: var(--ink-2);
+    border-color: var(--line-strong);
+  /* Placeholder legível como texto secundário reforçado. */
+  ::placeholder {
+    color: var(--ink-2);
+    opacity: 1;
+/* Windows High Contrast / forced-colors (id4196): sombra, gradiente, backdrop e tint de fundo
+   são removidos ou forçados pelo sistema — foco por ring (box-shadow), limite de controle só por
+   fundo, Toggle/selected só por cor e disabled só por opacidade somem. Esta camada restaura
+   foco, contorno e estados com cores de sistema, sem efeito fora do modo forçado. */
+@media (forced-colors: active) {
+    outline: 2px solid Highlight !important;
+  [role="button"],
+  input,
+  select,
+  textarea {
+    border: 1px solid ButtonText;
+    color: GrayText;
+    border-color: GrayText;
+  [role="switch"] {
+    border: 1px solid ButtonText;
+    background: Canvas;
+  [role="switch"][aria-checked="true"] {
+    background: Highlight;
+    color: HighlightText;
+  [role="switch"] > * {
+    background: ButtonText;
+    box-shadow: none;
+  [role="switch"][aria-checked="true"] > * {
+    background: HighlightText;
+  [aria-selected="true"],
+  [aria-current]:not([aria-current="false"]) {
+    background: Highlight;
+    color: HighlightText;
+  ::selection {
+    background: Highlight;
+    color: HighlightText;
+  a {
+    color: LinkText;
+  }
 }

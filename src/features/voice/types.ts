@@ -54,7 +54,8 @@ export interface BridgeHandshakeResponse {
   audioCodec: AudioCodec;
   sampleRate: number;
   channels: number;
-  connectedAt: Date;
+  /** Null enquanto não há conexão comprovada (estado 'handshaking'). */
+  connectedAt: Date | null;
   errorMessage?: string;
 }
 

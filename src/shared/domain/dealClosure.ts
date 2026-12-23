@@ -29,6 +29,32 @@ const VALID_TYPES = new Set<DealClosureEventType>([
   'manual_crm_confirmation',
 ]);
 
+/**
+ * FIX-PIPELINES-60: artefato de cópia (fullwidth/zero-width) contornava o
+ * bloqueio de gatilho automatizado (`ａｉ-`, `a\u200bi-`, `ai－`), evidência
+ * só-invisível passava no `trim()` e ids em variante gravavam fantasma. NFKC
+ * dobra fullwidth/NBSP e zero-width/BOM/hífen suave saem antes de validar e
+ * de montar o evento; só-invisível vale ausente (fail-closed).
+ */
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .trim()
+    : '';
+}
+
+function normalizeEvent(event: DealClosureEventInput): DealClosureEventInput {
+  return {
+    organizationId: cleanCopyText(event.organizationId),
+    leadId: cleanCopyText(event.leadId),
+    type: cleanCopyText(event.type),
+    evidenceRef: cleanCopyText(event.evidenceRef),
+    triggeredBy: cleanCopyText(event.triggeredBy),
+  };
+}
+
 export interface DealClosureEventInput {
   organizationId: string;
   leadId: string;
@@ -75,6 +101,7 @@ function cleanEvent(event: DealClosureEventInput): DealClosureEventInput {
   };
 }
 
+const UNTRUSTED_TRIGGER = /^(ai|agent|swarm|closer|bot)[:_-]/i;
 const UNTRUSTED_TRIGGER = /^(ai|agent|swarm|closer|bot|apikey)[:_-]/i;
 
 export function isDeterministicCloseEvent(event: DealClosureEventInput): boolean {
@@ -85,7 +112,14 @@ export function isDeterministicCloseEvent(event: DealClosureEventInput): boolean
   if (!clean.triggeredBy) return false;
   // O Closer (agente de IA) nunca é um triggeredBy válido — fechamento sempre vem de um humano
   // (userId) ou de um webhook de provedor real, nunca do próprio enxame se autodeclarando.
+  if (/^(ai|agent|swarm|closer|bot|apikey)[:_-]/i.test(event.triggeredBy.trim())) return false;
   if (UNTRUSTED_TRIGGER.test(clean.triggeredBy)) return false;
+export function isDeterministicCloseEvent(rawEvent: DealClosureEventInput): boolean {
+  const event = normalizeEvent(rawEvent);
+  if (!VALID_TYPES.has(event.type as DealClosureEventType)) return false;
+  if (!event.organizationId || !event.leadId || !event.evidenceRef) return false;
+  if (!event.triggeredBy) return false;
+  if (/^(ai|agent|swarm|closer|bot)[:_-]/i.test(event.triggeredBy)) return false;
   return true;
 }
 
@@ -103,9 +137,18 @@ export interface DealClosureResult {
 }
 
 function rejectionReason(event: DealClosureEventInput): DealClosureResult['rejectedReason'] {
+  if (!event.evidenceRef?.trim()) return 'missing-evidence';
+  if (
+    !event.triggeredBy?.trim() ||
+    /^(ai|agent|swarm|closer|bot|apikey)[:_-]/i.test(event.triggeredBy.trim())
+  ) {
   const clean = cleanEvent(event);
   if (!clean.evidenceRef) return 'missing-evidence';
   if (!clean.triggeredBy || UNTRUSTED_TRIGGER.test(clean.triggeredBy)) {
+function rejectionReason(rawEvent: DealClosureEventInput): DealClosureResult['rejectedReason'] {
+  const event = normalizeEvent(rawEvent);
+  if (!event.organizationId || !event.leadId || !event.evidenceRef) return 'missing-evidence';
+  if (!event.triggeredBy || /^(ai|agent|swarm|closer|bot)[:_-]/i.test(event.triggeredBy)) {
     return 'untrusted-trigger';
   }
   return 'invalid-type';
@@ -129,6 +172,13 @@ export function evaluateDealClosure(
   return {
     accepted: true,
     event: { ...clean, type: clean.type as DealClosureEventType, id: idFactory(), occurredAt: now },
+  const normalized = normalizeEvent(event);
+    event: {
+      ...normalized,
+      type: normalized.type as DealClosureEventType,
+      id: idFactory(),
+      occurredAt: now,
+    },
     rejectedReason: null,
   };
 }

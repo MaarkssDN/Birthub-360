@@ -32,15 +32,17 @@ import {
   defaultEnrichmentRepository,
   type IEnrichmentRepository,
 } from '../infra/PrismaEnrichmentRepository.js';
+
 export { defaultEnrichmentRepository, type IEnrichmentRepository };
+
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { IcebreakerService } from '../../intelligence/services/IcebreakerService.js';
 import { filterNewContacts } from '../utils/contactDedupe.js';
 import { enrichOrganizationByDomain, enrichOrganizationWithContacts } from './apollo.service.js';
 import { isValidCnpj, sanitizeCnpj } from './cnpj.util.js';
+import { checkEmailDeliverability } from './email-verification.service.js';
 import { discoverCnpjByName, scoreCompanyNameMatch } from './enrichment/cnpjDiscovery.js';
 import type { CnpjLookupResult } from './enrichment/cnpjLookup.js';
-import { checkEmailDeliverability } from './email-verification.service.js';
 import { fetchCnpjData } from './enrichment/cnpjLookup.js';
 import {
   type DomainGuess,
@@ -292,6 +294,7 @@ export async function enrichCompany(
     await repo
       .updateCompany(companyId, organizationId, { enrichmentStatus: 'Falhou' })
       .catch(() => {});
+    await repo.updateCompany(companyId, organizationId, { enrichmentStatus: 'Falhou' }).catch(() => {});
     throw error;
   }
 }
@@ -389,6 +392,13 @@ async function saveDecisionMakersAsContacts(
     }))
     .slice(0, 25);
   if (validCandidates.length === 0) return 0;
+  if (!organizationId) {
+    logger.warn(
+      { companyId },
+      'saveDecisionMakersAsContacts: sem organizationId — contatos não persistidos (tenant obrigatório)',
+    );
+    return 0;
+  }
 
   if (!organizationId) return 0;
   const existingContacts = await repo.findContactsEmailsAndPhones(companyId, organizationId);
@@ -438,21 +448,27 @@ async function runEnrichment(
   // BrasilAPI para o mesmo CNPJ) e o estado que autorizou o uso — 'confirmado' é o único que
   // permite dataOrigin 'confirmado' no log da Receita (ver bloco ONDA-021 P0-02 abaixo).
   let cnpjDiscoveryLookup: CnpjLookupResult | undefined;
-  let cnpjDiscoveryState: 'confirmado' | 'provavel' | null = null;
   // ONDA-021 P0-02: descoberta por nome agora retorna um ESTADO de correspondência verificado
   // na fonte oficial — só 'confirmado' (evidência plena de identidade) autoriza gravar os dados
   // cadastrais da Receita como "confirmado". 'provavel'/'ambiguo'/'divergente'/
   // 'aguardando-humano' viram apenas um EnrichmentLog de auditoria, sem tocar na Company —
   // antes, o primeiro CNPJ com formato válido da página de busca era aplicado como se fosse
   // da empresa, mesmo quando era de outra (contaminação silenciosa).
-  if (!finalCnpj && company.tradeName) {
-    const discovery = await discoverCnpjByName(company.tradeName, company.legalName);
-    if ((discovery.state === 'confirmado' || discovery.state === 'provavel') && discovery.cnpj) {
+  // Empresa só com razão social (sem nome fantasia) também merece descoberta —
+  // discoverCnpjByName já aceita os dois nomes e pontua contra ambos.
+  if (!finalCnpj && (company.tradeName || company.legalName)) {
+    const discovery = await discoverCnpjByName(
+      company.tradeName || company.legalName || '',
+      company.legalName,
+    );
+    // DEC-02/PEND-117 fail-closed estrito: só 'confirmado' libera o CNPJ descoberto por
+    // nome. 'provavel' (correspondência parcial) nunca alimenta dados cadastrais — vira
+    // apenas log de auditoria abaixo, para não contaminar a Company com empresa provável.
+    if (discovery.state === 'confirmado' && discovery.cnpj) {
       finalCnpj = discovery.cnpj;
       // Reaproveita o lookup já feito na verificação de identidade — evita uma segunda
       // chamada à BrasilAPI para o mesmo CNPJ dentro do mesmo enriquecimento.
       cnpjDiscoveryLookup = discovery.lookup;
-      cnpjDiscoveryState = discovery.state;
     } else {
       await repo.createEnrichmentLog({
         companyId,
@@ -467,13 +483,20 @@ async function runEnrichment(
         // Nenhum estado abaixo de 'confirmado' autoriza dataOrigin 'confirmado' — 'ambiguo' e
         // 'divergente' são explicitamente NÃO-confirmados; 'provavel' fica 'inferido'.
         dataOrigin:
-          discovery.state === 'ambiguo' || discovery.state === 'divergente' ? 'inferido' : null,
+          discovery.state === 'provavel' ||
+          discovery.state === 'ambiguo' ||
+          discovery.state === 'divergente'
+            ? 'inferido'
+            : null,
         appliedToCompany: false,
         rawData: JSON.parse(
           JSON.stringify({
             state: discovery.state,
             reason: discovery.reason,
-            candidates: discovery.candidates,
+            // Teto de evidência no log: página de busca pode trazer dezenas de
+            // CNPJs; auditoria precisa da amostra + total, não do despejo integral.
+            candidates: discovery.candidates.slice(0, 20),
+            candidatesTotal: discovery.candidates.length,
             bestScore: discovery.bestScore,
           }),
         ),
@@ -507,8 +530,7 @@ async function runEnrichment(
         'enriquecimento: razão social da Receita diverge do nome da empresa — dados gravados como inferidos, não confirmados',
       );
     }
-    const cnpjDataOrigin =
-      cnpjDiscoveryState === 'provavel' || identityDivergent ? 'inferido' : 'confirmado';
+    const cnpjDataOrigin = identityDivergent ? 'inferido' : 'confirmado';
 
     await repo.createEnrichmentLog({
       companyId,
@@ -939,6 +961,12 @@ async function runEnrichment(
       .catch(() => undefined);
     throw error;
   }
+  const updated = await repo.updateCompany(companyId, company.organizationId, {
+    ...updateData,
+    enrichmentStatus: 'Enriquecido',
+    enrichmentSource: enrichmentSourceLabel,
+    enrichedAt: new Date(),
+  });
 
   return {
     company: { ...updated, status: fromPrismaCompanyStatus(updated.status) },

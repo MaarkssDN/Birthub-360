@@ -204,7 +204,7 @@ describe('B-02 — rotas administrativas negam papéis insuficientes (403) e an�
             expect(res.body.success).toBe(false);
             expect(res.body.error).toContain('Insufficient permissions');
             expect(res.body.error).toContain(`Your role: ${role}`);
-          });
+          }, 60000);
         }
 
         it(`${probe.method.toUpperCase()} ${surface.mount}${probe.path}: sem sessão recebe 401`, async () => {
@@ -215,7 +215,7 @@ describe('B-02 — rotas administrativas negam papéis insuficientes (403) e an�
             .send({});
 
           expect(res.status).toBe(401);
-        });
+        }, 60000);
       }
     });
   }

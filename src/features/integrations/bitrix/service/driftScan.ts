@@ -107,6 +107,12 @@ type BitrixDealListPage = {
   next?: number;
 };
 
+// Inserções concorrentes no portal deslocam as páginas: o mesmo registro pode aparecer em
+// duas páginas do mesmo scan. Última ocorrência vence (é a leitura mais recente).
+function dedupeRecords(records: CanonicalSyncRecord[]): CanonicalSyncRecord[] {
+  return [...new Map(records.map((r) => [r.bitrixRecordId, r])).values()];
+}
+
 async function fetchRemoteLeadRecords(webhookUrl: string): Promise<RemotePageResult> {
   const records: CanonicalSyncRecord[] = [];
   let start: number | null = 0;
@@ -140,9 +146,14 @@ async function fetchRemoteLeadRecords(webhookUrl: string): Promise<RemotePageRes
         fields: {},
       });
     }
-    start = data.next ?? null;
+    // Cursor que não avança (next <= start) encerraria em loop até o teto relendo a mesma
+    // página e duplicando registros — trata como scan incompleto, não como esgotado.
+    start = data.next !== undefined && data.next > start ? data.next : null;
+    if (data.next !== undefined && start === null) {
+      return { records: dedupeRecords(records), categoryIds: new Set(), pagesScanned, pagesExhausted: false };
+    }
   }
-  return { records, categoryIds: new Set(), pagesScanned, pagesExhausted: start === null };
+  return { records: dedupeRecords(records), categoryIds: new Set(), pagesScanned, pagesExhausted: start === null };
 }
 
 async function fetchRemoteDealRecords(webhookUrl: string): Promise<RemotePageResult> {
@@ -174,10 +185,13 @@ async function fetchRemoteDealRecords(webhookUrl: string): Promise<RemotePageRes
         fields: {},
       });
     }
-    start = data.next ?? null;
+    start = data.next !== undefined && data.next > start ? data.next : null;
+    if (data.next !== undefined && start === null) {
+      return { records: dedupeRecords(records), categoryIds, pagesScanned, pagesExhausted: false };
+    }
   }
 
-  return { records, categoryIds, pagesScanned, pagesExhausted: start === null };
+  return { records: dedupeRecords(records), categoryIds, pagesScanned, pagesExhausted: start === null };
 }
 
 interface LocalLeadRow {
@@ -193,10 +207,14 @@ interface LocalLeadRow {
 async function fetchLocalLeads(
   organizationId: string,
   entityType: DriftEntityType,
+  onlyBitrixIds?: string[],
 ): Promise<LocalLeadRow[]> {
   const idField = entityType === 'lead' ? 'bitrixLeadId' : 'bitrixDealId';
   return prisma.lead.findMany({
-    where: { organizationId, [idField]: { not: null } },
+    where: {
+      organizationId,
+      [idField]: onlyBitrixIds ? { in: onlyBitrixIds } : { not: null },
+    },
     select: {
       id: true,
       bitrixLeadId: true,
@@ -240,10 +258,11 @@ function toLocalCanonicalRecords(
 function buildDriftSummaryMessage(report: DriftComparisonReport): string | null {
   if (report.driftedCount === 0) return null;
   const sample = report.items
+    .filter((i) => i.reason !== 'unknown-partial-scan')
     .slice(0, DRIFT_LOG_SAMPLE_SIZE)
     .map((i) => `${i.bitrixRecordId}(${i.reason})`)
     .join(', ');
-  const suffix = report.items.length > DRIFT_LOG_SAMPLE_SIZE ? ', …' : '';
+  const suffix = report.driftedCount > DRIFT_LOG_SAMPLE_SIZE ? ', …' : '';
   return (
     `Drift detectado: ${report.driftedCount} de ${report.totalRemote} registros divergentes ` +
     `(in-sync: ${report.inSyncCount}, local: ${report.totalLocal}). Amostra: ${sample}${suffix}`
@@ -286,7 +305,14 @@ async function scanEntityForConnection(
       if (r.stage) validStageIds.add(r.stage);
     }
 
-    const localRows = await fetchLocalLeads(organizationId, entityType);
+    // Scan remoto incompleto (teto de páginas): comparar contra TODOS os locais marcaria
+    // como missing-remote tudo que ficou além do teto — drift falso em massa. Restringe o
+    // lado local aos IDs efetivamente escaneados; scan esgotado compara o conjunto inteiro.
+    const localRows = await fetchLocalLeads(
+      organizationId,
+      entityType,
+      remote.pagesExhausted ? undefined : remote.records.map((r) => r.bitrixRecordId),
+    );
     const localRecords = toLocalCanonicalRecords(
       localRows,
       entityType,
@@ -299,6 +325,7 @@ async function scanEntityForConnection(
       entityType,
       remoteRecords: remote.records,
       localRecords,
+      pagesExhausted: remote.pagesExhausted,
     });
 
     const driftNote = buildDriftSummaryMessage(report);
@@ -368,7 +395,37 @@ async function scanEntityForConnection(
  * periódico `bitrixDriftScan.worker.ts`. Uma entidade/conexão com erro não derruba as demais
  * (mesmo padrão de runBitrixSyncTick). Retorna contadores para observabilidade/testes.
  */
+// Guarda de sobreposição (mesmo padrão do tick de regras): scan é longo (páginas por
+// conexão/entidade); disparo manual durante o agendado duplicava chamadas ao portal e
+// linhas de BitrixSyncLog. Rodada concorrente é pulada.
+let driftScanRunning = false;
+
 export async function runBitrixDriftScan(): Promise<{
+  organizationsProcessed: number;
+  connectionsScanned: number;
+  entityScans: number;
+  scansFailed: number;
+  driftedRecords: number;
+}> {
+  if (driftScanRunning) {
+    logger.warn('[bitrix] Scan de drift já em execução — rodada concorrente pulada');
+    return {
+      organizationsProcessed: 0,
+      connectionsScanned: 0,
+      entityScans: 0,
+      scansFailed: 0,
+      driftedRecords: 0,
+    };
+  }
+  driftScanRunning = true;
+  try {
+    return await runBitrixDriftScanInternal();
+  } finally {
+    driftScanRunning = false;
+  }
+}
+
+async function runBitrixDriftScanInternal(): Promise<{
   organizationsProcessed: number;
   connectionsScanned: number;
   entityScans: number;
@@ -392,6 +449,7 @@ export async function runBitrixDriftScan(): Promise<{
     try {
       await requestContext.run({ tenantId: organizationId }, async () => {
         const connections = (await prisma.bitrixConnection.findMany({
+          where: { organizationId },
           select: { id: true, webhookUrl: true },
         })) as BitrixConnectionRef[];
         if (connections.length === 0) return;

@@ -6,8 +6,11 @@ import { AlertTriangle } from 'lucide-react';
  */
 export function NotConfiguredBanner({ envVar }: { envVar: string }) {
   return (
-    <div className="flex items-start gap-3 p-4 rounded-xl border border-warn/30 bg-warn/10 text-warning-active dark:text-warning text-xs">
-      <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+    <div
+      role="status"
+      className="flex items-start gap-3 p-4 rounded-xl border border-warn/30 bg-warn/10 text-warning-active dark:text-warning text-xs"
+    >
+      <AlertTriangle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
       <p>
         Esta integração não está configurada neste ambiente. Defina{' '}
         <code className="font-mono bg-surface-2 px-1 py-0.5 rounded">{envVar}</code> e{' '}

@@ -120,29 +120,52 @@ lgpdRouter.get(
   },
 );
 
-// Consulta de Status de Opt-Out por Contato e Canal (B-13 e §27)
-lgpdRouter.get('/opt-out/:contactId', (req: Request, res: Response, next: NextFunction): void => {
-  (async () => {
-    const { organizationId } = (req as AuthRequest).user;
-    const contactId = routeParam(req.params.contactId, 'contactId');
-    const channel = (req.query.channel as string) || 'global';
-    const status = await lgpdService.checkOptOut(contactId, channel, organizationId);
-    res.json({ success: true, data: status });
-  })().catch(next);
-});
-
 const OPT_OUT_CHANNELS = ['email', 'whatsapp', 'voice', 'global'];
 const OPT_OUT_ORIGINS = ['email', 'whatsapp', 'voice', 'manual', 'import'];
+const OPT_OUT_ROLES = ['ADMIN', 'GESTOR', 'CLOSER', 'SDR'];
+
+// Consulta de Status de Opt-Out por Contato e Canal (B-13 e §27). Mesmo papel
+// mínimo do POST: sem isso, qualquer usuário autenticado do tenant consultava
+// o opt-out de qualquer contato.
+lgpdRouter.get(
+  '/opt-out/:contactId',
+  requireRole(OPT_OUT_ROLES),
+  (req: Request, res: Response, next: NextFunction): void => {
+    (async () => {
+      const { organizationId } = (req as AuthRequest).user;
+      const contactId = routeParam(req.params.contactId, 'contactId');
+      const channel = String(req.query.channel ?? 'global').toLowerCase();
+      if (!OPT_OUT_CHANNELS.includes(channel)) {
+        res
+          .status(400)
+          .json({
+            success: false,
+            error: `channel deve ser um de: ${OPT_OUT_CHANNELS.join(', ')}.`,
+          });
+        return;
+      }
+      const status = await lgpdService.checkOptOut(
+        contactId,
+        channel as 'email' | 'whatsapp' | 'voice' | 'global',
+        organizationId,
+      );
+      res.json({ success: true, data: status });
+    })().catch(next);
+  },
+);
 
 function validateOptOutBody(b: Record<string, unknown>): string | null {
   if ((b.contactId as string).length > 128) return 'contactId inválido.';
   if (b.channel !== undefined && !OPT_OUT_CHANNELS.includes(String(b.channel).toLowerCase())) {
     return `channel deve ser um de: ${OPT_OUT_CHANNELS.join(', ')}.`;
   }
-  if (b.scope !== undefined && !OPT_OUT_CHANNELS.includes(b.scope as string)) {
+  if (b.scope !== undefined && !OPT_OUT_CHANNELS.includes(String(b.scope).toLowerCase())) {
     return `scope deve ser um de: ${OPT_OUT_CHANNELS.join(', ')}.`;
   }
-  if (b.originChannel !== undefined && !OPT_OUT_ORIGINS.includes(b.originChannel as string)) {
+  if (
+    b.originChannel !== undefined &&
+    !OPT_OUT_ORIGINS.includes(String(b.originChannel).toLowerCase())
+  ) {
     return `originChannel deve ser um de: ${OPT_OUT_ORIGINS.join(', ')}.`;
   }
   for (const field of ['reason', 'evidence'] as const) {
@@ -157,7 +180,7 @@ function validateOptOutBody(b: Record<string, unknown>): string | null {
 // Registro de Opt-Out Manual / Expresso de Contato
 lgpdRouter.post(
   '/opt-out',
-  requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']),
+  requireRole(OPT_OUT_ROLES),
   (req: Request, res: Response, next: NextFunction): void => {
     (async () => {
       const { organizationId, id: actorId } = (req as AuthRequest).user;
@@ -181,12 +204,19 @@ lgpdRouter.post(
         return;
       }
 
+      // Normaliza caixa antes do service/auditoria: a validação aceita
+      // 'EMAIL'/'WhatsApp', mas o enum/registro é sempre minúsculo.
+      const normalizedChannel = channel !== undefined ? String(channel).toLowerCase() : undefined;
+      const normalizedScope = scope !== undefined ? String(scope).toLowerCase() : undefined;
+      const normalizedOrigin =
+        originChannel !== undefined ? String(originChannel).toLowerCase() : 'manual';
+
       await lgpdService.recordOptOut({
         organizationId,
         contactId,
-        channel,
-        scope,
-        originChannel: originChannel ?? 'manual',
+        channel: normalizedChannel as 'email' | 'whatsapp' | 'voice' | 'global' | undefined,
+        scope: normalizedScope as 'email' | 'whatsapp' | 'voice' | 'global' | undefined,
+        originChannel: normalizedOrigin,
         reason,
         evidence,
         actorUserId: actorId,
@@ -199,7 +229,7 @@ lgpdRouter.post(
         actorId,
         tenantId: organizationId,
         ipAddress: req.ip,
-        afterState: { channel, scope, reason },
+        afterState: { channel: normalizedChannel, scope: normalizedScope, reason },
       });
 
       res.status(201).json({

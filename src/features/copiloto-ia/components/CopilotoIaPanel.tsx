@@ -2,6 +2,7 @@
 import '../../intelligence/components/p06-titles.css';
 import { useState } from 'react';
 import { useAuth } from '../../../contexts/AuthContext.js';
+import { canManageCopilotoIaBitrixMapping } from '../../../lib/auth/authorization.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { BitrixMappingSettingsTab } from './BitrixMappingSettingsTab.js';
 import { ConversationsTab } from './ConversationsTab.js';
@@ -34,7 +35,7 @@ export function CopilotoIaPanel({
   className,
 }: CopilotoIaPanelProps) {
   const { currentUser } = useAuth();
-  const canManage = !!currentUser && ['ADMIN', 'GESTOR'].includes(currentUser.role);
+  const canManage = !!currentUser && canManageCopilotoIaBitrixMapping(currentUser.role);
   const [internalTab, setInternalTab] = useState<CopilotoIaTab>('conversas');
   const tab = controlledTab ?? internalTab;
   const setTab = (next: CopilotoIaTab) => {

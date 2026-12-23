@@ -9,6 +9,23 @@ import type {
 import { domainEventMesh } from '../../lib/queue/domainEventMesh.service.js';
 import { logger } from '../../lib/logger.js';
 
+function requireId(value: string, field: string): string {
+  const clean = typeof value === 'string' ? value.trim() : '';
+  if (!clean) {
+    throw new Error(`Tenancy violation: ${field} obrigatório`);
+  }
+  return clean;
+}
+
+/**
+ * Chave composta sem colisão entre tenants: componentes escapados, para
+ * organizationId/dealId contendo ":" nunca casarem com a chave de outro
+ * tenant (antes "a" + deal "b:c" colidia com tenant "a:b" + deal "c").
+ */
+function compositeKey(...parts: string[]): string {
+  return parts.map((part) => encodeURIComponent(part)).join(':');
+}
+
 export class MobileEdgeAiService implements IMobileEdgeAiPort {
   private briefings = new Map<string, VisitBriefingCache>(); // key: `${orgId}:${dealId}`
   private geofences = new Map<string, GeofenceRule>(); // key: `${orgId}:${geofenceId}`
@@ -22,9 +39,8 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     dealId: string;
     briefing: Omit<VisitBriefingCache, 'briefingId' | 'cachedAt' | 'expiresAt' | 'isStale'>;
   }): Promise<VisitBriefingCache> {
-    if (!params.organizationId || params.organizationId.trim() === '') {
-      throw new Error('Tenancy violation: organizationId obrigatório');
-    }
+    const organizationId = requireId(params.organizationId, 'organizationId');
+    const dealId = requireId(params.dealId, 'dealId');
 
     const briefingId = `brf-${randomUUID().substring(0, 8)}`;
     const now = new Date();
@@ -33,21 +49,21 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     const cached: VisitBriefingCache = {
       ...params.briefing,
       briefingId,
-      organizationId: params.organizationId,
-      dealId: params.dealId,
+      organizationId,
+      dealId,
       cachedAt: now.toISOString(),
       expiresAt: expires.toISOString(),
       isStale: false,
     };
 
-    const key = `${params.organizationId}:${params.dealId}`;
+    const key = compositeKey(organizationId, dealId);
     this.briefings.set(key, cached);
 
     logger.info(
-      `[MobileEdgeAI] Briefing da empresa ${cached.companyName} salvo em cache para deal ${params.dealId} no tenant ${params.organizationId}.`,
+      `[MobileEdgeAI] Briefing da empresa ${cached.companyName} salvo em cache para deal ${dealId} no tenant ${organizationId}.`,
     );
 
-    return cached;
+    return { ...cached };
   }
 
   /**
@@ -58,8 +74,9 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     dealId: string;
     offlineMode?: boolean;
   }): Promise<VisitBriefingCache | null> {
-    const key = `${params.organizationId}:${params.dealId}`;
-    const briefing = this.briefings.get(key);
+    const organizationId = requireId(params.organizationId, 'organizationId');
+    const dealId = requireId(params.dealId, 'dealId');
+    const briefing = this.briefings.get(compositeKey(organizationId, dealId));
 
     if (!briefing) return null;
 
@@ -71,12 +88,12 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
       {
         eventType: 'OFFLINE_BRIEFING_ACCESSED',
         eventVersion: '1.0.0',
-        organizationId: params.organizationId,
-        correlationId: `briefing-access-${params.dealId}`,
+        organizationId,
+        correlationId: `briefing-access-${dealId}`,
         producer: 'mobile-edge-ai-service',
-        aggregateId: params.dealId,
+        aggregateId: dealId,
         payload: {
-          dealId: params.dealId,
+          dealId,
           companyName: briefing.companyName,
           offlineMode: Boolean(params.offlineMode),
           isStale: briefing.isStale,
@@ -91,7 +108,8 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
       },
     );
 
-    return briefing;
+    // Cópia: quem chama não muta o cache (isStale/conteúdo) por referência.
+    return { ...briefing };
   }
 
   /**
@@ -101,22 +119,20 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     organizationId: string;
     rule: Omit<GeofenceRule, 'geofenceId' | 'autoRecordingProhibited' | 'consentRequired'>;
   }): Promise<GeofenceRule> {
-    if (!params.organizationId) {
-      throw new Error('Tenancy violation: organizationId obrigatório');
-    }
+    const organizationId = requireId(params.organizationId, 'organizationId');
 
     const geofenceId = `geo-${randomUUID().substring(0, 8)}`;
     const fullRule: GeofenceRule = {
       ...params.rule,
       geofenceId,
-      organizationId: params.organizationId,
+      organizationId,
       autoRecordingProhibited: true, // Trava expressa de governança: gravação autônoma proibida
       consentRequired: true,
       active: true,
     };
 
-    this.geofences.set(`${params.organizationId}:${geofenceId}`, fullRule);
-    return fullRule;
+    this.geofences.set(compositeKey(organizationId, geofenceId), fullRule);
+    return { ...fullRule };
   }
 
   /**
@@ -139,8 +155,11 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     }
 
     // Localizar geofence correspondente no tenant
-    for (const [key, rule] of this.geofences.entries()) {
-      if (key.startsWith(`${params.organizationId}:`) && rule.active) {
+    const organizationId = requireId(params.organizationId, 'organizationId');
+    for (const rule of this.geofences.values()) {
+      // Igualdade exata de tenant: prefixo de chave casaria tenant "a"
+      // com regra do tenant "a:b".
+      if (rule.organizationId === organizationId && rule.active) {
         // Cálculo de distância simples (Haversine aproximado para teste)
         const dLat = Math.abs(rule.latitude - params.latitude);
         const dLon = Math.abs(rule.longitude - params.longitude);
@@ -150,7 +169,7 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
           const event: GeofenceEvent = {
             eventId: `evt-geo-${randomUUID().substring(0, 8)}`,
             geofenceId: rule.geofenceId,
-            organizationId: params.organizationId,
+            organizationId,
             sellerId: params.sellerId,
             companyName: rule.companyName,
             eventType: 'ENTERED_RADIUS',
@@ -166,7 +185,7 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
             {
               eventType: 'GEOFENCE_PROXIMITY_DETECTED',
               eventVersion: '1.0.0',
-              organizationId: params.organizationId,
+              organizationId,
               correlationId: `geo-prox-${rule.geofenceId}`,
               producer: 'mobile-edge-ai-service',
               aggregateId: params.sellerId,
@@ -207,19 +226,21 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     taskType: OfflineAiTask['taskType'];
     payload: Record<string, unknown>;
   }): Promise<OfflineAiTask> {
+    const organizationId = requireId(params.organizationId, 'organizationId');
+    const sellerId = requireId(params.sellerId, 'sellerId');
     const taskId = `task-off-${randomUUID().substring(0, 8)}`;
     const task: OfflineAiTask = {
       taskId,
-      organizationId: params.organizationId,
-      sellerId: params.sellerId,
+      organizationId,
+      sellerId,
       taskType: params.taskType,
-      payload: params.payload,
+      payload: { ...params.payload },
       status: 'QUEUED',
       createdAt: new Date().toISOString(),
     };
 
     this.offlineTaskQueue.push(task);
-    return task;
+    return { ...task, payload: { ...task.payload } };
   }
 
   /**
@@ -228,11 +249,12 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
   async syncPendingOfflineTasks(
     organizationId: string,
   ): Promise<{ syncedCount: number; errors: string[] }> {
+    const orgId = requireId(organizationId, 'organizationId');
     let syncedCount = 0;
     const errors: string[] = [];
 
     for (const task of this.offlineTaskQueue) {
-      if (task.organizationId === organizationId && task.status === 'QUEUED') {
+      if (task.organizationId === orgId && task.status === 'QUEUED') {
         task.status = 'SYNCED';
         task.processedAt = new Date().toISOString();
         syncedCount++;
@@ -240,7 +262,7 @@ export class MobileEdgeAiService implements IMobileEdgeAiPort {
     }
 
     logger.info(
-      `[MobileEdgeAI] Sincronizadas ${syncedCount} tarefas pendentes para organização ${organizationId}.`,
+      `[MobileEdgeAI] Sincronizadas ${syncedCount} tarefas pendentes para organização ${orgId}.`,
     );
     return { syncedCount, errors };
   }

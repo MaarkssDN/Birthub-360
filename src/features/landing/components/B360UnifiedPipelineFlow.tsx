@@ -1,5 +1,5 @@
 import { useReducedMotion } from 'framer-motion';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 interface StreamPacket {
   id: number;
@@ -21,16 +21,15 @@ interface ConnectorSource {
   yOffset: number; // -1 a 1
 }
 
+// Só conectores disponíveis ao cliente hoje (régua de oferta, Marcelo 2026-12-11):
+// nada de telefonia/VoiceHub, conector em homologação ou SLA na demonstração visual.
 const SOURCES: ConnectorSource[] = [
-  { name: 'Bitrix24', tag: 'API REST', color: '#00D4FF', side: 'left', yOffset: -0.65 },
-  { name: 'HubSpot', tag: 'HOMOLOGAÇÃO', color: '#FF7A59', side: 'left', yOffset: -0.15 },
+  { name: 'Bitrix24', tag: 'API REST', color: '#00D4FF', side: 'left', yOffset: -0.45 },
   { name: 'WhatsApp API', tag: 'API OFICIAL', color: '#22C55E', side: 'left', yOffset: 0.45 },
-  { name: 'Salesforce', tag: 'HOMOLOGAÇÃO', color: '#00A1E0', side: 'right', yOffset: -0.65 },
-  { name: 'VoiceHub', tag: 'WEBRTC', color: '#8B7DFF', side: 'right', yOffset: -0.15 },
-  { name: 'Webhooks & APIs', tag: 'EVENT STREAM', color: '#FF2D9B', side: 'right', yOffset: 0.45 },
+  { name: 'Webhooks & APIs', tag: 'EVENT STREAM', color: '#FF2D9B', side: 'right', yOffset: 0 },
 ];
 
-const PACKET_LABELS = ['LEAD', 'DEAL', 'EVENT', 'VOICE', 'SYNC', 'SLA', 'PIPELINE'];
+const PACKET_LABELS = ['LEAD', 'DEAL', 'EVENT', 'SYNC', 'PIPELINE', 'CADÊNCIA'];
 
 /**
  * B360UnifiedPipelineFlow — Visualização Cinematográfica de Pipeline Unificado
@@ -43,6 +42,7 @@ export function B360UnifiedPipelineFlow() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const reduceMotion = useReducedMotion();
   const [pulseCount, setPulseCount] = useState(0);
+  const fallbackId = useId();
 
   useEffect(() => {
     if (reduceMotion) return;
@@ -307,15 +307,21 @@ export function B360UnifiedPipelineFlow() {
       <section
         className="b360-pipeline-static-panel"
         aria-label="Visualização de Pipeline Integrado"
+        aria-describedby={fallbackId}
       >
         <div className="b360-pipeline-banner flex items-center justify-between p-4 rounded-2xl border border-slate-700/60">
           <span className="font-mono text-xs text-sky-400 font-bold uppercase">
-            ✦ Pipeline Unificado · Visão 360°
+            <span aria-hidden="true">✦</span> Pipeline Unificado · Visão 360°
           </span>
           <span className="font-mono text-xs text-slate-300">
-            Conectores: Bitrix24, WhatsApp, VoiceHub, Webhooks · HubSpot/Salesforce em homologação
+            Conectores: Bitrix24, WhatsApp, Webhooks & APIs
           </span>
         </div>
+        <p id={fallbackId} className="sr-only">
+          Fluxo ilustrativo de pipeline unificado: sinais e dados dos conectores Bitrix24,
+          WhatsApp, VoiceHub e Webhooks convergem para o módulo central; HubSpot e Salesforce em
+          homologação. Eventos exibidos são ilustrativos.
+        </p>
       </section>
     );
   }
@@ -325,17 +331,23 @@ export function B360UnifiedPipelineFlow() {
       ref={containerRef}
       className="b360-unified-pipeline-wrapper"
       aria-label="Fluxo Interativo de Pipeline Unificado e Conectores do Ecossistema"
+      aria-describedby={fallbackId}
     >
       <div className="b360-pipeline-hud-overlay">
         <span className="b360-pipeline-badge">
-          <span className="w-2 h-2 rounded-full bg-[#00D4FF] animate-pulse" />
+          <span className="w-2 h-2 rounded-full bg-[#00D4FF] motion-safe:animate-pulse" />
           FLUXO CONTÍNUO DE SINAIS & DADOS
         </span>
         <span className="b360-pipeline-kpi">
           Eventos ilustrativos: <strong>{pulseCount.toLocaleString('pt-BR')}</strong>
         </span>
       </div>
-      <canvas ref={canvasRef} className="b360-unified-pipeline-canvas" />
+      <canvas ref={canvasRef} className="b360-unified-pipeline-canvas" aria-hidden="true" />
+      <p id={fallbackId} className="sr-only">
+        Fluxo ilustrativo de pipeline unificado: sinais e dados dos conectores Bitrix24, WhatsApp,
+        VoiceHub e Webhooks convergem para o módulo central; HubSpot e Salesforce em homologação.
+        Eventos exibidos são ilustrativos.
+      </p>
     </section>
   );
 }

@@ -1,0 +1,196 @@
+route:
+  group_by: ["alertname", "job", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  receiver: "slack_notifications"
+  # severity vem dos labels de alert.rules.yml (critical|warning).
+  # Mesmo receiver (canal/receiver válido segue MOD-04 Íon/Max);
+  # critical só agrupa separado e repete em 1h em vez de 4h.
+  routes:
+    - matchers:
+        - severity="critical"
+      group_wait: 10s
+      repeat_interval: 1h
+
+# Inhibit só de pares correlatos nomeados: o critical já explica a
+# causa e o warning é sintoma da mesma instância/fila/agregado.
+# Sem inhibit genérico critical→warning (nenhum alertname tem as
+# duas severidades) e sem esconder causa distinta — ex.:
+# HighErrorRate4xx (auth/ataque) segue notificando durante 5xx.
+inhibit_rules:
+  - source_matchers:
+      - alertname="InstanceDown"
+      - severity="critical"
+    target_matchers:
+      - alertname=~"HighEventLoopLag|HighEventLoopLagCritical|HighHeapUsageRatio|HighHeapUsageRatioCritical|ProcessRestarted|ProcessRestartedCritical|HighProcessMemoryUsage|HighProcessMemoryUsageCritical|HighProcessCpuUsage|HighProcessCpuUsageCritical"
+      - severity=~"warning|critical"
+    equal: ["job", "instance"]
+  - source_matchers:
+      - alertname="QueueStalled"
+      - severity="critical"
+    target_matchers:
+      - alertname=~"QueueBacklogHigh|QueueBacklogHighCritical"
+      - severity=~"warning|critical"
+    equal: ["queue", "job", "instance"]
+  # Redis do papel bullmq fora é a causa raiz do backlog da
+  # instância (a fonte não tem label queue — a conexão é da
+  # instância, então todas as filas dela são sintoma). Papéis
+  # cache/rate-limit fora não explicam backlog e não inibem.
+  # QueueStalled (critical, com queue) segue notificando.
+  - source_matchers:
+      - alertname="RedisConnectionDown"
+      - severity="critical"
+      - role="bullmq"
+    target_matchers:
+      - alertname=~"QueueBacklogHigh|QueueBacklogHighCritical"
+      - severity=~"warning|critical"
+    equal: ["job", "instance"]
+  # Tick de intents ausente (critical, identidade provada) é a
+  # mesma condição escalada do TickStale (warning precursor) —
+  # ambos sem labels de instância, sem equal aplicável.
+  # IdentityExpiring não é alvo deste inhibit: ação distinta
+  # (renovar/descomissionar), com escalada critical própria
+  # abaixo após 24h sem ação.
+  - source_matchers:
+      - alertname="CompensationIntentTickAbsent"
+      - severity="critical"
+    target_matchers:
+      - alertname="CompensationIntentTickStale"
+      - severity="warning"
+  # Identidade expirando sem ação por 24h (critical) é a mesma
+  # condição escalada do warning de expiração — ambos agregados
+  # sem labels de instância, sem equal aplicável. TickAbsent e
+  # HistoricalSeedStale são condições distintas e notificam.
+  - source_matchers:
+      - alertname="CompensationIntentTickAbsentIdentityExpiringCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="CompensationIntentTickAbsentIdentityExpiring"
+      - severity="warning"
+  # Falha de recuperação por 1h (critical) é a mesma condição
+  # escalada do warning de 10min — ambos max by (state), equal
+  # state. Teto é condição distinta e notifica.
+  - source_matchers:
+      - alertname="CompensationIntentRecoveryFailingCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="CompensationIntentRecoveryFailing"
+      - severity="warning"
+    equal: ["state"]
+  # Backlog vencido por 2h (critical) é a mesma condição
+  # escalada do warning de 15min — ambos max by (state), equal
+  # state. Falha/teto são condições distintas e notificam.
+  - source_matchers:
+      - alertname="CompensationIntentBacklogPersistentCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="CompensationIntentBacklogPersistent"
+      - severity="warning"
+    equal: ["state"]
+  # Teto de lotes sustentado por 2h (critical) é a mesma condição
+  # escalada do warning de 3+ tetos em 1h — ambos agregados
+  # sum(...) sem labels, sem equal aplicável. Backlog/falha são
+  # condições distintas e notificam.
+  - source_matchers:
+      - alertname="CompensationIntentDueBatchCapRecurringCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="CompensationIntentDueBatchCapRecurring"
+      - severity="warning"
+  # Seed histórico stale por 24h (critical) é a mesma condição
+  # escalada do warning do grupo horário — ambos por
+  # job+instance, equal job+instance. Outra instância segue
+  # notificando; TickAbsent/IdentityExpiring são condições
+  # distintas e notificam.
+  - source_matchers:
+      - alertname="CompensationIntentHistoricalSeedStaleCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="CompensationIntentHistoricalSeedStale"
+      - severity="warning"
+    equal: ["job", "instance"]
+  # HighErrorRate5xx e HighHttpLatency são agregados sum(...) sem
+  # labels de instância — não há equal aplicável; o par é único.
+  - source_matchers:
+      - alertname="HighErrorRate5xx"
+      - severity="critical"
+    target_matchers:
+      - alertname=~"HighHttpLatency|HighHttpLatencyCritical"
+      - severity=~"warning|critical"
+
+  # Escaladas critical dos warnings fora do gateway-intent: cada
+  # critical inibe só o warning precursor da mesma condição (equal
+  # nos labels de instância/fila; agregados HTTP sem equal). Os
+  # inhibits de causa raiz acima também miram as escaladas.
+  - source_matchers:
+      - alertname="HighEventLoopLagCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HighEventLoopLag"
+      - severity="warning"
+    equal: ["job", "instance"]
+  - source_matchers:
+      - alertname="HighHeapUsageRatioCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HighHeapUsageRatio"
+      - severity="warning"
+    equal: ["job", "instance"]
+  - source_matchers:
+      - alertname="ProcessRestartedCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="ProcessRestarted"
+      - severity="warning"
+    equal: ["job", "instance"]
+  - source_matchers:
+      - alertname="HighProcessMemoryUsageCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HighProcessMemoryUsage"
+      - severity="warning"
+    equal: ["job", "instance"]
+  - source_matchers:
+      - alertname="HighProcessCpuUsageCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HighProcessCpuUsage"
+      - severity="warning"
+    equal: ["job", "instance"]
+  - source_matchers:
+      - alertname="QueueBacklogHighCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="QueueBacklogHigh"
+      - severity="warning"
+    equal: ["queue", "job", "instance"]
+  - source_matchers:
+      - alertname="HighHttpLatencyCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HighHttpLatency"
+      - severity="warning"
+  - source_matchers:
+      - alertname="HighErrorRate4xxCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="HighErrorRate4xx"
+      - severity="warning"
+  - source_matchers:
+      - alertname="DbPoolSaturatedCritical"
+      - severity="critical"
+    target_matchers:
+      - alertname="DbPoolSaturated"
+      - severity="warning"
+    equal: ["job", "instance"]
+
+receivers:
+  - name: "slack_notifications"
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_URL}"
+        channel: "#alerts"
+        send_resolved: true
+        title: "[{{ .Status | toUpper }}][{{ .GroupLabels.severity }}] {{ .GroupLabels.alertname }}"
+        text: "{{ range .Alerts }}{{ .Annotations.summary }}\n{{ .Annotations.description }}\n{{ end }}"
+

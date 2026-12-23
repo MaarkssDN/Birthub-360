@@ -92,6 +92,7 @@ export function DsrRequestForm() {
           autoComplete="email"
           placeholder="voce@empresa.com"
           className={inputClass}
+          aria-required="true"
           aria-invalid={!!errors.email}
           aria-describedby={errors.email ? 'dsr-email-error' : undefined}
           {...register('email')}
@@ -110,6 +111,7 @@ export function DsrRequestForm() {
         <select
           id="dsr-right-type"
           className={inputClass}
+          aria-required="true"
           aria-invalid={!!errors.rightType}
           aria-describedby={errors.rightType ? 'dsr-right-type-error' : undefined}
           {...register('rightType')}
@@ -128,17 +130,29 @@ export function DsrRequestForm() {
         )}
       </div>
 
-      <fieldset>
+      <fieldset aria-describedby="dsr-preferred-channel-hint">
         <legend className={labelClass}>Canal preferencial de contato (opcional)</legend>
         <div className="flex gap-4 text-sm text-ink-2">
-          <label className="inline-flex items-center gap-2">
-            <input type="radio" value="email" {...register('preferredChannel')} /> E-mail
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="radio"
+              value="email"
+              className="h-5 w-5 shrink-0 accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              {...register('preferredChannel')}
+            />{' '}
+            E-mail
           </label>
-          <label className="inline-flex items-center gap-2">
-            <input type="radio" value="whatsapp" {...register('preferredChannel')} /> WhatsApp
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="radio"
+              value="whatsapp"
+              className="h-5 w-5 shrink-0 accent-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              {...register('preferredChannel')}
+            />{' '}
+            WhatsApp
           </label>
         </div>
-        <p className="mt-1 text-xs text-ink-2/70">
+        <p id="dsr-preferred-channel-hint" className="mt-1 text-xs text-ink-2/70">
           A confirmação de identidade é sempre feita pelo e-mail cadastrado — este campo é apenas
           informativo.
         </p>

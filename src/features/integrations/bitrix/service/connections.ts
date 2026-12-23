@@ -75,6 +75,20 @@ export async function connectBitrix(
   const { portalDomain } = await testWebhook(webhookUrl);
   const label = (typeof rawLabel === 'string' && rawLabel.trim()) || portalDomain || 'Bitrix24';
 
+  // Mesmo portal duas vezes na mesma organização gera ambiguidade multi-portal artificial
+  // (settings fail-closed) e duas credenciais vivas para revogar. Recusa duplicidade por
+  // domínio do portal; trocar o token é desconectar e reconectar (revoga a antiga).
+  const existing = await prisma.bitrixConnection.findMany({
+    where: { organizationId },
+    select: { webhookUrl: true },
+  });
+  if (portalDomain && existing.some((c) => hostnameOf(c.webhookUrl) === portalDomain)) {
+    throw new AppError(
+      'Este portal Bitrix24 já está conectado nesta organização. Desconecte a conexão existente antes de reconectar.',
+      409,
+    );
+  }
+
   const connection = await prisma.bitrixConnection.create({
     data: { organizationId, webhookUrl, label },
   });
@@ -127,7 +141,15 @@ export async function regenerateWebhookSecret(
     throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
 
   const webhookSecret = randomBytes(32).toString('hex');
-  await prisma.bitrixConnection.update({ where: { id: connectionId }, data: { webhookSecret } });
+  // Escrita escopada por tenant (id + organizationId), não só a leitura acima: count !== 1
+  // é falha fechada. A cifra em repouso segue na extensão do Prisma (encryptedModelFields,
+  // que intercepta update/updateMany).
+  const updated = await prisma.bitrixConnection.updateMany({
+    where: { id: connectionId, organizationId },
+    data: { webhookSecret },
+  });
+  if (updated.count !== 1)
+    throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
   await AuditService.log({
     action: 'UPDATE',
     entity: 'BitrixConnection',
@@ -154,10 +176,12 @@ export async function setInboundEventsEnabled(
       400,
     );
   }
-  await prisma.bitrixConnection.update({
-    where: { id: connectionId },
+  const updated = await prisma.bitrixConnection.updateMany({
+    where: { id: connectionId, organizationId },
     data: { inboundEventsEnabled: enabled },
   });
+  if (updated.count !== 1)
+    throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
   await AuditService.log({
     action: 'UPDATE',
     entity: 'BitrixConnection',

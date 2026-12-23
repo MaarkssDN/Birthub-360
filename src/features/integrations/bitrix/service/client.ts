@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { circuitGuard } from '../../../../lib/circuitGuard.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
@@ -12,6 +12,28 @@ import { assertSafeExternalUrl, safeFetch } from '../../../../shared/security/ur
 
 export function normalizeWebhookUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    throw new AppError('Informe a URL do webhook de entrada do Bitrix24.', 400);
+  }
+  // Forma estrita do webhook Bitrix24: https://<portal>/rest/<userId>/<token>/ — sem
+  // userinfo, query ou fragmento (credencial embutida fora do caminho confunde o parsing
+  // e pode vazar em logs/redirects), e sem segmentos extras após o token.
+  if (
+    url.protocol !== 'https:' ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !/^\/rest\/\d+\/[^/]+\/?$/.test(url.pathname)
+  ) {
+    throw new AppError(
+      'URL do webhook Bitrix24 inválida — esperado https://<portal>/rest/<id>/<token>/.',
+      400,
+    );
+  }
   return trimmed.endsWith('/') ? trimmed : `${trimmed}/`;
 }
 
@@ -43,6 +65,12 @@ const BITRIX_MIN_INTERVAL_MS =
     : 500;
 
 const lastRequestAtByWebhook = new Map<string, number>();
+
+// A webhookUrl contém o token do portal: nunca é chave de mapa/cache em memória (dump de
+// heap/log vazaria a credencial). Chave = SHA-256 da URL; mesmo pacing/circuit por conexão.
+function webhookKey(webhookUrl: string): string {
+  return createHash('sha256').update(webhookUrl).digest('hex');
+}
 const paceQueueByWebhook = new Map<string, Promise<void>>();
 
 /**
@@ -54,16 +82,17 @@ const paceQueueByWebhook = new Map<string, Promise<void>>();
  */
 function paceBitrixRequest(webhookUrl: string, signal?: AbortSignal): Promise<void> {
   if (BITRIX_MIN_INTERVAL_MS <= 0) return Promise.resolve();
-  const queued = (paceQueueByWebhook.get(webhookUrl) ?? Promise.resolve()).then(async () => {
-    const elapsed = Date.now() - (lastRequestAtByWebhook.get(webhookUrl) ?? 0);
+  const key = webhookKey(webhookUrl);
+  const queued = (paceQueueByWebhook.get(key) ?? Promise.resolve()).then(async () => {
+    const elapsed = Date.now() - (lastRequestAtByWebhook.get(key) ?? 0);
     const waitMs = BITRIX_MIN_INTERVAL_MS - elapsed;
     if (waitMs > 0) await sleepUnlessAborted(waitMs, signal);
-    lastRequestAtByWebhook.set(webhookUrl, Date.now());
+    lastRequestAtByWebhook.set(key, Date.now());
   });
   // `.catch` na cópia guardada na fila: uma rejeição inesperada do pacing não pode travar a fila
   // para sempre — a promise devolvida ao chamador (`queued`) ainda propaga o erro normalmente.
   paceQueueByWebhook.set(
-    webhookUrl,
+    key,
     queued.catch(() => {}),
   );
   return queued;
@@ -153,7 +182,15 @@ export async function testWebhook(webhookUrl: string): Promise<{ portalDomain: s
       if (controller.signal.aborted) {
         throw new AppError('Tempo limite esgotado ao testar essa URL (timeout 15s).', 504);
       }
-      logger.warn({ err: error }, '[bitrix] Falha de rede ao testar webhook');
+      // Nunca logar o erro bruto: a mensagem/stack do fetch pode carregar a webhookUrl
+      // inteira (com o token do portal) — redact de campo não cobre err.message.
+      logger.warn(
+        {
+          host: hostnameOf(webhookUrl),
+          errorName: error instanceof Error ? error.name : 'unknown',
+        },
+        '[bitrix] Falha de rede ao testar webhook',
+      );
       throw new AppError(
         'Não foi possível conectar a essa URL. Confira o endereço do webhook.',
         400,
@@ -218,7 +255,10 @@ export async function getConnectionWebhookUrl(
   });
   if (!connection)
     throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
-  return connection.webhookUrl;
+  // Revalida a forma estrita na leitura: credencial legada malformada (query/userinfo/
+  // segmentos extras, gravada antes da validação de conexão) falha fechada em vez de ser
+  // usada como está em chamadas ao portal.
+  return normalizeWebhookUrl(connection.webhookUrl);
 }
 
 interface BitrixApiError {
@@ -446,16 +486,17 @@ export function __resetBitrixCircuitBreakerForTests(): void {
 }
 
 function isCircuitOpen(webhookUrl: string): boolean {
-  const state = circuitState.get(webhookUrl);
+  const state = circuitState.get(webhookKey(webhookUrl));
   return !!state && Date.now() < state.openUntil;
 }
 
 function recordCircuitSuccess(webhookUrl: string): void {
-  circuitState.delete(webhookUrl);
+  circuitState.delete(webhookKey(webhookUrl));
 }
 
 function recordCircuitFailure(webhookUrl: string): void {
-  const state = circuitState.get(webhookUrl) ?? { consecutiveFailures: 0, openUntil: 0 };
+  const key = webhookKey(webhookUrl);
+  const state = circuitState.get(key) ?? { consecutiveFailures: 0, openUntil: 0 };
   state.consecutiveFailures += 1;
   if (state.consecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD) {
     state.openUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
@@ -468,7 +509,7 @@ function recordCircuitFailure(webhookUrl: string): void {
       '[bitrix] Circuit breaker ABERTO — falhas consecutivas sustentadas nesta conexão; chamadas seguintes falharão rápido até o cooldown expirar',
     );
   }
-  circuitState.set(webhookUrl, state);
+  circuitState.set(key, state);
 }
 
 /** Erro do circuit breaker aberto — mesmo formato (AppError) que uma falha real do Bitrix24, para não quebrar o contrato de quem chama `callBitrix`. */
@@ -564,6 +605,21 @@ export async function callBitrix<T>(
       }
       if (!(err instanceof TransientBitrixError)) throw err; // erro inesperado/abortado (bug de código ou cancelamento do chamador) — propaga cru, sem retentar
       lastError = err;
+      // Métodos de CRIAÇÃO (*.add) não são idempotentes: timeout/rede/5xx são AMBÍGUOS —
+      // o Bitrix pode ter criado o registro e a resposta se perdido. Retentar criaria
+      // duplicado (lead/comentário/tarefa/atividade). Só 429/QUERY_LIMIT_EXCEEDED prova
+      // que a chamada NÃO executou, então só esse caso retenta em método de criação.
+      // O chamador trata a falha e reconcilia (ex.: dedup findbycomm na próxima rodada).
+      if (method.endsWith('.add') && err.statusCode !== 429) {
+        logger.error(
+          { correlationId, method, statusCode: err.statusCode, attempt },
+          '[bitrix] Falha ambígua em método de criação — sem retry para não duplicar registro',
+        );
+        throw new AppError(
+          'Não foi possível confirmar se o registro foi criado no Bitrix24 — verifique antes de tentar novamente para não duplicar.',
+          err.statusCode,
+        );
+      }
       logger.warn(
         { correlationId, method, statusCode: err.statusCode, attempt, maxAttempts },
         '[bitrix] Falha recuperável — ' +
@@ -595,17 +651,27 @@ export async function callBitrix<T>(
   );
 }
 
-let statusLabelCache: { webhookUrl: string; labels: Map<string, string> } | null = null;
+let statusLabelCache: { webhookKey: string; labels: Map<string, string> } | null = null;
 
 /** ID → nome de exibição de cada etapa (inclui as etapas customizadas do cliente, ex: "Novo Lead (Distribuidoras)"). */
 export async function getStatusLabels(webhookUrl: string): Promise<Map<string, string>> {
-  if (statusLabelCache?.webhookUrl === webhookUrl) return statusLabelCache.labels;
+  const key = webhookKey(webhookUrl);
+  if (statusLabelCache?.webhookKey === key) return statusLabelCache.labels;
+// Cache por conexão com TTL: antes era uma única entrada global sem expiração — tenants
+// alternados expulsavam o cache um do outro a cada chamada e uma etapa renomeada no portal
+// ficava com o nome velho para sempre (até restart).
+const STATUS_LABEL_CACHE_TTL_MS = 5 * 60 * 1000;
+const statusLabelCache = new Map<string, { labels: Map<string, string>; fetchedAt: number }>();
+  const cached = statusLabelCache.get(webhookUrl);
+  if (cached && Date.now() - cached.fetchedAt < STATUS_LABEL_CACHE_TTL_MS) return cached.labels;
   const data = await callBitrix<{ result: Array<{ STATUS_ID: string; NAME: string }> }>(
     webhookUrl,
     'crm.status.list',
     { filter: { ENTITY_ID: 'STATUS' } },
   );
   const labels = new Map(data.result.map((s) => [s.STATUS_ID, s.NAME]));
-  statusLabelCache = { webhookUrl, labels };
+  statusLabelCache = { webhookKey: key, labels };
+  if (statusLabelCache.size >= 256) statusLabelCache.clear();
+  statusLabelCache.set(webhookUrl, { labels, fetchedAt: Date.now() });
   return labels;
 }

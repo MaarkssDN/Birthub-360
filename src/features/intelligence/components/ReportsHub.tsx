@@ -1,5 +1,5 @@
-import { CalendarClock, FileBarChart, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { CalendarClock, FileBarChart, Loader2, RefreshCw, Sparkles } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../../components/ui/Button.js';
 import {
@@ -232,70 +232,70 @@ export function ReportsHub() {
               <Loader2 size={16} className="animate-spin" /> Carregando métricas…
             </div>
           ) : metrics ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <dl className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div>
-                <span className="text-ink-2 block">Empresas</span>
-                <span className="font-black text-ink">{metrics.totalCompanies}</span>
+                <dt className="text-ink-2 block">Empresas</dt>
+                <dd className="font-black text-ink">{metrics.totalCompanies}</dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Contatos</span>
-                <span className="font-black text-ink">{metrics.totalContacts}</span>
+                <dt className="text-ink-2 block">Contatos</dt>
+                <dd className="font-black text-ink">{metrics.totalContacts}</dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Leads Ativos</span>
-                <span className="font-black text-ink">{metrics.totalLeads}</span>
+                <dt className="text-ink-2 block">Leads Ativos</dt>
+                <dd className="font-black text-ink">{metrics.totalLeads}</dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Atividades</span>
-                <span className="font-black text-ink">{metrics.totalActivities}</span>
+                <dt className="text-ink-2 block">Atividades</dt>
+                <dd className="font-black text-ink">{metrics.totalActivities}</dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Fechados no Mês</span>
-                <span className="font-black text-success-active dark:text-success">
+                <dt className="text-ink-2 block">Fechados no Mês</dt>
+                <dd className="font-black text-success-active dark:text-success">
                   {metrics.closedThisMonth}
-                </span>
+                </dd>
               </div>
               {/* Não existe campo de valor no modelo Lead: exibimos "—" em vez de "R$ 0", que
                   seria lido como "pipeline zerado" e não como "métrica indisponível". */}
               <div>
-                <span className="text-ink-2 block">Valor em Pipeline</span>
-                <span className="font-black text-brand">
+                <dt className="text-ink-2 block">Valor em Pipeline</dt>
+                <dd className="font-black text-brand">
                   {metrics.pipelineValue == null
                     ? '—'
                     : `R$ ${metrics.pipelineValue.toLocaleString('pt-BR')}`}
-                </span>
+                </dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Conversão</span>
-                <span className="font-black text-info-active dark:text-info">
+                <dt className="text-ink-2 block">Conversão</dt>
+                <dd className="font-black text-info-active dark:text-info">
                   {metrics.conversionRate.toFixed(1)}%
-                </span>
+                </dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Pendentes</span>
-                <span className="font-black text-danger-active dark:text-danger">
+                <dt className="text-ink-2 block">Pendentes</dt>
+                <dd className="font-black text-danger-active dark:text-danger">
                   {metrics.pendingActivities}
-                </span>
+                </dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Atrasadas</span>
-                <span className="font-black text-danger-active dark:text-danger">
+                <dt className="text-ink-2 block">Atrasadas</dt>
+                <dd className="font-black text-danger-active dark:text-danger">
                   {metrics.overdueActivities}
-                </span>
+                </dd>
               </div>
               <div>
-                <span className="text-ink-2 block">Perdidos no Mês</span>
-                <span className="font-black text-ink">{metrics.lostThisMonth}</span>
+                <dt className="text-ink-2 block">Perdidos no Mês</dt>
+                <dd className="font-black text-ink">{metrics.lostThisMonth}</dd>
               </div>
               {/* averageScore pode ser null (sem leads pontuados ainda) — mesmo tratamento de "—"
                   já usado acima para pipelineValue, em vez de "0", que seria lido como score real. */}
               <div>
-                <span className="text-ink-2 block">Score Médio</span>
-                <span className="font-black text-brand">
+                <dt className="text-ink-2 block">Score Médio</dt>
+                <dd className="font-black text-brand">
                   {metrics.averageScore == null ? '—' : metrics.averageScore}
-                </span>
+                </dd>
               </div>
-            </div>
+            </dl>
           ) : (
             <p className="text-sm text-ink-2">Sem dados disponíveis no momento.</p>
           )}

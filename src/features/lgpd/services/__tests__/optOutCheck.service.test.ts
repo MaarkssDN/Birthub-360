@@ -60,12 +60,25 @@ describe('Opt-out Multicanal & LGPD (B-13 e §27)', () => {
 
     it('processa sequências adversariais de pontuação sem retrocesso quadrático', () => {
       const punctuation = '!'.repeat(50_000);
-      const started = performance.now();
-
-      expect(isOptOutKeyword(`sair${punctuation}a`)).toBe(false);
-      expect(isOptOutKeyword(`${punctuation}sair${punctuation}`)).toBe(true);
-      expect(isOptOutKeyword(punctuation)).toBe(false);
-      expect(performance.now() - started).toBeLessThan(1000);
+      // Mediana de 3 + teto de sanidade: orçamento absoluto de 1.000 ms em
+      // medição única é flaky sob carga (medido em 16/12/2026: ~10x de
+      // inflação na suíte completa). Retrocesso quadrático em 50 mil
+      // caracteres estoura 10 s por ordens de magnitude; contenção de CPU
+      // sobre poucos ms não reprova.
+      const run = () => {
+        expect(isOptOutKeyword(`sair${punctuation}a`)).toBe(false);
+        expect(isOptOutKeyword(`${punctuation}sair${punctuation}`)).toBe(true);
+        expect(isOptOutKeyword(punctuation)).toBe(false);
+      };
+      run(); // warmup
+      const samples: number[] = [];
+      for (let i = 0; i < 3; i++) {
+        const started = performance.now();
+        run();
+        samples.push(performance.now() - started);
+      }
+      const median = [...samples].sort((a, b) => a - b)[1];
+      expect(median).toBeLessThan(10_000);
     });
 
     it('FIX-CADENCIAS-34: reconhece STOP/SAIR copiado em largura total ou com invisível', () => {

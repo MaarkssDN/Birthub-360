@@ -1,4 +1,4 @@
-import type { TabType } from './tabMeta.js';
+import { TAB_META, type TabType } from './tabMeta.js';
 
 /**
  * Navegação das rotas `/app/settings/pillars/<slug>` (MEL-30/MEL-31, Onda 4).
@@ -69,16 +69,21 @@ export function resolveSettingsPillarSlug(segment: string | undefined): Settings
 }
 
 /**
- * Deriva o `activeTab` do pathname, replicando o comportamento anterior
- * (`pathname.split('/')[2]`) para todas as rotas EXCETO
- * `/app/settings/pillars[/<slug>]`, que resolve para `settings_<slug>`.
+ * Deriva o `activeTab` do pathname. Além de
+ * `/app/settings/pillars[/<slug>]` → `settings_<slug>`, o resultado é sempre
+ * um `TabType` real: `/app/home` é a rota do item `dashboard` (path 'home'
+ * no registry) e segmento desconhecido (deep-link quebrado, rota removida)
+ * cai em `dashboard` — antes o segmento cru era propagado com cast para
+ * Sidebar/Topbar/CommandPalette, que tratavam uma tab inexistente.
  */
-export function deriveActiveTabFromPath(pathname: string): string {
+export function deriveActiveTabFromPath(pathname: string): TabType {
   const segments = pathname.split('/').filter(Boolean);
   // Formas cobertas: /app/settings/pillars, /app/settings/pillars/<slug>
   // (o índice `/app/settings/pillars` redireciona para /hub no AppLayout).
   if (segments[0] === 'app' && segments[1] === 'settings' && segments[2] === 'pillars') {
     return SETTINGS_PILLAR_TAB[resolveSettingsPillarSlug(segments[3])];
   }
-  return segments[1] || 'dashboard';
+  const segment = segments[1];
+  if (!segment || segment === 'home') return 'dashboard';
+  return segment in TAB_META ? (segment as TabType) : 'dashboard';
 }

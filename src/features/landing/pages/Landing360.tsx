@@ -1,6 +1,7 @@
 import { useReducedMotion } from 'framer-motion';
 import { ArrowUp, Loader2 } from 'lucide-react';
 
+import type React from 'react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 const LuxuryLandingPage = lazy(() =>
@@ -9,6 +10,7 @@ const LuxuryLandingPage = lazy(() =>
 
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { SkipLink } from '@/components/a11y/index.js';
 import { useAuth } from '@/contexts/AuthContext';
 import { useTheme } from '@/contexts/ThemeContext';
 import {
@@ -19,6 +21,7 @@ import {
 } from '@/lib/analytics/conversionTelemetry';
 
 import { SoundFX } from '@/lib/soundEffects';
+import { SkipLink } from '@/components/a11y/index.js';
 
 import {
   B360DataStreamCursor,
@@ -170,20 +173,12 @@ export function Landing360({
     }
   };
 
-  const handleBackToHome = () => {
-    SoundFX.play('click');
-    setActiveScreen('intro');
-    if (location.pathname === '/login') {
-      void navigate('/', { replace: true });
-    }
-  };
-
   // Estado do botão flutuante de voltar ao topo
   const [showScrollTop, setShowScrollTop] = useState(false);
   const auth = useLanding360Auth({ navigate, postLoginTarget, searchParams });
 
   useEffect(() => {
-    document.title = 'Birth Hub 360° · Revenue Command Center & Multi-CRM';
+    document.title = 'Birth Hub 360° · Operação Comercial Conectada';
   }, []);
 
   // Scroll reveals cinematográficos — IntersectionObserver adiciona .b360-reveal-in
@@ -281,6 +276,33 @@ export function Landing360({
     if (typeof window.scrollTo === 'function') {
       window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
     }
+  };
+
+  // CTA como Link: destino endereçável; onClick só som/limpeza/scroll.
+  // Clique modificado (nova guia) não mexe no estado da aba atual.
+  const isModifiedClick = (e: {
+    metaKey: boolean;
+    ctrlKey: boolean;
+    shiftKey: boolean;
+    altKey: boolean;
+    button: number;
+  }) =>
+    e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0;
+  const handleLoginLinkClick = (e: React.MouseEvent) => {
+    if (isModifiedClick(e)) return;
+    SoundFX.play('confirm');
+    setSelectedPillarId(null);
+    setActiveModal(null);
+    setIsSimulatorOpen(false);
+    setActiveScreen('login');
+    if (typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    }
+  };
+  const handleBackHomeLinkClick = (e: React.MouseEvent) => {
+    if (isModifiedClick(e)) return;
+    SoundFX.play('click');
+    setActiveScreen('intro');
   };
 
   const handleSwitchView = (mode: 'public' | 'command') => {
@@ -391,11 +413,16 @@ export function Landing360({
   }
 
   return (
+    <>
+    <SkipLink />
     <main
+      id="main-content"
+      tabIndex={-1}
       className={`relative w-full min-h-screen overflow-x-clip font-sans selection:bg-[#FF2D9B]/30 selection:text-[#00D4FF] landing-neon-root transition-colors duration-300 ${
         theme === 'dark' ? 'bg-[#0D0D0D] text-slate-100' : 'bg-[#F4F7FB] text-slate-800'
       }`}
     >
+      {activeScreen === 'intro' && viewMode === 'public' && <SkipLink />}
       {activeScreen === 'intro' && (
         <a href="#conteudo-principal" className="b360-skip-link">
           Pular para o conteúdo
@@ -428,7 +455,7 @@ export function Landing360({
           toggleTheme={toggleTheme}
           mobileNavOpen={mobileNavOpen}
           setMobileNavOpen={setMobileNavOpen}
-          handleGoToLogin={handleGoToLogin}
+          handleGoToLogin={handleLoginLinkClick}
           handleSwitchView={handleSwitchView}
           handleOpenRoiSimulator={handleOpenRoiSimulator}
         />
@@ -438,7 +465,7 @@ export function Landing360({
           <Landing360PublicPage
             abVariant={abVariant}
             isProblemIntersecting={isProblemIntersecting}
-            handleGoToLogin={handleGoToLogin}
+            handleGoToLogin={handleLoginLinkClick}
             handleOpenRoiSimulator={handleOpenRoiSimulator}
             handleSwitchView={handleSwitchView}
             handleOpenModal={handleOpenModal}
@@ -457,7 +484,7 @@ export function Landing360({
         <Landing360Footer
           showStickyBar={showScrollTop && viewMode === 'public' && activeScreen === 'intro'}
           abVariant={abVariant}
-          handleGoToLogin={handleGoToLogin}
+          handleGoToLogin={handleLoginLinkClick}
           handleSwitchAbVariant={handleSwitchAbVariant}
           handleOpenModal={handleOpenModal}
         />
@@ -483,7 +510,7 @@ export function Landing360({
         toggleTheme={toggleTheme}
         isFullscreen={isFullscreen}
         handleToggleFullscreen={handleToggleFullscreen}
-        handleBackToHome={handleBackToHome}
+        handleBackToHome={handleBackHomeLinkClick}
         postLoginTarget={postLoginTarget}
         auth={auth}
       />
@@ -492,18 +519,15 @@ export function Landing360({
           BOTÃO FLUTUANTE VOLTAR AO TOPO (NEON FLOATING ACTION BUTTON)
       ════════════════════════════════════════════════════════════════════ */}
       {showScrollTop && activeScreen === 'intro' && (
-        <button
-          type="button"
-          onClick={() => {
-            SoundFX.play('click');
-            window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
-          }}
+        <a
+          href="#main-content"
+          onClick={() => SoundFX.play('click')}
           className="btn-floating-top"
           aria-label="Voltar ao topo da página"
           title="Voltar ao topo"
         >
           <ArrowUp className="w-5 h-5" />
-        </button>
+        </a>
       )}
       {/* Modal Global do Simulador Executivo de Previsibilidade & ROI */}
       <RoiSimulatorModal
@@ -512,5 +536,6 @@ export function Landing360({
         onProceedToLogin={handleGoToLogin}
       />
     </main>
+    </>
   );
 }

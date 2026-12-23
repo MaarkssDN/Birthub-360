@@ -204,7 +204,15 @@ export function CompanyList() {
           type="checkbox"
           aria-label="Selecionar todas as empresas desta página"
           className="w-4 h-4 rounded border-line bg-surface-2 accent-brand focus:ring-2 focus:ring-brand cursor-pointer"
-          checked={companies.length > 0 && selectedIds.size === companies.length}
+          checked={
+            companies.length > 0 && companies.every((c) => selectedIds.has(c.id))
+          }
+          ref={(el) => {
+            if (el) {
+              const selectedOnPage = companies.filter((c) => selectedIds.has(c.id)).length;
+              el.indeterminate = selectedOnPage > 0 && selectedOnPage < companies.length;
+            }
+          }}
           onChange={toggleAll}
         />
       ),
@@ -343,7 +351,7 @@ export function CompanyList() {
       render: (company) => {
         const companyLabel = company.tradeName || company.legalName;
         return (
-          <div className="flex items-center justify-end gap-1 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 transition-opacity">
+          <div className="flex items-center justify-end gap-1 opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-within:opacity-100 transition-opacity">
             <button
               type="button"
               onClick={() => handleEnrich(company.id)}
@@ -468,7 +476,7 @@ export function CompanyList() {
                   setSelectedCompany(null);
                   setIsFormOpen(true);
                 }}
-                className="flex items-center gap-2 bg-brand hover:bg-brand/90 text-on-brand px-5 py-2.5 rounded-xl font-bold transition-colors shadow-card hover:shadow-card-hover active:scale-95 cursor-pointer"
+                className="flex items-center gap-2 bg-brand hover:bg-brand/90 text-on-brand px-5 py-2.5 rounded-xl font-bold transition-colors shadow-card hover:shadow-card-hover motion-safe:active:scale-95 cursor-pointer"
               >
                 <Plus className="w-5 h-5" />
                 Nova Empresa
@@ -557,7 +565,7 @@ export function CompanyList() {
               return (
                 <div
                   key={company.id}
-                  className={`bg-surface hover:bg-surface-2 border border-line hover:border-[var(--color-heading-blue)]/40 rounded-[var(--radius-card)] p-6 transition-colors duration-300 transform hover:-translate-y-1 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] flex flex-col justify-between group relative overflow-hidden ${selectedIds.has(company.id) ? 'ring-2 ring-[var(--color-heading-blue)] bg-[var(--color-heading-blue)]/5' : ''}`}
+                  className={`bg-surface hover:bg-surface-2 border border-line hover:border-[var(--color-heading-blue)]/40 rounded-[var(--radius-card)] p-6 transition-colors duration-300 transform motion-safe:hover:-translate-y-1 shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-elevated)] flex flex-col justify-between group relative overflow-hidden ${selectedIds.has(company.id) ? 'ring-2 ring-[var(--color-heading-blue)] bg-[var(--color-heading-blue)]/5' : ''}`}
                 >
                   {/* Top card info */}
                   <div className="space-y-4">
@@ -578,7 +586,7 @@ export function CompanyList() {
                             setViewMode('detail');
                           }}
                           aria-label={`Abrir perfil de ${companyLabel}`}
-                          className="w-12 h-12 rounded-2xl bg-[var(--color-heading-blue)]/5 border border-[var(--color-heading-blue)]/30 flex items-center justify-center text-[var(--color-heading-blue)] shrink-0 group-hover:scale-105 transition-transform overflow-hidden cursor-pointer"
+                          className="w-12 h-12 rounded-2xl bg-[var(--color-heading-blue)]/5 border border-[var(--color-heading-blue)]/30 flex items-center justify-center text-[var(--color-heading-blue)] shrink-0 motion-safe:group-hover:scale-105 transition-transform overflow-hidden cursor-pointer"
                         >
                           {company.logoUrl ? (
                             <img
@@ -602,7 +610,7 @@ export function CompanyList() {
                         }`}
                       >
                         {/* Indicador estático — status é campo persistido, não presença em tempo real; o
-                                                    pulso infinito (`animate-ping`) não comunicava nenhum estado a mais que o texto
+                                                    pulso infinito (`motion-safe:animate-ping`) não comunicava nenhum estado a mais que o texto
                                                     "Ativo" ao lado já comunica. Cor do texto em light mode é mais escura que o token
                                                     --color-success puro (#10b981) porque esse tom falha contraste em fundo claro
                                                     (~2.5:1); dark mode usa o token normal, que já passa. */}

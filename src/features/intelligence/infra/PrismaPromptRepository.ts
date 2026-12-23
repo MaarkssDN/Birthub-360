@@ -91,7 +91,7 @@ export class PrismaPromptRepository implements PromptRepository {
     if (!existing) return null;
 
     const r: any = await prisma.prompt.update({
-      where: { id },
+      where: { id, organizationId },
       data: {
         ...(data.name ? { name: data.name } : {}),
         ...(data.category ? { category: data.category } : {}),

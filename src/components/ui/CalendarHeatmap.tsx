@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { cn } from '../../lib/utils.js';
 
 /* Novo primitivo — heatmap de calendário (ex.: atividades por dia). Implementado como grade
@@ -15,7 +16,15 @@ export interface CalendarHeatmapProps {
   days: HeatmapDay[];
   onSelectDay?: (date: string) => void;
   selectedDate?: string;
+  /**
+   * Motivo comunicado quando as células estão desabilitadas (sem `onSelectDay`):
+   * vira `title` de cada célula e descrição `sr-only` ligada por `aria-describedby`.
+   * Sem a prop, usa o motivo padrão de somente leitura. Ignorado quando clicável.
+   */
+  disabledReason?: string;
 }
+
+const DEFAULT_DISABLED_REASON = 'Somente leitura — seleção de dia indisponível';
 
 const WEEKDAY_LABELS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -36,7 +45,13 @@ function levelOf(count: number, max: number) {
   return 1;
 }
 
-export function CalendarHeatmap({ days, onSelectDay, selectedDate }: CalendarHeatmapProps) {
+export function CalendarHeatmap({
+  days,
+  onSelectDay,
+  selectedDate,
+  disabledReason,
+}: CalendarHeatmapProps) {
+  const reasonId = useId().replace(/:/g, '');
   if (!days.length) return null;
 
   const byDate = new Map(days.map((d) => [d.date, d.count]));
@@ -54,14 +69,20 @@ export function CalendarHeatmap({ days, onSelectDay, selectedDate }: CalendarHea
 
   const max = Math.max(...days.map((d) => d.count), 1);
   const clickable = Boolean(onSelectDay);
+  const reason = clickable ? undefined : (disabledReason ?? DEFAULT_DISABLED_REASON);
 
   return (
     <div>
+      {reason ? (
+        <span id={reasonId} className="sr-only">
+          {reason}
+        </span>
+      ) : null}
       <div className="mb-1.5 grid grid-cols-7 gap-1.5">
         {WEEKDAY_LABELS.map((w) => (
           <span
             key={w}
-            className="text-center text-[9.5px] font-bold uppercase tracking-wide text-ink-2"
+            className="text-center text-xs font-bold uppercase tracking-wide text-ink-2"
           >
             {w}
           </span>
@@ -74,24 +95,58 @@ export function CalendarHeatmap({ days, onSelectDay, selectedDate }: CalendarHea
           const level = levelOf(cell.count, max);
           const dayNum = Number(date.slice(-2));
           const selected = date === selectedDate;
+          const label = `${date}: ${cell.count} atividade${cell.count === 1 ? '' : 's'}`;
+          if (!clickable) {
+            // Leitura pura: célula é imagem rotulada, não botão desabilitado.
+            return (
+              <div
+                key={date}
+                role="img"
+                aria-label={label}
+                className={cn(
+                  'relative flex aspect-square flex-col items-center justify-center rounded-xl border border-line text-center',
+                  LEVEL_CLASS[level],
+                  selected && 'ring-2 ring-brand',
+                )}
+              >
+                <span aria-hidden="true" className="absolute left-1.5 top-1 text-xs opacity-70">
+                  {dayNum}
+                </span>
+                <span aria-hidden="true" className="font-mono text-base font-black">
+                  {cell.count || ''}
+                </span>
+              </div>
+            );
+          }
           return (
             <button
               key={date}
               type="button"
               disabled={!clickable}
+              title={reason}
+              aria-describedby={reason ? reasonId : undefined}
               onClick={clickable ? () => onSelectDay?.(date) : undefined}
               aria-label={`${date}: ${cell.count} atividade${cell.count === 1 ? '' : 's'}`}
               aria-pressed={clickable ? selected : undefined}
+              onClick={() => onSelectDay?.(date)}
+              aria-label={label}
+              aria-pressed={selected}
               className={cn(
-                'relative flex aspect-square flex-col items-center justify-center rounded-[11px] border border-line text-center transition-transform duration-150 disabled:cursor-default',
+                'relative flex aspect-square flex-col items-center justify-center rounded-xl border border-line text-center motion-safe:transition-transform motion-safe:duration-150 disabled:cursor-default',
                 LEVEL_CLASS[level],
                 clickable &&
-                  'cursor-pointer hover:z-10 hover:scale-[1.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40',
+                  'cursor-pointer hover:z-10 motion-safe:hover:scale-[1.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40',
                 selected && 'ring-2 ring-brand scale-[1.05]',
+                  'cursor-pointer hover:z-10 motion-safe:hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+                selected && 'ring-2 ring-brand motion-safe:scale-105',
               )}
             >
-              <span className="absolute left-1.5 top-1 text-[9px] opacity-70">{dayNum}</span>
-              <span className="font-mono text-[15px] font-black">{cell.count || ''}</span>
+              <span aria-hidden="true" className="absolute left-1.5 top-1 text-xs opacity-70">
+                {dayNum}
+              </span>
+              <span aria-hidden="true" className="font-mono text-base font-black">
+                {cell.count || ''}
+              </span>
             </button>
           );
         })}

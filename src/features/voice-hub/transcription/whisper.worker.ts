@@ -67,47 +67,66 @@ export async function diarizeStereoAudioChannels(
   if (!input.tenantId?.trim() || !input.callId?.trim()) {
     throw new Error('tenantId e callId são obrigatórios no pipeline Whisper.');
   }
+  if (!Number.isFinite(input.sampleRate) || input.sampleRate <= 0) {
+    throw new Error('sampleRate deve ser um número finito maior que zero no pipeline Whisper.');
+  }
+
+  // Canal vazio não chama o transcritor: sem amostras não há fala e a chamada só custaria
+  // tempo/cota do provedor.
+  const transcribeIfPresent = (
+    samples: Float32Array,
+    channelIndex: 0 | 1,
+  ): Promise<WhisperChannelTranscriptSegment[]> =>
+    samples.length === 0
+      ? Promise.resolve([])
+      : transcriber.transcribeMonoChannel({ samples, sampleRate: input.sampleRate, channelIndex });
 
   const [agentSegments, customerSegments] = await Promise.all([
-    transcriber.transcribeMonoChannel({
-      samples: input.agentChannelSamples,
-      sampleRate: input.sampleRate,
-      channelIndex: 0,
-    }),
-    transcriber.transcribeMonoChannel({
-      samples: input.customerChannelSamples,
-      sampleRate: input.sampleRate,
-      channelIndex: 1,
-    }),
+    transcribeIfPresent(input.agentChannelSamples, 0),
+    transcribeIfPresent(input.customerChannelSamples, 1),
   ]);
 
   const utterances: DiarizedUtterance[] = [];
 
-  for (const seg of agentSegments) {
-    const cleanText = seg.text.trim();
-    if (!cleanText) continue;
-    utterances.push({
-      speaker: 'AGENT',
-      channelIndex: 0,
-      startSec: seg.startSec,
-      endSec: seg.endSec,
-      text: cleanText,
-      ...(seg.confidence !== undefined ? { confidence: seg.confidence } : {}),
-    });
-  }
+  const collect = (
+    segments: WhisperChannelTranscriptSegment[],
+    speaker: DiarizedUtterance['speaker'],
+    channelIndex: 0 | 1,
+  ): void => {
+    for (const seg of segments) {
+      if (typeof seg.text !== 'string') continue;
+      const cleanText = seg.text.trim();
+      if (!cleanText) continue;
+      // Normaliza timestamps do motor: não-finito/negativo vira 0 e `endSec` nunca fica
+      // antes de `startSec` (ordenação e consumidores assumem intervalo válido; NaN na
+      // ordenação tornaria a sequência de falas indeterminada).
+      const startSec = Number.isFinite(seg.startSec) && seg.startSec > 0 ? seg.startSec : 0;
+      const endSec = Math.max(
+        startSec,
+        Number.isFinite(seg.endSec) && seg.endSec > 0 ? seg.endSec : 0,
+      );
+      // Confidence só propaga se for um valor válido em [0,1] — o contrato STT a jusante
+      // rejeita fora disso; inválida é omitida (ausente), nunca fabricada nem clampada.
+      const confidence =
+        seg.confidence !== undefined &&
+        Number.isFinite(seg.confidence) &&
+        seg.confidence >= 0 &&
+        seg.confidence <= 1
+          ? seg.confidence
+          : undefined;
+      utterances.push({
+        speaker,
+        channelIndex,
+        startSec,
+        endSec,
+        text: cleanText,
+        ...(confidence !== undefined ? { confidence } : {}),
+      });
+    }
+  };
 
-  for (const seg of customerSegments) {
-    const cleanText = seg.text.trim();
-    if (!cleanText) continue;
-    utterances.push({
-      speaker: 'CUSTOMER',
-      channelIndex: 1,
-      startSec: seg.startSec,
-      endSec: seg.endSec,
-      text: cleanText,
-      ...(seg.confidence !== undefined ? { confidence: seg.confidence } : {}),
-    });
-  }
+  collect(agentSegments, 'AGENT', 0);
+  collect(customerSegments, 'CUSTOMER', 1);
 
   utterances.sort((a, b) => a.startSec - b.startSec || a.channelIndex - b.channelIndex);
   return utterances;

@@ -207,6 +207,9 @@ export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction
     // FIX-AUTH-105: params também varridos — NUL/surrogate solto em valor/chave de
     // path param (ex.: decode de %ED%A0%80) não chega ao handler/Prisma como 500.
     assertWellFormedInput(rawParams, 'params');
+    assertWellFormedInput(req.body, 'body');
+    assertWellFormedInput(req.query, 'query');
+    assertWellFormedInput(req.params, 'params');
     const rawPath = req.originalUrl ?? req.url ?? '';
     if (typeof rawPath !== 'string') {
       throw new AppError('Parâmetro de caminho inválido.', 400);

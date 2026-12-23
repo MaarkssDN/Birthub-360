@@ -597,4 +597,104 @@ describe('VoiceCommandExecutorService (B-07 Elimination)', () => {
     } as any);
     expect(result.executed).toBe(false);
   });
+
+  it('parâmetro symbol falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-symbol', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: Symbol('x') },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro function falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-function', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: () => 'x' },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro Date falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-date', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: new Date() },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro RegExp falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-regexp', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: /x/ },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro Promise falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-promise', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: Promise.resolve('x') },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro Map falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-map', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: new Map([['x', 1]]) },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro Set falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-set', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: new Set(['x']) },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro WeakMap falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-weakmap', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: new WeakMap() },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro WeakSet falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-weakset', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: new WeakSet() },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
+
+  it('parâmetro Error falha sem executar', async () => {
+    const result = await voiceCommandExecutorService.executeCommand({
+      id: 'cmd-params-error', sessionId, organizationId, leadId,
+      type: 'UPDATE_STATUS',
+      parameters: { status: new Error('x') },
+      timestamp: new Date(),
+    } as any);
+    expect(result.executed).toBe(false);
+  });
 });

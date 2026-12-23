@@ -83,3 +83,34 @@ describe('toInboundEmailReply', () => {
     expect(reply.receivedAt).toBeInstanceOf(Date);
   });
 });
+
+describe('robustez frente 2 (reposicao 16/12)', () => {
+  it('fallback sem Message-ID difere por caixa de destino', () => {
+    const raw = 'From: a@b.com\r\nSubject: sem id\r\n\r\ncorpo';
+    const p1 = buildInboundEmailPayload(parseRawEmail(raw), OPTS)!;
+    const p2 = buildInboundEmailPayload(parseRawEmail(raw), {
+      organizationId: 'org-1',
+      toEmail: 'suporte@empresa.com',
+    })!;
+    expect(p1.providerMessageId).not.toBe(p2.providerMessageId);
+  });
+
+  it('rejeita from/to que nao sao e-mail', () => {
+    const ok = parseRawEmail('From: a@b.com\r\n\r\ncorpo');
+    expect(buildInboundEmailPayload(ok, { organizationId: 'o', toEmail: 'nao-e-email' })).toBeNull();
+    const parsed = { ...ok, from: { email: 'sem-arroba', name: null } };
+    expect(buildInboundEmailPayload(parsed, OPTS)).toBeNull();
+  });
+});
+
+describe('FIX-EMAIL-10: receivedAt', () => {
+  it('Date no futuro alem da tolerancia vira o instante de recebimento', () => {
+    const parsed = parseRawEmail(
+      'From: a@b.com\r\nDate: Wed, 01 Jan 2099 00:00:00 +0000\r\n\r\ncorpo',
+    );
+    const before = Date.now();
+    const payload = buildInboundEmailPayload(parsed, OPTS)!;
+    expect(payload.receivedAt.getTime()).toBeGreaterThanOrEqual(before);
+    expect(payload.receivedAt.getTime()).toBeLessThan(before + 60_000);
+  });
+});

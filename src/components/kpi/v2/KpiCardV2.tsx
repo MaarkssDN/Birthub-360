@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/v2/Card';
+import { cn } from '@/lib/utils';
 
 export interface KpiCardV2Props {
   label: string;
@@ -80,6 +80,9 @@ export function KpiCardV2({
               ) : (
                 <Minus className="h-3.5 w-3.5" aria-hidden="true" />
               )}
+              <span className="sr-only">
+                {direction > 0 ? 'Em alta de ' : direction < 0 ? 'Em queda de ' : 'Estável em '}
+              </span>
               {Math.abs(delta as number).toFixed(1)}%
             </span>
             {deltaLabel && <span className="text-muted-foreground">{deltaLabel}</span>}

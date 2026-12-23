@@ -182,7 +182,7 @@ export function NewSequenceDialog({
                     </label>
                     <input
                       id={`touch-delay-${index}`}
-                      type="number"
+                      type="number" inputMode="numeric"
                       min={0}
                       max={720}
                       value={touch.delayHoursFromPrevious}
@@ -206,7 +206,7 @@ export function NewSequenceDialog({
                     </label>
                     <input
                       id={`touch-max-attempts-${index}`}
-                      type="number"
+                      type="number" inputMode="numeric"
                       min={1}
                       max={5}
                       value={touch.maxAttempts ?? 1}

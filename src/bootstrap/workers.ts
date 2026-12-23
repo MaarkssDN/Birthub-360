@@ -24,10 +24,6 @@ import {
   scheduleAutoAnonymizeJob,
 } from '../features/crm/jobs/autoAnonymizeDisqualified.worker.js';
 import {
-  createLandingLeadRetentionWorker,
-  scheduleLandingLeadRetentionJob,
-} from '../features/lgpd/jobs/landingLeadRetention.worker.js';
-import {
   createExecutiveSummaryWorker,
   scheduleExecutiveSummaryJob,
 } from '../features/crm/jobs/dailyExecutiveSummary.worker.js';
@@ -44,6 +40,9 @@ import {
   scheduleWeeklyPdfReportJob,
 } from '../features/crm/jobs/weeklyPdfReport.worker.js';
 import { enabledOrganizations } from '../features/integrations/birth-voice/coldCall.service.js';
+// ONDA-021 P0-01: consumidor da fila 'bitrix-webhook-inbound' no modo embutido — sem ele o
+// webhook de entrada respondia 200 {queued:true} e os eventos se perdiam em silêncio.
+import { createBitrixWebhookWorker } from '../features/integrations/bitrix/bitrix.webhook.js';
 import {
   createBitrixDriftScanWorker,
   scheduleBitrixDriftScanJob,
@@ -52,18 +51,23 @@ import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
 } from '../features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
-// ONDA-021 P0-01: consumidor da fila 'bitrix-webhook-inbound' no modo embutido — sem ele o
-// webhook de entrada respondia 200 {queued:true} e os eventos se perdiam em silêncio.
-import { createBitrixWebhookWorker } from '../features/integrations/bitrix/bitrix.webhook.js';
 import {
   createAgentMemoryCleanupWorker,
   scheduleAgentMemoryCleanupJob,
 } from '../features/intelligence/jobs/agentMemoryCleanup.worker.js';
+import {
+  createCompensationIntentRecoveryWorker,
+  scheduleCompensationIntentRecoveryJob,
+} from '../features/intelligence/jobs/compensationIntentRecovery.worker.js';
 import { enabledOrganizations as swarmSchedulerEnabledOrganizations } from '../features/intelligence/services/swarmScheduler.service.js';
 import {
   createWinLossAnalysisWorker,
   scheduleWinLossAnalysisJob,
 } from '../features/intelligence/services/winLossAnalysis.worker.js';
+import {
+  createLandingLeadRetentionWorker,
+  scheduleLandingLeadRetentionJob,
+} from '../features/lgpd/jobs/landingLeadRetention.worker.js';
 import {
   createAccountIntelligenceInsightsWorker,
   scheduleAccountIntelligenceInsightsJob,
@@ -86,6 +90,7 @@ import { createEnrichmentCascadeWorker } from '../lib/queue/enrichmentCascade.wo
 import { createExternalCrmOutboundWorker } from '../lib/queue/externalCrmOutbound.queue.js';
 import { createLeadsWorker } from '../lib/queue/index.js';
 import { createKnowledgeIngestionWorker } from '../lib/queue/knowledgeIngestion.worker.js';
+import { registerWorkerForRuntimeMetrics } from '../lib/queue/metrics.js';
 // ACH-16-05: as 4 fábricas abaixo (agent-memory-cleanup acima, news-monitor e whatsapp-command
 // abaixo, account-intelligence-insights acima) já eram criadas em worker.ts (processo dedicado)
 // mas ficavam de fora do modo embutido — tests/unit/architecture/worker-registry-parity.test.ts
@@ -110,11 +115,8 @@ import {
 } from '../lib/queue/swarmScheduler.worker.js';
 import { createWhatsAppCommandWorker } from '../lib/queue/whatsappCommand.worker.js';
 import { createWhatsAppSignalWorker } from '../lib/queue/whatsappSignal.worker.js';
+import { registerWorkerForRuntimeMetrics } from '../lib/queue/metrics.js';
 import { initMeiliIndexes } from '../lib/search/index.js';
-// MEL-08 (Onda 2): consumidor da fila BullMQ 'webhooks' — ver worker.ts (mesmo registro no
-// processo dedicado). Sem ele, o modo embutido (ENABLE_EMBEDDED_WORKERS) enfileirava entregas
-// de webhook que nunca eram processadas.
-import { startWebhookWorker } from '../lib/voice-hub/services/webhook.worker.js';
 // ONDA-034/T02: schedulers voice-hub sem caller (ONDA-011 C-06) — purge LGPD de CallLog e
 // amostragem de SLA. Gate duplo: no modo embutido seguem o mesmo gate dos demais workers
 // (ENABLE_EMBEDDED_WORKERS + Redis) E a flag VOICE_HUB_SCHEDULERS_ENABLED (default off) —
@@ -122,6 +124,10 @@ import { startWebhookWorker } from '../lib/voice-hub/services/webhook.worker.js'
 // opt-in explícito, nem no processo worker.ts dedicado.
 import { startRetentionScheduler } from '../lib/voice-hub/services/retentionScheduler.js';
 import { startSlaScheduler } from '../lib/voice-hub/services/slaScheduler.js';
+// MEL-08 (Onda 2): consumidor da fila BullMQ 'webhooks' — ver worker.ts (mesmo registro no
+// processo dedicado). Sem ele, o modo embutido (ENABLE_EMBEDDED_WORKERS) enfileirava entregas
+// de webhook que nunca eram processadas.
+import { startWebhookWorker } from '../lib/voice-hub/services/webhook.worker.js';
 
 // `unknown` não serve aqui: os workers reais guardados neste handle têm DataType/ResultType todos
 // diferentes entre si (AgentJobData, EnrichmentJobData, WhatsAppSignalJobData, void, objetos de
@@ -173,6 +179,8 @@ export interface EmbeddedWorkersHandle {
   cadenceRunWorker: CloseableWorker;
   checkpointerPruneWorker: CloseableWorker;
   agentMemoryCleanupWorker: CloseableWorker;
+  /** Drenagem periódica de intents de compensação (org sem tráfego não depende de leitura). */
+  compensationIntentRecoveryWorker: CloseableWorker;
   accountIntelligenceInsightsWorker: CloseableWorker;
   searchWorker: CloseableWorker;
   coldCallWorker: CloseableWorker;
@@ -238,6 +246,9 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     checkpointerPruneWorker: embeddedWorkersEnabled ? createCheckpointerPruneWorker() : null,
     cadenceRunWorker: embeddedWorkersEnabled ? createCadenceRunWorker() : null,
     agentMemoryCleanupWorker: embeddedWorkersEnabled ? createAgentMemoryCleanupWorker() : null,
+    compensationIntentRecoveryWorker: embeddedWorkersEnabled
+      ? createCompensationIntentRecoveryWorker()
+      : null,
     accountIntelligenceInsightsWorker: embeddedWorkersEnabled
       ? createAccountIntelligenceInsightsWorker()
       : null,
@@ -322,6 +333,9 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     scheduleAgentMemoryCleanupJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job de limpeza de memória do agente'),
     );
+    scheduleCompensationIntentRecoveryJob().catch((err) =>
+      logger.error({ err }, 'Falha ao agendar job de drenagem de intents de compensação'),
+    );
     scheduleAccountIntelligenceInsightsJob().catch((err) =>
       logger.error({ err }, 'Falha ao agendar job de insights de account intelligence'),
     );
@@ -333,7 +347,16 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     );
   }
 
+  // Instrumentação comum (stalled/retry/error) também no modo embutido — antes só o
+  // processo dedicado registrava, e 'error' sem listener derrubava o servidor web.
+  for (const [name, worker] of Object.entries(handle)) {
+    if (worker && typeof (worker as CloseableWorker)?.on === 'function') {
+      registerWorkerForRuntimeMetrics(name, worker as CloseableWorker);
+    }
+  }
+
   handle.searchWorker = embeddedWorkersEnabled && env.ENABLE_SEARCH ? createSearchWorker() : null;
+  registerWorkerForRuntimeMetrics('searchWorker', handle.searchWorker);
   if (queuesEnabled && env.ENABLE_SEARCH) {
     initMeiliIndexes().catch(() => logger.warn('Meilisearch offline'));
   }
@@ -345,6 +368,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     .then((coldCallOrgs) => {
       handle.coldCallWorker =
         embeddedWorkersEnabled && coldCallOrgs.length > 0 ? createColdCallWorker() : null;
+      registerWorkerForRuntimeMetrics('coldCallWorker', handle.coldCallWorker);
       if (handle.coldCallWorker) {
         scheduleColdCallCampaigns().catch((err) =>
           logger.error({ err }, 'Falha ao agendar a campanha de prospecção fria'),
@@ -357,6 +381,7 @@ export function startEmbeddedWorkers(): EmbeddedWorkersHandle {
     .then((swarmOrgs) => {
       handle.swarmSchedulerWorker =
         embeddedWorkersEnabled && swarmOrgs.length > 0 ? createSwarmSchedulerWorker() : null;
+      registerWorkerForRuntimeMetrics('swarmSchedulerWorker', handle.swarmSchedulerWorker);
       if (handle.swarmSchedulerWorker) {
         scheduleSwarmScheduler().catch((err) =>
           logger.error({ err }, 'Falha ao agendar o enxame autônomo'),

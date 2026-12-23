@@ -93,6 +93,11 @@ export function validateWebhookTimestamp(
   const tolerance =
     Number.isFinite(maxSkewSeconds) && maxSkewSeconds >= 0 ? maxSkewSeconds : 5 * 60;
   const nowSeconds = (Number.isFinite(nowMs) ? nowMs : Date.now()) / 1000;
+  if (!Number.isFinite(maxSkewSeconds) || maxSkewSeconds < 0) {
+    // maxSkew NaN tornaria toda comparação falsa e aceitaria qualquer idade.
+    return { valid: false, reason: 'malformed' };
+  }
+  const nowSeconds = nowMs / 1000;
   const skew = nowSeconds - epochSeconds;
   const absSkew = Math.abs(skew);
 
@@ -120,6 +125,13 @@ export function webhookDeliveryFingerprint(...parts: Array<string | null | undef
   );
   if (validParts.length === 0) return '';
   return createHash('sha256').update(JSON.stringify(validParts)).digest('hex');
+  // Comprimento prefixado por parte: join(':') puro colide ('a:b','c') com
+  // ('a','b:c'), e filtrar vazios desloca as posições. Parte ausente vira
+  // marcador explícito, nunca some da identidade.
+  const encoded = parts
+    .map((part) => (part ? `${part.length}:${part}` : '-1:'))
+    .join('|');
+  return createHash('sha256').update(encoded).digest('hex');
 }
 
 /**
@@ -129,6 +141,11 @@ export function webhookDeliveryFingerprint(...parts: Array<string | null | undef
  *   resposta que o provedor recebeu da entrega original, evitando reentrega infinita).
  * - `unavailable`: Redis indisponível/não configurado — segue processando (fail-open).
  */
+/** Namespace/fingerprint vazios ou com ':' colidiriam entre provedores. */
+function isValidClaimKey(namespace: string, fingerprint: string): boolean {
+  return /^[A-Za-z0-9._-]+$/.test(namespace) && fingerprint.trim().length > 0;
+}
+
 export async function claimWebhookDelivery(
   namespace: string,
   fingerprint: string,
@@ -144,12 +161,27 @@ export async function claimWebhookDelivery(
   // TTL inválido cairia em erro do Redis (EX) e viraria fail-open: usa o padrão.
   const ttl =
     Number.isInteger(ttlSeconds) && ttlSeconds > 0 ? ttlSeconds : WEBHOOK_REPLAY_TTL_SECONDS;
+  if (
+    !/^[A-Za-z0-9._-]+$/.test(namespace) ||
+    !fingerprint ||
+    fingerprint.trim().length === 0 ||
+    !Number.isFinite(ttlSeconds) ||
+    ttlSeconds <= 0
+  ) {
+    // Namespace/fingerprint vazios ou com ':' colidiriam entre provedores;
+    // TTL inválido cairia em fail-open silencioso. Fail-open sem reivindicar.
+    logger.error({ namespace }, 'claimWebhookDelivery: namespace/fingerprint/ttl inválidos.');
+  if (!isValidClaimKey(namespace, fingerprint)) {
+    logger.error({ namespace }, 'claimWebhookDelivery: namespace/fingerprint inválidos.');
+    return 'unavailable';
+  }
   try {
     const result = await cacheConnection.set(
       `${KEY_PREFIX}${namespace}:${fingerprint}`,
       '1',
       'EX',
       ttl,
+      Math.max(1, Math.floor(ttlSeconds)),
       'NX',
     );
     return result === 'OK' ? 'fresh' : 'replay';
@@ -159,5 +191,34 @@ export async function claimWebhookDelivery(
       'Redis indisponível para dedupe de entrega de webhook; processando sem proteção de replay.',
     );
     return 'unavailable';
+  }
+}
+
+/**
+ * Libera um claim feito por `claimWebhookDelivery` quando o processamento NÃO foi aceito
+ * (ex.: enqueue falhou e o handler respondeu 5xx). Sem isto, o retry legítimo do provedor com
+ * o mesmo corpo seria descartado como replay e o evento se perderia. Só deve ser chamado pelo
+ * handler que fez o claim, antes de qualquer efeito colateral de negócio.
+ * Libera um claim feito por `claimWebhookDelivery` quando o processamento falhou e o
+ * provedor vai reentregar (5xx). Sem isto, o retry legitimo cai como `replay` e o evento
+ * se perde. So chamar para claim `fresh` desta entrega.
+ */
+export async function releaseWebhookDelivery(
+  namespace: string,
+  fingerprint: string,
+): Promise<void> {
+  if (!redisConfigured) return;
+  if (!isValidClaimKey(namespace, fingerprint)) {
+    // Nunca apagar claim de outro provedor via ':' no namespace.
+    logger.error({ namespace }, 'releaseWebhookDelivery: namespace/fingerprint inválidos.');
+    return;
+  }
+  try {
+    await cacheConnection.del(`${KEY_PREFIX}${namespace}:${fingerprint}`);
+  } catch (err: any) {
+    logger.warn(
+      { err, namespace },
+      'Redis indisponível para liberar claim de webhook; TTL fará a limpeza.',
+    );
   }
 }

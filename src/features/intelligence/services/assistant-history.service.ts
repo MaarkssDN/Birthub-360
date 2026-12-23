@@ -26,8 +26,13 @@ export class AssistantHistoryService {
     brand: PlaybookKey,
     userText: string,
     assistantText: string,
-  ): Promise<void> {
-    return this.repository.appendTurn(organizationId, userId, brand, userText, assistantText);
+    ids?: [string, string],
+  ): Promise<string[]> {
+    return this.repository.appendTurn(organizationId, userId, brand, userText, assistantText, ids);
+  }
+
+  async deleteAssistantTurn(organizationId: string, userId: string, ids: string[]): Promise<void> {
+    return this.repository.deleteTurn(organizationId, userId, ids);
   }
 }
 
@@ -47,12 +52,22 @@ export function appendAssistantTurn(
   brand: PlaybookKey,
   userText: string,
   assistantText: string,
-): Promise<void> {
+  ids?: [string, string],
+): Promise<string[]> {
   return assistantHistoryService.appendAssistantTurn(
     organizationId,
     userId,
     brand,
     userText,
     assistantText,
+    ids,
   );
+}
+
+export function deleteAssistantTurn(
+  organizationId: string,
+  userId: string,
+  ids: string[],
+): Promise<void> {
+  return assistantHistoryService.deleteAssistantTurn(organizationId, userId, ids);
 }

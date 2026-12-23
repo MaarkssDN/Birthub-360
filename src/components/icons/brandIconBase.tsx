@@ -8,6 +8,19 @@ import type { SVGProps } from 'react';
  */
 export type BrandIconProps = SVGProps<SVGSVGElement>;
 
+/**
+ * Ícone decorativo por padrão: aria-hidden=true, salvo quando o chamador
+ * informa nome acessível (aria-label/aria-labelledby/title) ou define
+ * aria-hidden explicitamente — nesses casos a decisão é do chamador.
+ */
+export function iconAriaHiddenProps(props: BrandIconProps) {
+  const hasAccessibleName = Boolean(props['aria-label'] || props['aria-labelledby'] || props.title);
+  if (hasAccessibleName || props['aria-hidden'] !== undefined) {
+    return {};
+  }
+  return { 'aria-hidden': true as const };
+}
+
 export function brandIconBase(props: BrandIconProps) {
   return {
     width: 24,
@@ -18,6 +31,7 @@ export function brandIconBase(props: BrandIconProps) {
     strokeWidth: 1.75,
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
+    ...iconAriaHiddenProps(props),
     ...props,
   };
 }

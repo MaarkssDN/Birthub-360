@@ -72,8 +72,84 @@ function obterExtrator(): Promise<FeatureExtractor> {
 const EMBEDDING_CACHE_MAX_SIZE = 500;
 const embeddingCache = new Map<string, number[]>();
 
+/** Teto da chamada TEI: provedor pendurado não pode segurar o worker (fallback local assume). */
+const TEI_TIMEOUT_MS = 10_000;
+
+function setEmbeddingCache(key: string, vetor: number[]): void {
+  if (!embeddingCache.has(key) && embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
+    const oldestKey = embeddingCache.keys().next().value;
+    if (oldestKey) embeddingCache.delete(oldestKey);
+  }
+  embeddingCache.set(key, vetor);
+/** Teto da chamada TEI sem deadline do chamador: TEI travado não pode segurar a requisição. */
+export interface EmbedLocalOptions {
+  /** Abort do chamador (ex.: desconexão HTTP). Abort nunca cai no fallback local. */
+  signal?: AbortSignal;
+  /**
+   * Deadline total da chamada (TEI + fallback local), em ms. Estourado, rejeita por timeout
+   * sem iniciar a próxima etapa. Sem ele, só o TEI tem teto próprio e o fallback é livre.
+   */
+  timeoutMs?: number;
+}
+function erroTimeout(timeoutMs: number): Error {
+  const erro = new Error(`Timeout de ${timeoutMs}ms ao gerar embedding local.`);
+  erro.name = 'TimeoutError';
+  return erro;
+}
+function cachear(cacheKey: string, vetor: number[]): number[] {
+  if (embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
+  embeddingCache.set(cacheKey, vetor);
+  // Cópia: quem recebe não pode envenenar o cache mutando o array devolvido.
+  return [...vetor];
+}
+/**
+ * Espera `promessa` respeitando abort/deadline do chamador. O trabalho subjacente não é
+ * cancelável no meio (download/inferência do Transformers.js seguem em segundo plano);
+ * o que se garante é o chamador não esperar e o resultado abandonado não ser cacheado.
+ */
+async function comAbort<T>(
+  promessa: Promise<T>,
+  signal: AbortSignal | undefined,
+  deadlineAt: number | undefined,
+  timeoutMs: number | undefined,
+): Promise<T> {
+  signal?.throwIfAborted();
+  const restante = deadlineAt === undefined ? undefined : deadlineAt - Date.now();
+  if (restante !== undefined && restante <= 0) throw erroTimeout(timeoutMs ?? 0);
+  if (!signal && restante === undefined) return promessa;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let aoAbortar: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      promessa,
+      new Promise<never>((_resolve, reject) => {
+        if (signal) {
+          aoAbortar = () => reject(signal.reason);
+          signal.addEventListener('abort', aoAbortar, { once: true });
+        }
+        if (restante !== undefined) {
+          timer = setTimeout(() => reject(erroTimeout(timeoutMs ?? restante)), restante);
+        }
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (signal && aoAbortar) signal.removeEventListener('abort', aoAbortar);
+}
+
 /** Gera o vetor de um texto. `kind` define o prefixo exigido pelo e5. */
-export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'): Promise<number[]> {
+export async function embedLocal(
+  text: string,
+  kind: EmbeddingKind = 'passage',
+  options?: EmbedLocalOptions,
+): Promise<number[]> {
+  const { signal, timeoutMs } = options ?? {};
+  if (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs <= 0)) {
+    throw new Error('timeoutMs do embedding deve ser um número finito maior que zero.');
+  }
+  signal?.throwIfAborted();
+  const deadlineAt = timeoutMs === undefined ? undefined : Date.now() + timeoutMs;
+
   const normalizado = text.trim();
   if (!normalizado) throw new Error('O texto do embedding não pode ser vazio.');
 
@@ -85,27 +161,64 @@ export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'):
 
   // Suporte ao TEI (Text Embeddings Inference - open-source engine de altíssima performance)
   if (process.env.TEI_BASE_URL) {
+    const teiUrl = process.env.TEI_BASE_URL.replace(/\/+$/, '');
+    const restante = deadlineAt === undefined ? undefined : deadlineAt - Date.now();
+    const controller = new AbortController();
+    const aoAbortar = () => controller.abort(signal?.reason);
+    signal?.addEventListener('abort', aoAbortar, { once: true });
+    const timer = setTimeout(
+      () => controller.abort(erroTimeout(restante ?? TEI_TIMEOUT_MS)),
+      Math.min(TEI_TIMEOUT_MS, restante ?? TEI_TIMEOUT_MS),
+    );
     try {
-      const teiUrl = process.env.TEI_BASE_URL.replace(/\/+$/, '');
       const res = await fetch(`${teiUrl}/embed`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ inputs: `${kind}: ${normalizado}` }),
+        signal: AbortSignal.timeout(TEI_TIMEOUT_MS),
       });
       if (res.ok) {
         const data = (await res.json()) as number[][];
         if (data?.[0] && data[0].length === EMBEDDING_DIMENSIONS) {
-          embeddingCache.set(cacheKey, data[0]);
+          setEmbeddingCache(cacheKey, data[0]);
           return data[0];
         }
+        signal: controller.signal,
+      if (!res.ok) throw new Error(`TEI respondeu HTTP ${res.status}.`);
+      const data = (await res.json()) as number[][];
+      const vetorTei = data?.[0];
+      if (
+        !Array.isArray(vetorTei) ||
+        vetorTei.length !== EMBEDDING_DIMENSIONS ||
+        !vetorTei.every(Number.isFinite)
+      ) {
+        throw new Error('TEI devolveu um embedding inválido.');
       }
-    } catch {
-      // Fallback transparente para o pipeline transformers local
+      signal?.throwIfAborted();
+      return cachear(cacheKey, vetorTei);
+    } catch (erro) {
+      // Abort/deadline do chamador não é falha do TEI: propagar, sem gastar inferência local
+      // para quem já desistiu. Só falha do TEI (rede/HTTP/resposta/teto próprio) cai no fallback.
+      signal?.throwIfAborted();
+      if (deadlineAt !== undefined && Date.now() >= deadlineAt) throw erroTimeout(timeoutMs ?? 0);
+      logger.warn(
+        { err: erro instanceof Error ? erro.message : String(erro) },
+        'TEI indisponível; fallback para o modelo de embeddings local',
+      );
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', aoAbortar);
     }
   }
 
-  const extrator = await obterExtrator();
-  const saida = await extrator(`${kind}: ${normalizado}`, { pooling: 'mean', normalize: true });
+  const extrator = await comAbort(obterExtrator(), signal, deadlineAt, timeoutMs);
+  signal?.throwIfAborted();
+  const saida = await comAbort(
+    extrator(`${kind}: ${normalizado}`, { pooling: 'mean', normalize: true }),
+    signal,
+    deadlineAt,
+    timeoutMs,
+  );
   const vetor = Array.from(saida.data as ArrayLike<number>);
 
   if (vetor.length !== EMBEDDING_DIMENSIONS) {
@@ -117,13 +230,11 @@ export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'):
     throw new Error('O modelo devolveu um embedding com valores inválidos.');
   }
 
-  if (embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
-    const oldestKey = embeddingCache.keys().next().value;
-    if (oldestKey) embeddingCache.delete(oldestKey);
-  }
-  embeddingCache.set(cacheKey, vetor);
+  setEmbeddingCache(cacheKey, vetor);
 
   return vetor;
+  signal?.throwIfAborted();
+  return cachear(cacheKey, vetor);
 }
 
 /** Usado nos testes para reiniciar o estado do carregamento. */

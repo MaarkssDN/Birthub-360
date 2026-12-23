@@ -28,6 +28,7 @@ import {
   computeHistoricalStageReach,
   countAdvancedTransitions,
 } from '../scoring/stageHistoryAnalytics.js';
+import { cleanCopyValue } from '../shared/copyText.js';
 import { daysBetween, mean, median, roundMoney } from '../shared/mathUtils.js';
 import { monthRange } from '../shared/period.js';
 
@@ -103,10 +104,13 @@ function buildRevenueConcentration(wonInPeriod: ScoredDeal[]): RevenueConcentrat
     { companyId: string | null; companyName: string | null; amount: number }
   >();
   for (const s of wonInPeriod) {
-    const key = s.deal.companyId ?? `sem-empresa:${s.deal.id}`;
+    // Artefato de cópia: mesma empresa nas duas grafias concentra uma vez;
+    // id/nome só-invisível valem ausentes, nunca cliente fantasma.
+    const companyId = cleanCopyValue(s.deal.companyId);
+    const key = companyId ?? `sem-empresa:${cleanCopyValue(s.deal.id) ?? s.deal.id}`;
     const entry = byCompany.get(key) ?? {
-      companyId: s.deal.companyId,
-      companyName: s.deal.companyName,
+      companyId,
+      companyName: cleanCopyValue(s.deal.companyName),
       amount: 0,
     };
     entry.amount += s.deal.amount;
@@ -198,11 +202,14 @@ export async function buildPerformance(
 
   const countByStage = new Map<string, { count: number; amount: number }>();
   for (const s of open) {
-    if (!s.deal.pipelineStageId) continue;
-    const entry = countByStage.get(s.deal.pipelineStageId) ?? { count: 0, amount: 0 };
+    // Artefato de cópia: etapa em variante conta na etapa limpa do funil;
+    // só-invisível vale ausente.
+    const stageId = cleanCopyValue(s.deal.pipelineStageId);
+    if (!stageId) continue;
+    const entry = countByStage.get(stageId) ?? { count: 0, amount: 0 };
     entry.count += 1;
     entry.amount += s.deal.amount;
-    countByStage.set(s.deal.pipelineStageId, entry);
+    countByStage.set(stageId, entry);
   }
 
   const historicalReach = computeHistoricalStageReach(inScope, history, openStages);
@@ -210,12 +217,13 @@ export async function buildPerformance(
   const cumulative: FunnelStageConversion[] = openStages.map((stage, index) => {
     const downstream = openStages.slice(index).reduce(
       (sum, s2) => {
-        const bucket = countByStage.get(s2.id) ?? { count: 0, amount: 0 };
+        const bucket = countByStage.get(cleanCopyValue(s2.id) ?? s2.id) ?? { count: 0, amount: 0 };
         return { count: sum.count + bucket.count, amount: sum.amount + bucket.amount };
       },
       { count: 0, amount: 0 },
     );
-    const reach = historicalReach.get(stage.id) ?? { count: 0, amount: 0 };
+    const cleanStageId = cleanCopyValue(stage.id) ?? stage.id;
+    const reach = historicalReach.get(cleanStageId) ?? { count: 0, amount: 0 };
     return {
       stageId: stage.id,
       label: stage.name,
@@ -224,8 +232,8 @@ export async function buildPerformance(
       amount: roundMoney(downstream.amount + wonAmount),
       conversionFromPrevious: null,
       averageDaysInStage:
-        durationStats.get(stage.id) != null
-          ? roundMoney(durationStats.get(stage.id) as number)
+        durationStats.get(cleanStageId) != null
+          ? roundMoney(durationStats.get(cleanStageId) as number)
           : null,
       historicalReachedCount: reach.count,
       historicalReachedAmount: reach.amount,

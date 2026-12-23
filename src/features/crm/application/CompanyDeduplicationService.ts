@@ -699,6 +699,37 @@ export class CompanyDeduplicationService {
         );
         const duplicateIds = duplicates.map((c) => c.id);
         const scalarPlan = planCompanyScalarMerge(survivor, duplicates);
+    await prisma.contact.updateMany({
+      where: { companyId: { in: duplicateIds }, organizationId },
+      data: { companyId: survivor.id },
+    });
+    await prisma.lead.updateMany({
+      where: { companyId: { in: duplicateIds }, organizationId },
+      data: { companyId: survivor.id },
+    });
+    // Note e EnrichmentLog não têm coluna organizationId própria (escopadas pelo pai) — mesmo
+    // padrão que LeadDeduplicationService já usa pra Note/TimelineEvent.
+    await prisma.note.updateMany({
+      // FIX-LEADS-TENANT-5: escopo pelo pai (Note/EnrichmentLog sem organizationId próprio).
+      where: { companyId: { in: duplicateIds }, company: { organizationId } },
+      data: { companyId: survivor.id },
+    });
+    await prisma.enrichmentLog.updateMany({
+      where: { companyId: { in: duplicateIds }, company: { organizationId } },
+      data: { companyId: survivor.id },
+    });
+    await prisma.attachment.updateMany({
+      where: { companyId: { in: duplicateIds }, organizationId },
+      data: { companyId: survivor.id },
+    });
+    await prisma.crmCommercialDocument.updateMany({
+      where: { companyId: { in: duplicateIds }, organizationId },
+      data: { companyId: survivor.id },
+    });
+    await prisma.copilotoConversation.updateMany({
+      where: { companyId: { in: duplicateIds }, organizationId },
+      data: { companyId: survivor.id },
+    });
 
         // Limpa a cadeia de Account Intelligence ANTES de mover Contact — ver doc da classe.
         const counts: Record<string, number> = {
@@ -727,6 +758,7 @@ export class CompanyDeduplicationService {
             'note',
             () =>
               prisma.note.updateMany({
+                where: { companyId: { in: duplicateIds } },
                 // FIX-LEADS-TENANT-5: escopo pelo pai (Note/EnrichmentLog sem organizationId próprio).
                 where: { companyId: { in: duplicateIds }, company: { organizationId } },
                 data: { companyId: survivor.id },
@@ -736,6 +768,7 @@ export class CompanyDeduplicationService {
             'enrichmentLog',
             () =>
               prisma.enrichmentLog.updateMany({
+                where: { companyId: { in: duplicateIds } },
                 where: { companyId: { in: duplicateIds }, company: { organizationId } },
                 data: { companyId: survivor.id },
               }),

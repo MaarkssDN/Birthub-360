@@ -70,16 +70,51 @@ export interface WhatsAppConsentSubject {
   phoneE164?: string | null;
 }
 
+export const WHATSAPP_OPT_IN_SOURCES = [
+  'landing_form',
+  'verbal_confirmed',
+  'whatsapp_inbound',
+  'signed_document',
+  'checkout',
+] as const;
+export const WHATSAPP_OPT_IN_CHANNELS = [
+  'web_form',
+  'whatsapp',
+  'phone_call',
+  'in_person',
+  'email',
+] as const;
+
 export interface RecordWhatsAppOptInInput extends WhatsAppConsentSubject {
-  /** Como o consentimento foi obtido (ex.: 'manual_record', 'landing_form', 'verbal_confirmed'). */
+  /** Fonte da manifestação do TITULAR (allowlist) — 'manual_record' não é prova. */
   source?: string | null;
+  /** Canal em que o titular se manifestou (allowlist). */
+  channel?: string | null;
+  /** Timestamp ISO da manifestação do titular (não o do registro pelo operador). */
+  manifestedAt?: string | null;
+  /** Versão do texto apresentado ao titular; deve ser a vigente. */
+  termsVersion?: string | null;
   grantedByUserId?: string | null;
+}
+
+function validEvidence(input: RecordWhatsAppOptInInput): boolean {
+  if (!WHATSAPP_OPT_IN_SOURCES.includes(input.source as never)) return false;
+  if (!WHATSAPP_OPT_IN_CHANNELS.includes(input.channel as never)) return false;
+  if (input.termsVersion && input.termsVersion !== WHATSAPP_OPT_IN_TERMS_VERSION) return false;
+  if (!input.manifestedAt) return false;
+  const at = Date.parse(input.manifestedAt);
+  return Number.isFinite(at) && at <= Date.now();
 }
 
 export interface WhatsAppConsentResult {
   recorded: boolean;
   contactId: string | null;
-  reason?: 'contact_not_found' | 'already_recorded' | 'not_found';
+  reason?:
+    | 'contact_not_found'
+    | 'already_recorded'
+    | 'not_found'
+    | 'evidence_required'
+    | 'audit_chain_failed';
 }
 
 interface StoredOptIn {
@@ -128,7 +163,10 @@ async function resolveContactId(
       where: { id: subject.contactId, organizationId },
       select: { id: true },
     });
-    if (contact) return contact.id;
+    // contactId explícito é a identidade afirmada pelo caller: se não existe NESTE tenant,
+    // NÃO cair para leadId/telefone — isso gravaria/revogaria o consentimento de outra pessoa
+    // a partir de identificadores inconsistentes (ou de outro tenant) no mesmo pedido.
+    return contact?.id ?? null;
   }
 
   if (subject.leadId) {
@@ -161,6 +199,20 @@ export async function hasWhatsAppOptIn(
   const organizationId = cleanCopyId(rawOrganizationId);
   if (!organizationId) return false;
   const contactId = await resolveContactId(organizationId, subject);
+  // Vínculo com o DESTINO: quando o número de destino resolve para um contato cadastrado,
+  // é o consentimento DESSE contato que vale — o grant do lead não autoriza enviar para o
+  // número de outra pessoa (caller com leadId certo e número errado). Só quando o número não
+  // casa com nenhum contato (ex.: WhatsApp do titular ainda não cadastrado nos campos do
+  // Contact) a resolução cai para contactId/leadId, preservando o fluxo legítimo.
+  let contactId: string | null = null;
+  const phone = subject.phoneE164 ? toE164BR(subject.phoneE164) : null;
+  if (phone) {
+    const { findContactByPhone } = await import('./whatsappContactLookup.js');
+    contactId = (await findContactByPhone(organizationId, phone))?.id ?? null;
+  }
+  if (!contactId) {
+    contactId = await resolveContactId(organizationId, { ...subject, phoneE164: null });
+  }
   if (!contactId) return false;
 
   const { prisma } = await import('../../../lib/prisma.js');
@@ -181,8 +233,13 @@ async function appendConsentAudit(
   kind: 'grant' | 'revoke',
   organizationId: string,
   subjectRef: string,
-  meta: { source?: string | null; contactId: string },
-): Promise<void> {
+  meta: {
+    source?: string | null;
+    channel?: string | null;
+    manifestedAt?: string | null;
+    contactId: string;
+  },
+): Promise<boolean> {
   try {
     const { consentAuditChain } = await import('../../../lib/security/consentChainFactory.js');
     if (kind === 'grant') {
@@ -191,7 +248,11 @@ async function appendConsentAudit(
         subjectRef,
         purpose: WHATSAPP_OPT_IN_CHAIN_PURPOSE,
         termsVersion: WHATSAPP_OPT_IN_TERMS_VERSION,
-        detail: JSON.stringify({ source: meta.source ?? null }),
+        detail: JSON.stringify({
+          source: meta.source ?? null,
+          channel: meta.channel ?? null,
+          manifestedAt: meta.manifestedAt ?? null,
+        }),
       });
     } else {
       await consentAuditChain.revokeConsent(
@@ -209,7 +270,9 @@ async function appendConsentAudit(
       { err: error, organizationId, event: `whatsapp_optin_chain_${kind}_failed` },
       'Consent audit chain append failed for WhatsApp opt-in',
     );
+    return false;
   }
+  return true;
 }
 
 /**
@@ -228,6 +291,9 @@ export async function recordWhatsAppOptIn(
     source: cleanCopyId(rawInput.source),
     grantedByUserId: cleanCopyId(rawInput.grantedByUserId),
   };
+  if (!validEvidence(input)) {
+    return { recorded: false, contactId: null, reason: 'evidence_required' };
+  }
   const contactId = await resolveContactId(organizationId, input);
   if (!contactId) {
     logger.warn(
@@ -248,6 +314,19 @@ export async function recordWhatsAppOptIn(
 
   const existing = cleanCopyRecord(contact.customFields);
   const now = new Date().toISOString();
+  const wasActive = isWhatsAppOptInActive(contact.customFields);
+  if (!wasActive) {
+    const chained = await appendConsentAudit(
+      'grant',
+      organizationId,
+      chainSubjectRef(input, contactId),
+      { source: input.source, channel: input.channel, manifestedAt: input.manifestedAt, contactId },
+    );
+    if (!chained) {
+      // Sem prova append-only não há grant válido (LGPD art. 8º): fail-closed.
+      return { recorded: false, contactId, reason: 'audit_chain_failed' };
+    }
+  }
 
   await prisma.contact.update({
     where: { id: contactId, organizationId },
@@ -256,7 +335,9 @@ export async function recordWhatsAppOptIn(
         ...existing,
         [CUSTOM_FIELDS_KEY]: {
           grantedAt: now,
-          source: input.source ?? 'manual_record',
+          source: input.source,
+          channel: input.channel,
+          manifestedAt: input.manifestedAt,
           termsVersion: WHATSAPP_OPT_IN_TERMS_VERSION,
           grantedByUserId: input.grantedByUserId ?? null,
           // Re-grant após revogação limpa o revokedAt — consentimento volta a ficar ativo.
@@ -266,14 +347,7 @@ export async function recordWhatsAppOptIn(
     },
   });
 
-  // Só anexa evento CONSENT na cadeia quando NÃO havia grant ativo antes — evita ruído de
-  // auditoria em re-gravações idempotentes (a revogação posterior continua registrada).
-  if (!isWhatsAppOptInActive(contact.customFields)) {
-    await appendConsentAudit('grant', organizationId, chainSubjectRef(input, contactId), {
-      source: input.source,
-      contactId,
-    });
-  } else {
+  if (wasActive) {
     logger.info(
       { organizationId, contactId },
       '[whatsapp-consent] Opt-in já estava ativo — customFields atualizado sem novo evento na cadeia.',

@@ -1,9 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { type AIMessage, type BaseMessage, HumanMessage } from '@langchain/core/messages';
 import { StateGraph } from '@langchain/langgraph';
 import { checkpointer, ensureCheckpointerReady } from '../../../lib/ai/checkpointer.js';
-import { getTenantId } from '../../../lib/async-context.js';
+import { getTenantId, getUserId } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { assertPiiExternalConsent } from '../services/guardrails.service.js';
+import { buildAgentSessionKey } from './sessionKey.js';
 import {
   detectSubSwarm,
   getAllCatalogAgents,
@@ -94,6 +96,23 @@ const workflow = new StateGraph(SwarmState)
 // AI-002 (onda 32): checkpointer real (Postgres, compartilhado — src/lib/ai/checkpointer.ts).
 const swarmApp = workflow.compile({ checkpointer });
 
+/**
+ * Chave do checkpoint LangGraph: tenant + usuário + sessionId do cliente.
+ * Sem o usuário, dois operadores do mesmo tenant que reutilizassem (ou adivinhassem)
+ * o mesmo sessionId herdariam o histórico um do outro (AUDIT-COPILOTO-20261215).
+ */
+export function buildSwarmThreadId(
+  tenantId: string | undefined,
+  userId: string | undefined,
+  sessionId: string,
+): string {
+  const tenant = tenantId?.trim();
+  const user = userId?.trim();
+  if (!tenant) throw new Error('Tenant obrigatório para executar missão do enxame.');
+  if (!user) throw new Error('Usuário obrigatório para executar missão do enxame.');
+  return `${tenant}:${user}:${sessionId}`;
+}
+
 export class SwarmOrchestrator {
   async executeMission(mission: string, sessionId?: string, leadId?: string) {
     const sid = sessionId || `swarm-mission-${Date.now()}`;
@@ -102,13 +121,23 @@ export class SwarmOrchestrator {
     // (coincidentemente ou não) mandassem o mesmo sessionId reaproveitariam o checkpoint uma
     // da outra, já que o checkpointer deste grafo é compartilhado por todo o processo.
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: buildSwarmThreadId(getTenantId(), getUserId(), sid) },
       recursionLimit: 25,
     };
 
+    const sid = sessionId?.trim() || randomUUID();
     try {
       // AI-007 (parte 3): gate fail-closed antes de enviar PII a provedor externo
       assertPiiExternalConsent(getTenantId());
+      // thread_id namespaceado por tenant+usuário: `sessionId` chega cru do corpo da
+      // requisição HTTP (POST /swarm/mission) e o checkpointer é compartilhado por todo o
+      // processo — sem isto, outro usuário/tenant com o mesmo valor herdaria a missão.
+      const config = {
+        configurable: {
+          thread_id: `${buildAgentSessionKey(getTenantId(), getUserId(), sid)}:SWARM`,
+        },
+        recursionLimit: 25,
+      };
       // AI-002 (onda 32): garante que as tabelas do checkpointer Postgres existam
       await ensureCheckpointerReady();
       const finalState = await swarmApp.invoke(
@@ -130,12 +159,19 @@ export class SwarmOrchestrator {
   ) {
     const sid = sessionId || `swarm-mission-${Date.now()}`;
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: buildSwarmThreadId(getTenantId(), getUserId(), sid) },
       recursionLimit: 25,
     };
 
+    const sid = sessionId?.trim() || randomUUID();
     try {
       assertPiiExternalConsent(getTenantId());
+      const config = {
+        configurable: {
+          thread_id: `${buildAgentSessionKey(getTenantId(), getUserId(), sid)}:SWARM`,
+        },
+        recursionLimit: 25,
+      };
       await ensureCheckpointerReady();
       const stream = await swarmApp.stream(
         { messages: [new HumanMessage(mission)], mission, leadId: leadId || '' },
@@ -179,7 +215,25 @@ export class SwarmOrchestrator {
     const { commercialAgentV3Orchestrator } = await import(
       '../commercial-v3/services/commercialAgentV3Orchestrator.service.js'
     );
-    const orgId = options?.organizationId || getTenantId() || 'org_default';
+    // Tenant só do contexto confiável (ALS): options.organizationId não cria
+    // tenant — no máximo confirma igualdade com o contexto, nunca o substitui.
+    const orgId = getTenantId()?.trim() || undefined;
+    if (!orgId) throw new Error('Contexto de organização ausente');
+    const explicitOrgId = options?.organizationId?.trim() || undefined;
+    if (explicitOrgId && explicitOrgId !== orgId) {
+      throw new Error('organizationId divergente do tenant do contexto');
+    const orgId = options?.organizationId?.trim() || getTenantId()?.trim();
+    if (!orgId) throw new Error('Tenant obrigatório para executar especialista comercial.');
+    // Tenant autenticado (contexto) vence qualquer opção do chamador; divergência é
+    // rejeitada e ausência total falha fechado — nunca despacha para tenant inventado.
+    const contextOrgId = getTenantId();
+    if (contextOrgId && options?.organizationId && options.organizationId !== contextOrgId) {
+      throw new Error('organizationId divergente do tenant autenticado');
+    }
+    const orgId = contextOrgId || options?.organizationId;
+    if (!orgId) {
+      throw new Error('Contexto de organização ausente');
+    }
     assertPiiExternalConsent(orgId);
 
     return commercialAgentV3Orchestrator.dispatchMission({

@@ -48,6 +48,9 @@ const KPI_TONES = {
     chip: 'border-warning/40 text-warning-active dark:text-warning bg-warning/10',
     trend: 'text-warning-active dark:text-warning',
     glow: 'color-mix(in srgb, var(--warning, #f97316) 22%, transparent)',
+    chip: 'border-warning/40 text-warning bg-warning/10',
+    trend: 'text-warning',
+    glow: 'color-mix(in srgb, var(--warn) 22%, transparent)',
   },
 } as const;
 
@@ -127,6 +130,8 @@ export function KpiCard({
 
   const sharedClassName = cn(
     'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-[#0f172a]/85 backdrop-blur-md p-5 text-left text-ink shadow-card motion-safe:transition-all motion-safe:duration-200 border-t border-t-white/20 dark:border-t-white/10',
+    'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-[#0f172a]/85 backdrop-blur-md p-5 text-left text-ink shadow-card transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-200 border-t border-t-white/20 dark:border-t-white/10',
+    'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-surface/85 backdrop-blur-md p-5 text-left text-ink shadow-card motion-safe:transition-all motion-safe:duration-200 border-t border-t-white/20 dark:border-t-white/10',
     onSelect &&
       'cursor-pointer motion-safe:active:scale-[0.98] motion-safe:hover:-translate-y-1 hover:border-line-strong hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     active &&
@@ -151,6 +156,8 @@ export function KpiCard({
           <span
             className={cn(
               'flex h-[38px] w-[38px] items-center justify-center rounded-xl border motion-safe:transition-all motion-safe:duration-300 motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-3',
+              'flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-3',
+              'flex h-10 w-10 items-center justify-center rounded-xl border transition-all duration-300 group-hover:scale-110 group-hover:rotate-3',
               t.chip,
             )}
           >
@@ -171,9 +178,10 @@ export function KpiCard({
 
         <div>
           <h3 className="mb-1.5 font-mono text-[26px] font-bold leading-none tracking-tight tabular-nums text-ink">
+          <h3 className="mb-1.5 font-mono text-2xl font-bold leading-none tracking-tight text-ink">
             {value}
           </h3>
-          <p className="text-[13px] font-medium text-ink-2">{displayLabel}</p>
+          <p className="text-sm font-medium text-ink-2">{displayLabel}</p>
         </div>
 
         {(trend || displaySubtitle) && (

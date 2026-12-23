@@ -68,7 +68,7 @@ export function HiringScenarioCard({ filter }: { filter: CommercialFilter }) {
           </label>
           <input
             id="hiring-scenario-reps"
-            type="number"
+            type="number" inputMode="numeric"
             min={1}
             max={50}
             value={additionalReps}

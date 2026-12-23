@@ -10,6 +10,7 @@
  */
 
 import { type Request, type Response, Router } from 'express';
+import { clampQueryLimit } from '../../shared/http/queryLimit.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { getSwarmAuditLogs } from '../intelligence/services/swarmAudit.service.js';
 import { getSwarmConcurrencyState } from '../intelligence/services/swarmConcurrency.service.js';
@@ -60,7 +61,7 @@ router.get('/', async (req: Request, res: Response, next) => {
 router.get('/activity', async (req: Request, res: Response, next) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
+    const limit = clampQueryLimit(req.query.limit, { defaultLimit: 20, maxLimit: 100 });
     const { logs, total } = await getSwarmAuditLogs({ organizationId, limit });
     res.json({ success: true, data: { logs, total } });
   } catch (err) {

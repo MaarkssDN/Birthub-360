@@ -11,7 +11,7 @@ vi.mock('@/lib/audit/audit.service', () => ({ AuditService: auditServiceMock }))
 vi.mock('@/lib/enumMap', () => ({ fromPrismaLeadStatus: (s: string) => s }));
 
 const prismaMock = {
-  lead: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
+  lead: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn(), findMany: vi.fn(), count: vi.fn() },
   bitrixConnection: { findFirst: vi.fn(), findMany: vi.fn() },
   bitrixSyncLog: { create: vi.fn(), findMany: vi.fn() },
 };
@@ -22,7 +22,7 @@ vi.mock('../client.js', () => clientMock);
 
 vi.mock('../customFields.js', () => ({
   resolveEnumMaps: vi.fn().mockResolvedValue(new Map()),
-  buildOutboundCustomFields: vi.fn().mockReturnValue({}),
+  buildOutboundCustomFieldsWithReport: vi.fn().mockReturnValue({ fields: {}, dropped: [] }),
 }));
 
 const WEBHOOK_URL = 'https://portal.bitrix24.com.br/rest/1/token/';
@@ -109,7 +109,10 @@ describe('syncLeadToBitrix — criação (P1-3, P2-2, P2-3 da auditoria)', () =>
       expect.anything(),
       expect.anything(),
     );
-    expect(prismaMock.lead.updateMany).not.toHaveBeenCalled();
+    // sem claim de criação: a única escrita é o status synced escopado por tenant
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1' } }),
+    );
   });
 
   it('P2-2 CORRIGIDO: reaproveita um Lead já existente no Bitrix (achado por e-mail/telefone via crm.duplicate.findbycomm) em vez de criar um duplicado', async () => {
@@ -136,7 +139,7 @@ describe('syncLeadToBitrix — criação (P1-3, P2-2, P2-3 da auditoria)', () =>
       expect.anything(),
       expect.anything(),
     );
-    expect(prismaMock.lead.update).toHaveBeenCalledWith(
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ bitrixLeadId: '777', bitrixSyncStatus: 'synced' }),
       }),
@@ -189,7 +192,7 @@ describe('syncLeadToBitrix — criação (P1-3, P2-2, P2-3 da auditoria)', () =>
       /limite de chamadas/i,
     );
 
-    expect(prismaMock.lead.update).toHaveBeenCalledWith(
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           bitrixSyncStatus: 'failed',
@@ -392,5 +395,47 @@ describe('PEND-170 — resolução fail-closed de conexão multi-portal', () => 
       /mais de uma conexão Bitrix24/i,
     );
     expect(clientMock.callBitrix).not.toHaveBeenCalled();
+  });
+
+  it('exportação em lote tem teto por chamada e reporta remainingCount', async () => {
+    prismaMock.lead.count.mockResolvedValue(1200);
+    prismaMock.lead.findMany.mockResolvedValue([{ id: 'lead-1' }]);
+    prismaMock.lead.findFirst.mockResolvedValue({ ...baseLead, bitrixLeadId: '777' });
+    clientMock.callBitrix.mockResolvedValue({ result: true });
+    const { exportLeadToBitrixNow } = await import('../outboundSync.js');
+    const result = await exportLeadToBitrixNow('org-1');
+    expect(prismaMock.lead.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: 500, orderBy: { createdAt: 'asc' } }),
+    );
+    expect(result.exportedCount).toBe(1);
+    expect(result.remainingCount).toBe(1199);
+  });
+
+  it('postComment concorrente com mesmo dedupRef posta uma vez só (trava check-then-add)', async () => {
+    prismaMock.lead.findFirst.mockResolvedValue({
+      ...baseLead,
+      bitrixLeadId: '555',
+      bitrixDealId: null,
+    });
+    let adds = 0;
+    clientMock.callBitrix.mockImplementation(async (_url: string, method: string) => {
+      if (method === 'crm.timeline.comment.list') {
+        await new Promise((r) => setTimeout(r, 20));
+        return { result: [] };
+      }
+      if (method === 'crm.timeline.comment.add') {
+        adds++;
+        return { result: 1 };
+      }
+      return { result: {} };
+    });
+    const { postCommentToBitrix } = await import('../outboundSync.js');
+    const [a, b] = await Promise.all([
+      postCommentToBitrix('org-1', 'lead-1', 'oi', { dedupRef: 'ref-1' }),
+      postCommentToBitrix('org-1', 'lead-1', 'oi', { dedupRef: 'ref-1' }),
+    ]);
+    expect(adds).toBe(1);
+    expect(a.bitrixRecordId).toBe('555');
+    expect(b.bitrixRecordId).toBe('555');
   });
 });

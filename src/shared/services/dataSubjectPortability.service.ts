@@ -25,11 +25,20 @@ export interface DataSubjectDossier {
   contact: {
     id: string;
     name: string;
+    role: string | null;
+    department: string | null;
     email: string | null;
     phone: string | null;
     whatsapp: string | null;
+    linkedin: string | null;
     birthDate: Date | null;
     observations: string | null;
+    status: string;
+    source: string | null;
+    seniority: string | null;
+    emailStatus: string | null;
+    aiProcessingConsent: boolean | null;
+    companyId: string;
     customFields: Record<string, unknown>;
     createdAt: Date;
     updatedAt: Date;
@@ -163,7 +172,8 @@ export async function exportDataSubjectDossier(
 
       // 3. Localiza histórico de WhatsApp vinculado diretamente ao contato
       const whatsAppMessages = await prisma.whatsAppMessage.findMany({
-        where: { contactId: request.contactId },
+        // Filtro de tenant explícito (defesa em profundidade além da RLS).
+        where: { contactId: request.contactId, organizationId: request.organizationId },
         select: {
           id: true,
           direction: true,
@@ -297,11 +307,20 @@ export async function exportDataSubjectDossier(
         contact: {
           id: contact.id,
           name: contact.name,
+          role: contact.role,
+          department: contact.department,
           email: contact.email,
           phone: contact.phone,
           whatsapp: contact.whatsapp,
+          linkedin: contact.linkedin,
           birthDate: contact.birthDate,
           observations: contact.observations,
+          status: contact.status,
+          source: contact.source,
+          seniority: contact.seniority,
+          emailStatus: contact.emailStatus,
+          aiProcessingConsent: contact.aiProcessingConsent,
+          companyId: contact.companyId,
           customFields: (contact.customFields as Record<string, unknown>) ?? {},
           createdAt: contact.createdAt,
           updatedAt: contact.updatedAt,

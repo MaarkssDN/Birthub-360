@@ -1,6 +1,13 @@
 import type { StudioGenerationRequest } from '../schema.js';
 import { methodologyResultSchema } from '../schema.js';
 import { invokeStructured, jsonOnlyInstruction, SYSTEM_RULES } from '../shared.js';
+import { normalizeMethodologyRequest } from './contentBrief.js';
+import {
+  invokeStructured,
+  jsonOnlyInstruction,
+  type StudioInvokeOptions,
+  SYSTEM_RULES,
+} from '../shared.js';
 
 const FORMATS = {
   spin: '{"type":"spin","meta":{"persona":"string","icpSize":"string","fitAssessment":"string"},"situation":["3-5 perguntas"],"problem":["3-5 perguntas"],"implication":["3-5 perguntas"],"needPayoff":["3-5 perguntas"]}',
@@ -13,8 +20,11 @@ const FORMATS = {
 } as const;
 
 export async function generateMethodology(
+  rawRequest: Extract<StudioGenerationRequest, { kind: 'methodology' }>,
   request: Extract<StudioGenerationRequest, { kind: 'methodology' }>,
+  options?: StudioInvokeOptions,
 ) {
+  const request = normalizeMethodologyRequest(rawRequest);
   const format = FORMATS[request.inputs.framework];
   const prompt = `${SYSTEM_RULES}
 
@@ -35,5 +45,6 @@ ${jsonOnlyInstruction(format)}`;
     methodologyResultSchema,
     format,
     0.45,
+    options,
   );
 }

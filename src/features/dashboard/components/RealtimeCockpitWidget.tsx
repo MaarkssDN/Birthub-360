@@ -45,7 +45,7 @@ export function RealtimeCockpitWidget() {
         className="shadow-card border-rose-500/20 bg-rose-500/5"
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" role="alert">
             <AlertTriangle className="w-5 h-5 text-rose-500" />
             <span className="text-sm font-semibold text-rose-600 dark:text-rose-400">
               Falha ao sincronizar cockpit em tempo real
@@ -56,8 +56,9 @@ export function RealtimeCockpitWidget() {
             onClick={() => refetch()}
             className="p-1.5 rounded-lg hover:bg-rose-500/10 text-rose-500 transition-colors cursor-pointer"
             title="Tentar novamente"
+            aria-label="Tentar novamente"
           >
-            <RotateCw className="w-4 h-4" />
+            <RotateCw className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       </Card>
@@ -77,7 +78,7 @@ export function RealtimeCockpitWidget() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line pb-4">
         <div className="flex items-center gap-2.5">
           <div className="p-2 rounded-xl bg-brand/10 text-brand">
-            <Radio className="w-4 h-4 animate-pulse" />
+            <Radio className="w-4 h-4 motion-safe:animate-pulse" />
           </div>
           <div>
             <div className="flex items-center gap-2">
@@ -93,7 +94,7 @@ export function RealtimeCockpitWidget() {
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
-                    isLiveConnected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'
+                    isLiveConnected ? 'bg-emerald-500 motion-safe:animate-ping' : 'bg-amber-500'
                   }`}
                 />
                 {isLiveConnected ? 'SSE Live' : 'Polling Ativo'}

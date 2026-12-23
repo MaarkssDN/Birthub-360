@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '../../lib/utils.js';
+import { useReturnFocus } from './useReturnFocus.js';
 
 export interface DialogProps extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Root> {
   isOpen?: boolean;
@@ -20,10 +21,11 @@ export interface DialogProps extends React.ComponentPropsWithoutRef<typeof Dialo
    Mobile (A03-P1-04): margem lateral de 1rem, altura limitada à viewport dinâmica e rolagem
    interna, para o modal nunca estourar a tela em 390px. */
 const DIALOG_SURFACE =
-  'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-modal)] border border-line aurora-glass-pop p-6 text-ink duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95';
+  'fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain translate-x-[-50%] translate-y-[-50%] gap-4 rounded-[var(--radius-modal)] border border-line aurora-glass-pop p-6 text-ink duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95';
 
 const DIALOG_CLOSE_CLASS =
-  'absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none';
+  'absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none';
+  'absolute right-4 top-4 grid h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none';
 
 const DialogPortal = DialogPrimitive.Portal;
 
@@ -131,6 +133,9 @@ function Dialog({
     title !== undefined ||
     subtitle !== undefined ||
     footer !== undefined;
+  const effectiveOpen = open ?? isOpen ?? false;
+  const handleCloseAutoFocus = useReturnFocus(isConvenienceMode && effectiveOpen);
+
   if (!isConvenienceMode) {
     return (
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
@@ -139,7 +144,6 @@ function Dialog({
     );
   }
 
-  const effectiveOpen = open ?? isOpen ?? false;
   const handleOpenChange = (newOpen: boolean) => {
     // A03-P1-05: preventClose bloqueia qualquer fechamento iniciado pelo usuário (Esc/overlay),
     // não só esconde o X.
@@ -156,6 +160,7 @@ function Dialog({
           aria-modal="true"
           // Sem subtitle, desliga o aria-describedby automático do Radix (evita referência vazia).
           {...(subtitle ? {} : { 'aria-describedby': undefined })}
+          onCloseAutoFocus={handleCloseAutoFocus}
           onEscapeKeyDown={preventClose ? (event) => event.preventDefault() : undefined}
           onPointerDownOutside={preventClose ? (event) => event.preventDefault() : undefined}
           onInteractOutside={preventClose ? (event) => event.preventDefault() : undefined}

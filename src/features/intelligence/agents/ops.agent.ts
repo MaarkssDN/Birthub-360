@@ -1,14 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { type BaseMessage, HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { MessagesAnnotation, StateGraph } from '@langchain/langgraph';
 import { ToolNode } from '@langchain/langgraph/prebuilt';
 import { checkpointer, ensureCheckpointerReady } from '../../../lib/ai/checkpointer.js';
 import { logAiUsage } from '../../../lib/ai/gateway.js';
-import { getTenantId } from '../../../lib/async-context.js';
+import { getTenantId, getUserId } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { assertPiiExternalConsent } from '../services/guardrails.service.js';
 import { getLeadContextTool, searchLeadsTool } from '../tools/crmTools.js';
 import { searchPlaybookTool } from '../tools/playbookTool.js';
 import { recordAgentFailure, saveAgentMemory } from './agentMemory.store.js';
+import { windowAgentHistory } from './historyWindow.js';
+import { buildScopedAgentSessionKey } from './sessionKey.js';
 import { cadenceTool } from '../tools/commercialTools.js';
 import { slackNotificationTool } from '../tools/integrationTools.js';
 import { cnpjLookupTool, multiCrmSyncTool } from '../tools/integrationTools.js';
@@ -102,7 +105,10 @@ ${SWARM_UNTRUSTED_CONTENT_GUARD}`,
   );
 
   const startTime = Date.now();
-  const response = await getModelWithTools().invoke([systemPrompt, ...state.messages]);
+  const response = await getModelWithTools().invoke([
+    systemPrompt,
+    ...windowAgentHistory(state.messages),
+  ]);
 
   if (response.usage_metadata) {
     await logAiUsage({
@@ -151,8 +157,14 @@ const app = workflow.compile({ checkpointer });
 
 export class OpsAgent {
   async run(instruction: string, sessionId?: string, leadId?: string) {
-    const sid = sessionId || `session-ops-${Date.now()}`;
+    const sid = sessionId?.trim() || randomUUID();
     const organizationId = getTenantId();
+    const userId = getUserId();
+    // Checkpoint/AgentMemory nunca usam o sessionId cru: a chave interna é
+    // tenant:usuário:session (job sem usuário cai em `system`). Sem tenant, o gate de
+    // consentimento abaixo bloqueia antes do grafo; a falha é registrada numa chave
+    // `system:` para não colidir no bucket sem tenant de outro chamador.
+    const scopedSessionId = buildScopedAgentSessionKey(organizationId, userId, sid);
 
     // SEC-013c: verifica base legal LGPD sempre, mesmo sem leadId — diferente dos demais
     // agentes do enxame, o Ops também tem acesso a `search_leads` (ver DIRETRIZES DE EXECUÇÃO
@@ -172,7 +184,7 @@ export class OpsAgent {
         'Ops Agent bloqueado: sem base legal LGPD registrada para enviar dado pessoal a provedor de IA externo.',
       );
       await recordAgentFailure({
-        sessionId: sid,
+        sessionId: scopedSessionId,
         agentType: 'OPS',
         organizationId,
         errorMessage: message,
@@ -185,9 +197,9 @@ export class OpsAgent {
       : `Instrução: ${instruction}\n\nNenhum Lead ID foi informado para esta missão.`;
 
     const inputs = { messages: [new HumanMessage(humanContent)] };
-    // thread_id prefixado pelo tenant — o checkpointer é compartilhado por todas as
-    // organizações do processo.
-    const config = { configurable: { thread_id: `${organizationId}:${sid}` } };
+    // thread_id namespaceado por tenant+usuário+agente — o checkpointer é compartilhado
+    // por todas as organizações/usuários do processo e o sessionId chega do chamador.
+    const config = { configurable: { thread_id: `${scopedSessionId}:OPS` } };
     let finalState: Awaited<ReturnType<typeof app.invoke>>;
 
     try {
@@ -198,7 +210,7 @@ export class OpsAgent {
     } catch (error: any) {
       logger.error({ err: error, sessionId }, 'Ops Agent run failed');
       await recordAgentFailure({
-        sessionId: sid,
+        sessionId: scopedSessionId,
         agentType: 'OPS',
         organizationId,
         errorMessage: 'Falha na execução do agente (grafo LangGraph).',
@@ -207,17 +219,19 @@ export class OpsAgent {
     }
 
     const messages = finalState.messages as BaseMessage[];
-    const serializedMessages = messages.map((m: BaseMessage): SerializedMessage => {
-      const toolCalls = (m as BaseMessage & { tool_calls?: unknown[] }).tool_calls;
-      return {
-        role: m.type,
-        content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
-        toolCalls: toolCalls ? JSON.stringify(toolCalls) : undefined,
-      };
-    });
+    const serializedMessages = windowAgentHistory(messages).map(
+      (m: BaseMessage): SerializedMessage => {
+        const toolCalls = (m as BaseMessage & { tool_calls?: unknown[] }).tool_calls;
+        return {
+          role: m.type,
+          content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+          toolCalls: toolCalls ? JSON.stringify(toolCalls) : undefined,
+        };
+      },
+    );
 
     try {
-      await this.updateMemory(sid, serializedMessages);
+      await this.updateMemory(scopedSessionId, serializedMessages);
     } catch (error: any) {
       logger.error(
         { err: error, sessionId: sid },

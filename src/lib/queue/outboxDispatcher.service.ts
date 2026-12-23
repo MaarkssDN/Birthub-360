@@ -1,6 +1,9 @@
 /**
  * Outbox Dispatcher Service (Passo 21 / Agente 16)
- * Despacha eventos transacionais do Outbox com backoff exponencial e dead-letter.
+ *
+ * ATENÇÃO: stub sem entrega real — `dispatch` só loga e retorna `true` sempre,
+ * sem backoff nem dead-letter. Sem callers (verificado 16/12/2026). Não usar
+ * como evidência de que eventos do outbox são entregues.
  */
 
 import { logger } from '../logger.js';

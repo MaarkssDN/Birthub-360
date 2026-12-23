@@ -71,7 +71,7 @@ export async function retryWithBackoff<T>(
   attemptFn: (attempt: number) => Promise<T>,
   options: RetryOptions,
 ): Promise<T> {
-  const maxAttempts = options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+  const maxAttempts = Math.min(Math.max(options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, 1), 8);
   const baseMs = options.baseBackoffMs ?? DEFAULT_BASE_BACKOFF_MS;
   const maxMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
 
@@ -98,6 +98,13 @@ export async function retryWithBackoff<T>(
           throw err;
         }
         await sleep(err.retryAfterMsHint ?? computeBackoffDelayMs(attempt, baseMs, maxMs));
+        // Retry-After do provedor é respeitado até o teto configurado: hint absurdo
+        // (horas) não pode segurar o chamador — acima do teto, vale o teto.
+        const hintMs =
+          err.retryAfterMsHint !== undefined && Number.isFinite(err.retryAfterMsHint)
+            ? Math.min(Math.max(err.retryAfterMsHint, 0), maxMs)
+            : null;
+        await sleep(hintMs ?? computeBackoffDelayMs(attempt, baseMs, maxMs));
       }
     }
   }

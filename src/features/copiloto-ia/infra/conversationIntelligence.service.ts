@@ -17,6 +17,7 @@
  */
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { cleanAndParseJson, getAiModel, logAiUsage } from '../../../lib/ai/gateway.js';
+import { type CopilotoAiCallOptions, withAiCallDeadline } from './aiCallSignal.js';
 
 export interface ObjectionSignal {
   text: string;
@@ -86,14 +87,15 @@ Regras:
 
 export async function extractConversationIntelligence(
   rawTranscript: string,
+  options?: CopilotoAiCallOptions,
 ): Promise<ConversationIntelligenceOutput> {
   const model = getAiModel('local-llama3-fast', 0.1, PROMPT_ID);
   const startTime = Date.now();
 
-  const response = await model.invoke([
-    new SystemMessage(SYSTEM_PROMPT),
-    new HumanMessage(rawTranscript),
-  ]);
+  const response = await withAiCallDeadline(
+    () => model.invoke([new SystemMessage(SYSTEM_PROMPT), new HumanMessage(rawTranscript)]),
+    options,
+  );
 
   await logAiUsage({
     model: response.response_metadata.model,

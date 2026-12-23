@@ -17,12 +17,15 @@ vi.mock('@/lib/prisma', () => ({
     },
     voiceCallLog: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
     whatsAppMessage: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
     cadenceRun: {
       findMany: vi.fn(),
+      count: vi.fn(),
     },
   },
 }));
@@ -121,7 +124,32 @@ describe('PrismaAnalyticsRepository.findCallActivityTimestamps', () => {
     const result = await repo.findCallActivityTimestamps(ORG);
 
     expect(activity.findMany.mock.calls[0][0].where.type).toBe('Ligacao');
+    // Janela de 180 dias — nunca all-time sem limite.
+    expect(activity.findMany.mock.calls[0][0].where.createdAt.gte).toBeInstanceOf(Date);
     expect(result).toHaveLength(1);
+  });
+});
+
+describe('PrismaAnalyticsRepository.calculateRealTmq', () => {
+  it('amostra recente (desc) e uma duração por lead (primeira qualificação)', async () => {
+    stageHistory.findMany.mockResolvedValue([
+      // Lead A: 3 etapas — só a primeira (dia 2) conta.
+      { leadId: 'a', enteredAt: new Date('2026-08-10T00:00:00Z') },
+      { leadId: 'a', enteredAt: new Date('2026-08-05T00:00:00Z') },
+      { leadId: 'a', enteredAt: new Date('2026-08-03T00:00:00Z') },
+      // Lead B: qualificado no dia 4.
+      { leadId: 'b', enteredAt: new Date('2026-08-05T00:00:00Z') },
+    ]);
+    lead.findMany.mockResolvedValue([
+      { id: 'a', createdAt: new Date('2026-08-01T00:00:00Z') },
+      { id: 'b', createdAt: new Date('2026-08-01T00:00:00Z') },
+    ]);
+
+    const tmq = await repo.calculateRealTmq(ORG);
+
+    // (2 + 4) / 2 = 3 — sem dedupe seria (9+4+2+4)/4 = 4.75.
+    expect(tmq).toBe(3);
+    expect(stageHistory.findMany.mock.calls[0][0].orderBy).toEqual({ enteredAt: 'desc' });
   });
 });
 
@@ -284,6 +312,12 @@ describe('PrismaAnalyticsRepository.getUnifiedTimeline', () => {
       },
     ]);
 
+    activity.count.mockResolvedValue(3);
+    lead.count.mockResolvedValue(2);
+    (prisma.voiceCallLog as any).count.mockResolvedValue(1);
+    (prisma.whatsAppMessage as any).count.mockResolvedValue(1);
+    (prisma.cadenceRun as any).count.mockResolvedValue(1);
+
     const result = await repo.getUnifiedTimeline(ORG, {
       period: 'today',
       entityType: 'all',
@@ -307,5 +341,26 @@ describe('PrismaAnalyticsRepository.getUnifiedTimeline', () => {
       entityType: 'call',
     });
     expect(callResult.events.every((e) => e.entityType === 'call')).toBe(true);
+  });
+
+  it('sem filtro em memória, total vem dos count() do banco — não da amostra truncada', async () => {
+    activity.findMany.mockResolvedValue([]);
+    lead.findMany.mockResolvedValue([]);
+    (prisma.voiceCallLog as any).findMany.mockResolvedValue([]);
+    (prisma.whatsAppMessage as any).findMany.mockResolvedValue([]);
+    (prisma.cadenceRun as any).findMany.mockResolvedValue([]);
+    activity.count.mockResolvedValue(900);
+    lead.count.mockResolvedValueOnce(400).mockResolvedValueOnce(150);
+    (prisma.voiceCallLog as any).count.mockResolvedValue(200);
+    (prisma.whatsAppMessage as any).count.mockResolvedValue(300);
+    (prisma.cadenceRun as any).count.mockResolvedValue(50);
+
+    const result = await repo.getUnifiedTimeline(ORG, { page: 1, limit: 50 });
+
+    // 900 + 200 + 300 + 400 leads + 150 deals fechados + 50 = 2000,
+    // mesmo com a página/amostra vazia nos mocks.
+    expect(result.total).toBe(2000);
+    expect(result.totalPages).toBe(40);
+    expect(result.totalIsLowerBound).toBe(false);
   });
 });

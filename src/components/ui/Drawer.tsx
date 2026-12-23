@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import * as React from 'react';
 
 import { cn } from '../../lib/utils.js';
+import { useReturnFocus } from './useReturnFocus.js';
 
 const DrawerTrigger = DialogPrimitive.Trigger;
 const DrawerPortal = DialogPrimitive.Portal;
@@ -58,7 +59,8 @@ const DrawerContent = React.forwardRef<
         {children}
         <DialogPrimitive.Close
           aria-label="Fechar gaveta"
-          className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none"
+          className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none"
+          className="absolute right-4 top-4 grid h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 place-items-center rounded-full text-ink-2 hover:bg-[color:color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none"
         >
           <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </DialogPrimitive.Close>
@@ -127,6 +129,9 @@ function Drawer({
 }: DrawerProps) {
   const isConvenienceMode =
     isOpen !== undefined || onClose !== undefined || title !== undefined || subtitle !== undefined;
+  const effectiveOpen = open ?? isOpen ?? false;
+  const handleCloseAutoFocus = useReturnFocus(isConvenienceMode && effectiveOpen);
+
   if (!isConvenienceMode) {
     return (
       <DialogPrimitive.Root open={open} onOpenChange={onOpenChange} {...props}>
@@ -135,7 +140,6 @@ function Drawer({
     );
   }
 
-  const effectiveOpen = open ?? isOpen ?? false;
   const handleOpenChange = (newOpen: boolean) => {
     if (onOpenChange) onOpenChange(newOpen);
     if (!newOpen && onClose) onClose();
@@ -145,6 +149,7 @@ function Drawer({
     <DialogPrimitive.Root open={effectiveOpen} onOpenChange={handleOpenChange} {...props}>
       <DrawerContent
         side={side}
+        onCloseAutoFocus={handleCloseAutoFocus}
         // Sem subtitle, desliga o aria-describedby automático do Radix (evita referência vazia).
         {...(subtitle ? {} : { 'aria-describedby': undefined })}
       >

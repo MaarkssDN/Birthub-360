@@ -40,7 +40,7 @@ vi.mock('../customFields.js', () => ({
   resolveEnumMaps: vi.fn().mockResolvedValue(new Map()),
   applyInboundCustomFields: vi
     .fn()
-    .mockReturnValue({ qualification: {}, leadFields: {}, contactRole: null }),
+    .mockReturnValue({ qualification: {}, leadFields: {}, contactRole: null, contactFields: {} }),
 }));
 
 beforeEach(() => {
@@ -135,6 +135,24 @@ describe('findUnimportedBitrixLeadIds — paginação real (P0-2)', () => {
     expect(ids).toEqual(['1', '2']);
     expect(pagesScanned).toBe(1);
     expect(clientMock.callBitrix).toHaveBeenCalledTimes(1);
+  });
+
+  it('cursor travado encerra como incompleto e ID repetido entre páginas não duplica', async () => {
+    clientMock.callBitrix
+      .mockResolvedValueOnce({ result: [{ ID: '1' }, { ID: '2' }], next: 50, total: 3 })
+      // segunda página repete '2' (deslocamento) e devolve next=50 de novo (travado)
+      .mockResolvedValueOnce({ result: [{ ID: '2' }, { ID: '3' }], next: 50, total: 3 });
+    prismaMock.lead.findMany.mockResolvedValue([]);
+    const { findUnimportedBitrixLeadIds } = await import('../leads.js');
+    const { ids, pagesScanned, pagesExhausted } = await findUnimportedBitrixLeadIds(
+      'org-1',
+      'conn-1',
+      25,
+    );
+    expect(ids).toEqual(['1', '2', '3']);
+    expect(pagesScanned).toBe(2);
+    expect(pagesExhausted).toBe(false);
+    expect(clientMock.callBitrix).toHaveBeenCalledTimes(2);
   });
 });
 

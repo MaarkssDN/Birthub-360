@@ -63,3 +63,72 @@ describe('75 Yara — léxico de sentimento pt-BR', () => {
     }
   });
 });
+
+describe('FIX-SENTIMENTO-5 — intensidade por repetição com teto', () => {
+  it('repetição pesa mais que ocorrência única, sem passar do teto', () => {
+    const once = analyzeCalibratedPtBrSentiment('Achei excelente.');
+    const thrice = analyzeCalibratedPtBrSentiment('Excelente, excelente, excelente!');
+    const many = analyzeCalibratedPtBrSentiment('excelente '.repeat(10));
+    expect(thrice.score).toBeGreaterThan(once.score);
+    expect(many.score).toBe(thrice.score);
+  });
+});
+
+describe('FIX-SENTIMENTO-9 — negação genérica de marcador', () => {
+  it('elogio negado não pontua positivo', () => {
+    expect(analyzeCalibratedPtBrSentiment('Não achei excelente o atendimento.').sentiment).not.toBe(
+      'POSITIVE',
+    );
+  });
+
+  it('risco negado não pontua negativo', () => {
+    const result = analyzeCalibratedPtBrSentiment('Não vou cancelar, podem manter o plano.');
+    expect(result.matchedColloquialisms).not.toContain('risco_churn');
+    expect(result.sentiment).not.toBe('NEGATIVE');
+  });
+
+  it('padrão que embute negação segue valendo', () => {
+    expect(analyzeCalibratedPtBrSentiment('Não gostei do serviço.').sentiment).toBe('NEGATIVE');
+  });
+});
+
+describe('DSP-H70-SENTIMENTO-LEXICO-VOICE — marcadores básicos sem substring', () => {
+  it('reconhece marcador básico positivo/negativo como palavra inteira', () => {
+    expect(analyzeCalibratedPtBrSentiment('O atendimento foi bom.').sentiment).toBe('POSITIVE');
+    expect(analyzeCalibratedPtBrSentiment('Foi ruim e demorou demais.').sentiment).toBe(
+      'NEGATIVE',
+    );
+    expect(analyzeCalibratedPtBrSentiment('Está caro e difícil de pagar.').sentiment).toBe(
+      'NEGATIVE',
+    );
+  });
+
+  it('substring dentro de outra palavra não pontua (assim/bombom)', () => {
+    expect(analyzeCalibratedPtBrSentiment('Assim que puder, me ligue.').sentiment).toBe(
+      'NEUTRAL',
+    );
+    expect(analyzeCalibratedPtBrSentiment('Comprei um bombom na padaria.').sentiment).toBe(
+      'NEUTRAL',
+    );
+    expect(analyzeCalibratedPtBrSentiment('Bom dia, preciso do boleto.').sentiment).toBe(
+      'NEUTRAL',
+    );
+  });
+
+  it('concordância isolada não é sentimento (sim/claro/ok)', () => {
+    expect(analyzeCalibratedPtBrSentiment('Sim, claro, ok.').sentiment).toBe('NEUTRAL');
+  });
+
+  it('negação de marcador básico inverte o sentido', () => {
+    expect(analyzeCalibratedPtBrSentiment('Não foi bom o atendimento.').sentiment).toBe(
+      'NEGATIVE',
+    );
+    expect(analyzeCalibratedPtBrSentiment('Não achei bom o retorno.').sentiment).toBe('NEGATIVE');
+    expect(analyzeCalibratedPtBrSentiment('Não é ruim, pode manter.').sentiment).not.toBe(
+      'NEGATIVE',
+    );
+    expect(analyzeCalibratedPtBrSentiment('Não gostei do atendimento.').sentiment).toBe(
+      'NEGATIVE',
+    );
+  });
+});

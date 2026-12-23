@@ -72,7 +72,12 @@ export async function searchSearXNG(query: string, maxRecords = 5): Promise<News
     };
     return dedupeMentions(
       (Array.isArray(data?.results) ? data.results : []).map((r) => {
+      (data.results || []).map((r) => {
         const url = cleanCopyText(r.url);
+    return (Array.isArray(data?.results) ? data.results : [])
+      .slice(0, maxRecords)
+      .filter((r): r is { title: string; url: string } => Boolean(r.title && r.url))
+      .map((r) => {
         let domain = 'searxng';
         try {
           domain = new URL(url).hostname;
@@ -139,6 +144,7 @@ export async function searchCompanyNews(companyName: string): Promise<NewsMentio
     const data = JSON.parse(text) as GdeltDocResponse;
     return dedupeMentions(
       (Array.isArray(data?.articles) ? data.articles : [])
+      (data.articles || [])
         .map((a) => ({
           title: cleanCopyText(a.title),
           url: cleanCopyText(a.url),
@@ -147,6 +153,14 @@ export async function searchCompanyNews(companyName: string): Promise<NewsMentio
         }))
         .filter((mention) => Boolean(mention.domain)),
     );
+    return (Array.isArray(data?.articles) ? data.articles : [])
+      .filter((a): a is Required<GdeltArticle> => Boolean(a.title && a.url && a.domain))
+      .map((a) => ({
+        title: a.title,
+        url: a.url,
+        domain: a.domain,
+        seenAt: a.seendate || '',
+      }));
   } catch (error: any) {
     logger.error({ err: error, companyName: name }, 'Error searching GDELT news');
     return [];

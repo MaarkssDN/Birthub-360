@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const noteVectorSupportLost = vi.fn().mockReturnValue(false);
+vi.mock('../../../../src/features/knowledge/vector-support.js', () => ({
+  noteVectorSupportLost: (...args: unknown[]) => noteVectorSupportLost(...args),
+}));
 import {
   computePromptHash,
   executeVersionedPromptCall,
@@ -109,6 +114,20 @@ describe('[Squad 70 · IA & Enxame] Onda 3 — Orion (70), Clara (71), Numa (73)
       });
       expect(hits).toHaveLength(1);
       expect(hits[0].documentId).toBe('doc-1');
+    });
+
+    it('CONSUMIDORES: perda da extensão invalida o cache compartilhado e propaga o erro', async () => {
+      const lost = new Error('type "vector" does not exist');
+      noteVectorSupportLost.mockReturnValueOnce(true);
+      const service = new TenantPartitionedVectorService({
+        async queryPartitionedHnsw() {
+          throw lost;
+        },
+      });
+      await expect(
+        service.searchSimilarDocuments({ tenantId: 'tenant-alpha', embedding: [0.1, 0.2] }),
+      ).rejects.toBe(lost);
+      expect(noteVectorSupportLost).toHaveBeenCalledWith(lost);
     });
   });
 

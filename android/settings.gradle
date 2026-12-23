@@ -1,3 +1,15 @@
+// Repositorios de dependencias centralizados aqui (nao em allprojects/projeto):
+// PREFER_SETTINGS faz o Gradle ignorar repositories declarados em subprojetos,
+// reduzindo superficie de supply chain. flatDir/fileTree locais do app nao sao
+// afetados (dependencia de arquivo, nao resolucao por repositorio).
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.PREFER_SETTINGS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
 include ':app'
 include ':capacitor-cordova-android-plugins'
 project(':capacitor-cordova-android-plugins').projectDir = new File('./capacitor-cordova-android-plugins/')

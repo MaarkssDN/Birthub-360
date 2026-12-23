@@ -23,12 +23,21 @@ export interface SendMessageResult {
   error?: string;
 }
 
+export type WhatsAppDriverSender = (payload: SendMessagePayload) => Promise<{ messageId: string }>;
+
 export class WhatsAppConnectorManager {
+  constructor(
+    private readonly senders: Partial<Record<WhatsAppDriver, WhatsAppDriverSender>> = {},
+  ) {}
+
   /**
    * Envia mensagem pelo driver configurado com bloqueio estrito contra opt-out LGPD.
+   * Verdade de envio: `sent: true` SOMENTE com messageId devolvido pelo sender real do
+   * driver. Sem sender configurado, o resultado é falha explícita — nunca sucesso
+   * fabricado com ID local (antes retornava `baileys-msg-<Date.now()>` sem enviar nada).
    */
   async sendMessage(payload: SendMessagePayload): Promise<SendMessageResult> {
-    const { organizationId, driver, toPhone, messageText, isOptedOut } = payload;
+    const { organizationId, driver, toPhone, isOptedOut } = payload;
 
     if (!organizationId || !toPhone) {
       throw new Error('Parâmetros obrigatórios ausentes (organizationId ou toPhone)');
@@ -47,31 +56,27 @@ export class WhatsAppConnectorManager {
       };
     }
 
-    // 2. Roteamento por driver
-    if (driver === 'BAILEYS') {
-      logger.info(
-        { organizationId, toPhone },
-        '[WhatsAppConnector] Enviando via Baileys Multi-Device',
+    // 2. Roteamento por driver — só envia se houver sender real configurado.
+    const sender = this.senders[driver];
+    if (!sender) {
+      logger.error(
+        { organizationId, driver },
+        '[WhatsAppConnector] Driver sem sender configurado; mensagem NÃO enviada.',
       );
-      return {
-        sent: true,
-        driverUsed: 'BAILEYS',
-        messageId: `baileys-msg-${Date.now()}`,
-      };
+      return { sent: false, driverUsed: driver, error: 'DRIVER_NAO_CONFIGURADO' };
     }
-
-    if (driver === 'CLOUD_API') {
-      logger.info(
-        { organizationId, toPhone },
-        '[WhatsAppConnector] Enviando via WhatsApp Cloud API Oficial',
+    try {
+      const { messageId } = await sender(payload);
+      if (!messageId) {
+        return { sent: false, driverUsed: driver, error: 'PROVEDOR_SEM_CONFIRMACAO' };
+      }
+      return { sent: true, driverUsed: driver, messageId };
+    } catch (err) {
+      logger.error(
+        { err, organizationId, driver },
+        '[WhatsAppConnector] Falha no envio pelo driver; mensagem NÃO confirmada.',
       );
-      return {
-        sent: true,
-        driverUsed: 'CLOUD_API',
-        messageId: `waba-msg-${Date.now()}`,
-      };
+      return { sent: false, driverUsed: driver, error: 'FALHA_NO_ENVIO' };
     }
-
-    throw new Error(`Driver desconhecido: ${driver}`);
   }
 }

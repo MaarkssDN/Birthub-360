@@ -25,7 +25,7 @@ export const LOSS_REASONS: LossReasonOption[] = [
   { id: '22084', label: 'Consulta Avulsa - Profile' },
   { id: '22118', label: 'Limitação Técnica' },
   { id: '22142', label: 'CNPJ Baixado' },
-  { id: '22154', label: 'Oportunidade Birth Hub 360' },
+  { id: '22154', label: 'Oportunidade Birthub 360' },
   { id: '22236', label: 'Oferta de serviços' },
   { id: '22240', label: 'Não responde mais' },
   { id: '22280', label: 'Blacklist' },

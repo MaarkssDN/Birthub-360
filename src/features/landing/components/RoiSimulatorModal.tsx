@@ -45,9 +45,27 @@ export function RoiSimulatorModal({
     if (!isOpen) return;
     previouslyFocusedRef.current = document.activeElement as HTMLElement | null;
 
+    const previouslyFocused = document.activeElement as HTMLElement | null;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         onClose();
+        return;
+      }
+      // Focus trap: aria-modal exige que o Tab não escape do diálogo.
+      if (e.key === 'Tab' && modalRef.current) {
+        const focusables = modalRef.current.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -56,6 +74,7 @@ export function RoiSimulatorModal({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       previouslyFocusedRef.current?.focus?.();
+      previouslyFocused?.focus?.();
     };
   }, [isOpen, onClose]);
 
@@ -89,9 +108,6 @@ export function RoiSimulatorModal({
       ref={modalRef}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md overflow-y-auto"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           SoundFX.play('click');
@@ -115,6 +131,8 @@ export function RoiSimulatorModal({
               </h2>
               <span className="font-mono text-[10px] text-[#5F56AA] dark:text-[#67E8F9] uppercase tracking-wider">
                 Estimativa ilustrativa com premissas ajustáveis
+              <span className="font-mono text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                Auditoria de Vazamento de Pipeline Comercial
               </span>
             </div>
           </div>
@@ -163,6 +181,10 @@ export function RoiSimulatorModal({
                 <span>10 negócios</span>
                 <span>150 negócios</span>
                 <span>300 negócios</span>
+              <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-slate-300">
+                <span>10 deals</span>
+                <span>150 deals</span>
+                <span>300+ deals</span>
               </div>
             </div>
 
@@ -190,6 +212,7 @@ export function RoiSimulatorModal({
                 className="w-full accent-[#FF2D9B] cursor-pointer"
               />
               <div className="flex justify-between text-[10px] font-mono text-slate-600 dark:text-slate-300">
+              <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-slate-300">
                 <span>R$ 5.000</span>
                 <span>R$ 75.000</span>
                 <span>R$ 150.000</span>
@@ -221,6 +244,7 @@ export function RoiSimulatorModal({
                 className="w-full accent-[#FFC107] cursor-pointer"
               />
               <div className="flex justify-between text-[10px] font-mono text-slate-600 dark:text-slate-300">
+              <div className="flex justify-between text-xs font-mono text-slate-500 dark:text-slate-300">
                 <span>10% (Funil maduro)</span>
                 <span>35% (Cenário intermediário)</span>
                 <span>60% (Sem cadência)</span>
@@ -261,10 +285,15 @@ export function RoiSimulatorModal({
 
           {/* Card de Impacto Projetado — separação explícita entre risco e recuperação */}
           <div className="p-5 rounded-2xl bg-white dark:bg-[#0D0D0D] border border-slate-200 dark:border-slate-800 space-y-4">
+          {/* Card de Impacto Projetado */}
+          <div aria-live="polite" className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="p-3.5 rounded-xl bg-amber-50/70 dark:bg-slate-900/70 border border-amber-300/60 dark:border-[#FFC107]/30">
                 <div className="text-[11px] font-mono text-[#92400E] dark:text-[#FFC107] uppercase font-semibold">
                   Pipeline mensal em risco
+              <div className="p-3.5 rounded-xl bg-rose-50/80 dark:bg-slate-900/60 border border-rose-200 dark:border-rose-500/30">
+                <div className="text-xs font-mono text-rose-400 uppercase font-semibold">
+                  Receita mensal em risco estimado
                 </div>
                 <div className="font-display text-xl font-black text-[#92400E] dark:text-[#FCD34D] mt-1">
                   {formatCurrency(monthlyAtRiskPipeline)}
@@ -278,6 +307,10 @@ export function RoiSimulatorModal({
                 <div className="text-[11px] font-mono text-[#0E7490] dark:text-[#00D4FF] uppercase font-semibold flex items-center gap-1.5">
                   <TrendingUp className="w-3.5 h-3.5" aria-hidden="true" />
                   Receita recuperável estimada
+              <div className="p-3.5 rounded-xl bg-emerald-50/80 dark:bg-slate-900/60 border border-emerald-200 dark:border-emerald-500/40 shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+                <div className="text-xs font-mono text-emerald-400 uppercase font-semibold flex items-center gap-1.5">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  Receita potencial no cenário simulado
                 </div>
                 <div className="font-display text-xl font-black text-[#0E7490] dark:text-[#67E8F9] mt-1">
                   {formatCurrency(monthlyRecoverableRevenue)}/mês
@@ -306,6 +339,10 @@ export function RoiSimulatorModal({
                 {formatCurrency(monthlyAtRiskPipeline)} em risco; × {recoveryRate}% ={' '}
                 {formatCurrency(monthlyRecoverableRevenue)}/mês estimados. Não inclui custo de
                 licença nem horizonte de retorno — por isso não representa cálculo de ROI.
+                Cenário ilustrativo de tempo economizado com cadências e registro organizado.
+                <strong>Premissa ilustrativa de até +15 horas semanais</strong> por vendedor ao
+                automatizar preenchimento de CRM e cadências de contato — não é medição da sua
+                operação.
               </span>
             </div>
           </div>
@@ -313,6 +350,10 @@ export function RoiSimulatorModal({
           <p className="text-center font-mono text-[11px] text-slate-600 dark:text-slate-300">
             Cenário ilustrativo baseado exclusivamente nos parâmetros selecionados acima — não
             constitui garantia de resultado.
+          {/* Disclaimer de ilustração */}
+          <p className="text-center font-mono text-xs text-slate-500 dark:text-slate-300">
+            Cenário ilustrativo · projeções baseadas em premissas de simulação — não constituem
+            garantia de resultados.
           </p>
 
           {/* CTA */}
@@ -321,18 +362,29 @@ export function RoiSimulatorModal({
               type="button"
               onClick={handleAction}
               className="btn-cta-light w-full py-3.5 rounded-xl font-mono text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-3 cursor-pointer shadow-lg transition-all"
+              className="btn-cta-light w-full py-4 rounded-xl font-mono text-sm sm:text-base font-bold uppercase tracking-wider flex items-center justify-center gap-3 cursor-pointer shadow-lg hover:shadow-[0_0_25px_rgba(0,212,255,0.4)] transition-[transform,opacity,background-color,border-color,box-shadow,color]"
             >
               <span>Solicitar demonstração no Birth Hub 360°</span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
 
             <div className="flex items-center justify-center gap-4 text-[11px] font-mono text-slate-600 dark:text-slate-300">
+              <span>Solicitar demonstração do Birth Hub 360°</span>
+              <ArrowRight className="w-5 h-5 text-slate-950" />
+            <div className="flex items-center justify-center gap-4 text-xs font-mono text-slate-500 dark:text-slate-200">
               <span className="inline-flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#0E7490] dark:text-[#00D4FF]" aria-hidden="true" />
                 Sem compromisso
               </span>
               <span>•</span>
               <span>Cenário personalizado na demonstração</span>
+              <span>Sem garantia de resultado</span>
+              <span>•</span>
+              <span>Conectores disponíveis hoje</span>
+              <span aria-hidden="true">•</span>
+              <span>Onboarding assistido</span>
+              <span aria-hidden="true">•</span>
+              <span>Multi-CRM Pronto</span>
             </div>
           </div>
         </div>

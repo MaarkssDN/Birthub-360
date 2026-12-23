@@ -33,3 +33,17 @@ describe('resolveLossReasonLabel', () => {
     expect(resolveLossReasonLabel(label)).toBe(label);
   });
 });
+
+describe('LOSS_REASONS × snapshot do portal', () => {
+  it('IDs e labels conferem exatamente com UF_CRM_1770065854148 em bitrix_fields.json', async () => {
+    // Label divergente do portal (ex.: "Birth Hub" × "Birthub") não casa no enum do
+    // outbound e o motivo era descartado em silêncio na volta ao Bitrix.
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const snapshot = JSON.parse(readFileSync(join(process.cwd(), 'bitrix_fields.json'), 'utf8'));
+    const items = snapshot.result.UF_CRM_1770065854148.items.map(
+      (i: { ID: string; VALUE: string }) => ({ id: String(i.ID), label: i.VALUE }),
+    );
+    expect(LOSS_REASONS).toEqual(items);
+  });
+});

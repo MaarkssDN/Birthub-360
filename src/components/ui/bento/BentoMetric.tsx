@@ -54,8 +54,12 @@ export function BentoMetric({
                       : 'bg-critical/15 text-critical-active',
                 )}
               >
-                {delta.positive ? '↑ ' : delta.neutral ? '' : '↓ '}
+                <span aria-hidden="true">{delta.positive ? '↑ ' : delta.neutral ? '' : '↓ '}</span>
+                <span className="sr-only">
+                  {delta.neutral ? 'Estável em ' : delta.positive ? 'Em alta de ' : 'Em queda de '}
+                </span>
                 {delta.value}
+                {delta.label ? <span className="sr-only"> {delta.label}</span> : null}
               </span>
             )}
             {subtitle && <span className="text-ink-2 truncate">{subtitle}</span>}

@@ -19,18 +19,22 @@ export const vllmProvider: ProviderAdapter = {
 
     const url = `${apiUrl.endsWith('/') ? apiUrl.slice(0, -1) : apiUrl}/v1/chat/completions`;
 
-    return callProvider('vllm', () =>
-      requestChatCompletion(
-        url,
-        apiKey,
-        params.resolvedModel,
-        params.messages,
-        params.temperature,
-        params.agentContext,
-        params.timeoutMs,
-        false,
-        { tools: params.tools, toolChoice: params.toolChoice },
-      ),
+    return callProvider(
+      'vllm',
+      () =>
+        requestChatCompletion(
+          url,
+          apiKey,
+          params.resolvedModel,
+          params.messages,
+          params.temperature,
+          params.agentContext,
+          params.timeoutMs,
+          false,
+          { tools: params.tools, toolChoice: params.toolChoice, signal: params.signal },
+        ),
+      undefined,
+      params.signal,
     );
   },
 };

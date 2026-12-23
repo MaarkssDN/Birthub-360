@@ -154,4 +154,62 @@ describe('streamChatCompletionWithFallback', () => {
       global.fetch = originalFetch;
     }
   });
+
+  it('abort do chamador cancela fetch do stream sem fallback nem chunk', async () => {
+    vi.mocked(groqProvider.isConfigured).mockReturnValue(true);
+    groqProvider.name = 'groq';
+    process.env.GROQ_API_KEY = 'test-groq-key';
+    vi.mocked(openaiProvider.isConfigured).mockReturnValue(true);
+    openaiProvider.name = 'openai';
+    process.env.OPENAI_API_KEY = 'test-openai-key';
+    const originalFetch = global.fetch;
+    let fetchSignal: AbortSignal | undefined;
+    global.fetch = vi.fn(async (_url: any, init: any) => {
+      fetchSignal = init?.signal;
+      return new Promise((_resolve, reject) => {
+        fetchSignal?.addEventListener(
+          'abort',
+          () => {
+            const error = new Error('aborted');
+            error.name = 'AbortError';
+            reject(error);
+          },
+          { once: true },
+        );
+      });
+    }) as never;
+    try {
+      const controller = new AbortController();
+      const generator = streamChatCompletionWithFallback(
+        [new HumanMessage('Olá')],
+        'local-llama3',
+        0.7,
+        'test-context',
+        { signal: controller.signal, deadlineMs: 5_000 },
+      );
+      const pending = generator.next();
+      await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      controller.abort();
+      await expect(pending).rejects.toThrow(/abort/i);
+      expect(fetchSignal?.aborted).toBe(true);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('deadlineAt da rota já estourado rejeita 504 sem chamar provider (sem reiniciar relógio)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const generator = streamChatCompletionWithFallback(
+      [new HumanMessage('Olá')],
+      'local-llama3',
+      0.7,
+      'test-context',
+      { deadlineAt: Date.now() - 1 },
+    );
+    await expect(generator.next()).rejects.toThrow(/Deadline global do gateway de IA excedido/);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
 });

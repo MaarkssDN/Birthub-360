@@ -63,7 +63,7 @@ function collectFromStack(stack: RouterLayer[], path: string, out: Set<string>):
       }
     } else if (Array.isArray(layer.handle?.stack)) {
       const prefix = layer.path ?? '';
-      collectFromStack(layer.handle!.stack as RouterLayer[], path.slice(prefix.length) || '/', out);
+      collectFromStack(layer.handle.stack as RouterLayer[], path.slice(prefix.length) || '/', out);
     }
   }
 }
@@ -110,7 +110,13 @@ export function respondIfMethodNotAllowed(
   if (effective.has('GET')) effective.add('HEAD');
   if (effective.has(req.method)) return false;
   res.setHeader('Allow', toAllowHeader(effective));
-  res.status(405).json({ success: false, error: 'Método não permitido.' });
+  res.status(405).json({
+    success: false,
+    code: 'METHOD_NOT_ALLOWED',
+    error: 'Método não permitido.',
+    retryable: false,
+  });
+  res.status(405).json({ success: false, code: 'METHOD_NOT_ALLOWED', error: 'Método não permitido.', retryable: false });
   return true;
 }
 
@@ -125,7 +131,10 @@ export function fullPath(req: Request): string {
 export function apiNotFoundOrMethodNotAllowed(app: Application) {
   return (req: Request, res: Response, _next: NextFunction): void => {
     if (respondIfMethodNotAllowed(req, res, expressAllowedMethods(app, fullPath(req)))) return;
-    res.status(404).json({ success: false, error: 'Not found' });
+    res
+      .status(404)
+      .json({ success: false, code: 'NOT_FOUND', error: 'Not found', retryable: false });
+    res.status(404).json({ success: false, code: 'NOT_FOUND', error: 'Not found', retryable: false });
   };
 }
 

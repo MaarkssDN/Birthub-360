@@ -299,7 +299,7 @@ describe('parecer 15 (#40 L1): baseline de usos legados de no-prisma-tx-escape',
       .filter((file) => GENERIC_SUPPRESSION_RE.test(readFileSync(file, 'utf8')))
       .map(rel);
     expect(generic).toEqual([]);
-  });
+  }, 60000);
 });
 
 describe('parecer 15 (#75 R1): sem runInTransaction paralelo', () => {

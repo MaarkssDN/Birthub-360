@@ -114,3 +114,55 @@ describe('claimAutomationTrigger', () => {
     expect(mocks.set).toHaveBeenCalledWith('automation:trigger:chave-1', '1', 'EX', 60, 'NX');
   });
 });
+
+describe('claimAutomationTrigger — bordas', () => {
+  it('chave vazia não reivindica a chave global do prefixo', async () => {
+    mocks.redisConfigured = true;
+    mocks.set.mockClear();
+    await expect(claimAutomationTrigger('')).resolves.toBe('unavailable');
+    await expect(claimAutomationTrigger('   ')).resolves.toBe('unavailable');
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('ttl inválido não chama o Redis', async () => {
+    mocks.redisConfigured = true;
+    mocks.set.mockClear();
+    await expect(claimAutomationTrigger('k', 0)).resolves.toBe('unavailable');
+    await expect(claimAutomationTrigger('k', Number.NaN)).resolves.toBe('unavailable');
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('eventos distintos só pelo timestamp (Date) geram chaves distintas', () => {
+    const base = {
+      automationId: 'auto-1',
+      organizationId: 'org-1',
+      entity: 'Lead',
+      entityId: 'lead-1',
+      trigger: 'Lead criado',
+    };
+    const a = buildTriggerIdempotencyKey({
+      ...base,
+      data: { at: new Date('2026-12-16T10:00:00Z') },
+    });
+    const b = buildTriggerIdempotencyKey({
+      ...base,
+      data: { at: new Date('2026-12-16T11:00:00Z') },
+    });
+    expect(a).not.toBe(b);
+describe('releaseAutomationTrigger', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.del.mockResolvedValue(1);
+  it('apaga o claim para replay legítimo após falha final', async () => {
+    await releaseAutomationTrigger('chave-1');
+    expect(mocks.del).toHaveBeenCalledWith('automation:trigger:chave-1');
+  it('sem Redis configurado, não chama o Redis e não lança', async () => {
+    mocks.redisConfigured = false;
+    await expect(releaseAutomationTrigger('chave-1')).resolves.toBeUndefined();
+    expect(mocks.del).not.toHaveBeenCalled();
+  it('erro do Redis não lança (claim expira pelo TTL)', async () => {
+    mocks.del.mockRejectedValue(new Error('ECONNREFUSED'));
+    await expect(releaseAutomationTrigger('chave-1')).resolves.toBeUndefined();
+    expect(mocks.loggerWarn).toHaveBeenCalledTimes(1);
+  });
+});

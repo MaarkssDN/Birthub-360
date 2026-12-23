@@ -22,14 +22,20 @@ response:
     type: json
     content: |-
       {
-        "success": false
+        "success": true
       }
     $type: |-
       {
         "type": "object",
+        "required": [
+          "success"
+        ],
         "properties": {
           "success": {
-            "type": "boolean"
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       }

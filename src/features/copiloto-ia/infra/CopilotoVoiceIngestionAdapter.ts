@@ -24,7 +24,10 @@ import type {
 } from '../../../shared/contracts/copilotoVoiceIngestion.contract.js';
 import type { MeetingSynthesisPort } from '../../../shared/contracts/meetingSynthesis.contract.js';
 import { assertPiiExternalConsent } from '../../../shared/services/aiPiiConsent.service.js';
-import { CopilotoIaUseCases } from '../application/CopilotoIaUseCases.js';
+import {
+  CopilotoIaUseCases,
+  runWithCopilotoSystemActor,
+} from '../application/CopilotoIaUseCases.js';
 import {
   computeChurnRiskScore,
   computeDealHealthScore,
@@ -33,6 +36,7 @@ import {
 import { computeAiProbabilityAdjustment } from '../application/forecastAdjustment.js';
 import type { AddTranscriptSegmentInput } from '../domain/CopilotoIa.js';
 import { extractConversationIntelligence } from './conversationIntelligence.service.js';
+import { synthesizeMeetingWithDeadline } from './meetingSynthesisCall.js';
 import { PrismaCopilotoIaRepository } from './PrismaCopilotoIaRepository.js';
 
 const repository = new PrismaCopilotoIaRepository();
@@ -77,6 +81,15 @@ export class CopilotoVoiceIngestionAdapter implements CopilotoVoiceIngestionPort
   constructor(private meetingSynthesisPort: MeetingSynthesisPort) {}
 
   async ingestCallResult(organizationId: string, input: VoiceCallIngestionInput): Promise<void> {
+    // Ponte interna birth-voice: capacidade de sistema explícita, nunca inferida da
+    // ausência de ator HTTP. O tenant/lead vêm do contrato interno já classificado.
+    return runWithCopilotoSystemActor(() => this.ingestCallResultAsSystem(organizationId, input));
+  }
+
+  private async ingestCallResultAsSystem(
+    organizationId: string,
+    input: VoiceCallIngestionInput,
+  ): Promise<void> {
     const conversation = await useCases.createConversation(
       organizationId,
       {
@@ -155,7 +168,7 @@ export class CopilotoVoiceIngestionAdapter implements CopilotoVoiceIngestionPort
       let blockersCount = 0;
 
       if (combinedText) {
-        const synthesis = await this.meetingSynthesisPort.synthesizeMeeting({
+        const synthesis = await synthesizeMeetingWithDeadline(this.meetingSynthesisPort, {
           meetingTitle: 'Ligação SDR de voz (IA)',
           participants: ['Gessica (IA)', 'Lead'],
           rawTranscript: combinedText,
@@ -166,7 +179,9 @@ export class CopilotoVoiceIngestionAdapter implements CopilotoVoiceIngestionPort
         });
         sentimentScore = synthesis.sentimentScore ?? null;
 
-        const intelligence = await extractConversationIntelligence(combinedText);
+        const intelligence = await extractConversationIntelligence(combinedText, {
+          timeoutMs: 180_000,
+        });
         for (const objection of intelligence.objections) {
           await useCases.createInsight(organizationId, conversation.id, {
             type: 'objecao',

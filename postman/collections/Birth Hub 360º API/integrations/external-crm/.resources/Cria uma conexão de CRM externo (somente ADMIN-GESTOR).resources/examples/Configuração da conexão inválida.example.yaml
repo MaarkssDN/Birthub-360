@@ -1,0 +1,53 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/integrations/external-crm"
+  method: POST
+  headers:
+    - key: Content-Type
+      value: application/json
+    - key: Accept
+      value: application/json
+    - key: better-auth.session_token
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+  body:
+    type: json
+    content: |-
+      {
+        "provider": "hubspot",
+        "label": "HubSpot (exemplo)",
+        "config": {},
+        "inboundEventsEnabled": true
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "success": false,
+        "code": "INVALID_CONFIG",
+        "error": "A configuração desta conexão está inválida. Verifique as credenciais e tente novamente."
+      }
+    $type: |-
+      {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string",
+            "enum": [
+              "INVALID_CONFIG"
+            ]
+          },
+          "error": {
+            "type": "string"
+          }
+        }
+      }
+order: 5000

@@ -3,12 +3,21 @@ import { SoundFX } from '../../lib/soundEffects.js';
 import { cn } from '../../lib/utils.js';
 import { Magnetic } from './Magnetic.js';
 
-export interface FabProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+interface FabBaseProps
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
   icon?: React.ReactNode;
-  label?: string;
   glow?: boolean;
   magnetic?: boolean;
 }
+
+// Sem `label` visível o Fab é só-ícone (h-14 w-14): nome acessível
+// obrigatório, mesmo precedente do IconButton. Com `label`, o texto
+// visível já nomeia o botão e `aria-label` é opcional.
+export type FabProps = FabBaseProps &
+  (
+    | { label: string; 'aria-label'?: string }
+    | { label?: undefined; 'aria-label': string }
+  );
 
 export const Fab = React.forwardRef<HTMLButtonElement, FabProps>(
   ({ className, icon, label, glow: _glow, magnetic = false, onClick, children, ...props }, ref) => {
@@ -30,7 +39,11 @@ export const Fab = React.forwardRef<HTMLButtonElement, FabProps>(
         )}
         {...props}
       >
-        {icon && <span className="text-xl">{icon}</span>}
+        {icon && (
+          <span className="text-xl" aria-hidden="true">
+            {icon}
+          </span>
+        )}
         {label && <span className="text-sm font-extrabold tracking-wide">{label}</span>}
         {children}
       </button>

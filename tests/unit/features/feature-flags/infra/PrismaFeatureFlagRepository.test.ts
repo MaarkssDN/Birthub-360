@@ -29,6 +29,43 @@ beforeEach(() => {
 });
 
 describe('PrismaFeatureFlagRepository', () => {
+  it('upsertCatalogEntry grava rolloutPercentage no update e mantém enabled só no create', async () => {
+    await repo.upsertCatalogEntry({
+      key: 'flag_rollout',
+      description: 'x',
+      enabledByDefault: true,
+      rolloutPercentage: 10,
+    });
+
+    expect(flag.upsert).toHaveBeenCalledWith({
+      where: { key: 'flag_rollout' },
+      update: { description: 'x', rolloutPercentage: 10 },
+      create: {
+        key: 'flag_rollout',
+        description: 'x',
+        enabled: true,
+        rolloutPercentage: 10,
+      },
+    });
+    // `enabled` fora do update: o boot nunca reescreve o default global já existente.
+    expect(flag.upsert.mock.calls[0][0].update).not.toHaveProperty('enabled');
+  });
+
+  it('upsertCatalogEntry sem percentual grava null (remover do catálogo volta ao default)', async () => {
+    await repo.upsertCatalogEntry({
+      key: 'flag_sem_rollout',
+      description: 'x',
+      enabledByDefault: false,
+    });
+
+    expect(flag.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: { description: 'x', rolloutPercentage: null },
+        create: expect.objectContaining({ rolloutPercentage: null }),
+      }),
+    );
+  });
+
   it('findByKeyWithOrganizationOverride devolve null quando a chave não existe', async () => {
     flag.findUnique.mockResolvedValue(null);
     expect(await repo.findByKeyWithOrganizationOverride('x', 'org-1')).toBeNull();
@@ -77,5 +114,11 @@ describe('PrismaFeatureFlagRepository', () => {
     expect(orgFlag.deleteMany).toHaveBeenCalledWith({
       where: { organizationId: 'org-1', featureFlagId: 'flag-1' },
     });
+  });
+
+  it('findByKey busca pela chave única', async () => {
+    flag.findUnique.mockResolvedValue({ id: 'f1', key: 'flag_a' });
+    await expect(repo.findByKey('flag_a')).resolves.toMatchObject({ id: 'f1' });
+    expect(flag.findUnique).toHaveBeenCalledWith({ where: { key: 'flag_a' } });
   });
 });

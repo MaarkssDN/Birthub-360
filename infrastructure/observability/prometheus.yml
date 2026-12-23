@@ -4,16 +4,269 @@
 # o serviço `app` do compose. Este arquivo NÃO scrapea nenhuma instância de produção (nem Render,
 # nem Oracle Cloud).
 #
+# `rule_files` é relativo ao diretório deste arquivo
+# (infrastructure/observability no checkout), não ao cwd de quem
+# sobe o Prometheus nem à raiz do repo: `alert.rules.yml` ao lado
+# desta config. No container, o compose monta só este arquivo em
+# /etc/prometheus/prometheus.yml, então o arquivo de regras precisa
+# ser montado no caminho equivalente /etc/prometheus/alert.rules.yml
+# — sem esse mount (decisão do Íon 95/Max 93) o caminho não existe
+# no container e nenhuma regra carrega, mesmo com scrape são.
+#
+# Grade explícita (sem herdar default do Prometheus): scrape de
+# 15s declarado por job abaixo, timeout de 10s (< scrape; maior
+# nem carrega a config) e avaliação global de 1m — a grade dos
+# grupos ativos de alert.rules.yml (seed-historico sobrescreve
+# para 1h no arquivo de regras). Scrape mais espaçado que a
+# guarda de frescor de 180s das regras esvaziaria a prova de
+# identidade do tick; mudar a grade é decisão com as regras.
+# Retenção exigida pelas regras: as janelas de alert.rules.yml
+# chegam a [97d] offset 2h (provas do veto, seed histórico,
+# identidade de 90d com aviso de ±7d), mas retenção não é chave
+# deste arquivo — é flag de subida do Prometheus. Quem sobe com
+# esta config precisa passar
+# --storage.tsdb.retention.time=100d (margem sobre os 97d2h);
+# sem a flag vale o default de 15d e toda prova anterior à
+# janela some em silêncio (veto sem prova retida, seed e
+# identidade vazios). --storage.tsdb.retention.size menor que o
+# volume de 100d truncaria a retenção do mesmo jeito. Aplicar a
+# flag na subida (compose/Prometheus externo) é decisão do
+# Íon 95/Max 93; aqui fica a exigência, travada por teste
+# derivado da maior janela das regras.
+# Staleness exigida pelas regras: os seletores instantâneos de
+# alert.rules.yml (ALERTS das escaladas critical, heartbeat de
+# avaliação, gauges e absent()) pressupõem a janela de 5m, mas
+# ela não é chave deste arquivo — é flag de subida do Prometheus.
+# Quem sobe com esta config precisa passar
+# --query.lookback-delta=5m; sem a flag vale o default de 5m só
+# por herança, e quem opera pode encurtar/alongar sem tocar nas
+# regras. Curta demais (<= avaliação de 1m), ALERTS/heartbeat
+# somem entre avaliações: o `for` das escaladas reinicia e o
+# absent() do heartbeat dispara falso. Longa demais, série
+# morta sem stale marker (produtor que para sem falhar o scrape,
+# grupo removido/falhando) segue "presente" pelo delta inteiro:
+# gauge congelado segura alerta e o absent() atrasa além das
+# guardas de 180s/300s. Aplicar a flag na subida
+# (compose/Prometheus externo) é decisão do Íon 95/Max 93; aqui
+# fica a exigência, travada por teste.
+# Origem distinta no Alertmanager: esta config e a da raiz
+# carregam o mesmo alert.rules.yml e apontam para o mesmo
+# Alertmanager; sem external_labels, alerta agregado sem
+# job/instance chega com o mesmo fingerprint dos dois lados e
+# o Alertmanager deduplica como um só (silence vale para as
+# duas origens). O label abaixo é anexado ao alerta enviado
+# (não é gravado na TSDB nem aparece no PromQL local); a
+# outra config declara birthub360-raiz.
+# group_by/inhibit/template por origem é decisão Íon 95/Max 93.
+# Jobs e alvos de scrape (inventário fechado, travado por
+# teste): job prometheus -> localhost:9090/metrics
+# (self-scrape) e central-comercial tem dois alvos alternativos
+# (host.docker.internal:3000 = dev no host, app:3000 =
+# serviço app de compose) e os dois são scrapeados sempre:
+# o ausente fica up=0 e InstanceDown dispara por instância
+# mesmo com o outro são. No docker-compose.opensource.yml
+# não há serviço app e o serviço prometheus não declara
+# extra_hosts host.docker.internal:host-gateway (no Linux o
+# nome não resolve; Docker Desktop resolve) — alvo único,
+# extra_hosts ou silence é decisão Íon 95/Max 93 no compose.
+# otel-collector -> otel-collector:9464/metrics (exporter
+# prometheus do otel-collector.yml) e alertmanager ->
+# alertmanager:9093/metrics (alertmanager_notifications_
+# failed_total, alerta AlertmanagerNotificationsFailing).
+# scheme http,
+# metrics_path, scrape_timeout por job e
+# honor_labels/honor_timestamps são os defaults atuais
+# explícitos — honor_labels false mantém job/instance do
+# scrape (identidade que inhibit, seed e latch usam por
+# job+instance), sem label emitido pela série sobrescrever.
+# Trocar um target muda a instance e mata o latch. O
+# /metrics da app só monta com EXPOSE_METRICS=true e exige
+# o header x-platform-operator-token
+# (requirePlatformOperator, fail-closed sem
+# PLATFORM_OPERATOR_TOKEN; query operator_token não é
+# aceita no Express): este scrape vai sem credencial, então
+# responde 404/503/403 e up=0 até Íon 95/Max 93 definirem
+# como o token chega ao Prometheus sem segredo versionado.
+# Token não vai neste arquivo.
+# Sem relabel: nenhum relabel_configs, metric_relabel_
+# configs ou alert_relabel_configs nesta config — job/
+# instance, séries do produtor e labels do alerta chegam
+# como scrapeados/avaliados (identidade job+instance que
+# inhibit, seed e latch usam). Relabel que renomeia/dropa
+# alvo, série ou label apaga prova sem alerta apontar a
+# causa; cardinalidade/custo é decisão Íon 95/Max 93 e
+# entra declarado, com o teste de contrato atualizado.
+# Sem remote: nenhum remote_write nem remote_read nesta
+# config — nada sai para storage externo e nenhuma query lê
+# de fora. A prova das janelas de 97d vive só na TSDB local
+# (retenção de 100d exigida na subida, acima) e some com o
+# volume/disco, sem cópia fora; buraco de scrape/avaliação
+# não é preenchido por fonte externa. Ligar remote é
+# decisão Íon 95/Max 93 (custo/egresso de série com label
+# de tenant, duplicação se as duas configs escreverem no
+# mesmo destino, write_relabel/credencial próprios) e
+# entra declarado, com o teste de contrato atualizado.
+# Limites de query exigidos pelas regras: as janelas de
+# alert.rules.yml chegam a [97d] e a subquery [97d:10m] do
+# seed histórico varre ~14 mil passos, mas timeout,
+# max-samples e max-concurrency não são chaves deste
+# arquivo — são flags de subida do Prometheus (a seção
+# runtime: só tem query_log_file, cujo caminho é decisão
+# Íon 95/Max 93 e não é declarada aqui). Quem sobe com
+# esta config precisa passar --query.timeout=2m,
+# --query.max-samples=50000000 e
+# --query.max-concurrency=20 (os defaults atuais); sem as
+# flags valem só por herança, e quem opera pode
+# encurtar/alongar sem tocar nas regras. Encurtar
+# timeout/max-samples faz a expressão pesada falhar
+# (timeout/too many samples) e a prova some sem alerta
+# apontar a causa; alongar sem declarar deixa query
+# ad-hoc competir sem teto com scrape e avaliação no
+# mesmo processo. Aplicar as flags na subida
+# (compose/Prometheus externo) é decisão Íon 95/Max 93;
+# aqui fica a exigência, travada por teste.
+# URL externa exigida pelo alerta: o generatorURL de cada
+# alerta enviado ao Alertmanager (bloco alerting: abaixo) é
+# montado a partir de --web.external-url, que não é chave
+# deste arquivo — é flag de subida do Prometheus. Sem a
+# flag, o link sai do hostname/endereço de escuta do
+# processo: dentro do compose, o hostname do container,
+# inalcançável para quem recebe a notificação; e as duas
+# configs (esta e a outra), que apontam para o mesmo
+# Alertmanager, geram link sem origem distinguível —
+# external_labels separa fingerprint/silence, não o link.
+# Valor errado também quebra: o path da URL vira
+# route-prefix da UI/API atrás de proxy. Não há valor único
+# certo neste arquivo: quem sobe precisa passar
+# --web.external-url=<URL pela qual quem recebe o alerta
+# alcança a UI deste Prometheus> (túnel local do RUNBOOK x
+# proxy externo, e se o template do receiver passa a
+# mostrar o generatorURL — hoje só summary/description —, é
+# decisão Íon 95/Max 93). Aplicar a flag na subida
+# (compose/Prometheus externo) idem; aqui fica a exigência,
+# travada por teste.
+# Storage/WAL exigidos pela prova: a retenção de 100d acima
+# só vale se a TSDB morar em volume persistente, mas
+# --storage.tsdb.path não é chave deste arquivo — é flag de
+# subida do Prometheus (default data/, relativo ao cwd do
+# processo; a WAL mora dentro do path). No compose, o
+# command sobrescreve o CMD da imagem só com --config.file,
+# então a prova das janelas de 97d só cai no volume
+# prometheus_data (/prometheus) pelo WORKDIR da imagem;
+# fora dele (checkout, outro cwd, imagem trocada), cai em
+# data/ local e some com limpeza/reclone sem alerta apontar
+# a causa. Quem sobe precisa passar
+# --storage.tsdb.path=<diretório persistente da TSDB/WAL>
+# (no compose, /prometheus, o volume prometheus_data) e
+# decidir --storage.tsdb.wal-compression (default desligado:
+# disco dos 100d sem compressão da WAL) e lockfile do path
+# (dois Prometheus no mesmo path corrompem a TSDB). Path,
+# compressão e volume são decisão Íon 95/Max 93; aplicar as
+# flags na subida (compose/Prometheus externo) idem. Aqui
+# fica a exigência, travada por teste.
+# Log level/format exigidos pelo diagnóstico: as falhas que
+# não viram alerta (regra que não carrega por mount ausente,
+# scrape recusado, notificação que não sai, WAL/TSDB) só
+# aparecem no log do Prometheus, mas --log.level e
+# --log.format não são chaves deste arquivo — são flags de
+# subida (defaults info/logfmt). No compose, o command
+# sobrescreve o CMD da imagem só com --config.file, então
+# nível e formato valem só por herança: quem opera pode
+# subir com warn/error e esconder o info de carga/config,
+# ou debug e inundar o stdout do container sem rotação
+# declarada; formato trocado (logfmt x json) sem declarar
+# quebra quem parseia — hoje nada coleta o stdout do
+# container para o Loki. Quem sobe precisa passar
+# --log.level=info e --log.format=logfmt (os defaults
+# atuais) ou declarar o desvio; nível/formato e coleta do
+# log são decisão Íon 95/Max 93. Aplicar as flags na subida
+# (compose/Prometheus externo) idem. Aqui fica a exigência,
+# travada por teste.
+# Web listen/admin exigidos pela exposição: onde a UI/API do
+# Prometheus escuta e quais APIs de controle estão ligadas não
+# são chaves deste arquivo — --web.listen-address,
+# --web.enable-admin-api e --web.enable-lifecycle são flags de
+# subida (defaults 0.0.0.0:9090/false/false). No compose, o
+# command sobrescreve o CMD da imagem só com --config.file e a
+# porta é publicada como 9090:9090, então endereço e APIs
+# valem só por herança: mudar endereço/porta sem declarar
+# quebra o datasource do Grafana (prometheus:9090) e o túnel
+# do RUNBOOK; ligar admin API expõe delete_series,
+# clean_tombstones e snapshot, e ligar lifecycle expõe
+# /-/reload e /-/quit na mesma porta sem autenticação
+# declarada — apagar a prova de 97d ou derrubar/recarregar o
+# processo sem alerta apontar a causa. Quem sobe precisa
+# passar --web.listen-address=0.0.0.0:9090 (o default atual),
+# --web.enable-admin-api=false e
+# --web.enable-lifecycle=false, ou declarar o desvio com
+# autenticação/rede equivalentes; endereço, exposição da
+# porta e eventual admin/lifecycle são decisão Íon 95/Max 93.
+# Aplicar as flags na subida (compose/Prometheus externo)
+# idem. Aqui fica a exigência, travada por teste.
+# Web config-file exigido pela exposição: TLS/autenticação da
+# UI/API do Prometheus não são chaves deste arquivo —
+# --web.config.file é flag de subida (default vazio = HTTP
+# sem autenticação; o arquivo apontado é que declara
+# tls_server_config/basic_auth_users). No compose, o command
+# sobrescreve o CMD da imagem só com --config.file e a porta
+# é publicada como 9090:9090, então quem alcança a porta lê
+# UI/API/query sem credencial — inclusive séries com label
+# de tenant e status/config do processo; admin/lifecycle
+# desligados (acima) só limitam escrita/controle, não
+# leitura. Ligar TLS/basic_auth sem declarar quebra o
+# datasource do Grafana (prometheus:9090, sem credencial
+# declarada) e o túnel do RUNBOOK. Quem sobe precisa passar
+# --web.config.file=<arquivo de TLS/autenticação da UI/API>
+# ou declarar a exposição sem autenticação como decisão de
+# rede; arquivo, certificado e credencial são decisão
+# Íon 95/Max 93 (segredo não vai versionado). Aplicar a
+# flag na subida (compose/Prometheus externo) idem. Aqui
+# fica a exigência, travada por teste.
+# Recarga do config-file exigida pela operação: este arquivo
+# (e as regras de rule_files) não é relido sozinho ao mudar
+# no disco — --config.file é flag de subida e o Prometheus
+# não observa o arquivo; recarga só por SIGHUP ou
+# POST /-/reload com lifecycle ligado, declarado desligado
+# acima (--web.enable-lifecycle=false). No compose, o
+# command sobrescreve o CMD da imagem só com
+# --config.file=/etc/prometheus/prometheus.yml e o arquivo
+# entra por bind mount de arquivo único :ro: editar config
+# ou regras no host sem SIGHUP/restart não muda nada no
+# processo, e troca atômica do arquivo (inode novo) pode
+# nem refletir no container. Recarga que falha mantém a
+# config anterior e só aparece no log e em
+# prometheus_config_last_reload_successful=0 — o alerta
+# PrometheusConfigReloadFailed (critical, via self-scrape
+# job="prometheus") avisa; sem ele regra nova/corrigida
+# pode nunca entrar em silêncio. Quem opera precisa declarar o procedimento
+# (SIGHUP no processo ou restart do serviço) e conferir
+# prometheus_config_last_reload_successful=1 depois de cada
+# mudança; procedimento de recarga é
+# decisão Íon 95/Max 93. Aplicar no compose/runbook idem.
+# Aqui fica a exigência, travada por teste.
 global:
   scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 1m
+  external_labels:
+    prometheus: birthub360-observabilidade
 
-# Sem Alertmanager configurado neste repositório — os alertas ficam visíveis em Prometheus
-# (`/alerts`) e via datasource no Grafana, mas não notificam ninguém até um receptor ser
-# adicionado (decisão de operação, não coberta nesta rodada). Ver
-# infrastructure/observability/alert.rules.yml para o detalhamento por grupo.
+# O Alertmanager existe nesta stack (serviço `alertmanager` no
+# docker-compose.opensource.yml, config em alertmanager.yml ao lado) e o bloco
+# `alerting:` abaixo aponta para ele. Notificação de fato depende do receiver
+# configurado lá — o `api_url` do Slack referencia variável de ambiente, que o
+# Alertmanager não expande no arquivo de config; canal/receiver válido é
+# decisão do Íon 95/Max 93. Sem receiver válido, os alertas ficam visíveis em
+# Prometheus (`/alerts`) e via datasource no Grafana, sem notificar ninguém.
+# Entrega com defaults de entrega explícitos (scheme http, api_version v2,
+# timeout 10s — os defaults atuais do Prometheus, travados no bloco abaixo
+# para não mudarem por herança); o nome `alertmanager` só resolve na rede do compose.
 alerting:
   alertmanagers:
-    - static_configs:
+    - scheme: http
+      api_version: v2
+      timeout: 10s
+      static_configs:
         - targets: ['alertmanager:9093']
 
 rule_files:
@@ -21,9 +274,45 @@ rule_files:
 
 scrape_configs:
   - job_name: central-comercial
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    scheme: http
     metrics_path: /metrics
+    honor_labels: false
+    honor_timestamps: true
     static_configs:
       - targets: ['host.docker.internal:3000', 'app:3000']
   - job_name: otel-collector
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    scheme: http
+    metrics_path: /metrics
+    honor_labels: false
+    honor_timestamps: true
     static_configs:
       - targets: ['otel-collector:9464']
+  # Self-scrape: alimenta prometheus_config_last_reload_successful
+  # (alerta PrometheusConfigReloadFailed) e as métricas do próprio
+  # Prometheus; sem ele a métrica de recarga nem entra na TSDB.
+  - job_name: prometheus
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    scheme: http
+    metrics_path: /metrics
+    honor_labels: false
+    honor_timestamps: true
+    static_configs:
+      - targets: ['localhost:9090']
+  # Scrape do Alertmanager: alimenta
+  # alertmanager_notifications_failed_total (alerta
+  # AlertmanagerNotificationsFailing); sem ele, falha de
+  # entrega de notificação não entra na TSDB.
+  - job_name: alertmanager
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    scheme: http
+    metrics_path: /metrics
+    honor_labels: false
+    honor_timestamps: true
+    static_configs:
+      - targets: ['alertmanager:9093']

@@ -1,6 +1,11 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { isValidChatwootSignature } from '../chatwoot.helpers.js';
+import {
+  classifyChatwootEvent,
+  createChatwootMemoryReplayGuard,
+  isValidChatwootSignature,
+  resolveChatwootOrganizationId,
+} from '../chatwoot.helpers.js';
 
 const SECRET = 'segredo-compartilhado';
 const NOW_MS = 1_700_000_000_000;
@@ -116,5 +121,47 @@ describe('isValidChatwootSignature', () => {
         nowMs: NOW_MS,
       }),
     ).toBe(false);
+  });
+});
+
+describe('resolveChatwootOrganizationId', () => {
+  const map = new Map([[7, 'org-1'], [8, 'org-2']]);
+  it('conta mapeada resolve o tenant; desconhecida/inválida é quarentena (null)', () => {
+    expect(resolveChatwootOrganizationId(7, map)).toBe('org-1');
+    expect(resolveChatwootOrganizationId(99, map)).toBeNull();
+    expect(resolveChatwootOrganizationId(undefined, map)).toBeNull();
+    expect(resolveChatwootOrganizationId(0, map)).toBeNull();
+    expect(resolveChatwootOrganizationId(7, new Map([[7, '  ']]))).toBeNull();
+  });
+});
+
+describe('classifyChatwootEvent', () => {
+  it('separa cliente de atendente/nota interna/sistema', () => {
+    expect(classifyChatwootEvent({ event: 'message_created', message_type: 'incoming' })).toBe('inbound-message');
+    expect(classifyChatwootEvent({ event: 'message_created', message_type: 'outgoing' })).toBe('agent-message');
+    expect(classifyChatwootEvent({ event: 'message_created', message_type: 'outgoing', private: true })).toBe('private-note');
+    expect(classifyChatwootEvent({ event: 'message_created', message_type: 'activity' })).toBe('ignore');
+    expect(classifyChatwootEvent({ event: 'conversation_typing_on' })).toBe('ignore');
+    expect(classifyChatwootEvent({ event: 'conversation_created' })).toBe('conversation-opened');
+  });
+});
+
+describe('createChatwootMemoryReplayGuard (fallback sem Redis)', () => {
+  it('primeiro claim é fresh, reentrega na janela é replay, após TTL volta a fresh', () => {
+    const guard = createChatwootMemoryReplayGuard(60_000, 10);
+    expect(guard.claim('fp-1', NOW_MS)).toBe('fresh');
+    expect(guard.claim('fp-1', NOW_MS + 1_000)).toBe('replay');
+    expect(guard.claim('fp-2', NOW_MS + 1_000)).toBe('fresh');
+    expect(guard.claim('fp-1', NOW_MS + 60_001)).toBe('fresh');
+  });
+
+  it('teto de entradas despeja o claim mais antigo em vez de crescer sem limite', () => {
+    const guard = createChatwootMemoryReplayGuard(60_000, 2);
+    expect(guard.claim('fp-a', NOW_MS)).toBe('fresh');
+    expect(guard.claim('fp-b', NOW_MS)).toBe('fresh');
+    expect(guard.claim('fp-c', NOW_MS)).toBe('fresh');
+    // fp-a foi despejado pelo teto; fp-c segue protegido na janela.
+    expect(guard.claim('fp-c', NOW_MS + 1_000)).toBe('replay');
+    expect(guard.claim('fp-a', NOW_MS + 1_000)).toBe('fresh');
   });
 });

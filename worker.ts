@@ -82,6 +82,10 @@ import {
   scheduleAgentMemoryCleanupJob,
 } from './src/features/intelligence/jobs/agentMemoryCleanup.worker.js';
 import {
+  createCompensationIntentRecoveryWorker,
+  scheduleCompensationIntentRecoveryJob,
+} from './src/features/intelligence/jobs/compensationIntentRecovery.worker.js';
+import {
   createBitrixExtractionPurgeWorker,
   scheduleBitrixExtractionPurgeJob,
 } from './src/features/integrations/bitrix/jobs/bitrixExtractionPurge.worker.js';
@@ -161,6 +165,7 @@ async function start() {
   const stagnationScannerWorker = createStagnationScannerWorker();
   const cadenceRunWorker = createCadenceRunWorker();
   const agentMemoryCleanupWorker = createAgentMemoryCleanupWorker();
+  const compensationIntentRecoveryWorker = createCompensationIntentRecoveryWorker();
   const bitrixExtractionPurgeWorker = createBitrixExtractionPurgeWorker();
   const bitrixDriftScanWorker = createBitrixDriftScanWorker();
   const newsMonitorWorker = createNewsMonitorWorker();
@@ -220,6 +225,7 @@ async function start() {
     { name: 'stagnation-scanner-queue', worker: stagnationScannerWorker },
     { name: 'cadence-run-scanner', worker: cadenceRunWorker },
     { name: 'agent-memory-cleanup', worker: agentMemoryCleanupWorker },
+    { name: 'compensation-intent-recovery', worker: compensationIntentRecoveryWorker },
     { name: 'bitrix-extraction-purge', worker: bitrixExtractionPurgeWorker },
     { name: 'bitrix-drift-scan', worker: bitrixDriftScanWorker },
     { name: 'news-monitor', worker: newsMonitorWorker },
@@ -247,6 +253,7 @@ async function start() {
       await scheduleStagnationScannerJob();
       await scheduleCadenceRunJob();
       await scheduleAgentMemoryCleanupJob();
+      await scheduleCompensationIntentRecoveryJob();
       await scheduleBitrixExtractionPurgeJob();
       await scheduleBitrixDriftScanJob();
       await scheduleGlobalNewsScan();

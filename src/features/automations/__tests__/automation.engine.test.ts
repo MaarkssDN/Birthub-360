@@ -62,6 +62,25 @@ describe('matchesConditions', () => {
     expect(matchesConditions({ status: '', owner: 'Marcelo' }, data)).toBe(true);
   });
 
+  it('fail-closed: condições malformadas nunca disparam (G5)', () => {
+    expect(matchesConditions(42, data)).toBe(false);
+    expect(matchesConditions('lixo', data)).toBe(false);
+    expect(matchesConditions([1, 2], data)).toBe(false);
+    expect(matchesConditions(true, data)).toBe(false);
+  });
+
+  it('fail-closed: valor de condição fora do contrato não casa por coerção', () => {
+    expect(matchesConditions({ status: true }, { status: 'true' })).toBe(false);
+    expect(matchesConditions({ score: 80 }, data)).toBe(false);
+    expect(matchesConditions({ status: ['Proposta'] }, data)).toBe(false);
+  });
+
+  it('fail-closed: acima do teto de 20 condições não avalia nem dispara', () => {
+    const conditions = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`campo${i}`, 'x']));
+    expect(matchesConditions(conditions, data)).toBe(false);
+    const noTeto = Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`campo${i}`, '']));
+    expect(matchesConditions(noTeto, data)).toBe(true);
+  it('condição malformada é fail-closed: não dispara ação por config inválida', () => {
   it('ignora condições que não são objeto', () => {
     expect(matchesConditions('lixo', data)).toBe(true);
     expect(matchesConditions([1, 2], data)).toBe(true);

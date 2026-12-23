@@ -4,7 +4,14 @@ export const HeroOrbit360: React.FC = () => {
   return (
     <>
       <div className="bh-n1-orbit-wrap" aria-hidden="true">
-        <svg className="bh-n1-orbit-svg" viewBox="-220 -220 440 440" fill="none">
+        <svg aria-hidden="true" className="bh-n1-orbit-svg" viewBox="-220 -220 440 440" fill="none">
+        <svg
+          aria-hidden="true"
+          focusable="false"
+          className="bh-n1-orbit-svg"
+          viewBox="-220 -220 440 440"
+          fill="none"
+        >
           <defs>
             <linearGradient id="bh-n1-rg" x1="0" y1="1" x2="1" y2="0">
               <stop offset="0%" stopColor="#00D4FF" />

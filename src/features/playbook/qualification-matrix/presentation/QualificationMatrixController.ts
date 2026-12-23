@@ -18,6 +18,11 @@ export class QualificationMatrixController {
       // Default legado das matrizes é 200 (usePlaybookMatrixData); o helper só
       // saneia: negativo/repetido/não numérico → 200, gigante → teto de 200.
       const limit = clampQueryLimit(cleanMatrixCopyText(req.query.limit), 200);
+      const brand = typeof req.query.brand === 'string' ? req.query.brand : undefined;
+      const page = clampQueryPage(req.query.page);
+      // Default/teto históricos desta rota (200); entrada inválida, negativa,
+      // fracionária ou array não chega mais ao Prisma como take inválido.
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 200, maxLimit: 200 });
       const result = await this.useCases.findItems(orgId, brand, page, limit);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {

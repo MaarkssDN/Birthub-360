@@ -306,6 +306,49 @@ describe('CommercialIntelligenceUseCases', () => {
     expect(overview.gapCommit).toBe(300_000 - (0 + 100_000));
   });
 
+  it('Forecast do mês exclui aberto fora do período/sem data e moeda distinta (verdade de estado)', async () => {
+    const inPeriod = deal({
+      id: 'in-period',
+      amount: 100_000,
+      stageProbability: 50,
+      pipelineStageId: 'stage-proposta',
+    }); // Commit dentro de 2026-08
+    const nextMonth = deal({
+      id: 'next-month',
+      amount: 900_000,
+      stageProbability: 50,
+      pipelineStageId: 'stage-proposta',
+      expectedCloseAt: new Date('2026-09-10T00:00:00Z'),
+    });
+    const noDate = deal({
+      id: 'no-date',
+      amount: 800_000,
+      stageProbability: 50,
+      pipelineStageId: 'stage-proposta',
+      expectedCloseAt: null,
+    });
+    const usd = deal({
+      id: 'usd',
+      amount: 700_000,
+      currency: 'USD',
+      stageProbability: 50,
+      pipelineStageId: 'stage-proposta',
+    });
+    const repo = new FakeRepository([inPeriod, nextMonth, noDate, usd]);
+    await repo.upsertGoal(ORG, PERIOD, 'NEW_MRR', 300_000, 'BRL', 'user-1');
+    const useCases = new CommercialIntelligenceUseCases(repo);
+
+    const overview = await useCases.executiveOverview(ORG, { month: PERIOD }, NOW);
+    expect(overview.reportingCurrency).toBe('BRL');
+    expect(overview.commitAmount).toBe(100_000);
+    expect(overview.forecastAmount).toBe(100_000);
+    expect(overview.openOutsidePeriodCount).toBe(2);
+    expect(overview.excludedByCurrencyCount).toBe(1);
+    // Pipeline total continua todo o aberto na moeda de reporte (sem o USD somado cru).
+    expect(overview.pipelineTotal).toBe(100_000 + 900_000 + 800_000);
+    expect(overview.pipelineTotalCount).toBe(3);
+  });
+
   it('Pipeline Total inclui todo negócio aberto; Pipeline Elegível só os que passam nos critérios da seção 9', async () => {
     const eligible = deal({ id: 'eligible-1', amount: 40_000 });
     const noOwner = deal({ id: 'sem-owner', amount: 10_000, owner: null });

@@ -104,14 +104,16 @@ export function PillarContent({
         {/* Badges superiores: Número, Categoria e Disponibilidade */}
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`px-3 py-1 rounded-full font-mono text-[10px] uppercase font-bold tracking-wider border ${accent.badge}`}
+            className={`px-3 py-1 rounded-full font-mono text-xs uppercase font-bold tracking-wider border ${accent.badge}`}
           >
             {pillar.badge}
           </span>
-          <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500 font-semibold">
+          <span className="font-mono text-xs text-slate-400 dark:text-slate-500 font-semibold">
             Pilar {pillar.num} / 11
           </span>
           <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 motion-safe:animate-pulse" />
+          <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {pillar.availability}
           </span>
@@ -168,9 +170,10 @@ export function PillarContent({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari/VoiceOver descarta semântica de lista com list-style:none (id4116) */}
+          <ul role="list" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {pillar.capabilities.map((cap) => (
-              <div
+              <li
                 key={cap.title}
                 className={`p-3 rounded-xl border space-y-1 transition-colors ${
                   theme === 'dark'
@@ -189,35 +192,35 @@ export function PillarContent({
                   </span>
                 </div>
                 <p
-                  className={`text-[11px] leading-normal font-sans ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}
+                  className={`text-xs leading-normal font-sans ${theme === 'dark' ? 'text-slate-400' : 'text-slate-600'}`}
                 >
                   {cap.desc}
                 </p>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
 
         {/* Botões Cápsula com Glow Multicolorido Sleep Cycle */}
         <div className="pt-2 flex flex-wrap items-center gap-3">
           {/* Botão Primário Cápsula com Halo Multicolorido */}
-          <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-all duration-300 hover:scale-[1.02] shadow-[0_0_20px_rgba(0,212,255,0.2),0_0_25px_rgba(255,45,155,0.15)]">
+          <div className="relative inline-flex group p-[2px] rounded-full overflow-hidden transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300 motion-safe:hover:scale-[1.02] shadow-[0_0_20px_rgba(0,212,255,0.2),0_0_25px_rgba(255,45,155,0.15)]">
             {/* Halo Multicolorido Vivo (Sleep Cycle Inspired) */}
             <span
-              className={`absolute inset-0 bg-gradient-to-r ${accent.haloGradient} rounded-full opacity-90 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 animate-pulse`}
+              className={`absolute inset-0 bg-gradient-to-r ${accent.haloGradient} rounded-full opacity-90 group-hover:opacity-100 blur-[2px] transition-opacity duration-300 motion-safe:animate-pulse`}
             />
             <button
               type="button"
               data-primary-action="true"
               onClick={onAction}
-              className={`relative z-10 px-6 py-3 rounded-full text-xs uppercase tracking-wider font-mono font-bold transition-all flex items-center justify-center gap-2 ${
+              className={`relative z-10 px-6 py-3 rounded-full text-xs uppercase tracking-wider font-mono font-bold transition-[transform,opacity,background-color,border-color,box-shadow,color] flex items-center justify-center gap-2 ${
                 theme === 'dark'
                   ? 'bg-[#0B132B] text-white hover:bg-slate-900'
                   : 'bg-slate-900 text-white hover:bg-slate-800'
               }`}
             >
               <span>{pillar.ctaText}</span>
-              <ArrowRight className="w-4 h-4 text-[#00D4FF] group-hover:translate-x-0.5 transition-transform" />
+              <ArrowRight className="w-4 h-4 text-[#00D4FF] motion-safe:group-hover:translate-x-0.5 transition-transform" />
             </button>
           </div>
 
@@ -269,18 +272,20 @@ export function PillarContent({
               <Sparkles className="w-3.5 h-3.5 text-sky-400" /> Interface Operacional
             </span>
             <span
-              className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+              className={`text-xs font-mono px-2 py-0.5 rounded-full border ${
                 theme === 'dark'
                   ? 'bg-slate-900/80 text-slate-400 border-slate-700/60'
                   : 'bg-slate-100 text-slate-600 border-slate-300'
               }`}
             >
-              Simulação baseada em dados operacionais
+              Interface ilustrativa · dados simulados
             </span>
           </div>
 
           {/* Renderização do Mockup Realístico Contextualizado */}
-          <div className="transition-all duration-300">{pillar.renderVisualizer(theme)}</div>
+          <div className="transition-[transform,opacity,background-color,border-color,box-shadow,color] duration-300">
+            {pillar.renderVisualizer(theme)}
+          </div>
         </div>
 
         {/* Métricas e Benefícios Específicos com Metadados Claros */}
@@ -291,10 +296,12 @@ export function PillarContent({
                 theme === 'dark' ? 'text-slate-300' : 'text-slate-700'
               }`}
             >
-              Impacto & Benefícios Mensuráveis
+              Cenários ilustrativos de impacto
             </h3>
-            <span className="text-[9px] font-mono text-slate-400">
+            <span className="text-xs font-mono text-slate-400">
               * Projeções baseadas em simulações
+            <span className="text-[9px] font-mono text-slate-400">
+              * Valores de simulação — não são resultados medidos
             </span>
           </div>
 
@@ -302,7 +309,7 @@ export function PillarContent({
             {pillar.metrics.map((m) => (
               <div
                 key={m.label}
-                className={`p-3 rounded-2xl border text-center transition-all ${
+                className={`p-3 rounded-2xl border text-center transition-[transform,opacity,background-color,border-color,box-shadow,color] ${
                   theme === 'dark'
                     ? 'bg-slate-950/70 border-slate-800/90'
                     : 'bg-slate-50 border-slate-200/90 shadow-sm'
@@ -312,19 +319,19 @@ export function PillarContent({
                   {m.value}
                 </div>
                 <div
-                  className={`text-[11px] font-sans font-semibold mt-0.5 ${
+                  className={`text-xs font-sans font-semibold mt-0.5 ${
                     theme === 'dark' ? 'text-slate-200' : 'text-slate-800'
                   }`}
                 >
                   {m.label}
                 </div>
                 {m.trend && (
-                  <span className="text-[9px] font-mono text-slate-400 block mt-0.5">
+                  <span className="text-xs font-mono text-slate-400 block mt-0.5">
                     {m.trend}
                   </span>
                 )}
                 {m.context && (
-                  <span className="text-[8px] font-mono text-slate-500 block uppercase tracking-wider mt-0.5">
+                  <span className="text-xs font-mono text-slate-500 block uppercase tracking-wider mt-0.5">
                     ({m.context})
                   </span>
                 )}

@@ -1,9 +1,11 @@
 import { useReducedMotion } from 'framer-motion';
+import { safeStorageGet, safeStorageSet } from '../../../lib/safeStorage.js';
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import type { NavLaunch } from '../NavLaunchTransition.js';
+import { readShellStorage, writeShellStorage } from '../safeStorage.js';
 import { NAV_ACCENT_VAR, TAB_META, type TabType } from '../tabMeta.js';
 
 export const SIDEBAR_COLLAPSED_KEY = '@birthhub:sidebar-collapsed';
@@ -25,10 +27,14 @@ export function useSidebarState({
   const [internalCollapsed, setInternalCollapsed] = useState(() => {
     if (typeof window === 'undefined') return false;
     return (
-      (window.localStorage.getItem(SIDEBAR_COLLAPSED_KEY) ??
-        window.localStorage.getItem(LEGACY_SIDEBAR_COLLAPSED_KEY)) === 'true'
+      (safeStorageGet(SIDEBAR_COLLAPSED_KEY) ?? safeStorageGet(LEGACY_SIDEBAR_COLLAPSED_KEY)) === 'true'
     );
   });
+  const [internalCollapsed, setInternalCollapsed] = useState(
+    () =>
+      (readShellStorage('local', SIDEBAR_COLLAPSED_KEY) ??
+        readShellStorage('local', LEGACY_SIDEBAR_COLLAPSED_KEY)) === 'true',
+  );
 
   const isCollapsed = externalCollapsed !== undefined ? externalCollapsed : internalCollapsed;
 
@@ -40,8 +46,9 @@ export function useSidebarState({
       setInternalCollapsed((prev) => {
         const next = !prev;
         if (typeof window !== 'undefined') {
-          window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+          safeStorageSet(SIDEBAR_COLLAPSED_KEY, String(next));
         }
+        writeShellStorage('local', SIDEBAR_COLLAPSED_KEY, String(next));
         return next;
       });
     }

@@ -1,5 +1,12 @@
 import { Activity, ArrowRight, History, MessageCircle, User } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  StaleDataIndicator,
+} from '../../../components/feedback/index.js';
+import { useUIState } from '../../../hooks/use-ui-state.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import type { TimelineEvent } from '../../../types/index.js';
 import {
@@ -15,6 +22,27 @@ interface TimelineProps {
 export function Timeline({ leadId }: TimelineProps) {
   const [events, setEvents] = useState<TimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
+
+  const fetchTimeline = useCallback(async () => {
+    setLoading(true);
+    try {
+      // In a real app, this would be a dedicated endpoint or included in the lead details
+      const res = await fetch(`/api/leads/${leadId}`);
+      if (!res.ok) throw new Error(`Falha ao carregar timeline (status ${res.status})`);
+      const data = await res.json();
+      setEvents(data.timeline || []);
+      setLoadError(false);
+      setHasLoaded(true);
+    } catch (error: any) {
+      clientLogger.error({ err: error }, 'Error fetching timeline');
+      // Erro de carga NÃO é "nenhum evento registrado".
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [leadId]);
 
   useEffect(() => {
     const fetchTimeline = async () => {
@@ -39,6 +67,8 @@ export function Timeline({ leadId }: TimelineProps) {
     };
     fetchTimeline();
   }, [leadId]);
+    void fetchTimeline();
+  }, [fetchTimeline]);
 
   const getEventIcon = (type: string) => {
     switch (type) {
@@ -70,16 +100,44 @@ export function Timeline({ leadId }: TimelineProps) {
     }
   };
 
-  if (loading) {
-    return <div className="p-4 text-center text-sm text-ink-2">Carregando timeline...</div>;
-  }
+  const uiState = useUIState({
+    isLoading: loading && !hasLoaded,
+    isFetching: loading,
+    isError: loadError,
+    hasData: hasLoaded,
+    isEmpty: hasLoaded && events.length === 0,
+  });
 
-  if (events.length === 0) {
-    return <div className="p-4 text-center text-sm text-ink-2">Nenhum evento registrado.</div>;
+  if (uiState.kind === 'loading') {
+    return <LoadingState variant="skeleton" label="Carregando timeline…" className="p-4" />;
+  }
+  if (uiState.kind === 'error') {
+    return (
+      <ErrorState
+        title="Erro ao carregar a timeline"
+        message="Não foi possível buscar o histórico deste lead."
+        onRetry={() => void fetchTimeline()}
+      />
+    );
+  }
+  if (uiState.kind === 'empty') {
+    return (
+      <EmptyState
+        title="Nenhum evento registrado"
+        description="As interações com este lead aparecem aqui conforme acontecem."
+      />
+    );
   }
 
   return (
     <div className="space-y-4">
+      {uiState.kind === 'stale' && (
+        <StaleDataIndicator
+          message="Falha ao atualizar — exibindo o último histórico carregado."
+          onRefresh={() => void fetchTimeline()}
+          isRefreshing={uiState.isRefreshing}
+        />
+      )}
       <h3 className="font-semibold text-ink flex items-center gap-2 mb-4">
         <History className="w-4 h-4" /> Histórico
       </h3>

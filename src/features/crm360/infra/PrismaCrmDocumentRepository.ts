@@ -143,6 +143,13 @@ function cleanCopyLineItems<
  * `publicToken` e solicitação de assinatura eletrônica. `PrismaCrm360Repository` delega para cá —
  * nenhum comportamento foi alterado.
  */
+/**
+ * FIX-CRM-RECEITA-42 — soft-delete fora dos documentos comerciais: a frente 41 fechou
+ * overview/board, mas documento excluído seguia listável/editável e com status,
+ * reconciliação Stripe e assinatura operáveis (só a rota pública checava `deletedAt`);
+ * criação também vinculava lead/empresa/contato excluídos. Toda consulta/escrita
+ * filtra `deletedAt: null` — excluído responde como inexistente (404/lista vazia).
+ */
 export class PrismaCrmDocumentRepository {
   constructor(private stripeChargePort: StripeChargePort) {}
 
@@ -150,6 +157,7 @@ export class PrismaCrmDocumentRepository {
     organizationId = requireCopyId(organizationId, 'organizationId');
     const cleanLeadId = cleanOptionalCopyId(leadId);
     const docs = await prisma.crmCommercialDocument.findMany({
+      where: { organizationId, deletedAt: null, ...(cleanLeadId ? { leadId: cleanLeadId } : {}) },
       where: { organizationId, ...(cleanLeadId ? { leadId: cleanLeadId } : {}) },
       include: { lead: true, company: true, contact: true },
       orderBy: { createdAt: 'desc' },
@@ -162,6 +170,15 @@ export class PrismaCrmDocumentRepository {
     input: CrmDocumentInput,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
+    // Verdade de estado: Fatura não nasce "Pago". Pago só existe via conciliação Stripe
+    // confirmada (reconcileFaturaStripePayment); aceitar Pago na criação seria o mesmo
+    // falso sucesso que a rota genérica de status já bloqueia.
+    if (input.type === CrmDocumentType.Fatura && input.status === CrmDocumentStatus.Pago) {
+      throw new AppError(
+        'Fatura não pode ser criada como Pago — o pagamento precisa ser confirmado e reconciliado.',
+        400,
+      );
+    }
     organizationId = requireCopyId(organizationId, 'organizationId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     input = {
@@ -203,6 +220,7 @@ export class PrismaCrmDocumentRepository {
         if (input.leadId) {
           const lead = await tx.lead.findFirst({
             where: { id: input.leadId, organizationId, deletedAt: null },
+            select: { id: true },
             select: { id: true, companyId: true, contactId: true },
           });
           if (!lead) throw new AppError('Lead vinculado não encontrado.', 404);
@@ -221,6 +239,7 @@ export class PrismaCrmDocumentRepository {
         if (input.contactId) {
           const contact = await tx.contact.findFirst({
             where: { id: input.contactId, organizationId, deletedAt: null },
+            select: { id: true },
             select: { id: true, companyId: true },
           });
           if (!contact) throw new AppError('Contato vinculado não encontrado.', 404);
@@ -240,6 +259,18 @@ export class PrismaCrmDocumentRepository {
 
         const doc = await tx.crmCommercialDocument.create({
           data: {
+            // Campos explícitos, sem spread do body: campos financeiros internos
+            // (stripePaymentIntentId, paymentReconciledAt, publicToken etc.) nunca
+            // podem ser gravados por mass-assignment na criação.
+            type: input.type,
+            status: input.status,
+            title: input.title,
+            currency: input.currency,
+            notes: input.notes ?? null,
+            terms: input.terms ?? null,
+            leadId: input.leadId ?? null,
+            companyId: input.companyId ?? null,
+            contactId: input.contactId ?? null,
             ...input,
             id: undefined,
             deletedAt: undefined,
@@ -302,6 +333,21 @@ export class PrismaCrmDocumentRepository {
     input: CrmDocumentUpdateInput,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
+    // Fatura já paga é documento financeiro fechado: editar total/moeda/itens depois da
+    // conciliação faria o documento divergir do valor confirmado na Stripe sem novo
+    // registro. Correção pós-pagamento exige estorno/nova fatura, não edição silenciosa.
+    const existing = await prisma.crmCommercialDocument.findFirst({
+      where: { id: documentId, organizationId },
+      select: { type: true, status: true },
+    });
+    if (!existing) throw new AppError('Documento não encontrado.', 404);
+    if (existing.type === CrmDocumentType.Fatura && existing.status === CrmDocumentStatus.Pago) {
+      throw new AppError(
+        'Fatura já paga não pode ser editada — emita estorno/nova fatura para corrigir valores.',
+        409,
+      );
+    }
+
     organizationId = requireCopyId(organizationId, 'organizationId');
     documentId = requireCopyId(documentId, 'documentId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
@@ -330,7 +376,7 @@ export class PrismaCrmDocumentRepository {
       async (tx) => {
         const locked = await tx.$queryRaw<{ id: string }[]>`
           SELECT id FROM "CrmCommercialDocument"
-          WHERE id = ${documentId} AND "organizationId" = ${organizationId}
+          WHERE id = ${documentId} AND "organizationId" = ${organizationId} AND "deletedAt" IS NULL
           FOR UPDATE
         `;
         if (locked.length === 0) {
@@ -385,7 +431,7 @@ export class PrismaCrmDocumentRepository {
           },
         });
         const doc = await tx.crmCommercialDocument.update({
-          where: { id: documentId, organizationId },
+          where: { id: documentId, organizationId, deletedAt: null },
           data: {
             title: input.title,
             currency: input.currency,
@@ -415,7 +461,7 @@ export class PrismaCrmDocumentRepository {
     organizationId = requireCopyId(organizationId, 'organizationId');
     documentId = requireCopyId(documentId, 'documentId');
     const rows = await prisma.crmCommercialDocumentVersion.findMany({
-      where: { organizationId, documentId },
+      where: { organizationId, documentId, document: { deletedAt: null } },
       orderBy: { versionNumber: 'desc' },
     });
     return rows.map((v) => ({
@@ -435,12 +481,16 @@ export class PrismaCrmDocumentRepository {
     status: string,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
+    if (!Object.values(CrmDocumentStatus).includes(status as CrmDocumentStatus)) {
+      throw new AppError(`Status de documento inválido: "${status}".`, 400);
+    }
+    const nextStatus = status as CrmDocumentStatus;
     organizationId = requireCopyId(organizationId, 'organizationId');
     documentId = requireCopyId(documentId, 'documentId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     const nextStatus = cleanCopyDocumentStatus(status);
     const current = await prisma.crmCommercialDocument.findFirst({
-      where: { id: documentId, organizationId },
+      where: { id: documentId, organizationId, deletedAt: null },
       select: { sentAt: true, status: true, leadId: true, type: true },
     });
     if (!current) throw new AppError('Documento não encontrado.', 404);
@@ -466,6 +516,20 @@ export class PrismaCrmDocumentRepository {
       throw new AppError(
         'Fatura só pode ser marcada como Pago através da reconciliação com uma cobrança Stripe real — use POST /api/crm/documents/:id/reconcile-stripe-payment.',
         400,
+      );
+    }
+
+    // Fatura Pago é estado financeiro terminal nesta rota: sair de Pago por transição
+    // genérica apagaria o fato do pagamento sem estorno registrado. Segundo clique
+    // Pago->Pago continua no-op permitido.
+    if (
+      current.type === CrmDocumentType.Fatura &&
+      current.status === CrmDocumentStatus.Pago &&
+      nextStatus !== CrmDocumentStatus.Pago
+    ) {
+      throw new AppError(
+        'Fatura já paga não pode sair do estado Pago por transição genérica — registre o estorno.',
+        409,
       );
     }
 
@@ -500,7 +564,7 @@ export class PrismaCrmDocumentRepository {
     }
 
     const doc = await prisma.crmCommercialDocument.update({
-      where: { id: documentId, organizationId },
+      where: { id: documentId, organizationId, deletedAt: null },
       data: {
         status: nextStatus,
         // Grava sentAt na primeira vez que o documento sai de rascunho — nunca sobrescrito
@@ -540,7 +604,7 @@ export class PrismaCrmDocumentRepository {
     paymentIntentId = requireCopyId(paymentIntentId, 'paymentIntentId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     const current = await prisma.crmCommercialDocument.findFirst({
-      where: { id: documentId, organizationId },
+      where: { id: documentId, organizationId, deletedAt: null },
       select: {
         type: true,
         status: true,
@@ -564,10 +628,23 @@ export class PrismaCrmDocumentRepository {
       cleanCopyId(current.stripePaymentIntentId) === paymentIntentId
     ) {
       const doc = await prisma.crmCommercialDocument.findFirstOrThrow({
-        where: { id: documentId, organizationId },
+        where: { id: documentId, organizationId, deletedAt: null },
         include: { lead: true, company: true, contact: true },
       });
       return serializeDocument(doc);
+    }
+
+    // Fatura já reconciliada com OUTRA cobrança: rejeitar em vez de sobrescrever o vínculo
+    // (o comentário acima sempre prometeu isso; o código só tratava o caso da mesma cobrança).
+    if (
+      current.status === CrmDocumentStatus.Pago &&
+      current.stripePaymentIntentId &&
+      current.stripePaymentIntentId !== paymentIntentId
+    ) {
+      throw new AppError(
+        'Esta Fatura já foi reconciliada com outra cobrança Stripe — troca de vínculo recusada.',
+        409,
+      );
     }
 
     const charge = await this.stripeChargePort.getStripeCharge(
@@ -578,6 +655,24 @@ export class PrismaCrmDocumentRepository {
     if (!charge) {
       throw new AppError('Cobrança não encontrada no Stripe para esta conexão.', 404);
     }
+    // Prova de tenant: cobrança criada por este sistema carrega metadata de organização/
+    // conexão. Se ela existe e diverge, é cobrança de outro tenant — nunca quita esta fatura.
+    const metaOrg = charge.metadata?.organizationId;
+    const metaConn = charge.metadata?.stripeConnectionId;
+    if ((metaOrg && metaOrg !== organizationId) || (metaConn && metaConn !== connectionId)) {
+      throw new AppError(
+        'Cobrança Stripe pertence a outra organização/conexão — reconciliação recusada.',
+        409,
+      );
+    }
+    const chargeCreatedAt = Date.parse(charge.createdAt);
+    if (!Number.isNaN(chargeCreatedAt) && chargeCreatedAt > Date.now() + 5 * 60 * 1000) {
+      throw new AppError(
+        'Cobrança Stripe com data futura — reconciliação recusada até a verdade de estado fechar.',
+        409,
+      );
+    }
+    if (charge.status !== 'succeeded') {
     const chargeStatus = cleanCopyId(charge.status);
     if (chargeStatus !== 'succeeded') {
       throw new AppError(
@@ -589,9 +684,12 @@ export class PrismaCrmDocumentRepository {
     const expectedAmountCents = Math.round(current.total * 100);
     // Tolerância de 1 centavo para arredondamento de ponto flutuante entre Float (schema) e
     // inteiro de centavos (Stripe) — qualquer diferença maior é um mismatch real, nunca ignorado.
-    if (Math.abs(charge.amountCents - expectedAmountCents) > 1) {
+    // Confere o valor RECEBIDO (amount_received), não só o autorizado (amount): captura
+    // parcial de um PaymentIntent succeeded não quita a fatura pelo total.
+    const receivedCents = charge.amountReceivedCents ?? charge.amountCents;
+    if (Math.abs(receivedCents - expectedAmountCents) > 1) {
       throw new AppError(
-        `Valor da cobrança Stripe (${charge.amountCents} centavos) não bate com o total da Fatura (${expectedAmountCents} centavos) — reconciliação recusada.`,
+        `Valor recebido na Stripe (${receivedCents} centavos) não bate com o total da Fatura (${expectedAmountCents} centavos) — reconciliação recusada.`,
         409,
       );
     }
@@ -624,7 +722,11 @@ export class PrismaCrmDocumentRepository {
     let doc: Record<string, unknown>;
     try {
       doc = await prisma.crmCommercialDocument.update({
-        where: { id: documentId, organizationId },
+        // Anti-corrida: se outra conciliação venceu entre a leitura e esta escrita, o
+        // status já é Pago e este update não encontra linha (P2025 -> 409 abaixo), em
+        // vez de sobrescrever o vínculo vencedor.
+        where: { id: documentId, organizationId, status: { not: CrmDocumentStatus.Pago } },
+        where: { id: documentId, organizationId, deletedAt: null },
         data: {
           status: CrmDocumentStatus.Pago,
           stripeConnectionId: connectionId,
@@ -636,6 +738,12 @@ export class PrismaCrmDocumentRepository {
     } catch (err: any) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
         throw new AppError('Esta cobrança Stripe já foi usada para reconciliar outra Fatura.', 409);
+      }
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+        throw new AppError(
+          'Fatura já foi reconciliada por outra operação concorrente — vínculo preservado.',
+          409,
+        );
       }
       throw err;
     }
@@ -677,7 +785,7 @@ export class PrismaCrmDocumentRepository {
         // organizationId no `where` por defesa em profundidade (auditoria de tenancy, onda
         // paralela-8): já roda dentro de requestContext.run({ tenantId }) com RLS real, mas a
         // escrita fica autocontida como nas demais do repositório.
-        where: { id: doc.id, organizationId: doc.organizationId },
+        where: { id: doc.id, organizationId: doc.organizationId, deletedAt: null },
         data: {
           viewCount: { increment: 1 },
           firstViewedAt: doc.firstViewedAt ?? now,
@@ -715,7 +823,7 @@ export class PrismaCrmDocumentRepository {
     documentId = requireCopyId(documentId, 'documentId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     const doc = await prisma.crmCommercialDocument.findFirst({
-      where: { id: documentId, organizationId },
+      where: { id: documentId, organizationId, deletedAt: null },
       include: { contact: true },
     });
     if (!doc) throw new AppError('Documento não encontrado nesta organização.', 404);
