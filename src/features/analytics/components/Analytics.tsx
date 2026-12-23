@@ -1,10 +1,8 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import {
-  AlertTriangle,
   BarChart3,
   Download,
   Flame,
-  Loader2,
   RefreshCw,
   Table2,
   TrendingDown,
@@ -12,6 +10,10 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart, LineChart } from '../../../components/charts/index.js';
+import { EmptyState } from '../../../components/feedback/EmptyState.js';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { LoadingState } from '../../../components/feedback/LoadingState.js';
+import { StaleDataIndicator } from '../../../components/feedback/StaleDataIndicator.js';
 import { Button } from '../../../components/ui/Button.js';
 import { Card } from '../../../components/ui/Card.js';
 import { PageHeader } from '../../../components/ui/PageHeader.js';
@@ -195,12 +197,14 @@ export function Analytics() {
   const [data, setData] = useState<AnalyticsDashboard | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const load = useCallback(async (period: number) => {
     setLoading(true);
     setError(null);
     try {
       setData(await analyticsApi.dashboard(period));
+      setLastUpdatedAt(new Date());
     } catch (err: any) {
       setError((err as Error).message);
     } finally {
@@ -251,7 +255,7 @@ export function Analytics() {
                     key={option}
                     onClick={() => setMonths(option)}
                     aria-pressed={months === option}
-                    className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    className={`px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-inset ${
                       months === option
                         ? 'bg-brand-active text-on-brand'
                         : 'text-ink-2 hover:text-ink hover:bg-surface-2'
@@ -265,42 +269,51 @@ export function Analytics() {
                 variant="outline"
                 onClick={() => void load(months)}
                 disabled={loading}
+                aria-busy={loading || undefined}
                 aria-label="Atualizar métricas"
                 title="Atualizar métricas"
               >
-                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw
+                  className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
+                  aria-hidden="true"
+                />
               </Button>
             </>
           }
         />
 
-        {error && (
-          <Card padding="lg" className="text-center">
-            <AlertTriangle className="w-8 h-8 mx-auto mb-3 text-amber-400" />
-            <p className="text-sm text-ink-2 mb-4">{error}</p>
-            <Button variant="outline" onClick={() => void load(months)}>
-              Tentar novamente
-            </Button>
-          </Card>
+        {/* Estados canônicos (components/feedback): erro sem dados é alert com
+            retry; erro COM dados anteriores é stale (dado visível + aviso),
+            nunca tela de erro sobre dado válido. */}
+        {error && !data && (
+          <ErrorState
+            title="Não foi possível carregar as métricas"
+            message={error}
+            onRetry={() => void load(months)}
+          />
+        )}
+
+        {error && data && (
+          <StaleDataIndicator
+            message={`Não foi possível atualizar — exibindo os dados anteriores. ${error}`}
+            lastUpdated={lastUpdatedAt ?? undefined}
+            onRefresh={() => void load(months)}
+            isRefreshing={loading}
+          />
         )}
 
         {!data && loading && !error && (
-          <Card padding="lg" className="text-center text-ink-2 text-sm">
-            <Loader2 className="w-6 h-6 mx-auto mb-2 animate-spin" /> Carregando métricas…
+          <Card padding="lg">
+            <LoadingState variant="skeleton" label="Carregando métricas…" />
           </Card>
         )}
 
         {data?.isEmpty && !loading && !error && (
-          <Card padding="lg" className="text-center border-dashed">
-            <BarChart3 className="w-12 h-12 mx-auto mb-4 text-ink-2" />
-            <h3 className="text-lg font-semibold text-title-default mb-1">
-              Ainda não há dados para analisar
-            </h3>
-            <p className="text-sm text-ink-2 max-w-md mx-auto">
-              Assim que a operação registrar empresas, leads e atividades, os indicadores aparecem
-              aqui.
-            </p>
-          </Card>
+          <EmptyState
+            icon={<BarChart3 className="h-5 w-5" strokeWidth={1.5} />}
+            title="Ainda não há dados para analisar"
+            description="Assim que a operação registrar empresas, leads e atividades, os indicadores aparecem aqui."
+          />
         )}
 
         {data && !data.isEmpty && (
@@ -310,6 +323,7 @@ export function Analytics() {
             animate={{ opacity: loading ? 0.6 : 1, y: 0 }}
             transition={{ duration: MOTION_DURATION.deliberate, ease: EASE_OUT_EXPO }}
             className="space-y-6"
+            aria-busy={loading || undefined}
           >
             {/* Decision Instruments - Top Level KPIs */}
             <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">

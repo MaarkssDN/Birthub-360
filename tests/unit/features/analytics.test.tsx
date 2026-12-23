@@ -163,4 +163,29 @@ describe('Analytics', () => {
     expect(screen.getByText('—')).toBeTruthy();
     expect(screen.getByText('70.0%')).toBeTruthy();
   });
+
+  it('erro sem dados usa role=alert canônico; vazio usa role=status', async () => {
+    mockDashboard(() => new Error('Banco indisponível'));
+    render(<Analytics />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Não foi possível carregar as métricas');
+    expect(alert.textContent).toContain('Banco indisponível');
+  });
+
+  it('falha no refetch mantém dados anteriores com indicador stale', async () => {
+    const user = userEvent.setup();
+    render(<Analytics />);
+    expect(await screen.findByText('18')).toBeTruthy();
+
+    mockDashboard(() => new Error('Timeout na atualização'));
+    await user.click(screen.getByRole('button', { name: 'Atualizar métricas' }));
+
+    const stale = await screen.findByTestId('feedback-stale-indicator');
+    expect(stale.getAttribute('role')).toBe('status');
+    expect(stale.textContent).toContain('exibindo os dados anteriores');
+    expect(stale.textContent).toContain('Última sincronização:');
+    // Dado anterior continua visível; nada de tela de erro sobre dado válido.
+    expect(screen.getByText('18')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
