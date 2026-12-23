@@ -7,12 +7,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   automationFindMany: vi.fn(),
   automationUpdate: vi.fn(),
+  historyRecord: vi.fn(),
   notificationCreate: vi.fn(),
   loggerError: vi.fn(),
 }));
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { automation: { findMany: mocks.automationFindMany, update: mocks.automationUpdate } },
+  prisma: {
+    automation: {
+      findMany: mocks.automationFindMany,
+      update: mocks.automationUpdate,
+      updateMany: mocks.automationUpdate,
+    },
+  },
 }));
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: mocks.loggerError },
@@ -21,11 +28,12 @@ vi.mock('@/features/notifications/notification.service', () => ({
   notificationService: { create: mocks.notificationCreate },
 }));
 vi.mock('@/features/automations/automation-history.service', () => ({
-  automationHistoryService: { record: vi.fn() },
+  automationHistoryService: { record: mocks.historyRecord },
 }));
 vi.mock('@/features/automations/automation-idempotency.service', () => ({
   buildTriggerIdempotencyKey: vi.fn(() => 'k'),
   claimAutomationTrigger: vi.fn(async () => 'claimed'),
+  releaseAutomationTrigger: vi.fn(async () => undefined),
 }));
 
 import { type AutomationEvent, automationEngine } from '../automation.engine.js';
@@ -68,6 +76,9 @@ describe('AutomationEngine — detecção de ciclos', () => {
     // Fluxo esperado: A→(B aninhado), depois B→(A aninhado) = 4 execuções; toda reentrada na própria
     // cadeia é abortada. Valor exato detecta tanto recursão sem guarda quanto bloqueio excessivo.
     expect(mocks.notificationCreate.mock.calls.length).toBe(4);
+    expect(mocks.historyRecord).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'blocked_cycle', reason: 'cycle_detected' }),
+    );
     expect(mocks.loggerError).toHaveBeenCalledWith(
       expect.objectContaining({ automationId: 'A', chain: ['A', 'B', 'A'] }),
       expect.stringContaining('Ciclo de automação detectado'),

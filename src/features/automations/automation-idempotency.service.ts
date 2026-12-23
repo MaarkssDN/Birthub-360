@@ -12,10 +12,10 @@ import { cacheConnection, redisConfigured } from '../../lib/queue/redis.js';
  * evento (segunda notificação, segunda atividade criada, segunda ligação de SDR de voz).
  *
  * Estratégia: `SET key value NX EX ttl` no Redis já usado por filas/cache (`cacheConnection` de
- * `src/lib/queue/redis.ts`) — mesmo primitivo de `distributedLock.ts`, mas semântica diferente: aqui
- * não há "release" (a marca deve sobreviver ao processo inteiro pela janela de TTL, não só durante a
- * execução), então isto NÃO é uma variante de `acquireDistributedLock` — é "já vi esse evento?", não
- * "estou processando agora?".
+ * `src/lib/queue/redis.ts`) — mesmo primitivo de `distributedLock.ts`, mas semântica diferente:
+ * em sucesso a marca sobrevive pela janela de TTL ("já processei este evento"); em falha final o
+ * motor chama `releaseAutomationTrigger` para um replay legítimo poder reprocessar, em vez de o
+ * claim transformar uma falha transitória em perda silenciosa por 30 minutos.
  *
  * Chave: hash determinístico de `automationId + organizationId + entity + entityId + trigger +
  * event.data` (`buildTriggerIdempotencyKey`), não um timestamp truncado. Um bucket de tempo teria
@@ -90,5 +90,23 @@ export async function claimAutomationTrigger(
       'Redis indisponível para dedupe de disparo de automação; executando sem proteção de idempotência.',
     );
     return 'unavailable';
+  }
+}
+
+/**
+ * Libera o claim após falha final da ação. Sem isto, o claim feito ANTES de executar
+ * bloqueava qualquer replay do mesmo evento pelo TTL inteiro, mesmo quando nada foi
+ * concluído — falha transitória virava perda. Nunca lança: se o Redis cair aqui, o
+ * pior caso é voltar ao comportamento anterior (claim expira pelo TTL).
+ */
+export async function releaseAutomationTrigger(key: string): Promise<void> {
+  if (!redisConfigured) return;
+  try {
+    await cacheConnection.del(`${KEY_PREFIX}${key}`);
+  } catch (err: any) {
+    logger.warn(
+      { err, key },
+      'Redis indisponível ao liberar claim de automação após falha; claim expira pelo TTL.',
+    );
   }
 }

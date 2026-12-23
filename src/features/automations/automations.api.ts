@@ -40,6 +40,7 @@ export interface AutomationDraft {
   conditions?: AutomationConditions | null;
   actionConfig?: Record<string, unknown>;
   enabled?: boolean;
+  confirmActivation?: boolean;
 }
 
 export const TRIGGERS: AutomationTrigger[] = [
