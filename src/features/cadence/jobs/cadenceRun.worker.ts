@@ -173,6 +173,7 @@ export async function scanAndAdvanceCadenceRuns(
   // Descoberta cross-tenant: nenhum organizationId conhecido ainda, então precisa do bypass de RLS
   // (só liberado para os models CadenceRun/CadenceSequence — ver comentário em src/lib/prisma.ts).
   // A partir daqui, cada run é processado com o tenant real escopado — nunca com bypass.
+  // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria=worker-cross-tenant model=CadenceRun/CadenceSequence motivo=descoberta-de-runs-ativos dono=99/13
   const { activeRuns, sequences } = await requestContext.run({ bypassRls: true }, async () => {
     const totalActive = await prisma.cadenceRun.count({ where: { status: 'Active' } });
     if (scanOffset >= totalActive) scanOffset = 0;

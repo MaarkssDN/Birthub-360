@@ -310,6 +310,7 @@ export const auth = betterAuth({
       if (ctx.path === '/change-password') {
         const userId = ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id;
         if (userId && !isAPIError(ctx.context.returned)) {
+          // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria=auth-pre-tenant model=User motivo=limpar-flag-do-proprio-usuario dono=99/13
           await requestContext.run({ bypassRls: true }, () =>
             prisma.user.update({ where: { id: userId }, data: { mustChangePassword: false } }),
           );
