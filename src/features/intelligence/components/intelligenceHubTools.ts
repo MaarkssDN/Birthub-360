@@ -275,11 +275,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     label: 'Guia de Automações & Conectores',
     category: 'infra',
     icon: Workflow,
-    badge: 'Workflows n8n',
+    badge: 'Automações e integrações',
     badgeColor: 'brand',
-    description: 'Guias operacionais e blueprints de workflows no n8n e webhooks para con...',
-    techMeta: 'n8n · Webhooks · Gatilhos',
-    keywords: ['automações', 'n8n', 'workflow', 'webhooks', 'gatilhos', 'conectores'],
+    description:
+      'Guias operacionais e blueprints de automação e webhooks para conectar as suas ferramentas.',
+    techMeta: 'Webhooks · Gatilhos · Conectores',
+    keywords: ['automações', 'workflow', 'webhooks', 'gatilhos', 'conectores'],
   },
 ];
 
