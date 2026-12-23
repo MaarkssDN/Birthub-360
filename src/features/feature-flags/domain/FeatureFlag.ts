@@ -88,6 +88,18 @@ export const FEATURE_FLAG_REGISTRY: readonly FeatureFlagDefinition[] = [
     enabledByDefault: true,
   },
   {
+    key: 'webhooks_svix_outbound',
+    description:
+      'Publica eventos do catálogo externo no Svix self-hosted para endpoints da organização (Agente 29). Desligada por padrão; sem backfill ao ligar.',
+    enabledByDefault: false,
+  },
+  {
+    key: 'webhooks_svix_shadow',
+    description:
+      'Modo shadow do Svix outbound: publica só para endpoints sintéticos/controlados da organização (Agente 29).',
+    enabledByDefault: false,
+  },
+  {
     key: 'SHADOW_COPYWRITING_ENABLED',
     description:
       'Ativa o Shadow Copywriting para personalização de abordagens comerciais por vendedor com revisão humana obrigatória (Eixo 15).',
