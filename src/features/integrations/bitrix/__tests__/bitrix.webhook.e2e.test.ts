@@ -144,7 +144,7 @@ vi.mock('../service/customFields.js', () => ({
   resolveEnumMaps: vi.fn().mockResolvedValue(new Map()),
   applyInboundCustomFields: vi
     .fn()
-    .mockReturnValue({ qualification: {}, leadFields: {}, contactRole: null }),
+    .mockReturnValue({ qualification: {}, leadFields: {}, contactRole: null, contactFields: {} }),
 }));
 
 const CONNECTION = {

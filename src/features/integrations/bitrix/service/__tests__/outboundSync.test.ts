@@ -22,7 +22,7 @@ vi.mock('../client.js', () => clientMock);
 
 vi.mock('../customFields.js', () => ({
   resolveEnumMaps: vi.fn().mockResolvedValue(new Map()),
-  buildOutboundCustomFields: vi.fn().mockReturnValue({}),
+  buildOutboundCustomFieldsWithReport: vi.fn().mockReturnValue({ fields: {}, dropped: [] }),
 }));
 
 const WEBHOOK_URL = 'https://portal.bitrix24.com.br/rest/1/token/';
