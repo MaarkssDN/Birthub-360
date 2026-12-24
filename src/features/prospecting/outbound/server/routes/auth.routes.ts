@@ -101,8 +101,10 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     });
     res.setHeader('Set-Cookie', buildSessionCookie(token));
     res.json({ success: true, user });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.removeHeader('Set-Cookie');
+    console.error('[OUTBOUND_AUTH_LOGIN] Falha interna ao iniciar sessão.');
+    res.status(500).json({ error: 'Não foi possível iniciar a sessão.' });
   }
 });
 
