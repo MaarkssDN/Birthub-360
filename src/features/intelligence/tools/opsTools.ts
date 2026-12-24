@@ -85,10 +85,13 @@ export const createFollowUpTaskTool = tool(
       });
       if (!activity)
         return `Erro ao agendar tarefa: atividade não foi criada para o lead ${leadId}.`;
+      const parsedDate = new Date(date);
       const activityDate =
         'date' in activity && activity.date instanceof Date
           ? activity.date.toISOString()
-          : date.toISOString();
+          : Number.isNaN(parsedDate.getTime())
+            ? date
+            : parsedDate.toISOString();
       return `Tarefa "${activity.type}" agendada com sucesso para o lead ${leadId} em ${activityDate}, atribuída a ${resolvedOwner}.`;
     } catch (error: any) {
       return `Erro ao agendar tarefa: ${error instanceof Error ? error.message : String(error)}`;

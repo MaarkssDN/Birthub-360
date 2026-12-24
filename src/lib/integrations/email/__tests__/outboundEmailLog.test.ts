@@ -70,6 +70,15 @@ describe('recordOutboundEmailMessage', () => {
     findUnique.mockResolvedValue({ id: 'em-existing' });
     const outcome = await recordOutboundEmailMessage(BASE);
     expect(outcome).toBe('duplicate');
+    expect(findUnique).toHaveBeenCalledWith({
+      where: {
+        organizationId_providerMessageId: {
+          organizationId: 'org-1',
+          providerMessageId: 'smtp-msg-1',
+        },
+      },
+      select: { id: true },
+    });
     expect(create).not.toHaveBeenCalled();
   });
 

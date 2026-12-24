@@ -330,7 +330,9 @@ export class PrismaActivityRepository implements ActivityRepository {
     // PUT aceita leadId via activitySchema.partial() — mesma validação de tenant do create.
     if (leadId) await assertActivityLeadInTenant(organizationId, leadId);
 
-    const updateData: Prisma.ActivityUpdateInput = {};
+    // updateMany não aceita relação (lead: { connect }); o input unchecked
+    // de updateMany é quem carrega o escalar leadId já validado no tenant.
+    const updateData: Prisma.ActivityUncheckedUpdateManyInput = {};
     if (data.owner !== undefined) updateData.owner = cleanOwner(data.owner);
     if (data.time !== undefined) updateData.time = cleanTime(data.time);
     if (data.observations !== undefined)
@@ -338,11 +340,13 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (leadId !== undefined) updateData.leadId = leadId;
     if (data.date) updateData.date = parseActivityDate(data.date);
     if (type)
-      updateData.type = toPrismaActivityType(type) as unknown as Prisma.ActivityUpdateInput['type'];
+      updateData.type = toPrismaActivityType(
+        type,
+      ) as unknown as Prisma.ActivityUncheckedUpdateManyInput['type'];
     if (status)
       updateData.status = toPrismaActivityStatus(
         status,
-      ) as unknown as Prisma.ActivityUpdateInput['status'];
+      ) as unknown as Prisma.ActivityUncheckedUpdateManyInput['status'];
 
     // Escrita escopada por tenant+soft-delete (não só o pré-check): updateMany com
     // count fecha a janela TOCTOU entre checar e gravar.

@@ -130,4 +130,16 @@ describe('PrismaLeadRepository — cópia invisível/fullwidth na fronteira (FIX
     });
     await expect(repo.delete('org-1', '\ufeff')).rejects.toMatchObject({ statusCode: 400 });
   });
+
+  it('escrita: funnel fora do enum LeadFunnel é 400 sem gravar (typecheck #1330)', async () => {
+    const repo = new PrismaLeadRepository();
+    await expect(
+      repo.create('org-1', { status: 'Lead Recebido', funnel: 'Outro' }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(repo.update('org-1', 'lead-1', { funnel: 'Outro' })).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(prismaMock.lead.create).not.toHaveBeenCalled();
+    expect(prismaMock.lead.update).not.toHaveBeenCalled();
+  });
 });

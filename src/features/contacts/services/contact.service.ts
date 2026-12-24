@@ -51,18 +51,22 @@ export class ContactService {
 
   async create(organizationId: string, data: z.infer<typeof contactSchema>) {
     const validated = contactSchema.parse(data);
+    const { companyId, ...rest } = validated;
     return prisma.contact.create({
       data: {
-        ...validated,
-        organizationId,
+        ...rest,
+        company: { connect: { id: companyId } },
+        organization: { connect: { id: organizationId } },
         birthDate: validated.birthDate ? new Date(validated.birthDate) : null,
       },
     });
   }
 
   async update(organizationId: string, id: string, data: Partial<z.infer<typeof contactSchema>>) {
+    const { companyId, ...rest } = data;
     const updateData: Prisma.ContactUpdateInput = {
-      ...data,
+      ...rest,
+      ...(companyId !== undefined ? { company: { connect: { id: companyId } } } : {}),
       // FIX-LEADS-TENANT-8: sem transferência de tenant/soft-delete via payload.
       id: undefined,
       organizationId: undefined,
