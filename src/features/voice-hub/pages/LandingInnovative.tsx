@@ -165,7 +165,7 @@ function LandingInnovativeContent() {
       { threshold: 0.3 },
     );
 
-    sections.forEach((section) => observer.observe(section));
+    sections.forEach((section) => { observer.observe(section); });
     return () => observer.disconnect();
   }, []);
 
@@ -433,7 +433,7 @@ function LandingInnovativeContent() {
                   </div>
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                    <span className="text-xs text-slate-500">24/7 Monitoramento</span>
+                    <span className="text-xs text-slate-500">Monitoramento da operação</span>
                   </div>
                 </div>
                 <p className="bh-landing-caption">
@@ -450,8 +450,8 @@ function LandingInnovativeContent() {
                     <div className="text-xs text-slate-500">Decisões Assistidas</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-slate-900 dark:text-white">24/7</div>
-                    <div className="text-xs text-slate-500">Operação</div>
+                    <div className="text-2xl font-bold text-slate-900 dark:text-white">CRM</div>
+                    <div className="text-xs text-slate-500">Operação Comercial</div>
                   </div>
                 </div>
               </div>
@@ -502,7 +502,7 @@ function LandingInnovativeContent() {
               accent="iris"
               icon={<Bot className="h-7 w-7 text-brand" />}
               title="Agentes Autônomos"
-              description="IA que opera 24/7 sem supervisão humana, qualificando leads, agendando reuniões e executando fluxos comerciais complexos."
+              description="Agentes de IA com supervisão humana, apoiando a qualificação de leads, o agendamento de reuniões e fluxos comerciais."
             />
             <HolographicCard
               delay={0.1}
@@ -572,7 +572,7 @@ function LandingInnovativeContent() {
                   {
                     icon: Server,
                     title: 'Infraestrutura Distribuída',
-                    desc: 'SLA 99.98% com redundância geográfica',
+                    desc: 'Arquitetura preparada para escalar com a operação',
                   },
                   {
                     icon: Terminal,
@@ -620,7 +620,7 @@ function LandingInnovativeContent() {
                     { label: 'Criptografia', value: 'AES-256' },
                     { label: 'Protocolo', value: 'TLS 1.3' },
                     { label: 'Compliance', value: 'LGPD' },
-                    { label: 'SLA', value: '99.98%' },
+                    { label: 'Auditoria', value: 'Trilha' },
                   ].map((item, i) => (
                     <div
                       key={i}
