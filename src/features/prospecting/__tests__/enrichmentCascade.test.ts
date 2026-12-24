@@ -358,7 +358,6 @@ describe('runEnrichmentCascade', () => {
   });
 });
 
-
 describe('runEnrichmentCascade — domínio adivinhado e tenant (58 ELISA, 3ª frente)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -378,7 +377,12 @@ describe('runEnrichmentCascade — domínio adivinhado e tenant (58 ELISA, 3ª f
       found: true,
       cnpj: '11.222.333/0001-81',
       source: 'BrasilAPI-CNPJ',
-      data: { tradeName: 'Outra Empresa', legalName: 'Outra Empresa LTDA', city: 'Campinas', state: 'SP' },
+      data: {
+        tradeName: 'Outra Empresa',
+        legalName: 'Outra Empresa LTDA',
+        city: 'Campinas',
+        state: 'SP',
+      },
     } as never);
     vi.mocked(prisma.company.findFirst).mockResolvedValue({
       ...baseCompany,

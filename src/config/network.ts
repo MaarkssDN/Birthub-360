@@ -32,9 +32,7 @@ export interface OriginValidationOptions {
   production?: boolean;
 }
 
-export type OriginValidation =
-  | { ok: true; origin: string }
-  | { ok: false; reason: string };
+export type OriginValidation = { ok: true; origin: string } | { ok: false; reason: string };
 
 function isProduction(options?: OriginValidationOptions): boolean {
   return options?.production ?? process.env.NODE_ENV === 'production';
@@ -65,10 +63,7 @@ function isLocalHostname(hostname: string): boolean {
  * (scheme + host minúsculo + porta não-default), que é o formato exato do
  * cabeçalho `Origin` que os consumidores comparam.
  */
-export function validateOrigin(
-  raw: string,
-  options?: OriginValidationOptions,
-): OriginValidation {
+export function validateOrigin(raw: string, options?: OriginValidationOptions): OriginValidation {
   const value = raw.trim();
   if (!value) return { ok: false, reason: 'entrada vazia' };
   if (value.includes('*')) return { ok: false, reason: 'wildcard não é permitido' };
@@ -133,10 +128,7 @@ export function validateOrigin(
  * Parse + validação da lista CSV de `ALLOWED_ORIGINS`. Entrada inválida lança
  * (falha o boot — ver cabeçalho do arquivo) sem ecoar o valor bruto.
  */
-export function parseAllowedOrigins(
-  value?: string,
-  options?: OriginValidationOptions,
-): string[] {
+export function parseAllowedOrigins(value?: string, options?: OriginValidationOptions): string[] {
   const entries = (value || '')
     .split(',')
     .map((origin) => origin.trim())
@@ -228,7 +220,9 @@ export function productionHttpsUrlViolation(
 export function trustedOriginFromUrl(value: string, options?: OriginValidationOptions): string {
   const parsed = parseAppUrl(value);
   if (!parsed.ok) {
-    throw new Error(`BETTER_AUTH_URL inválida: ${parsed.reason}. Corrija a configuração e reinicie.`);
+    throw new Error(
+      `BETTER_AUTH_URL inválida: ${parsed.reason}. Corrija a configuração e reinicie.`,
+    );
   }
   if (isProduction(options) && parsed.url.protocol !== 'https:') {
     throw new Error(

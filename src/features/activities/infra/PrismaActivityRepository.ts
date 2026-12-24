@@ -21,11 +21,7 @@ import type {
   ActivityPage,
   ActivityRepository,
 } from '../domain/Activity.js';
-import {
-  civilDateInZone,
-  civilDayRangeUtc,
-  parseActivityDate,
-} from '../domain/activityDate.js';
+import { civilDateInZone, civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import {
   cleanActivityId,
   cleanActivityListFilter,
@@ -290,9 +286,7 @@ export class PrismaActivityRepository implements ActivityRepository {
         // organizationId/deletedAt/id fora do contrato.
         data: {
           type: toPrismaActivityType(type) as unknown as Prisma.ActivityCreateInput['type'],
-          status: toPrismaActivityStatus(
-            status,
-          ) as unknown as Prisma.ActivityCreateInput['status'],
+          status: toPrismaActivityStatus(status) as unknown as Prisma.ActivityCreateInput['status'],
           owner: cleanOwner(data.owner),
           time: cleanTime(data.time),
           observations: cleanObservations(data.observations),
@@ -344,9 +338,7 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (leadId !== undefined) updateData.leadId = leadId;
     if (data.date) updateData.date = parseActivityDate(data.date);
     if (type)
-      updateData.type = toPrismaActivityType(
-        type,
-      ) as unknown as Prisma.ActivityUpdateInput['type'];
+      updateData.type = toPrismaActivityType(type) as unknown as Prisma.ActivityUpdateInput['type'];
     if (status)
       updateData.status = toPrismaActivityStatus(
         status,

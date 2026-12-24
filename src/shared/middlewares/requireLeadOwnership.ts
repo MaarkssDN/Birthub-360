@@ -132,7 +132,5 @@ async function ownerMatchesUserName(owner: string, userId: string): Promise<bool
   // nome em branco.
   if (owner.trim().length === 0) return false;
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-  return (
-    typeof user?.name === 'string' && user.name.trim().length > 0 && user.name === owner
-  );
+  return typeof user?.name === 'string' && user.name.trim().length > 0 && user.name === owner;
 }

@@ -119,18 +119,21 @@ describe('AuthContext — mapeamento da sessão (FIX-AUTH-28)', () => {
     ['CLOSER', 'Closer', ['crm.read', 'crm.write'], true],
     ['SDR', 'SDR', ['crm.read', 'crm.write'], true],
     ['VISUALIZADOR', 'Visualizador', ['crm.read'], false],
-  ])('%s: título/permissões fiéis e Copiloto conforme o papel', (role, title, permissions, copiloto) => {
-    const auth = renderWithSession({
-      id: `u-${role.toLowerCase()}`,
-      email: `${role.toLowerCase()}@empresa.com.br`,
-      role,
-    });
-    expect(auth.currentUser?.roleTitle).toBe(title);
-    expect(auth.currentUser?.permissions).toEqual(permissions);
-    expect(auth.isAdmin).toBe(false);
-    expect(auth.canAccessCommercialIntelligence).toBe(false);
-    expect(auth.canAccessCopilotoIa).toBe(copiloto);
-  });
+  ])(
+    '%s: título/permissões fiéis e Copiloto conforme o papel',
+    (role, title, permissions, copiloto) => {
+      const auth = renderWithSession({
+        id: `u-${role.toLowerCase()}`,
+        email: `${role.toLowerCase()}@empresa.com.br`,
+        role,
+      });
+      expect(auth.currentUser?.roleTitle).toBe(title);
+      expect(auth.currentUser?.permissions).toEqual(permissions);
+      expect(auth.isAdmin).toBe(false);
+      expect(auth.canAccessCommercialIntelligence).toBe(false);
+      expect(auth.canAccessCopilotoIa).toBe(copiloto);
+    },
+  );
 
   it('papel legado/desconhecido (SUPER_ADMIN) é fail-closed: sem permissão nem gate', () => {
     const auth = renderWithSession({

@@ -69,9 +69,9 @@ describe('livro dos 7 dias corridos de shadow', () => {
     const book = appendShadowLedgerEntry([], day1);
     expect(book).toHaveLength(1);
     expect(() => appendShadowLedgerEntry(book, day1)).toThrow('dia duplicado');
-    expect(() =>
-      appendShadowLedgerEntry(book, { ...day1, date: '2026-12-12' }),
-    ).toThrow('fora de ordem');
+    expect(() => appendShadowLedgerEntry(book, { ...day1, date: '2026-12-12' })).toThrow(
+      'fora de ordem',
+    );
     expect(() =>
       appendShadowLedgerEntry(book, { ...day1, date: '2026-12-14', sha: 'outro' }),
     ).toThrow('SHA mudou');
@@ -127,9 +127,7 @@ describe('livro dos 7 dias corridos de shadow', () => {
   });
 
   it('livro registrado em SHADOW-LEDGER.json confere com a avaliação', () => {
-    const ledger = JSON.parse(
-      readFileSync('src/lib/ai/guardrails/SHADOW-LEDGER.json', 'utf8'),
-    ) as {
+    const ledger = JSON.parse(readFileSync('src/lib/ai/guardrails/SHADOW-LEDGER.json', 'utf8')) as {
       codeSha: string;
       ciGreenOn: string | null;
       entries: ShadowLedgerEntry[];

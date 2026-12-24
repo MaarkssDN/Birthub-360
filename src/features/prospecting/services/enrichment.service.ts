@@ -554,8 +554,8 @@ async function runEnrichment(
         // pode poluir a Company com lixo nem crescer o array sem limite a cada ciclo.
         phones: Array.from(
           new Set(
-            [...(company.phones || []), ...lookup.data.phones].filter(
-              (phone) => /^\d{10,13}$/.test(phone.replace(/\D/g, '')),
+            [...(company.phones || []), ...lookup.data.phones].filter((phone) =>
+              /^\d{10,13}$/.test(phone.replace(/\D/g, '')),
             ),
           ),
         ).slice(0, 10),

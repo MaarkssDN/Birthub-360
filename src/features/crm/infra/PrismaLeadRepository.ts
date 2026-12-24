@@ -601,9 +601,7 @@ export class PrismaLeadRepository implements LeadRepository {
         where: { id, organizationId, deletedAt: null },
         select: {
           ...(needsCompanyContactLookup ? { companyId: true, contactId: true } : {}),
-          ...(needsPipelineLookup
-            ? { funnel: true, pipelineId: true, pipelineStageId: true }
-            : {}),
+          ...(needsPipelineLookup ? { funnel: true, pipelineId: true, pipelineStageId: true } : {}),
         },
       });
       if (needsCompanyContactLookup) {

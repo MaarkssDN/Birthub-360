@@ -1,32 +1,30 @@
 {
-    "assessment": {
-        "consecutiveSatisfactoryDays": 1,
-        "failures": [
-            "shadow incompleto: 1/7 dias corridos satisfat\u00f3rios"
-        ],
-        "shadowComplete": false
-    },
-    "ciGreenOn": null,
-    "codeSha": "209f045d354b51c63ae4a45870de1e8a76477e2a",
-    "entries": [
-        {
-            "date": "2026-12-13",
-            "report": {
-                "divergence": {
-                    "agree": 200,
-                    "legacyOnly": 0,
-                    "p4Only": 0
-                },
-                "documents": 200,
-                "evaluationLeakage": 0,
-                "falsePositiveRate": 0,
-                "legacyLossRate": 0,
-                "satisfactory": true,
-                "seed": 20261213,
-                "syntheticCanaryLeakage": 0,
-                "tier1Recall": 1
-            },
-            "sha": "209f045d354b51c63ae4a45870de1e8a76477e2a"
-        }
-    ]
+  "assessment": {
+    "consecutiveSatisfactoryDays": 1,
+    "failures": ["shadow incompleto: 1/7 dias corridos satisfat\u00f3rios"],
+    "shadowComplete": false
+  },
+  "ciGreenOn": null,
+  "codeSha": "209f045d354b51c63ae4a45870de1e8a76477e2a",
+  "entries": [
+    {
+      "date": "2026-12-13",
+      "report": {
+        "divergence": {
+          "agree": 200,
+          "legacyOnly": 0,
+          "p4Only": 0
+        },
+        "documents": 200,
+        "evaluationLeakage": 0,
+        "falsePositiveRate": 0,
+        "legacyLossRate": 0,
+        "satisfactory": true,
+        "seed": 20261213,
+        "syntheticCanaryLeakage": 0,
+        "tier1Recall": 1
+      },
+      "sha": "209f045d354b51c63ae4a45870de1e8a76477e2a"
+    }
+  ]
 }

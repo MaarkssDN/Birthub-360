@@ -10,7 +10,6 @@
  */
 import { meetsShadowCriteria, type ShadowDayReport } from './pii-shadow-daily.js';
 
-
 export interface ShadowLedgerEntry {
   /** Data local do dia de shadow, `YYYY-MM-DD`. */
   date: string;
@@ -53,7 +52,13 @@ export function appendShadowLedgerEntry(
 ): ShadowLedgerEntry[] {
   if (parseDate(entry.date) === null) throw new Error(`data inválida: ${entry.date}`);
   const r = entry.report;
-  const rates = [r.tier1Recall, r.evaluationLeakage, r.falsePositiveRate, r.syntheticCanaryLeakage, r.legacyLossRate];
+  const rates = [
+    r.tier1Recall,
+    r.evaluationLeakage,
+    r.falsePositiveRate,
+    r.syntheticCanaryLeakage,
+    r.legacyLossRate,
+  ];
   const latency = r.latencyMsP95;
   // G4 R1: Number.isFinite em toda entrada numérica (NaN/±Infinity e
   // não-número, ex. string '0.5' que coagiria na comparação, rejeitam).

@@ -67,12 +67,7 @@ export function OperationalStateContainer({
   // 1. Loading State
   if (state === 'loading') {
     return (
-      <div
-        role="status"
-        aria-live="polite"
-        aria-busy="true"
-        className={cn('w-full', className)}
-      >
+      <div role="status" aria-live="polite" aria-busy="true" className={cn('w-full', className)}>
         <span className="sr-only">Carregando dados…</span>
         {loadingSkeleton ?? <DefaultLoadingSkeleton />}
       </div>

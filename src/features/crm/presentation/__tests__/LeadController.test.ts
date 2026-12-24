@@ -586,15 +586,18 @@ describe('LeadController', () => {
 });
 
 describe('[40 · Ravi] LeadController.triggerStaleFollowups — janela sem máscara', () => {
-  it.each(['0', '-1', '366', 'abc', '1.5', '3x'])('days=%s → 400 via next, sem disparar', async (days) => {
-    const controller = new LeadController({} as never);
-    const res = buildResponse();
-    const nextFn = vi.fn();
-    await controller.triggerStaleFollowups(buildRequest({ query: { days } }), res, nextFn);
-    expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-    expect(handleAutomation).not.toHaveBeenCalled();
-    expect(res.json).not.toHaveBeenCalled();
-  });
+  it.each(['0', '-1', '366', 'abc', '1.5', '3x'])(
+    'days=%s → 400 via next, sem disparar',
+    async (days) => {
+      const controller = new LeadController({} as never);
+      const res = buildResponse();
+      const nextFn = vi.fn();
+      await controller.triggerStaleFollowups(buildRequest({ query: { days } }), res, nextFn);
+      expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+      expect(handleAutomation).not.toHaveBeenCalled();
+      expect(res.json).not.toHaveBeenCalled();
+    },
+  );
 
   it('sem days usa o padrão 3 declarado na resposta', async () => {
     const controller = new LeadController({} as never);
@@ -631,18 +634,20 @@ describe('[40 · Ravi] LeadController.batchUpdate — updates sem falso sucesso'
 });
 
 describe('[40 · Ravi] LeadController.enrichBatch — lista explícita não vira lote do tenant', () => {
-  it.each([{ leadIds: [] }, { leadIds: ['lead-1', 'lead-1'] }, { leadIds: [' '] }, { leadIds: [{}] }])(
-    'leadIds %j → 400 via next, sem enfileirar',
-    async ({ leadIds }) => {
-      const enqueueBatchEnrichment = vi.fn();
-      const controller = new LeadController({ enqueueBatchEnrichment } as never);
-      const res = buildResponse();
-      const nextFn = vi.fn();
-      await controller.enrichBatch(buildRequest({ body: { leadIds } }), res, nextFn);
-      expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-      expect(enqueueBatchEnrichment).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { leadIds: [] },
+    { leadIds: ['lead-1', 'lead-1'] },
+    { leadIds: [' '] },
+    { leadIds: [{}] },
+  ])('leadIds %j → 400 via next, sem enfileirar', async ({ leadIds }) => {
+    const enqueueBatchEnrichment = vi.fn();
+    const controller = new LeadController({ enqueueBatchEnrichment } as never);
+    const res = buildResponse();
+    const nextFn = vi.fn();
+    await controller.enrichBatch(buildRequest({ body: { leadIds } }), res, nextFn);
+    expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+    expect(enqueueBatchEnrichment).not.toHaveBeenCalled();
+  });
 
   it('ausente mantém o lote padrão do tenant', async () => {
     const enqueueBatchEnrichment = vi.fn().mockResolvedValue({ enqueued: 0, enfileirado: true });
@@ -655,22 +660,21 @@ describe('[40 · Ravi] LeadController.enrichBatch — lista explícita não vira
 });
 
 describe('[40 · Ravi] LeadController.updateLead — corpo sem 500 nem sucesso vazio', () => {
-  it.each([{ body: null }, { body: [] }, { body: {} }, { body: { status: 1 } }, { body: { status: ' ' } }])(
-    'rejeita %j com 400 sem chamar use case',
-    async ({ body }) => {
-      const updateLead = vi.fn();
-      const updateLeadStatus = vi.fn();
-      const controller = new LeadController({ updateLead, updateLeadStatus } as never);
-      const res = buildResponse();
-      const nextFn = vi.fn();
-      await controller.updateLead(
-        buildRequest({ params: { id: 'lead-1' }, body }),
-        res,
-        nextFn,
-      );
-      expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
-      expect(updateLead).not.toHaveBeenCalled();
-      expect(updateLeadStatus).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    { body: null },
+    { body: [] },
+    { body: {} },
+    { body: { status: 1 } },
+    { body: { status: ' ' } },
+  ])('rejeita %j com 400 sem chamar use case', async ({ body }) => {
+    const updateLead = vi.fn();
+    const updateLeadStatus = vi.fn();
+    const controller = new LeadController({ updateLead, updateLeadStatus } as never);
+    const res = buildResponse();
+    const nextFn = vi.fn();
+    await controller.updateLead(buildRequest({ params: { id: 'lead-1' }, body }), res, nextFn);
+    expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+    expect(updateLead).not.toHaveBeenCalled();
+    expect(updateLeadStatus).not.toHaveBeenCalled();
+  });
 });

@@ -85,11 +85,7 @@ export function Landing360Topbar({
             >
               Integrações
             </a>
-            <button
-              type="button"
-              onClick={handleOpenRoiSimulator}
-              className="b360-topnav-btn"
-            >
+            <button type="button" onClick={handleOpenRoiSimulator} className="b360-topnav-btn">
               Simulador
             </button>
             <button
@@ -122,11 +118,7 @@ export function Landing360Topbar({
               )}
             </button>
 
-            <button
-              className="b360-login-btn"
-              type="button"
-              onClick={handleGoToLogin}
-            >
+            <button className="b360-login-btn" type="button" onClick={handleGoToLogin}>
               Entrar
             </button>
 

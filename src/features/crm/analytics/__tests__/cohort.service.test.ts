@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  DailyAggregatedCohortService,
-  type DailyCohortRollupRow,
-} from '../cohort.service.js';
+import { DailyAggregatedCohortService, type DailyCohortRollupRow } from '../cohort.service.js';
 
 function row(overrides: Partial<DailyCohortRollupRow> = {}): DailyCohortRollupRow {
   return {

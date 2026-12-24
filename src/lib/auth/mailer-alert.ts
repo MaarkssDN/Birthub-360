@@ -77,7 +77,9 @@ export function checkAuthMailerAtBoot(
   // config válida não há SMTP nem produção reconhecíveis: mesmo caminho
   // de ausente fora de produção, sem lançar. Config válida segue igual.
   const safeConfig: MailerAlertConfig =
-    config && typeof config === 'object' && !Array.isArray(config) ? config : ({} as MailerAlertConfig);
+    config && typeof config === 'object' && !Array.isArray(config)
+      ? config
+      : ({} as MailerAlertConfig);
   if (isMailerConfigured(safeConfig.smtpHost)) return 'configured';
 
   const payload = {
@@ -115,7 +117,11 @@ export function logAuthMailerMissing(
   // só objeto entra, o resto vira envelope vazio com reason/code/alert.
   const safePayload =
     payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
-  const full = { ...safePayload, reason: 'MAILER_NOT_CONFIGURED', code: AUTH_MAILER_NOT_CONFIGURED };
+  const full = {
+    ...safePayload,
+    reason: 'MAILER_NOT_CONFIGURED',
+    code: AUTH_MAILER_NOT_CONFIGURED,
+  };
   if (isProduction(nodeEnv)) {
     safeLog(log, 'error', { ...full, alert: true }, msg);
   } else {

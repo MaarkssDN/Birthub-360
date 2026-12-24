@@ -298,11 +298,7 @@ export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction
       }
     }
   } catch (err) {
-    next(
-      err instanceof AppError
-        ? err
-        : new AppError('Entrada inválida (não sanitizável).', 400),
-    );
+    next(err instanceof AppError ? err : new AppError('Entrada inválida (não sanitizável).', 400));
     return;
   }
   next();

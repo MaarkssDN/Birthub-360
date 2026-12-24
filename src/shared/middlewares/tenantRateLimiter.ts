@@ -58,18 +58,11 @@ function canonicalNumericIpv4(ip: string): string | null {
     }
     const isOctal = (part: string) => /^0[0-7]+$/.test(part);
     if (parts.some((part) => /^0\d+$/.test(part) && !isOctal(part))) return null;
-    if (
-      parts.length === 4 &&
-      !parts.some((part) => part.startsWith('0x') || isOctal(part))
-    ) {
+    if (parts.length === 4 && !parts.some((part) => part.startsWith('0x') || isOctal(part))) {
       return null;
     }
     const numbers = parts.map((part) =>
-      part.startsWith('0x')
-        ? parseInt(part, 16)
-        : isOctal(part)
-          ? parseInt(part, 8)
-          : Number(part),
+      part.startsWith('0x') ? parseInt(part, 16) : isOctal(part) ? parseInt(part, 8) : Number(part),
     );
     const head = numbers.slice(0, -1);
     const last = numbers[numbers.length - 1];
@@ -84,7 +77,9 @@ function canonicalNumericIpv4(ip: string): string | null {
 function canonicalIpKey(rawIp: string): string {
   // Caminho quente: IPv4 já canônico (sem zeros à esquerda) é a própria
   // chave — canonicalizar a cada requisição não pode custar no limiter.
-  if (/^(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/.test(rawIp)) {
+  if (
+    /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/.test(rawIp)
+  ) {
     return rawIp;
   }
   const ip = rawIp.trim().toLowerCase();
@@ -144,8 +139,9 @@ function canonicalIpKey(rawIp: string): string {
     if (Number(ipv4WithPort[2]) > 65535) return ip;
     return canonicalIpKey(ipv4WithPort[1]);
   }
-  const numericWithPort =
-    /^((?:\d+|0x[0-9a-f]+)(?:\.(?:\d+|0x[0-9a-f]+)){0,3})\.?:(\d{1,5})$/.exec(ip);
+  const numericWithPort = /^((?:\d+|0x[0-9a-f]+)(?:\.(?:\d+|0x[0-9a-f]+)){0,3})\.?:(\d{1,5})$/.exec(
+    ip,
+  );
   if (numericWithPort) {
     const canonical = canonicalNumericIpv4(numericWithPort[1]);
     if (!canonical || Number(numericWithPort[2]) > 65535) return ip;
@@ -292,10 +288,7 @@ export class TenantRateLimiter {
     ) {
       throw new Error('TenantRateLimiter: statusCode deve ser um inteiro entre 400 e 599.');
     }
-    if (
-      message !== undefined &&
-      (typeof message !== 'string' || message.trim().length === 0)
-    ) {
+    if (message !== undefined && (typeof message !== 'string' || message.trim().length === 0)) {
       throw new Error('TenantRateLimiter: message deve ser uma string não vazia.');
     }
     this.options = {

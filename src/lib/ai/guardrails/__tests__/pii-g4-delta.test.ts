@@ -86,9 +86,9 @@ describe('G4 R1 bloqueante — entradas não finitas falham fechado', () => {
       expect(() => enforceExternalPilot(CLEAN_TEXT, { ...READY, ciGreen: b })).toThrow(
         PiiBlockedError,
       );
-      expect(() =>
-        enforceExternalPilot(CLEAN_TEXT, { ...READY, legalBasisRegistered: b }),
-      ).toThrow(PiiBlockedError);
+      expect(() => enforceExternalPilot(CLEAN_TEXT, { ...READY, legalBasisRegistered: b })).toThrow(
+        PiiBlockedError,
+      );
     }
   });
 
@@ -317,9 +317,9 @@ describe('G4 R1 (observação) — report-only não vira enforce por inércia', 
   it('sem flag explícita o enforce piloto bloqueia; aprovação de critério não liga nada', () => {
     const { enabled: _omit, ...semFlag } = READY;
     expect(() => enforceExternalPilot(CLEAN_TEXT, semFlag)).toThrow(PiiBlockedError);
-    expect(() =>
-      enforceExternalPilot(CLEAN_TEXT, { ...semFlag, environment: undefined }),
-    ).toThrow(PiiBlockedError);
+    expect(() => enforceExternalPilot(CLEAN_TEXT, { ...semFlag, environment: undefined })).toThrow(
+      PiiBlockedError,
+    );
     // Critério aprovado é só avaliação pura: não muda o padrão desligado.
     expect(assessEnforceCriteria(CRITERIA_OK).approved).toBe(true);
     expect(() => enforceExternalPilot(CLEAN_TEXT, semFlag)).toThrow(PiiBlockedError);

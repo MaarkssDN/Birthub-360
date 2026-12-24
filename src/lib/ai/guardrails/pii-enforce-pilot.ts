@@ -97,7 +97,11 @@ function classifySpan(text: string, span: PiiSpan): SpanAction {
   const context = text.slice(Math.max(0, span.start - 45), span.start);
   if (span.entity === 'EMAIL_ADDRESS') {
     const [local, domain] = value.toLowerCase().split('@');
-    if (GENERIC_EMAIL_LOCALPARTS.has(local) || domain === 'example.com' || domain?.endsWith('.example')) {
+    if (
+      GENERIC_EMAIL_LOCALPARTS.has(local) ||
+      domain === 'example.com' ||
+      domain?.endsWith('.example')
+    ) {
       return 'preserve';
     }
     return 'redact';
@@ -122,10 +126,7 @@ function count(spans: PiiSpan[]): Partial<Record<PiiEntityType, number>> {
  * Aplica o enforce do piloto ou lança `PiiBlockedError`. Nunca devolve o
  * texto original com PII acionável e nunca libera por falha.
  */
-export function enforceExternalPilot(
-  text: string,
-  opts: EnforcePilotOptions,
-): EnforcePilotResult {
+export function enforceExternalPilot(text: string, opts: EnforcePilotOptions): EnforcePilotResult {
   if (opts.enabled !== true) {
     throw new PiiBlockedError('Enforce piloto desligado: envio externo bloqueado.');
   }

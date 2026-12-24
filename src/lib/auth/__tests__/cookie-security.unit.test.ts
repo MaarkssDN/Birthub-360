@@ -51,12 +51,12 @@ describe('resolveSecureCookiesEnabled — decisão do atributo Secure', () => {
   // FIX-AUTH-65: caixa/espaços de painel/.env não desligam o Secure —
   // "Production"/" TRUE "/" HTTPS://..." são a mesma intenção declarada.
   it('caixa e espaços não desligam o Secure (produção, flag e scheme https)', () => {
-    expect(
-      resolveSecureCookiesEnabled({ NODE_ENV: ' Production ', SECURE_COOKIES: 'false' }),
-    ).toBe(true);
-    expect(
-      resolveSecureCookiesEnabled({ NODE_ENV: 'development', SECURE_COOKIES: ' TRUE ' }),
-    ).toBe(true);
+    expect(resolveSecureCookiesEnabled({ NODE_ENV: ' Production ', SECURE_COOKIES: 'false' })).toBe(
+      true,
+    );
+    expect(resolveSecureCookiesEnabled({ NODE_ENV: 'development', SECURE_COOKIES: ' TRUE ' })).toBe(
+      true,
+    );
     expect(
       resolveSecureCookiesEnabled({
         NODE_ENV: 'development',

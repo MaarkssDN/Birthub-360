@@ -80,7 +80,12 @@ export async function recordStageTransition(
           select: { stageId: true, pipelineId: true },
         });
         // Idempotência: retry/replay da mesma transição não fecha e reabre a mesma etapa.
-        if (stage && cleanStageId && open?.stageId === cleanStageId && open.pipelineId === cleanPipelineId) {
+        if (
+          stage &&
+          cleanStageId &&
+          open?.stageId === cleanStageId &&
+          open.pipelineId === cleanPipelineId
+        ) {
           return;
         }
 

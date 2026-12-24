@@ -8,9 +8,11 @@ const SHA = '209f045d354b51c63ae4a45870de1e8a76477e2a';
 
 describe('minuta do parecer do piloto', () => {
   it('livro atual (1/7, sem CI) gera minuta INCOMPLETO com pendências', () => {
-    const ledger = JSON.parse(
-      readFileSync('src/lib/ai/guardrails/SHADOW-LEDGER.json', 'utf8'),
-    ) as { codeSha: string; ciGreenOn: string | null; entries: ShadowLedgerEntry[] };
+    const ledger = JSON.parse(readFileSync('src/lib/ai/guardrails/SHADOW-LEDGER.json', 'utf8')) as {
+      codeSha: string;
+      ciGreenOn: string | null;
+      entries: ShadowLedgerEntry[];
+    };
     const draft = renderParecerDraft(ledger);
     expect(draft).toContain('INCOMPLETO');
     expect(draft).toContain('1/7 dias');

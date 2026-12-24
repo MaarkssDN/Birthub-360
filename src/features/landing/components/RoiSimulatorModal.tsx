@@ -203,7 +203,10 @@ export function RoiSimulatorModal({
                   htmlFor="leak-slider"
                   className="text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1.5"
                 >
-                  <AlertTriangle className="w-3.5 h-3.5 text-[#92400E] dark:text-[#FFC107]" aria-hidden="true" />
+                  <AlertTriangle
+                    className="w-3.5 h-3.5 text-[#92400E] dark:text-[#FFC107]"
+                    aria-hidden="true"
+                  />
                   Parcela do pipeline em risco por falta de acompanhamento:
                 </label>
                 <span className="px-2.5 py-0.5 rounded bg-white dark:bg-slate-800 text-[#92400E] dark:text-[#FFC107] font-bold">
@@ -234,7 +237,10 @@ export function RoiSimulatorModal({
                   htmlFor="recovery-slider"
                   className="text-slate-700 dark:text-slate-200 font-semibold flex items-center gap-1.5"
                 >
-                  <TrendingUp className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#8B7DFF]" aria-hidden="true" />
+                  <TrendingUp
+                    className="w-3.5 h-3.5 text-[#6D28D9] dark:text-[#8B7DFF]"
+                    aria-hidden="true"
+                  />
                   Taxa de recuperação assumida sobre o pipeline em risco:
                 </label>
                 <span className="px-2.5 py-0.5 rounded bg-white dark:bg-slate-800 text-[#6D28D9] dark:text-[#8B7DFF] font-bold">
@@ -300,7 +306,10 @@ export function RoiSimulatorModal({
             </div>
 
             <div className="flex items-start gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs font-mono text-slate-600 dark:text-slate-300">
-              <Info className="w-4 h-4 text-[#0E7490] dark:text-[#00D4FF] shrink-0 mt-0.5" aria-hidden="true" />
+              <Info
+                className="w-4 h-4 text-[#0E7490] dark:text-[#00D4FF] shrink-0 mt-0.5"
+                aria-hidden="true"
+              />
               <span>
                 <strong>Cálculo:</strong> {dealsCount} × {formatCurrency(avgTicket)} × {leakRate}% ={' '}
                 {formatCurrency(monthlyAtRiskPipeline)} em risco; × {recoveryRate}% ={' '}
@@ -328,7 +337,10 @@ export function RoiSimulatorModal({
 
             <div className="flex items-center justify-center gap-4 text-[11px] font-mono text-slate-600 dark:text-slate-300">
               <span className="inline-flex items-center gap-1">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#0E7490] dark:text-[#00D4FF]" aria-hidden="true" />
+                <ShieldCheck
+                  className="w-3.5 h-3.5 text-[#0E7490] dark:text-[#00D4FF]"
+                  aria-hidden="true"
+                />
                 Sem compromisso
               </span>
               <span>•</span>

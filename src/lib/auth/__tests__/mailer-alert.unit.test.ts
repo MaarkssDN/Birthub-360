@@ -50,9 +50,9 @@ describe('checkAuthMailerAtBoot', () => {
 
     // Normalização só reconhece produção: valor parecido segue fora dela.
     const otherLog = makeLog();
-    expect(checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: ' production-ish ' }, otherLog)).toBe(
-      'missing-non-production',
-    );
+    expect(
+      checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: ' production-ish ' }, otherLog),
+    ).toBe('missing-non-production');
     expect(otherLog.warn).toHaveBeenCalledTimes(1);
     expect(otherLog.error).not.toHaveBeenCalled();
   });
@@ -63,9 +63,9 @@ describe('checkAuthMailerAtBoot', () => {
     // propagava — no runtime, isso quebrava a resposta neutra anti-enumeração.
     const log = makeLog();
     for (const nodeEnv of [123, null, {}, []] as unknown[]) {
-      expect(
-        checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: nodeEnv as string }, log),
-      ).toBe('missing-non-production');
+      expect(checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: nodeEnv as string }, log)).toBe(
+        'missing-non-production',
+      );
     }
     const broken = {
       error: vi.fn(() => {
@@ -106,9 +106,9 @@ describe('checkAuthMailerAtBoot', () => {
     }
     // Envelope válido segue exatamente como antes.
     const validLog = makeLog();
-    expect(
-      checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: 'production' }, validLog),
-    ).toBe('missing-production');
+    expect(checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: 'production' }, validLog)).toBe(
+      'missing-production',
+    );
     logAuthMailerMissing('production', validLog, { userId: 'u1' }, 'msg');
     expect(validLog.error.mock.calls[1][0]).toMatchObject({ userId: 'u1', alert: true });
   });

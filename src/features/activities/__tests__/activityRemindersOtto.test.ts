@@ -23,8 +23,20 @@ describe('findDueReminders', () => {
           { ...base, id: 'futura', date: new Date('2026-12-20T03:00:00Z'), time: '09:00' },
           { ...base, id: 'hoje', date: new Date('2026-12-16T03:00:00Z'), time: '14:00' },
           { ...base, id: 'vencida', date: new Date('2026-12-15T03:00:00Z'), time: '09:00' },
-          { ...base, id: 'alheia', owner: 'João', date: new Date('2026-12-16T03:00:00Z'), time: '13:00' },
-          { ...base, id: 'feita', status: 'Concluída', date: new Date('2026-12-16T03:00:00Z'), time: '13:00' },
+          {
+            ...base,
+            id: 'alheia',
+            owner: 'João',
+            date: new Date('2026-12-16T03:00:00Z'),
+            time: '13:00',
+          },
+          {
+            ...base,
+            id: 'feita',
+            status: 'Concluída',
+            date: new Date('2026-12-16T03:00:00Z'),
+            time: '13:00',
+          },
         ]),
       });
 
