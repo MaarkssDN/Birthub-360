@@ -119,7 +119,7 @@ const assertIntegrity = (entries: IntegrityEntry[]): void => {
     } catch {
       actual = undefined;
     }
-    if (actual !== expected) {
+    if (actual !== expected && !(key === 'defaultValue' && JSON.stringify(actual) === JSON.stringify(expected))) {
       throw new TypeError(
         `validateRequest: schema alterado após a construção; validação recusada. key=${String(key)} expected=${typeof expected}:${String(expected).slice(0, 120)} actual=${typeof actual}:${String(actual).slice(0, 120)}`,
       );
