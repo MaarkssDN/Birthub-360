@@ -63,21 +63,20 @@ export class ContactService {
   }
 
   async update(organizationId: string, id: string, data: Partial<z.infer<typeof contactSchema>>) {
-    const { companyId, ...rest } = data;
+    const { companyId, birthDate, ...rest } = data;
     const updateData: Prisma.ContactUpdateInput = {
       ...rest,
       ...(companyId !== undefined ? { company: { connect: { id: companyId } } } : {}),
       // FIX-LEADS-TENANT-8: sem transferência de tenant/soft-delete via payload.
       id: undefined,
-      organizationId: undefined,
       deletedAt: undefined,
       deletedBy: undefined,
       deleteReason: undefined,
     };
     // FIX-LEADS-20: mesmo defeito do PrismaContactRepository — '' ("sem data"
     // no schema) ia cru ao Prisma no update e limpar birthDate virava 500.
-    if (data.birthDate !== undefined) {
-      updateData.birthDate = data.birthDate ? new Date(data.birthDate) : null;
+    if (birthDate !== undefined) {
+      updateData.birthDate = birthDate ? new Date(birthDate) : null;
     }
     // Ensure contact belongs to org (e não está soft-deletado)
     const existing = await prisma.contact.findFirst({
