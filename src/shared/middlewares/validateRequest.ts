@@ -70,8 +70,7 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
     } else if (
       value !== null &&
       typeof value === 'object' &&
-      (Object.getPrototypeOf(value) === Object.prototype ||
-        Object.getPrototypeOf(value) === null)
+      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
     ) {
       if (seen.has(value)) return;
       seen.add(value);
@@ -113,7 +112,10 @@ const assertIntegrity = (entries: IntegrityEntry[]): void => {
   for (const [owner, key, expected] of entries) {
     let actual: unknown;
     try {
-      actual = key === KEYS ? Object.keys(owner).join('\0') : (owner as Record<string | number, unknown>)[key];
+      actual =
+        key === KEYS
+          ? Object.keys(owner).join('\0')
+          : (owner as Record<string | number, unknown>)[key];
     } catch {
       actual = undefined;
     }
@@ -188,11 +190,7 @@ function canInstallInPlace(
   );
 }
 
-function canInstall(
-  req: Request,
-  key: 'body' | 'query' | 'params',
-  parsed: unknown,
-): boolean {
+function canInstall(req: Request, key: 'body' | 'query' | 'params', parsed: unknown): boolean {
   const target = req as unknown as Record<string, unknown>;
   let current: unknown;
   try {
@@ -221,11 +219,7 @@ function canInstall(
   return canInstallInPlace(req, key, current, parsed);
 }
 
-function installParsed(
-  req: Request,
-  key: 'body' | 'query' | 'params',
-  parsed: unknown,
-): void {
+function installParsed(req: Request, key: 'body' | 'query' | 'params', parsed: unknown): void {
   const target = req as unknown as Record<string, unknown>;
   if (hasAccessor(req, key)) {
     Reflect.defineProperty(req, key, {
@@ -290,7 +284,9 @@ function installParsed(
 const captureParser = (schema: ZodTypeAny): SegmentParser => {
   let proto: object | null = Object.getPrototypeOf(schema);
   let descriptor: PropertyDescriptor | undefined;
-  while (proto && !(descriptor = Object.getOwnPropertyDescriptor(proto, 'parseAsync'))) {
+  while (proto) {
+    descriptor = Object.getOwnPropertyDescriptor(proto, 'parseAsync');
+    if (descriptor) break;
     proto = Object.getPrototypeOf(proto);
   }
   let parseAsync: unknown;

@@ -36,98 +36,103 @@ const dealItemsByLead: Record<string, Array<{ id: string; leadId: string }>> = {
   'deal-b': [{ id: 'item-b', leadId: 'deal-b' }],
 };
 const writeEffects = { createLead: 0, updateLead: 0, addDealItem: 0, moveRecord: 0 };
-vi.mock('../../../shared/di/container.js', () => ({
-  container: {
-    resolve: (name: string) => {
-      if (name === 'LeadController') {
+vi.mock('../../../shared/di/container.js', async () => {
+  const { crmDealItemSchema, moveCrmRecordSchema } = await import('../../crm360/crm360.schema.js');
+  return {
+    container: {
+      resolve: (name: string) => {
+        if (name === 'LeadController') {
+          return {
+            createLead: (req: any, res: any) => {
+              writeEffects.createLead++;
+              return res.status(201).json({
+                success: true,
+                data: { id: 'lead-new', organizationId: req.user.organizationId },
+              });
+            },
+            updateLead: (req: any, res: any) => {
+              writeEffects.updateLead++;
+              return res.json({
+                success: true,
+                data: { id: req.params.id, organizationId: req.user.organizationId },
+              });
+            },
+            getLeads: (req: any, res: any) =>
+              res.json({ success: true, data: leadsByOrg[req.user.organizationId] ?? [] }),
+            getLeadById: (req: any, res: any) => {
+              const lead = (leadsByOrg[req.user.organizationId] ?? []).find(
+                (l) => l.id === req.params.id,
+              );
+              if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
+              return res.json({ success: true, data: lead });
+            },
+          };
+        }
+        if (name === 'LeadUseCases') {
+          return {
+            findLeads: async (
+              org: string,
+              _status: unknown,
+              page: number,
+              limit: number,
+              funnel: string,
+            ) => ({
+              data: (dealsByOrg[org] ?? []).filter((d) => d.funnel === funnel),
+              meta: { page, limit, funnel },
+            }),
+            findLeadById: async (org: string, id: string) =>
+              [...(leadsByOrg[org] ?? []), ...(dealsByOrg[org] ?? [])].find((d) => d.id === id) ??
+              null,
+          };
+        }
+        if (name === 'Crm360Controller') {
+          return {
+            getDealItems: (req: any, res: any) =>
+              res.json({ success: true, data: dealItemsByLead[req.params.leadId] ?? [] }),
+            addDealItem: (req: any, res: any) => {
+              writeEffects.addDealItem++;
+              return res
+                .status(201)
+                .json({ success: true, data: { id: 'item-new', leadId: req.params.leadId } });
+            },
+            moveRecord: (req: any, res: any) => {
+              writeEffects.moveRecord++;
+              return res.json({
+                success: true,
+                data: { id: req.params.id, stageId: req.body.stageId },
+              });
+            },
+          };
+        }
+        if (name === 'CrmDealItemSchema') return crmDealItemSchema;
+        if (name === 'MoveCrmRecordSchema') return moveCrmRecordSchema;
+        if (name === 'AnalyticsController') {
+          const aggregate = (kind: string) => (req: any, res: any) =>
+            res.json({ success: true, data: { kind, organizationId: req.user.organizationId } });
+          return {
+            getOverview: aggregate('overview'),
+            getDashboard: aggregate('dashboard'),
+            getSalesSummary: aggregate('sales-summary'),
+            getCohort: aggregate('cohort'),
+          };
+        }
         return {
-          createLead: (req: any, res: any) => {
-            writeEffects.createLead++;
-            return res.status(201).json({
-              success: true,
-              data: { id: 'lead-new', organizationId: req.user.organizationId },
-            });
-          },
-          updateLead: (req: any, res: any) => {
-            writeEffects.updateLead++;
-            return res.json({
-              success: true,
-              data: { id: req.params.id, organizationId: req.user.organizationId },
-            });
-          },
-          getLeads: (req: any, res: any) =>
-            res.json({ success: true, data: leadsByOrg[req.user.organizationId] ?? [] }),
-          getLeadById: (req: any, res: any) => {
-            const lead = (leadsByOrg[req.user.organizationId] ?? []).find(
-              (l) => l.id === req.params.id,
+          getContacts: (req: any, res: any) =>
+            res.json({ success: true, data: contactsByOrg[req.user.organizationId] ?? [] }),
+          getContactById: (req: any, res: any) => {
+            const contact = (contactsByOrg[req.user.organizationId] ?? []).find(
+              (c) => c.id === req.params.id,
             );
-            if (!lead) return res.status(404).json({ success: false, error: 'Lead not found' });
-            return res.json({ success: true, data: lead });
+            if (!contact) {
+              return res.status(404).json({ success: false, error: 'Contact not found' });
+            }
+            return res.json({ success: true, data: contact });
           },
         };
-      }
-      if (name === 'LeadUseCases') {
-        return {
-          findLeads: async (
-            org: string,
-            _status: unknown,
-            page: number,
-            limit: number,
-            funnel: string,
-          ) => ({
-            data: (dealsByOrg[org] ?? []).filter((d) => d.funnel === funnel),
-            meta: { page, limit, funnel },
-          }),
-          findLeadById: async (org: string, id: string) =>
-            [...(leadsByOrg[org] ?? []), ...(dealsByOrg[org] ?? [])].find((d) => d.id === id) ??
-            null,
-        };
-      }
-      if (name === 'Crm360Controller') {
-        return {
-          getDealItems: (req: any, res: any) =>
-            res.json({ success: true, data: dealItemsByLead[req.params.leadId] ?? [] }),
-          addDealItem: (req: any, res: any) => {
-            writeEffects.addDealItem++;
-            return res
-              .status(201)
-              .json({ success: true, data: { id: 'item-new', leadId: req.params.leadId } });
-          },
-          moveRecord: (req: any, res: any) => {
-            writeEffects.moveRecord++;
-            return res.json({
-              success: true,
-              data: { id: req.params.id, stageId: req.body.stageId },
-            });
-          },
-        };
-      }
-      if (name === 'AnalyticsController') {
-        const aggregate = (kind: string) => (req: any, res: any) =>
-          res.json({ success: true, data: { kind, organizationId: req.user.organizationId } });
-        return {
-          getOverview: aggregate('overview'),
-          getDashboard: aggregate('dashboard'),
-          getSalesSummary: aggregate('sales-summary'),
-          getCohort: aggregate('cohort'),
-        };
-      }
-      return {
-        getContacts: (req: any, res: any) =>
-          res.json({ success: true, data: contactsByOrg[req.user.organizationId] ?? [] }),
-        getContactById: (req: any, res: any) => {
-          const contact = (contactsByOrg[req.user.organizationId] ?? []).find(
-            (c) => c.id === req.params.id,
-          );
-          if (!contact) {
-            return res.status(404).json({ success: false, error: 'Contact not found' });
-          }
-          return res.json({ success: true, data: contact });
-        },
-      };
+      },
     },
-  },
-}));
+  };
+});
 
 import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { UsageUseCases } from '../../billing/application/UsageUseCases.js';

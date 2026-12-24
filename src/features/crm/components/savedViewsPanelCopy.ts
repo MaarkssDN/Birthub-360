@@ -1,5 +1,16 @@
 import { cleanKanbanLeadCopyText } from './kanbanLeadCopy.js';
-import type { SavedViewFilters, SavedViewItem } from './SavedViewsPanel.js';
+export interface SavedViewFilters {
+  owner?: string;
+  q?: string;
+}
+
+export interface SavedViewItem {
+  id: string;
+  name: string;
+  funnel: 'Lead' | 'Negocio';
+  filters: SavedViewFilters;
+  createdAt: string;
+}
 
 /**
  * FIX-PIPELINES-52: o painel de Saved Views do pipeline comparava/exibia cru o

@@ -40,6 +40,18 @@ async function loadEnvModule(overrides: Record<string, string | undefined>) {
     NODE_ENV: 'production',
     DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
     ALLOW_DEV_AUTH_BYPASS: undefined,
+    // O CI (ci.yml/sonarqube.yml) define BETTER_AUTH_URL/ALLOWED_ORIGINS como
+    // http://localhost:3000 no ambiente do job. Sem limpar, os cenários de
+    // produção herdam esses valores e disparam as travas ONDA-17/FIX-AUTH-17
+    // (exit 1) por motivo alheio ao cenário — mesmo motivo do reset de
+    // ALLOW_DEV_AUTH_BYPASS acima. Cenários que exercitam essas travas
+    // definem os valores explicitamente via overrides.
+    BETTER_AUTH_URL: undefined,
+    PUBLIC_BASE_URL: undefined,
+    ALLOWED_ORIGINS: undefined,
+    PRODUCTION_DOMAIN: undefined,
+    DOMAIN: undefined,
+    PLATFORM_OPERATOR_TOKEN: undefined,
     ...overrides,
   });
   return import('../../../src/config/env.js');

@@ -23,12 +23,54 @@ import { AppError } from '../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { idempotencyKeyMiddleware } from '../../shared/middlewares/idempotencyKey.js';
 import { validateRequest } from '../../shared/middlewares/validateRequest.js';
-import { crmDealItemSchema, moveCrmRecordSchema } from '../crm360/crm360.schema.js';
-import type { AnalyticsController } from '../analytics/presentation/AnalyticsController.js';
-import type { ContactController } from '../contacts/presentation/ContactController.js';
-import type { LeadUseCases } from '../crm/application/LeadUseCases.js';
-import type { LeadController } from '../crm/presentation/LeadController.js';
-import type { Crm360Controller } from '../crm360/presentation/Crm360Controller.js';
+/**
+ * Portas estruturais dos controllers/use cases das rotas humanas, resolvidos
+ * pelo container de DI (raiz de composição: src/shared/di/setup.ts).
+ * Importar os tipos das features donas (crm/crm360/contacts/analytics)
+ * violaria no-cross-feature-imports; o contrato aqui é só o handler HTTP.
+ */
+type HttpHandler = (req: Request, res: Response, next: NextFunction) => unknown;
+interface LeadControllerPort {
+  getLeads: HttpHandler;
+  getLeadById: HttpHandler;
+  createLead: HttpHandler;
+  updateLead: HttpHandler;
+}
+interface ContactControllerPort {
+  getContacts: HttpHandler;
+  getContactById: HttpHandler;
+}
+interface Crm360ControllerPort {
+  getDealItems: HttpHandler;
+  addDealItem: HttpHandler;
+  moveRecord: HttpHandler;
+}
+interface AnalyticsControllerPort {
+  getOverview: HttpHandler;
+  getDashboard: HttpHandler;
+  getSalesSummary: HttpHandler;
+  getCohort: HttpHandler;
+}
+interface LeadUseCasesPort {
+  findLeadById(organizationId: string, leadId: string): Promise<{ id: string } | null | undefined>;
+  findLeads(
+    organizationId: string,
+    status: string | undefined,
+    page: number,
+    limit: number,
+    funnel: string,
+    query: string | undefined,
+  ): Promise<{ data: unknown; meta: unknown }>;
+}
+/** Schema de corpo registrado no container pela raiz de composição. */
+interface BodySchemaPort {
+  parse(body: unknown): unknown;
+}
+type LeadController = LeadControllerPort;
+type ContactController = ContactControllerPort;
+type Crm360Controller = Crm360ControllerPort;
+type AnalyticsController = AnalyticsControllerPort;
+type LeadUseCases = LeadUseCasesPort;
 
 /**
  * organizationId vem só da chave. Query forjada é rejeitada (400) em vez de
@@ -250,7 +292,7 @@ apiKeyV1DealRoutes.post(
     try {
       await requireLeadInOrganization(req, String(req.params.leadId));
       // Corpo parseado, como na rota humana: chaves desconhecidas descartadas.
-      req.body = crmDealItemSchema.parse(req.body);
+      req.body = container.resolve<BodySchemaPort>('CrmDealItemSchema').parse(req.body);
     } catch (error) {
       next(error);
       return;
@@ -265,7 +307,7 @@ apiKeyV1DealRoutes.put(
   async (req, res, next) => {
     try {
       await requireLeadInOrganization(req, String(req.params.id));
-      req.body = moveCrmRecordSchema.parse(req.body);
+      req.body = container.resolve<BodySchemaPort>('MoveCrmRecordSchema').parse(req.body);
     } catch (error) {
       next(error);
       return;
