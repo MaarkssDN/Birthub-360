@@ -43,6 +43,22 @@ searchQueueEvents?.on('failed', ({ jobId, failedReason }) => {
   logger.error({ jobId, failedReason }, 'Job failed in search queue');
 });
 
+/** Organização única dos documentos do job de indexação, ou null se ausente/mista. Exportada para teste (B2-15). */
+export function organizationIdFromSearchJob(jobData: unknown): string | null {
+  const docs = (jobData as { data?: unknown } | null)?.data;
+  if (!Array.isArray(docs) || docs.length === 0) return null;
+  const orgs = new Set(
+    docs
+      .map((doc) =>
+        doc && typeof doc === 'object'
+          ? (doc as { organizationId?: unknown }).organizationId
+          : undefined,
+      )
+      .filter((org): org is string => typeof org === 'string' && org.length > 0),
+  );
+  return orgs.size === 1 ? [...orgs][0] : null;
+}
+
 export const createSearchWorker = () => {
   const worker = new Worker(
     SEARCH_QUEUE_NAME,
@@ -89,6 +105,10 @@ export const createSearchWorker = () => {
       queue: SEARCH_QUEUE_NAME,
       jobId: job.id,
       jobName: job.name,
+      // B2-15: deriva a organização dos documentos do job quando é única; sem
+      // organização derivável (ex.: delete só com id), o registro cai em escopo
+      // system e a DLQ guarda só metadados, sem payload de tenant.
+      organizationId: organizationIdFromSearchJob(job.data),
       attemptsMade: job.attemptsMade,
       error: err,
       data: job.data,

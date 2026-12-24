@@ -90,6 +90,7 @@ describe('recordDeadLetter', () => {
     expect(details.failedAt).toEqual(expect.any(String));
     expect(details.correlationId).toBe('corr-1');
     expect(details.reprocessKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(details.scope).toBe('tenant');
     expect(details.data).toEqual({ leadId: 'lead-1' });
   });
 
@@ -110,6 +111,7 @@ describe('recordDeadLetter', () => {
     await recordDeadLetter({
       queue: 'whatsapp-outbound',
       jobId: 'job-pii',
+      organizationId: 'org-1',
       jobName: 'send',
       attemptsMade: 3,
       error: new Error('falha ao enviar para cliente.teste@example.com tel (11) 98765-4321'),
@@ -137,6 +139,7 @@ describe('recordDeadLetter', () => {
     await recordDeadLetter({
       queue: 'enrichment-queue',
       jobId: 'job-3',
+      organizationId: 'org-1',
       jobName: 'enrich',
       attemptsMade: 3,
       error: new Error('falhou'),
@@ -146,5 +149,26 @@ describe('recordDeadLetter', () => {
     const details = JSON.parse(auditLogCreateMock.mock.calls[0][0].data.details);
     expect(details.data.apiKey).toBe('[REDACTED]');
     expect(details.data.companyId).toBe('c1');
+  });
+});
+
+describe('recordDeadLetter — escopo system/global (B2-15)', () => {
+  it('sem organização, guarda só metadados e nunca o payload do job', async () => {
+    await recordDeadLetter({
+      queue: 'search-indexing',
+      jobId: 'job-system',
+      jobName: 'add',
+      attemptsMade: 3,
+      error: new Error('meilisearch indisponível'),
+      data: { index: 'leads', data: [{ id: 'lead-1', organizationId: 'org-secreta' }] },
+    });
+
+    const data = auditLogCreateMock.mock.calls[0][0].data;
+    expect(data.tenantId).toBe('');
+    const details = JSON.parse(data.details);
+    expect(details.scope).toBe('system');
+    expect(details.data).toBeUndefined();
+    expect(JSON.stringify(details)).not.toContain('org-secreta');
+    expect(JSON.stringify(details)).not.toContain('lead-1');
   });
 });
