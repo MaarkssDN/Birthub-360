@@ -87,7 +87,7 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
     const def = (node as unknown as { def?: Record<string, unknown> }).def;
     entries.push([node, 'def', def]);
     if (!def || typeof def !== 'object') return;
-    entries.push([def, KEYS, Object.keys(def).join('\0')]);
+    void def.shape; entries.push([def, KEYS, Object.keys(def).join('\0')]);
     // Materializa o getter preguiçoso de `shape` antes de registrar.
     const shape = def.shape as Record<string, unknown> | undefined;
     entries.push([def, 'shape', shape]);
