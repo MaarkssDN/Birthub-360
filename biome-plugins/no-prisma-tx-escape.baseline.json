@@ -12,7 +12,7 @@
     ],
     "src/features/activities/infra/PrismaActivityRepository.ts": [
       "$transaction:d6978c41c2ea9ed4",
-      "$transaction:f4ec08a31cf42ad4"
+      "$transaction:c6f104f2b0e03d75"
     ],
     "src/features/activities/services/activity.service.ts": [
       "$transaction:d6978c41c2ea9ed4"
