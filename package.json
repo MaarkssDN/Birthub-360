@@ -268,7 +268,7 @@
     "openai": {
       "zod": "$zod"
     },
-    "mysql2": "^3.22.0",
+    "mysql2": "^3.25.0",
     "qs": "^6.16.1",
     "deepmerge": "4.1.2",
     "systeminformation": "^5.33.19",
@@ -316,7 +316,11 @@
     "engine.io": "^6.6.13",
     "ws": "^8.23.1",
     "terser": "^5.51.4",
-    "plist": "^5.0.1"
+    "plist": "^5.0.1",
+    "cron-parser": "^5.10.1",
+    "jsdom": {
+      "parse5": "^8.1.1"
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
