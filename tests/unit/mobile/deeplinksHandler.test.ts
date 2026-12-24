@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  buildPushDeepLink,
   MobileDeepLinkRouter,
+  notificationEntityRoute,
   parseNativeDeepLinkToRoute,
 } from '../../../src/mobile/deeplinks/handler.js';
 import { ACTIVE_NAV_TABS } from '../../../src/lib/navigationBus.js';
@@ -66,7 +68,7 @@ describe('parseNativeDeepLinkToRoute — App Links https/http', () => {
   it('/app sem segmento e /app/dashboard caem em /app', () => {
     expect(parseNativeDeepLinkToRoute('https://app.birthhub360.com.br/app')).toBe('/app');
     expect(parseNativeDeepLinkToRoute('https://app.birthhub360.com.br/app/dashboard')).toBe(
-      '/app/dashboard',
+      '/app',
     );
   });
 
@@ -81,6 +83,91 @@ describe('parseNativeDeepLinkToRoute — App Links https/http', () => {
     expect(parseNativeDeepLinkToRoute('https://app.birthhub360.com.br/aplicativo/crm')).toBe('/app');
     expect(parseNativeDeepLinkToRoute('nao-e-url')).toBe('/app');
     expect(parseNativeDeepLinkToRoute('')).toBe('/app');
+  });
+});
+
+describe('FIX-PUSH-MOBILE-20261215 — entidade, host e query', () => {
+  it('scheme custom preserva caminho profundo e query allowlistada (entidade do push)', () => {
+    expect(parseNativeDeepLinkToRoute('birthhub360://crm?lead=lead-1')).toBe(
+      '/app/crm?lead=lead-1',
+    );
+    expect(parseNativeDeepLinkToRoute('birthhub360://crm/leads/lead-1?tab=timeline')).toBe(
+      '/app/crm/leads/lead-1?tab=timeline',
+    );
+  });
+
+  it('descarta query fora da allowlist (token/auth nunca entram na rota)', () => {
+    expect(
+      parseNativeDeepLinkToRoute('birthhub360://crm?lead=lead-1&token=segredo&auth=x'),
+    ).toBe('/app/crm?lead=lead-1');
+    expect(
+      parseNativeDeepLinkToRoute(
+        'https://app.birthhub360.com.br/app/crm?lead=lead-1&token=segredo',
+      ),
+    ).toBe('/app/crm?lead=lead-1');
+  });
+
+  it('https só do host canônico; http e host estranho caem em /app', () => {
+    expect(parseNativeDeepLinkToRoute('https://evil.example.com/app/crm?lead=lead-1')).toBe(
+      '/app',
+    );
+    expect(parseNativeDeepLinkToRoute('http://app.birthhub360.com.br/app/crm')).toBe('/app');
+  });
+
+  it('segmento inseguro cai em /app', () => {
+    expect(parseNativeDeepLinkToRoute('birthhub360://crm/a%2Fb')).toBe('/app');
+    expect(parseNativeDeepLinkToRoute('https://app.birthhub360.com.br/app/crm/a%5Cb')).toBe(
+      '/app',
+    );
+  });
+
+  it('buildPushDeepLink abre a entidade ou a central, nunca inventa rota', () => {
+    expect(buildPushDeepLink('lead', 'lead-1')).toBe('birthhub360://crm?lead=lead-1');
+    expect(buildPushDeepLink('deal', 'deal-1')).toBe('birthhub360://crm?funnel=Negocio&lead=deal-1');
+    expect(buildPushDeepLink('swarm', null)).toBe('birthhub360://notifications');
+    expect(buildPushDeepLink('lead', 'id com espaço')).toBe('birthhub360://notifications');
+    expect(parseNativeDeepLinkToRoute(buildPushDeepLink('lead', 'lead-1'))).toBe(
+      '/app/crm?lead=lead-1',
+    );
+  });
+});
+
+describe('FIX-PUSH-2 — rota de entidade e alvo pendente persistido', () => {
+  it('notificationEntityRoute leva à entidade ou null sem entidade', () => {
+    expect(notificationEntityRoute('lead', 'lead-1')).toBe('/app/crm?lead=lead-1');
+    // Deal usa os params reais do CrmBoard (funnel+lead), não ?deal= inexistente.
+    expect(buildPushDeepLink('deal', 'deal-1')).toBe(
+      'birthhub360://crm?funnel=Negocio&lead=deal-1',
+    );
+    expect(notificationEntityRoute('deal', 'deal-1')).toBe('/app/crm?lead=deal-1&funnel=Negocio');
+    expect(parseNativeDeepLinkToRoute('birthhub360://crm?funnel=evil&lead=lead-1')).toBe(
+      '/app/crm?lead=lead-1',
+    );
+    expect(notificationEntityRoute('swarm', null)).toBeNull();
+    expect(notificationEntityRoute(null, null)).toBeNull();
+  });
+
+  it('alvo pendente sobrevive a nova instância via storage e é consumido uma vez', () => {
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    const first = new MobileDeepLinkRouter(storage);
+    first.handleIncomingDeepLink('birthhub360://crm?lead=lead-1', false);
+    const afterRestart = new MobileDeepLinkRouter(storage);
+    expect(afterRestart.consumePostLoginTarget()).toBe('/app/crm?lead=lead-1');
+    expect(new MobileDeepLinkRouter(storage).consumePostLoginTarget()).toBe('/app');
+  });
+
+  it('storage com valor externo não injeta rota', () => {
+    const storage = {
+      getItem: () => 'https://evil.example.com/phish',
+      setItem: () => undefined,
+      removeItem: () => undefined,
+    };
+    expect(new MobileDeepLinkRouter(storage).consumePostLoginTarget()).toBe('/app');
   });
 });
 

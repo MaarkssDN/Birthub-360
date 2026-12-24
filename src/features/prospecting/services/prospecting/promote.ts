@@ -49,6 +49,15 @@ async function findExistingCompany(input: PromoteInput) {
  * persistido e sumia na primeira busca real.
  */
 export async function promoteToCrm(input: PromoteInput) {
+  if (!input.organizationId?.trim() || !input.tradeName?.trim() || !input.source?.trim()) {
+    throw new Error('organizationId, tradeName e source são obrigatórios para promover.');
+  }
+  input = {
+    ...input,
+    organizationId: input.organizationId.trim(),
+    tradeName: input.tradeName.trim(),
+    source: input.source.trim(),
+  };
   const derivedLocation = splitLocation(input.location);
   const city = input.city || derivedLocation.city || null;
   const state = input.state || derivedLocation.state || null;
@@ -82,7 +91,9 @@ export async function promoteToCrm(input: PromoteInput) {
         companyId: company.id,
         organizationId: input.organizationId,
         status: { notIn: ['Negocios_Ganhos', 'Negocios_Perdidos', 'Lead_Desqualificado'] },
+        deletedAt: null,
       },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       include: { company: true, contact: true, timeline: true },
     });
     if (openLead) {
@@ -102,7 +113,7 @@ export async function promoteToCrm(input: PromoteInput) {
   }
 
   let contact = null;
-  if (input.contact?.name) {
+  if (input.contact?.name?.trim()) {
     // Rotulagem LGPD na observação (já que schema é propriedade do Agente 01)
     const isFromProvider =
       input.source.toLowerCase().includes('apollo') ||
@@ -113,7 +124,7 @@ export async function promoteToCrm(input: PromoteInput) {
 
     contact = await prisma.contact.create({
       data: {
-        name: input.contact.name,
+        name: input.contact.name.trim(),
         role: input.contact.role,
         companyId: company.id,
         status: 'Ativo',
@@ -139,8 +150,18 @@ export async function promoteToCrm(input: PromoteInput) {
     }
   }
 
-  const finalCompany = enrichmentResult?.company || company;
-  const fit = enrichmentResult?.fit;
+  // Enriquecimento nunca pode trocar a empresa do lead: se devolver outra company
+  // (bug/cross-tenant), ignora o resultado e usa a company resolvida neste tenant.
+  const enrichmentMatches =
+    enrichmentResult?.company?.id === company.id &&
+    (!('organizationId' in enrichmentResult.company) ||
+      enrichmentResult.company.organizationId === input.organizationId);
+  const finalCompany = enrichmentMatches ? enrichmentResult.company : company;
+  const rawFit = enrichmentMatches ? enrichmentResult?.fit : undefined;
+  const fit =
+    rawFit && Number.isFinite(rawFit.score) && rawFit.score >= 0 && rawFit.score <= 100
+      ? rawFit
+      : undefined;
 
   const lead = await prisma.lead.create({
     data: {
@@ -156,7 +177,7 @@ export async function promoteToCrm(input: PromoteInput) {
       timeline: {
         create: {
           type: 'creation',
-          description: `Lead criado via ${input.source}${enrichmentResult ? ' — enriquecido automaticamente com dados da Receita Federal' : ''}`,
+          description: `Lead criado via ${input.source}${enrichmentMatches ? ' — enriquecido automaticamente com dados da Receita Federal' : ''}`,
         },
       },
     },
@@ -204,6 +225,6 @@ export async function promoteToCrm(input: PromoteInput) {
         : null,
     },
     fit,
-    enrichment: enrichmentResult,
+    enrichment: enrichmentMatches ? enrichmentResult : null,
   };
 }

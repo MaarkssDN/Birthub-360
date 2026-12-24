@@ -168,6 +168,60 @@ describe('rate limit por contato — no máximo N toques (default 3) em 24h, qua
     expect(reloaded?.attempts[0].skipReason).toBe('contact-rate-limit');
   });
 
+  it('channel-spacing registra skipped uma vez por episódio — espera entre canais não é silenciosa', async () => {
+    const LEAD = 'lead-spacing';
+    // 1 toque WhatsApp há 10 min: abaixo do teto de contato (3), mas dentro
+    // dos 30 min de espaçamento para um toque de e-mail de outra cadência.
+    seedPriorSentTouches(runRepo, {
+      runId: 'run-historico',
+      leadId: LEAD,
+      channel: 'whatsapp',
+      count: 1,
+      sentAt: new Date(NOW.getTime() - 10 * 60_000),
+    });
+    runRepo.seed(
+      startCadenceRun({
+        id: 'run-novo',
+        organizationId: ORG,
+        leadId: LEAD,
+        sequenceId: EMAIL_TOUCH_SEQUENCE.id,
+        startedAt: NOW,
+      }),
+    );
+    const dispatcher = new ScriptedDispatcher();
+    const deps = {
+      runRepo,
+      optOutRepo,
+      subjectResolver: emailResolverFrom({}),
+      dispatcher,
+      lock: noopLock(),
+      rateLimit: new InMemoryCadenceRateLimitPort(runRepo, () => null),
+      isWithinBusinessWindow: () => true,
+      hasLeadReplied: async () => false,
+    };
+
+    const first = await advanceCadenceRun(deps, ORG, 'run-novo', EMAIL_TOUCH_SEQUENCE, NOW);
+    expect(first.decision).toEqual({ type: 'wait', reason: 'channel-spacing' });
+    expect(dispatcher.calls).toHaveLength(0);
+    expect(first.run.attempts).toHaveLength(1);
+    expect(first.run.attempts[0]).toMatchObject({
+      result: 'skipped',
+      skipReason: 'channel-spacing',
+      touchOrder: 1,
+    });
+
+    // Tick seguinte com o mesmo motivo: deduplicado, sem linha nova.
+    const second = await advanceCadenceRun(
+      deps,
+      ORG,
+      'run-novo',
+      EMAIL_TOUCH_SEQUENCE,
+      new Date(NOW.getTime() + 5 * 60_000),
+    );
+    expect(second.decision).toEqual({ type: 'wait', reason: 'channel-spacing' });
+    expect(second.run.attempts).toHaveLength(1);
+  });
+
   it('(b) contato abaixo do limite (2 toques anteriores) passa normalmente — dispatcher chamado, toque avança', async () => {
     const LEAD = 'lead-abaixo-do-limite';
     seedPriorSentTouches(runRepo, {
@@ -552,5 +606,36 @@ describe('evaluateRateLimitForUpcomingTouch — política customizada via parâm
     });
 
     expect(reason).toBe('contact-rate-limit'); // com o default (3) este mesmo cenário passaria
+  });
+});
+
+describe('toque pendente de confirmação conta para cap e espaçamento', () => {
+  it('voz pending de outra cadência conta como toque entregue ao contato', async () => {
+    const runRepo = new InMemoryCadenceRunRepository();
+    let run: CadenceRunState = startCadenceRun({
+      id: 'run-voice-pending',
+      organizationId: ORG,
+      leadId: 'lead-pending',
+      sequenceId: 'seq-voice',
+      startedAt: NOW,
+    });
+    const seq: CadenceSequenceDefinition = {
+      id: 'seq-voice',
+      name: 'voz',
+      touches: [{ order: 1, channel: 'voice', delayHoursFromPrevious: 0 }],
+    };
+    run = recordTouchAttempt(run, seq, seq.touches[0], NOW, {
+      result: 'pending',
+      providerMessageId: 'call-123',
+    });
+    runRepo.seed(run);
+
+    const port = new InMemoryCadenceRateLimitPort(runRepo, () => null);
+    const since = new Date(NOW.getTime() - 24 * 3600_000);
+    await expect(port.countSentTouchesForContact(ORG, 'lead-pending', since, NOW)).resolves.toBe(1);
+    await expect(port.findLastSentTouch(ORG, 'lead-pending')).resolves.toEqual({
+      channel: 'voice',
+      attemptedAt: NOW,
+    });
   });
 });

@@ -18,6 +18,7 @@ import { discoverViaCompanyCatalog } from '../companyCatalogDiscovery.service.js
 import { fetchCnpjData } from '../enrichment/cnpjLookup.js';
 import {
   annotateTurboCandidate,
+  compareTurboCandidates,
   getTurboFilterWarnings,
   hasUnavailableDiscoveryFilter,
   matchesTurboLocalFilters,
@@ -80,11 +81,15 @@ export async function discoverViaGooglePlaces(
       size: 'Não informado',
       location: [p.city, p.state].filter(Boolean).join(', '),
       locationObserved: !!(p.city || p.state),
-      fitScoreEstimate: p.rating ? Math.round(Math.min(100, p.rating * 20)) : 60,
+      fitScoreEstimate:
+        p.rating != null && Number.isFinite(p.rating) && p.rating > 0 && p.rating <= 5
+          ? Math.round(p.rating * 20)
+          : 0,
       suggestedContact: null,
-      rationale: p.rating
-        ? `Encontrado via Google Places — nota ${p.rating} (${p.userRatingCount || 0} avaliações)`
-        : 'Encontrado via Google Places',
+      rationale:
+        p.rating != null && Number.isFinite(p.rating) && p.rating > 0 && p.rating <= 5
+          ? `Encontrado via Google Places — nota ${p.rating} (${p.userRatingCount || 0} avaliações)`
+          : 'Encontrado via Google Places',
       website: p.website || null,
       phone: p.phone || null,
     }));
@@ -450,7 +455,7 @@ export async function discoverCandidates(
       annotateTurboCandidate(candidate, criteria.icpPesos);
     }
 
-    finalCandidates.sort((a, b) => b.fitScoreEstimate - a.fitScoreEstimate);
+    finalCandidates.sort(compareTurboCandidates);
 
     const hadProviderError = tracker.providerCalls.some((c) => c.status === 'error');
     const finishStatus: SearchExecutionStatus = !hadProviderError

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  bitrixSyncDriftCurrent,
   bitrixSyncDriftDetectedTotal,
+  bitrixSyncDriftRecordsChecked,
+  bitrixSyncDriftScanIncomplete,
+  bitrixSyncDriftScanLastSuccessTimestampSeconds,
   computeRecordChecksum,
   detectBitrixLocalDrift,
 } from '../driftMonitor.js';
@@ -12,6 +16,10 @@ vi.mock('@/lib/logger', () => ({
 describe('[59 · Ruy] Monitor de drift por checksum Bitrix vs banco local', () => {
   beforeEach(() => {
     bitrixSyncDriftDetectedTotal.reset();
+    bitrixSyncDriftCurrent.reset();
+    bitrixSyncDriftScanLastSuccessTimestampSeconds.reset();
+    bitrixSyncDriftScanIncomplete.reset();
+    bitrixSyncDriftRecordsChecked.reset();
   });
 
   it('gera o mesmo checksum SHA-256 independentemente da ordem das chaves em fields ou espaços laterais', () => {
@@ -122,5 +130,112 @@ describe('[59 · Ruy] Monitor de drift por checksum Bitrix vs banco local', () =
         }),
       ]),
     );
+  });
+
+  it('scan parcial (pagesExhausted=false) não inventa missing-remote: vira unknown-partial-scan fora do drift e do contador', async () => {
+    const report = detectBitrixLocalDrift({
+      organizationId: 'org-1',
+      entityType: 'lead',
+      pagesExhausted: false,
+      remoteRecords: [{ bitrixRecordId: '101', stage: 'NEW', title: 'Empresa A' }],
+      localRecords: [
+        { bitrixRecordId: '101', localId: 'l101', stage: 'NEW', title: 'Empresa A' },
+        // 108 pode existir no Bitrix além do teto de páginas: ausência de prova, não drift.
+        { bitrixRecordId: '108', localId: 'l108', stage: 'NEW', title: 'Empresa H' },
+      ],
+    });
+
+    expect(report.inSyncCount).toBe(1);
+    expect(report.driftedCount).toBe(0);
+    expect(report.unknownCount).toBe(1);
+    expect(report.pagesExhausted).toBe(false);
+    expect(report.items).toEqual([
+      expect.objectContaining({ bitrixRecordId: '108', reason: 'unknown-partial-scan' }),
+    ]);
+    const counter = await bitrixSyncDriftDetectedTotal.get();
+    expect(counter.values).toEqual([]);
+    const incomplete = await bitrixSyncDriftScanIncomplete.get();
+    expect(incomplete.values).toEqual([
+      expect.objectContaining({ labels: { tenant: 'org-1', entity: 'lead' }, value: 1 }),
+    ]);
+  });
+
+  it('duplicidade local do mesmo bitrixRecordId vira duplicate-id e sai do in-sync (não mascara)', () => {
+    const report = detectBitrixLocalDrift({
+      organizationId: 'org-1',
+      entityType: 'lead',
+      remoteRecords: [{ bitrixRecordId: '105', stage: 'NEW', title: 'Empresa E' }],
+      localRecords: [
+        { bitrixRecordId: '105', localId: 'l105a', stage: 'JUNK', title: 'Empresa E' },
+        { bitrixRecordId: '105', localId: 'l105b', stage: 'NEW', title: 'Empresa E' },
+      ],
+    });
+
+    expect(report.inSyncCount).toBe(0);
+    expect(report.driftedCount).toBe(1);
+    expect(report.totalLocal).toBe(2);
+    expect(report.uniqueLocalCount).toBe(1);
+    expect(report.items).toEqual([
+      expect.objectContaining({
+        bitrixRecordId: '105',
+        reason: 'duplicate-id',
+        duplicateLocalIds: ['l105a', 'l105b'],
+      }),
+    ]);
+  });
+
+  it('gauge de estado atual zera quando o drift resolve e frescor/incompletude/checados são publicados', async () => {
+    const drifted = detectBitrixLocalDrift({
+      organizationId: 'org-1',
+      entityType: 'deal',
+      remoteRecords: [{ bitrixRecordId: '201', stage: 'C1:NEW', title: null, value: 1000 }],
+      localRecords: [
+        { bitrixRecordId: '201', localId: 'l201', stage: 'C1:NEW', title: null, value: 900 },
+      ],
+    });
+    expect(drifted.countsByReason['checksum-mismatch']).toBe(1);
+    let current = await bitrixSyncDriftCurrent.get();
+    expect(current.values).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          labels: { tenant: 'org-1', entity: 'deal', reason: 'checksum-mismatch' },
+          value: 1,
+        }),
+      ]),
+    );
+
+    const resolved = detectBitrixLocalDrift({
+      organizationId: 'org-1',
+      entityType: 'deal',
+      remoteRecords: [{ bitrixRecordId: '201', stage: 'C1:NEW', title: null, value: 1000 }],
+      localRecords: [
+        { bitrixRecordId: '201', localId: 'l201', stage: 'C1:NEW', title: null, value: 1000 },
+      ],
+    });
+    expect(resolved.driftedCount).toBe(0);
+    current = await bitrixSyncDriftCurrent.get();
+    expect(current.values).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          labels: { tenant: 'org-1', entity: 'deal', reason: 'checksum-mismatch' },
+          value: 0,
+        }),
+        expect.objectContaining({
+          labels: { tenant: 'org-1', entity: 'deal', reason: 'missing-remote' },
+          value: 0,
+        }),
+      ]),
+    );
+
+    const lastSuccess = await bitrixSyncDriftScanLastSuccessTimestampSeconds.get();
+    expect(lastSuccess.values[0]?.value).toBeGreaterThan(0);
+    const incomplete = await bitrixSyncDriftScanIncomplete.get();
+    expect(incomplete.values).toEqual([
+      expect.objectContaining({ labels: { tenant: 'org-1', entity: 'deal' }, value: 0 }),
+    ]);
+    const checked = await bitrixSyncDriftRecordsChecked.get();
+    expect(checked.values).toEqual([
+      expect.objectContaining({ labels: { tenant: 'org-1', entity: 'deal' }, value: 1 }),
+    ]);
   });
 });

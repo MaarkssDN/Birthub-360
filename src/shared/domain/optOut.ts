@@ -73,11 +73,57 @@ export interface OptOutRecord {
   createdAt: Date;
 }
 
+/**
+ * Artefato de cópia (PDF/planilha/página) não é outro identificador: largura
+ * total dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem — sem
+ * isso, o STOP registrado/consultado na variante nunca casava a forma limpa
+ * e a cadência seguia disparando (bypass de consentimento). Só-invisível
+ * vale como ausente.
+ */
+function cleanCopyIdentifier(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+/** Tenant/ator copiados não são outro tenant/ator; só-invisível é ausente. */
+export function normalizeOptOutIdentifier(value: string | null | undefined): string | null {
+  return cleanCopyIdentifier(value);
+}
+
+const CADENCE_CHANNELS: readonly CadenceChannel[] = ['email', 'whatsapp', 'voice'];
+
+/** Canal máquina copiado casa a forma limpa; desconhecido/só-invisível é ausente. */
+export function normalizeOptOutChannel(value: string | null | undefined): CadenceChannel | null {
+  const cleaned = cleanCopyIdentifier(value)?.toLowerCase();
+  return CADENCE_CHANNELS.includes(cleaned as CadenceChannel) ? (cleaned as CadenceChannel) : null;
+}
+
+/**
+ * Escopo copiado casa a forma limpa. Escopo desconhecido/só-invisível nunca
+ * vira registro inerte: fail-closed como `global` (consentimento sem bypass).
+ */
+export function normalizeOptOutScope(value: string | null | undefined): OptOutScope {
+  const cleaned = cleanCopyIdentifier(value)?.toLowerCase();
+  if (cleaned === 'global') return 'global';
+  return normalizeOptOutChannel(cleaned) ?? 'global';
+}
+
+/** Origem copiada casa a forma limpa; desconhecida é registro manual. */
+export function normalizeOptOutOriginChannel(
+  value: string | null | undefined,
+): OptOutOriginChannel {
+  const cleaned = cleanCopyIdentifier(value)?.toLowerCase();
+  if (cleaned === 'manual' || cleaned === 'import') return cleaned;
+  return normalizeOptOutChannel(cleaned) ?? 'manual';
+}
+
 /** E-mail normalizado (minúsculo, sem espaço nas pontas) — mesma chave de comparação sempre. */
 function normalizeEmail(email: string | null | undefined): string | null {
-  if (!email) return null;
-  const trimmed = email.trim().toLowerCase();
-  return trimmed.length > 0 && trimmed.includes('@') ? trimmed : null;
+  const trimmed = cleanCopyIdentifier(email)?.toLowerCase();
+  return trimmed?.includes('@') && trimmed !== '@' ? trimmed : null;
 }
 
 /**
@@ -88,9 +134,9 @@ function normalizeEmail(email: string | null | undefined): string | null {
  */
 export function normalizeOptOutSubject(subject: OptOutSubject): NormalizedOptOutSubject {
   return {
-    leadId: subject.leadId?.trim() || null,
+    leadId: cleanCopyIdentifier(subject.leadId),
     email: normalizeEmail(subject.email),
-    phoneE164: toE164BR(subject.phoneE164 ?? undefined),
+    phoneE164: toE164BR(cleanCopyIdentifier(subject.phoneE164) ?? undefined),
   };
 }
 
@@ -109,15 +155,29 @@ export function subjectsMatch(
   record: NormalizedOptOutSubject,
   query: NormalizedOptOutSubject,
 ): boolean {
-  if (record.leadId !== null && record.leadId === query.leadId) return true;
-  if (record.email !== null && record.email === query.email) return true;
-  if (record.phoneE164 !== null && record.phoneE164 === query.phoneE164) return true;
+  // Registro legado/importado gravado na variante também casa: normalizar os
+  // dois lados, nunca só a consulta.
+  const normalizedRecord = normalizeOptOutSubject(record);
+  const normalizedQuery = normalizeOptOutSubject(query);
+  if (normalizedRecord.leadId !== null && normalizedRecord.leadId === normalizedQuery.leadId)
+    return true;
+  if (normalizedRecord.email !== null && normalizedRecord.email === normalizedQuery.email)
+    return true;
+  if (
+    normalizedRecord.phoneE164 !== null &&
+    normalizedRecord.phoneE164 === normalizedQuery.phoneE164
+  )
+    return true;
   return false;
 }
 
 /** Se um registro de opt-out bloqueia especificamente este canal (o registro casou; falta checar o escopo). */
 export function scopeBlocksChannel(scope: OptOutScope, channel: CadenceChannel): boolean {
-  return scope === 'global' || scope === channel;
+  const normalizedScope = normalizeOptOutScope(scope);
+  if (normalizedScope === 'global') return true;
+  const normalizedChannel = normalizeOptOutChannel(channel);
+  // Canal não reconhecível não prova que o escopo de canal é outro: fail-closed.
+  return normalizedChannel === null || normalizedScope === normalizedChannel;
 }
 
 /**

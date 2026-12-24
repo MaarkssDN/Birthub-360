@@ -43,7 +43,7 @@ export function StaleDataIndicator({
         <span>
           {message}
           {lastUpdated && (
-            <span className="ml-1 opacity-80">
+            <span className="ml-1 opacity-85 tabular-nums">
               Última sincronização: {formatLastUpdated(lastUpdated)}
             </span>
           )}
@@ -54,9 +54,12 @@ export function StaleDataIndicator({
           type="button"
           onClick={onRefresh}
           disabled={isRefreshing}
-          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-warning/40 px-2.5 py-1 text-[11px] font-bold transition-colors hover:bg-warning/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-warning/40 px-2.5 py-1 text-[11px] font-bold motion-safe:transition-colors hover:bg-warning/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <RefreshCw className={cn('h-3 w-3', isRefreshing && 'animate-spin')} aria-hidden="true" />
+          <RefreshCw
+            className={cn('h-3 w-3', isRefreshing && 'motion-safe:animate-spin')}
+            aria-hidden="true"
+          />
           {isRefreshing ? 'Sincronizando…' : 'Sincronizar agora'}
         </button>
       )}

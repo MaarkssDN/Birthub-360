@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { useState } from 'react';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CommandPalette } from './CommandPalette.js';
 
 const mockNavigate = vi.fn();
@@ -17,7 +18,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
   };
 });
 
-vi.mock('./ThemeContext.js', () => ({
+vi.mock('./design-system/ThemeContext.js', () => ({
   useTheme: () => ({ theme: 'light', setTheme: mockSetTheme, resolvedTheme: 'light' }),
 }));
 

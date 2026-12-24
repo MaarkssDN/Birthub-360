@@ -5,6 +5,12 @@ import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { Dialog } from '../../../components/ui/Dialog.js';
 import { api } from '../../../lib/api.js';
 import { toast } from '../../../lib/toast.js';
+import {
+  cleanSavedViewName,
+  describeSavedView,
+  normalizeSavedViewFilters,
+  normalizeSavedViews,
+} from './savedViewsPanelCopy.js';
 
 export interface SavedViewFilters {
   owner?: string;
@@ -55,7 +61,7 @@ export function SavedViewsPanel({
     try {
       setLoading(true);
       const data = await api.get<SavedViewItem[]>('/api/crm/saved-views');
-      setViews(data || []);
+      setViews(normalizeSavedViews(data || []));
     } catch {
       toast.error('Erro ao carregar views salvas');
     } finally {
@@ -73,13 +79,14 @@ export function SavedViewsPanel({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newName.trim()) return;
+    const name = cleanSavedViewName(newName);
+    if (!name) return;
     try {
       setCreating(true);
       await api.post('/api/crm/saved-views', {
-        name: newName.trim(),
+        name,
         funnel: currentFunnel,
-        filters: currentFilters,
+        filters: normalizeSavedViewFilters(currentFilters),
       });
       toast.success('View salva com sucesso!');
       setNewName('');
@@ -109,17 +116,6 @@ export function SavedViewsPanel({
     } catch {
       toast.error('Erro ao excluir view');
     }
-  };
-
-  const describeView = (view: SavedViewItem) => {
-    const parts = [view.funnel === 'Lead' ? 'Leads' : 'Negócios'];
-    if (view.filters.owner) {
-      parts.push(`dono: ${ownerNameById[view.filters.owner] ?? view.filters.owner}`);
-    }
-    if (view.filters.q) {
-      parts.push(`busca: "${view.filters.q}"`);
-    }
-    return parts.join(' · ');
   };
 
   const dialogTitle = (
@@ -187,13 +183,16 @@ export function SavedViewsPanel({
               </div>
               <p className="text-[11px] text-ink-2">
                 Vai salvar:{' '}
-                {describeView({
-                  id: '',
-                  name: '',
-                  createdAt: '',
-                  funnel: currentFunnel,
-                  filters: currentFilters,
-                })}
+                {describeSavedView(
+                  {
+                    id: '',
+                    name: '',
+                    createdAt: '',
+                    funnel: currentFunnel,
+                    filters: currentFilters,
+                  },
+                  ownerNameById,
+                )}
               </p>
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -230,8 +229,12 @@ export function SavedViewsPanel({
                 className="p-4 rounded-2xl bg-surface border border-line hover:border-brand/30 transition-colors flex items-center justify-between gap-4"
               >
                 <div className="space-y-1 min-w-0">
-                  <span className="text-sm font-bold text-ink block truncate">{v.name}</span>
-                  <span className="text-[11px] text-ink-2 block truncate">{describeView(v)}</span>
+                  <span className="text-sm font-bold text-ink block truncate">
+                    {v.name || 'View sem nome'}
+                  </span>
+                  <span className="text-[11px] text-ink-2 block truncate">
+                    {describeSavedView(v, ownerNameById)}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <button

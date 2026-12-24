@@ -935,6 +935,8 @@ model User {
   // Onda B2b (Agente 00 — Commercial AI OS): views salvas do pipeline CRM são pessoais — só o
   // próprio dono lê/edita/exclui (ver SavedView abaixo).
   savedViews               SavedView[]
+  pushDeviceTokens         PushDeviceToken[]
+  pushDispatchLogs         PushDispatchLog[]
 
   agentSessions  AgentSession[]
   createdApiKeys APIKey[]
@@ -954,6 +956,8 @@ model Organization {
   activities               Activity[]
   documents                Document[]
   notifications            Notification[]
+  pushDeviceTokens         PushDeviceToken[]
+  pushDispatchLogs         PushDispatchLog[]
   automations              Automation[]
   aiLogs                   AILog[]
   aiGuardrailEvents        AIGuardrailEvent[]
@@ -2168,6 +2172,60 @@ model Notification {
   @@index([organizationId, readAt, createdAt])
   @@index([automationId])
   @@index([userId])
+}
+
+/// Device token de push mobile (FIX-PUSH-MOBILE-20261215, Agente 84 — Pia).
+/// Registro por tenant/usuário; envio FCM/APNS ainda não existe (credencial externa).
+/// Token gravado cifrado (enc:v1) e localizado por hash — nunca em texto puro.
+model PushDeviceToken {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// android | ios | web (validado no service; String para não travar rollout em enum).
+  platform       String
+  /// SHA-256 hex do token — único global: um aparelho, um dono por vez.
+  tokenHash      String   @unique
+  /// Token cifrado em repouso (AES-256-GCM, src/lib/crypto/secretFields.ts).
+  tokenEncrypted String
+  appVersion     String?
+  /// Opt-out por dispositivo: false = sender nunca deve mirar este aparelho.
+  enabled        Boolean  @default(true)
+  /// Consentimento para corpo da notificação na lock screen (default: genérico).
+  showBodyOnLockScreen Boolean @default(false)
+  /// Horário de silêncio do aparelho (hora local); null = sem silêncio.
+  quietStartHour Int?
+  quietEndHour   Int?
+  utcOffsetMinutes Int?
+  /// Categorias silenciadas neste aparelho (Alert|Warning|Info).
+  disabledKinds String[] @default([])
+  lastSeenAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, userId])
+  @@index([userId, lastSeenAt])
+}
+
+/// Registro idempotente de plano de despacho push: dedupKey única impede o
+/// mesmo alerta virar dois envios quando o sender existir. Sem conteúdo/PII.
+model PushDispatchLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notificationId String?
+  dedupKey       String   @unique
+  state          String
+  deviceCount    Int      @default(0)
+  deferredDeviceCount Int @default(0)
+  deepLink       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([organizationId, userId, createdAt])
 }
 
 /// Evento que dispara uma automação.

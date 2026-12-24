@@ -44,8 +44,9 @@ export function computeFitScore(input: FitScoreInput): FitScoreResult {
   const breakdown: ScoreBreakdownItem[] = [];
   let score = 0;
 
-  if (input.situacaoCadastral) {
-    if (input.situacaoCadastral.toUpperCase() === 'ATIVA') {
+  const situacaoCadastral = input.situacaoCadastral?.trim();
+  if (situacaoCadastral) {
+    if (situacaoCadastral.toUpperCase() === 'ATIVA') {
       score += 30;
       breakdown.push({
         label: 'Situação cadastral',
@@ -57,12 +58,17 @@ export function computeFitScore(input: FitScoreInput): FitScoreResult {
       breakdown.push({
         label: 'Situação cadastral',
         points: -40,
-        detail: `CNPJ com situação "${input.situacaoCadastral}" — risco alto`,
+        detail: `CNPJ com situação "${situacaoCadastral}" — risco alto`,
       });
     }
   }
 
-  if (input.capitalSocial != null) {
+  // Valor inválido (NaN/Infinity/negativo) não é evidência: critério ignorado, sem falso sucesso.
+  if (
+    input.capitalSocial != null &&
+    Number.isFinite(input.capitalSocial) &&
+    input.capitalSocial >= 0
+  ) {
     if (input.capitalSocial >= 100000) {
       score += 20;
       breakdown.push({
@@ -86,7 +92,11 @@ export function computeFitScore(input: FitScoreInput): FitScoreResult {
     }
   }
 
-  if (input.employeeCountEstimate != null) {
+  if (
+    input.employeeCountEstimate != null &&
+    Number.isInteger(input.employeeCountEstimate) &&
+    input.employeeCountEstimate > 0
+  ) {
     if (input.employeeCountEstimate >= 50) {
       score += 20;
       breakdown.push({
@@ -111,21 +121,26 @@ export function computeFitScore(input: FitScoreInput): FitScoreResult {
     }
   }
 
-  if (input.segmentKeywords?.length && input.cnaeDescription) {
-    const desc = input.cnaeDescription.toLowerCase();
-    const matched = input.segmentKeywords.some((k) => desc.includes(k.toLowerCase()));
+  // Keyword vazia casaria com qualquer CNAE (includes('') === true): filtrar antes de pontuar.
+  const segmentKeywords = (input.segmentKeywords ?? [])
+    .map((k) => k.trim().toLowerCase())
+    .filter(Boolean);
+  const cnaeDescription = input.cnaeDescription?.trim();
+  if (segmentKeywords.length && cnaeDescription) {
+    const desc = cnaeDescription.toLowerCase();
+    const matched = segmentKeywords.some((k) => desc.includes(k));
     if (matched) {
       score += 25;
       breakdown.push({
         label: 'Aderência de CNAE ao ICP',
         points: 25,
-        detail: `Atividade "${input.cnaeDescription}" combina com o segmento buscado`,
+        detail: `Atividade "${cnaeDescription}" combina com o segmento buscado`,
       });
     } else {
       breakdown.push({
         label: 'Aderência de CNAE ao ICP',
         points: 0,
-        detail: `Atividade "${input.cnaeDescription}" não confirma o segmento buscado`,
+        detail: `Atividade "${cnaeDescription}" não confirma o segmento buscado`,
       });
     }
   }

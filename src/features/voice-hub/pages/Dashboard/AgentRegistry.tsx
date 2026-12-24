@@ -1,7 +1,7 @@
+import { Bot, ChevronRight, Clock, Plus, Search, Trash2, User } from 'lucide-react';
 import type React from 'react';
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, Trash2, User, Bot, Clock, ChevronRight } from 'lucide-react';
 import type { AgentConfig } from '../../types.js';
 
 interface AgentRecord {
@@ -117,6 +117,7 @@ export default function AgentRegistry() {
           <input
             type="text"
             placeholder="Pesquisar por nome ou modelo do agente..."
+            aria-label="Pesquisar por nome ou modelo do agente"
             className="w-full bg-transparent border-none px-4 py-3 text-slate-800 dark:text-white placeholder:text-red-900 focus:outline-none focus:ring-0"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
@@ -231,7 +232,7 @@ export default function AgentRegistry() {
                   <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
                     <div className="flex items-center gap-2 text-xs text-slate-500">
                       <Clock className="h-3.5 w-3.5" />
-                      Atualizado em {new Date(agent.updatedAt).toLocaleDateString()}
+                      Atualizado em {new Date(agent.updatedAt).toLocaleDateString('pt-BR')}
                     </div>
 
                     <div className="flex items-center text-brand-600 dark:text-brand-400 text-sm font-bold group-hover:translate-x-1 transition-transform">

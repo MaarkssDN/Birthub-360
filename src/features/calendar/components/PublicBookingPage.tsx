@@ -12,6 +12,19 @@ import {
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../../../lib/api.js';
+import {
+  bookingSuccessDateLabel,
+  bookingSuccessMessage,
+  cleanCalendarLabel,
+  cleanCalendarObservations,
+  maxBookingDateKey,
+  normalizeBookingSlugInput,
+  normalizeBookingSuccessSnapshot,
+  normalizePublicBookingSnapshot,
+  PUBLIC_BOOKING_NOTES_MAX,
+  pickBookingSlot,
+  validatePublicBookingForm,
+} from '../calendar.util.js';
 
 interface BookingLinkData {
   id: string;
@@ -27,13 +40,26 @@ interface BookingLinkData {
   availableSlots: string[];
 }
 
+const BOOKING_TIME_ZONE = 'America/Sao_Paulo';
+
+/** Dia civil de hoje em São Paulo — `toISOString()` é UTC e virava "amanhã" à noite. */
+function todayCivilInBookingZone(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: BOOKING_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
 export function PublicBookingPage() {
-  const { slug } = useParams<{ slug: string }>();
+  const { slug: rawSlug } = useParams<{ slug: string }>();
+  const slug = rawSlug ? normalizeBookingSlugInput(rawSlug) : rawSlug;
   const [data, setData] = useState<BookingLinkData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState(todayCivilInBookingZone);
   const [selectedSlot, setSelectedSlot] = useState<string>('10:00');
 
   const [form, setForm] = useState({
@@ -44,37 +70,60 @@ export function PublicBookingPage() {
     notes: '',
   });
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [successData, setSuccessData] = useState<{
     host: string;
     title: string;
     date: string;
     time: string;
     meetUrl: string | null;
+    emailSent?: boolean;
   } | null>(null);
 
   useEffect(() => {
     if (!slug) return;
+    let cancelled = false;
     setLoading(true);
+    // Slots reais do dia escolhido (conflitos/pastado filtrados no servidor).
+    // Sem o flag, trocar de data rápido deixava a resposta antiga sobrescrever
+    // os slots do dia novo (corrida).
     api
-      .get<BookingLinkData>(`/api/calendar/book/${slug}`)
+      .get<BookingLinkData>(`/api/calendar/book/${slug}?date=${selectedDate}`)
       .then((res) => {
-        setData(res);
-        if (res.availableSlots?.length > 0) {
-          setSelectedSlot(res.availableSlots[0]);
-        }
+        if (cancelled) return;
+        const clean = normalizePublicBookingSnapshot(res);
+        setData(clean);
+        setError(null);
+        setSelectedSlot((current) => pickBookingSlot(clean.availableSlots, current));
       })
       .catch((err) => {
+        if (cancelled) return;
         setError(
           err instanceof Error ? err.message : 'Link de agendamento não encontrado ou inativo.',
         );
       })
-      .finally(() => setLoading(false));
-  }, [slug]);
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, selectedDate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slug) return;
+    if (!slug || !selectedSlot) return;
+    const validationError = validatePublicBookingForm(
+      form,
+      selectedDate,
+      todayCivilInBookingZone(),
+    );
+    if (validationError) {
+      setSubmitError(validationError);
+      return;
+    }
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const res = await api.post<{
         host: string;
@@ -82,14 +131,32 @@ export function PublicBookingPage() {
         date: string;
         time: string;
         meetUrl: string | null;
+        emailSent?: boolean;
       }>(`/api/calendar/book/${slug}`, {
-        ...form,
-        date: selectedDate,
-        time: selectedSlot,
+        name: cleanCalendarLabel(form.name),
+        email: cleanCalendarLabel(form.email).toLowerCase(),
+        phone: cleanCalendarLabel(form.phone),
+        company: cleanCalendarLabel(form.company),
+        notes: cleanCalendarObservations(form.notes),
+        date: cleanCalendarLabel(selectedDate),
+        time: cleanCalendarLabel(selectedSlot),
       });
-      setSuccessData(res);
+      setSuccessData(normalizeBookingSuccessSnapshot(res));
     } catch (err: any) {
-      setError(err instanceof Error ? err.message : 'Falha ao realizar agendamento.');
+      // Erro de envio (ex.: horário acabou de ser ocupado) não pode derrubar a
+      // página inteira e perder o formulário: mostra inline e recarrega os
+      // slots do dia para a pessoa escolher outro horário.
+      setSubmitError(
+        err instanceof Error ? err.message : 'Falha ao realizar agendamento. Tente outro horário.',
+      );
+      api
+        .get<BookingLinkData>(`/api/calendar/book/${slug}?date=${selectedDate}`)
+        .then((res) => {
+          const clean = normalizePublicBookingSnapshot(res);
+          setData(clean);
+          setSelectedSlot((current) => pickBookingSlot(clean.availableSlots, current));
+        })
+        .catch(() => undefined);
     } finally {
       setSubmitting(false);
     }
@@ -146,10 +213,8 @@ export function PublicBookingPage() {
             <div className="flex items-center justify-between text-[var(--color-text-secondary)]">
               <span className="text-[var(--color-text-muted)]">Data e Hora:</span>
               <span className="font-bold">
-                {new Date(`${successData.date}T12:00:00`).toLocaleDateString('pt-BR', {
-                  dateStyle: 'full',
-                })}{' '}
-                às {successData.time}
+                {bookingSuccessDateLabel(successData.date)} às {successData.time} (horário de
+                Brasília)
               </span>
             </div>
           </div>
@@ -166,7 +231,7 @@ export function PublicBookingPage() {
           )}
 
           <p className="text-sm text-[var(--color-text-muted)]">
-            Um convite com o link da videoconferência foi enviado para o seu e-mail cadastrado.
+            {bookingSuccessMessage(successData.emailSent)}
           </p>
         </div>
       </div>
@@ -232,7 +297,8 @@ export function PublicBookingPage() {
                 id="booking-date"
                 type="date"
                 value={selectedDate}
-                min={new Date().toISOString().split('T')[0]}
+                min={todayCivilInBookingZone()}
+                max={maxBookingDateKey(todayCivilInBookingZone())}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                 required
@@ -252,11 +318,15 @@ export function PublicBookingPage() {
                 className="w-full bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)]"
                 required
               >
-                {data.availableSlots.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
-                  </option>
-                ))}
+                {data.availableSlots.length === 0 ? (
+                  <option value="">Sem horários neste dia</option>
+                ) : (
+                  data.availableSlots.map((slot) => (
+                    <option key={slot} value={slot}>
+                      {slot}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
           </div>
@@ -359,14 +429,21 @@ export function PublicBookingPage() {
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
                 placeholder="Gostaria de falar sobre dimensionamento de telemetria CAN..."
                 rows={2}
+                maxLength={PUBLIC_BOOKING_NOTES_MAX}
                 className="w-full px-3.5 py-2.5 bg-[var(--color-background)] border border-[var(--color-border-subtle)] rounded-[var(--radius-control)] text-xs text-[var(--color-text-primary)] focus:outline-none focus:border-[var(--color-heading-gold)] resize-none"
               />
             </div>
           </div>
 
+          {submitError && (
+            <p role="alert" className="text-sm font-semibold text-[var(--color-heading-danger)]">
+              {submitError}
+            </p>
+          )}
+
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !selectedSlot}
             className="w-full py-3.5 bg-[var(--color-interactive-primary)] hover:bg-[var(--color-interactive-hover)] text-on-brand font-bold rounded-[var(--radius-control)] text-sm transition-colors focus-visible:outline-[var(--color-focus)] focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {submitting ? (

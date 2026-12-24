@@ -1,4 +1,8 @@
-import { type CadenceRateLimitPolicy, DEFAULT_RATE_LIMIT_POLICY } from '../domain/rateLimit.js';
+import {
+  type CadenceRateLimitPolicy,
+  cleanRateLimitCopyText,
+  DEFAULT_RATE_LIMIT_POLICY,
+} from '../domain/rateLimit.js';
 
 /**
  * Política de rate limit de cadência configurável por env var — nunca hardcoded sem nome no ponto
@@ -16,27 +20,37 @@ export function loadCadenceRateLimitPolicy(
   env: NodeJS.ProcessEnv = process.env,
 ): CadenceRateLimitPolicy {
   return {
+    // Tetos duros: env absurda (ex.: 999999) desligaria o limite na prática ou travaria
+    // toda cadência (espaçamento de anos) — fora do teto cai no default, nunca no valor cru.
     maxTouchesPerContactWindow: envPositiveInt(
       env.CADENCE_RATE_LIMIT_MAX_TOUCHES_PER_CONTACT,
       DEFAULT_RATE_LIMIT_POLICY.maxTouchesPerContactWindow,
+      20,
     ),
     contactWindowHours: envPositiveInt(
       env.CADENCE_RATE_LIMIT_CONTACT_WINDOW_HOURS,
       DEFAULT_RATE_LIMIT_POLICY.contactWindowHours,
+      24 * 7,
     ),
     maxEmailRecipientsPerDomainPerDay: envPositiveInt(
       env.CADENCE_RATE_LIMIT_MAX_EMAIL_RECIPIENTS_PER_DOMAIN_PER_DAY,
       DEFAULT_RATE_LIMIT_POLICY.maxEmailRecipientsPerDomainPerDay,
+      200,
     ),
     minMinutesBetweenChannelTouches: envPositiveInt(
       env.CADENCE_RATE_LIMIT_MIN_MINUTES_BETWEEN_CHANNEL_TOUCHES,
       DEFAULT_RATE_LIMIT_POLICY.minMinutesBetweenChannelTouches,
+      24 * 60,
     ),
   };
 }
 
-function envPositiveInt(raw: string | undefined, fallback: number): number {
-  if (!raw) return fallback;
-  const parsed = Number.parseInt(raw, 10);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+function envPositiveInt(raw: string | undefined, fallback: number, max: number): number {
+  // Dígito fullwidth/invisível de cópia casa o valor; só-invisível é ausente.
+  const cleaned = cleanRateLimitCopyText(raw);
+  if (!cleaned) return fallback;
+  // Estrito: "3abc"/"3.5"/"-3" são malformados, não 3 — parseInt aceitaria o prefixo.
+  if (!/^\d+$/.test(cleaned)) return fallback;
+  const parsed = Number.parseInt(cleaned, 10);
+  return parsed > 0 && parsed <= max ? parsed : fallback;
 }

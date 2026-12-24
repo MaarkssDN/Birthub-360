@@ -35,6 +35,84 @@ describe('checkAuthMailerAtBoot', () => {
     expect(log.error).toHaveBeenCalledTimes(1);
   });
 
+  it('FIX-AUTH-66: caixa/espaços em NODE_ENV não rebaixam o alerta de produção', () => {
+    const log = makeLog();
+    expect(checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: ' Production ' }, log)).toBe(
+      'missing-production',
+    );
+    expect(log.error).toHaveBeenCalledTimes(1);
+    expect(log.warn).not.toHaveBeenCalled();
+
+    const runtimeLog = makeLog();
+    logAuthMailerMissing('PRODUCTION', runtimeLog, { userId: 'u1' }, 'msg');
+    expect(runtimeLog.error).toHaveBeenCalledTimes(1);
+    expect(runtimeLog.warn).not.toHaveBeenCalled();
+
+    // Normalização só reconhece produção: valor parecido segue fora dela.
+    const otherLog = makeLog();
+    expect(checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: ' production-ish ' }, otherLog)).toBe(
+      'missing-non-production',
+    );
+    expect(otherLog.warn).toHaveBeenCalledTimes(1);
+    expect(otherLog.error).not.toHaveBeenCalled();
+  });
+
+  it('FIX-AUTH-75: NODE_ENV malformado ou logger que lança não derruba boot nem resposta', () => {
+    // O módulo promete não derrubar o boot; NODE_ENV não-string (config
+    // parcial/desserializada) lançava TypeError no trim e logger quebrado
+    // propagava — no runtime, isso quebrava a resposta neutra anti-enumeração.
+    const log = makeLog();
+    for (const nodeEnv of [123, null, {}, []] as unknown[]) {
+      expect(
+        checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: nodeEnv as string }, log),
+      ).toBe('missing-non-production');
+    }
+    const broken = {
+      error: vi.fn(() => {
+        throw new Error('logger quebrado');
+      }),
+      warn: vi.fn(() => {
+        throw new Error('logger quebrado');
+      }),
+    };
+    expect(checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: 'production' }, broken)).toBe(
+      'missing-production',
+    );
+    expect(() => logAuthMailerMissing('production', broken, { userId: 'u1' }, 'msg')).not.toThrow();
+    expect(() => logAuthMailerMissing(123 as unknown as string, broken, {}, 'msg')).not.toThrow();
+  });
+
+  it('FIX-AUTH-84: config/payload malformados não derrubam boot nem poluem o log', () => {
+    // O módulo promete não derrubar o boot nem a resposta neutra, mas o
+    // envelope em si fora da forma (config null de boot parcial, payload
+    // string/array de chamador sem validação de tipo) lançava TypeError
+    // no acesso a config.smtpHost ou espalhava índices no log.
+    const log = makeLog();
+    for (const config of [null, undefined, 'production', 42, []] as unknown[]) {
+      expect(checkAuthMailerAtBoot(config as never, log)).toBe('missing-non-production');
+    }
+    expect(log.warn).toHaveBeenCalledTimes(5);
+    expect(log.error).not.toHaveBeenCalled();
+
+    const runtimeLog = makeLog();
+    for (const payload of [null, 'userId=u1', ['u1'], 42] as unknown[]) {
+      expect(() =>
+        logAuthMailerMissing('production', runtimeLog, payload as never, 'msg'),
+      ).not.toThrow();
+    }
+    expect(runtimeLog.error).toHaveBeenCalledTimes(4);
+    for (const call of runtimeLog.error.mock.calls) {
+      expect(Object.keys(call[0]).sort()).toEqual(['alert', 'code', 'reason']);
+    }
+    // Envelope válido segue exatamente como antes.
+    const validLog = makeLog();
+    expect(
+      checkAuthMailerAtBoot({ smtpHost: undefined, nodeEnv: 'production' }, validLog),
+    ).toBe('missing-production');
+    logAuthMailerMissing('production', validLog, { userId: 'u1' }, 'msg');
+    expect(validLog.error.mock.calls[1][0]).toMatchObject({ userId: 'u1', alert: true });
+  });
+
   it('fora de produção sem SMTP_HOST é só aviso', () => {
     const log = makeLog();
     expect(checkAuthMailerAtBoot({ smtpHost: '', nodeEnv: 'development' }, log)).toBe(

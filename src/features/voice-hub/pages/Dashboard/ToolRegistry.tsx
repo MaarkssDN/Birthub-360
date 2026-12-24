@@ -1,5 +1,5 @@
-import { Card, Button, Badge } from '../../components/design-system/index.js';
-import { Plug, Plus, Settings, FlaskConical } from 'lucide-react';
+import { FlaskConical, Plug, Plus, Settings } from 'lucide-react';
+import { Badge, Button, Card } from '../../components/design-system/index.js';
 
 // ToolEngine (lib/voice-runtime/ToolEngine.ts) has no live tool registered yet in production
 // (verified: no call site invokes registerTool outside its own module), so the usage/latency
@@ -22,7 +22,7 @@ export default function ToolRegistry() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="primary">
+          <Button variant="primary" disabled title="Ainda não disponível — sem integração real">
             <Plus className="h-4 w-4 mr-2" /> Nova Ferramenta
           </Button>
         </div>
@@ -79,6 +79,8 @@ export default function ToolRegistry() {
                 type="button"
                 aria-label={`Configurações de ${tool.title}`}
                 className="text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+                disabled
+                title="Ainda não disponível — sem integração real"
               >
                 <Settings className="h-4 w-4" />
               </button>

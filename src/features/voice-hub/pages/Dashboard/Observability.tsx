@@ -393,7 +393,7 @@ export default function ObservabilityPage() {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-xs text-slate-400">
-                            {new Date(span.startTime).toLocaleTimeString()}
+                            {new Date(span.startTime).toLocaleTimeString('pt-BR')}
                           </TableCell>
                         </TableRow>
                       );

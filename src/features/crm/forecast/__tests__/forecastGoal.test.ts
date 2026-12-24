@@ -4,18 +4,21 @@ import { buildForecastGoalReport, computeGoalAttainment } from '../forecastGoal.
 
 const STAGES: StageHistoricalConversion[] = [
   {
+    tenantId: 'tenant-1',
     stageId: 'prospecting',
     defaultProbability: 0.1,
     historicalEnteredCount: 0,
     historicalWonCount: 0,
   },
   {
+    tenantId: 'tenant-1',
     stageId: 'proposal',
     defaultProbability: 0.5,
     historicalEnteredCount: 0,
     historicalWonCount: 0,
   },
   {
+    tenantId: 'tenant-1',
     stageId: 'negotiation',
     defaultProbability: 0.8,
     historicalEnteredCount: 0,
@@ -29,7 +32,7 @@ function deal(
   valueCents: number,
   status: ForecastDealInput['status'] = 'OPEN',
 ): ForecastDealInput {
-  return { id, stageId, valueCents, status };
+  return { id, tenantId: 'tenant-1', stageId, valueCents, status };
 }
 
 describe('[46 · Sofia] computeGoalAttainment — forecast vs meta comercial', () => {

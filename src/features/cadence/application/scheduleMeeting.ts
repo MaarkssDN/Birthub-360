@@ -54,11 +54,17 @@ export async function scheduleVerifiedMeeting(
   input: ScheduleVerifiedMeetingInput,
   now: Date,
 ): Promise<ScheduleVerifiedMeetingResult> {
+  // FIX-CADENCIAS-27: ids com bordas passavam no preflight (só não-branco) e
+  // iam crus para a nota de evidência — lead/autor com espaços não casam com o
+  // registro real. Apara uma vez, antes de qualquer escrita.
+  const organizationId = input.organizationId?.trim() ?? '';
+  const leadId = input.leadId?.trim() ?? '';
+  const actorUserId = input.actorUserId?.trim() ?? '';
   const preflight: AvailabilityConfirmation = {
-    organizationId: input.organizationId,
-    leadId: input.leadId,
+    organizationId,
+    leadId,
     evidenceType: 'manual-verified',
-    evidenceRef: input.actorUserId,
+    evidenceRef: actorUserId,
     proposedStart: input.proposedStart,
     proposedEnd: input.proposedEnd,
   };
@@ -74,9 +80,9 @@ export async function scheduleVerifiedMeeting(
   }
 
   const note = await ports.notes.createConfirmationNote({
-    organizationId: input.organizationId,
-    leadId: input.leadId,
-    authorUserId: input.actorUserId,
+    organizationId,
+    leadId,
+    authorUserId: actorUserId,
     scheduledStart: input.proposedStart,
     scheduledEnd: input.proposedEnd,
   });
@@ -88,7 +94,7 @@ export async function scheduleVerifiedMeeting(
       leadTitle: input.leadTitle,
       leadEmail: input.leadEmail,
       ownerEmail: input.ownerEmail,
-      ownerUserId: input.actorUserId,
+      ownerUserId: actorUserId,
     },
     ports.scheduler,
     now,

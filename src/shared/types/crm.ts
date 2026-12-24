@@ -179,6 +179,9 @@ export interface Activity<TDate = Date> {
   status: ActivityStatus | string;
   observations?: string | null;
   leadId: string;
+  /** Só na criação: recorrência materializada pelo backend (2-52 ocorrências). */
+  recurrence?: { frequency: 'daily' | 'weekly' | 'monthly'; interval: number; count: number };
+  recurrenceOccurrences?: number;
   lead?: Lead<TDate>;
   organizationId?: string | null;
   createdAt: TDate;

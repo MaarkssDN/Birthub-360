@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { loadCadenceRateLimitPolicy } from '../application/rateLimitConfig.js';
 import {
   type CadenceRateLimitPolicy,
   DEFAULT_RATE_LIMIT_POLICY,
@@ -242,5 +243,24 @@ describe('decideRateLimitBlock', () => {
         policy,
       }),
     ).toBe('contact-rate-limit');
+  });
+});
+
+describe('loadCadenceRateLimitPolicy — env malformada/absurda cai no default', () => {
+  it('rejeita prefixo numérico, decimal, negativo e valor acima do teto', () => {
+    const policy = loadCadenceRateLimitPolicy({
+      CADENCE_RATE_LIMIT_MAX_TOUCHES_PER_CONTACT: '3abc',
+      CADENCE_RATE_LIMIT_CONTACT_WINDOW_HOURS: '999999',
+      CADENCE_RATE_LIMIT_MAX_EMAIL_RECIPIENTS_PER_DOMAIN_PER_DAY: '-5',
+      CADENCE_RATE_LIMIT_MIN_MINUTES_BETWEEN_CHANNEL_TOUCHES: '1.5',
+    } as NodeJS.ProcessEnv);
+    expect(policy).toEqual(DEFAULT_RATE_LIMIT_POLICY);
+  });
+
+  it('aceita valores válidos dentro do teto', () => {
+    const policy = loadCadenceRateLimitPolicy({
+      CADENCE_RATE_LIMIT_MAX_TOUCHES_PER_CONTACT: '5',
+    } as NodeJS.ProcessEnv);
+    expect(policy.maxTouchesPerContactWindow).toBe(5);
   });
 });

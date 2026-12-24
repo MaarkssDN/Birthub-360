@@ -53,7 +53,92 @@ const DESTRUCTIVE_PATTERNS = [
 // `-- ROLLBACK:` comentado no próprio migration.sql. O gate automatizado exige o
 // marcador; a aprovação formal (justificativa + snapshot + DBA) continua humana
 // conforme docs/architecture/MIGRATION_SAFETY_POLICY.md seção 3.
-const ROLLBACK_BLOCK_PATTERN = /^\s*--\s*ROLLBACK\s*:/im;
+// Aceita as formas já usadas nas migrations aplicadas: `-- ROLLBACK:`,
+// `-- ROLLBACK (manual, ...):` e `-- Rollback:`. Exigir só a primeira forma
+// reprovaria migrations novas que seguem o padrão real do repositório.
+const ROLLBACK_BLOCK_PATTERN = /^\s*--\s*ROLLBACK\b/im;
+
+// --- Higiene de migrations (item 20 do Mapa da Plataforma) ---
+// Migrations aplicadas são imutáveis: renomear uma pasta já aplicada quebra o
+// histórico `_prisma_migrations` de todo banco que a executou. Por isso os
+// problemas históricos abaixo ficam congelados em allowlist e o gate só
+// reprova violações NOVAS:
+// - 5 timestamps duplicados (10 migrations): a ordem entre pares com o mesmo
+//   timestamp é a ordem lexicográfica do nome completo, determinística, mas
+//   frágil para revisão humana; nenhuma migration nova pode reutilizar um
+//   timestamp existente (nem criar um terceiro membro num par congelado).
+// - 1 migration.sql vazio já aplicado (no-op registrado no histórico).
+export const FROZEN_DUPLICATE_TIMESTAMPS = new Set([
+  '20260802220000',
+  '20260810120000',
+  '20260920010000',
+  '20261012000000',
+  '20261120120000',
+]);
+
+export const FROZEN_EMPTY_MIGRATIONS = new Set(['20260925000002_create_voice_hub_tables']);
+
+const MIGRATION_NAME_PATTERN = /^(\d{14})_[a-z0-9_]+$/;
+
+/**
+ * Audita a higiene estrutural de prisma/migrations (sem banco):
+ * formato do nome, timestamp duplicado novo, migration.sql ausente ou vazio
+ * e SQL solto na raiz do repositório (ex.: o antigo `migrate.sql`, que não
+ * era aplicado por nenhum caminho e só gerava dúvida sobre a fonte da verdade).
+ */
+export function auditMigrationHygiene(migrationsDir: string, rootDir: string): string[] {
+  const violations: string[] = [];
+  const entries = readdirSync(migrationsDir)
+    .filter((entry) => statSync(join(migrationsDir, entry)).isDirectory())
+    .sort();
+
+  const byTimestamp = new Map<string, string[]>();
+  for (const entry of entries) {
+    const match = MIGRATION_NAME_PATTERN.exec(entry);
+    if (!match) {
+      violations.push(`${entry}: nome fora do padrão <14 dígitos>_<snake_case>`);
+      continue;
+    }
+    const group = byTimestamp.get(match[1]) ?? [];
+    group.push(entry);
+    byTimestamp.set(match[1], group);
+
+    const sqlPath = join(migrationsDir, entry, 'migration.sql');
+    let sqlContent: string;
+    try {
+      sqlContent = readFileSync(sqlPath, 'utf-8');
+    } catch {
+      violations.push(`${entry}: migration.sql ausente`);
+      continue;
+    }
+    if (sqlContent.trim() === '' && !FROZEN_EMPTY_MIGRATIONS.has(entry)) {
+      violations.push(
+        `${entry}: migration.sql vazio (migration nova precisa de SQL ou não deve existir)`,
+      );
+    }
+  }
+
+  for (const [timestamp, group] of byTimestamp) {
+    const allowed = FROZEN_DUPLICATE_TIMESTAMPS.has(timestamp) ? 2 : 1;
+    if (group.length > allowed) {
+      violations.push(
+        `timestamp ${timestamp} usado por ${group.length} migrations (${group.join(', ')}); ` +
+          'migration nova deve usar timestamp único e posterior ao último existente',
+      );
+    }
+  }
+
+  for (const entry of readdirSync(rootDir)) {
+    if (entry.endsWith('.sql') && statSync(join(rootDir, entry)).isFile()) {
+      violations.push(
+        `${entry}: SQL solto na raiz do repositório não é aplicado por nenhum caminho; ` +
+          'mudança de schema entra como migration em prisma/migrations/',
+      );
+    }
+  }
+
+  return violations;
+}
 
 export interface SafetyCheckResult {
   migrationName: string;
@@ -121,9 +206,26 @@ export function runMigrationSafetyGate(): void {
 
   const results = auditMigrations(migrationsDir);
   const violations = results.filter((r) => !r.passed);
+  const hygieneViolations = auditMigrationHygiene(migrationsDir, process.cwd());
 
   console.log(`[MIGRATION-SAFETY] Scanned ${results.length} migrations.`);
-  console.log(`[MIGRATION-SAFETY] Frozen historical migrations with accepted DROP: ${FROZEN_HISTORICAL_DROPS.size}`);
+  console.log(
+    `[MIGRATION-SAFETY] Frozen historical migrations with accepted DROP: ${FROZEN_HISTORICAL_DROPS.size}`,
+  );
+  console.log(
+    `[MIGRATION-SAFETY] Frozen duplicate timestamps: ${FROZEN_DUPLICATE_TIMESTAMPS.size}; frozen empty migrations: ${FROZEN_EMPTY_MIGRATIONS.size}`,
+  );
+
+  if (hygieneViolations.length > 0) {
+    console.error('\n❌ [MIGRATION-SAFETY] MIGRATION HYGIENE VIOLATIONS DETECTED:');
+    for (const v of hygieneViolations) {
+      console.error(`  - ${v}`);
+    }
+    console.error(
+      '\nMigrations aplicadas são imutáveis; corrija apenas a migration nova (nome/timestamp/conteúdo).\n',
+    );
+    process.exit(1);
+  }
 
   if (violations.length > 0) {
     console.error('\n❌ [MIGRATION-SAFETY] UNAPPROVED DESTRUCTIVE MIGRATIONS DETECTED:');
@@ -133,17 +235,26 @@ export function runMigrationSafetyGate(): void {
         console.error(`      ${q}`);
       }
       if (!v.hasRollbackBlock) {
-        console.error('      -> missing `-- ROLLBACK:` block (required by docs/security/runbooks/MIGRATION_ROLLBACK.md Passo 4)');
+        console.error(
+          '      -> missing `-- ROLLBACK:` block (required by docs/security/runbooks/MIGRATION_ROLLBACK.md Passo 4)',
+        );
       }
     }
-    console.error('\nPolicy violation: Destructive migrations require a `-- ROLLBACK:` block; non-destructive changes should follow the Expand -> Migrate -> Contract pattern.');
+    console.error(
+      '\nPolicy violation: Destructive migrations require a `-- ROLLBACK:` block; non-destructive changes should follow the Expand -> Migrate -> Contract pattern.',
+    );
     console.error('See docs/architecture/MIGRATION_SAFETY_POLICY.md for details.\n');
     process.exit(1);
   }
 
-  console.log('✅ [MIGRATION-SAFETY] All migrations comply with Non-Destructive Expand/Migrate/Contract policies.');
+  console.log(
+    '✅ [MIGRATION-SAFETY] All migrations comply with Non-Destructive Expand/Migrate/Contract policies.',
+  );
 }
 
-if (process.argv[1]?.endsWith('check-migration-safety.ts') || process.argv[1]?.endsWith('check-migration-safety.js')) {
+if (
+  process.argv[1]?.endsWith('check-migration-safety.ts') ||
+  process.argv[1]?.endsWith('check-migration-safety.js')
+) {
   runMigrationSafetyGate();
 }

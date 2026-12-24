@@ -5,7 +5,7 @@ import { EntityAttachments } from '../../../components/crm/EntityAttachments.js'
 import { AIEmailGenerator } from '../../../components/ui/AIEmailGenerator.js';
 import { Button } from '../../../components/ui/Button.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
-import { Timeline, type TimelineItem } from '../../../components/ui/Timeline.js';
+import { Timeline } from '../../../components/ui/Timeline.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { useActivePlaybook } from '../../../hooks/useActivePlaybook.js';
 import { useActiveRecord } from '../../../hooks/useActiveRecord.js';
@@ -27,7 +27,11 @@ import { bitrixApi } from '../../integrations/bitrix/bitrix.api.js';
 // de duplicar lógica de polling/envio; CRM só decide QUANDO oferecer a ação, não COMO ela funciona.
 import { WhatsAppChatPanel } from '../../integrations/whatsapp/components/WhatsAppChatPanel.js';
 import { PredictiveScoringNbaCard } from '../../intelligence/components/PredictiveScoringNbaCard.js';
-import { type BantQualificationData, calculateLeadScore } from '../domain/leadScoreCalculator.js';
+import {
+  type BantQualificationData,
+  calculateLeadScore,
+  normalizeBantQualification,
+} from '../domain/leadScoreCalculator.js';
 // Central unificada de conversas (item #18) — mescla lead.timeline com WhatsApp/e-mail/ligações.
 import {
   type RawTimelineEvent,
@@ -39,22 +43,7 @@ import { LeadDetailDrawerBitrixSection } from './LeadDetailDrawerBitrixSection.j
 import { LeadDetailDrawerHeader } from './LeadDetailDrawerHeader.js';
 import { LeadDetailDrawerNotesSection } from './LeadDetailDrawerNotesSection.js';
 import { LeadCompanySection, LeadContactSection } from './LeadDetailDrawerProfileSections.js';
-
-// TimelineEvent.type já vem do backend (PrismaLeadRepository.ts) restrito a estes 6 valores —
-// rótulo em português pra exibição; qualquer valor fora da lista cai no fallback (o próprio type).
-const TIMELINE_TYPE_LABELS: Record<string, string> = {
-  creation: 'Lead criado',
-  edition: 'Dados atualizados',
-  movement: 'Mudança de etapa',
-  activity: 'Atividade registrada',
-  comment: 'Comentário',
-  generic: 'Evento',
-};
-
-const TIMELINE_ITEM_TYPE: Record<string, TimelineItem['type']> = {
-  movement: 'status_change',
-  comment: 'note',
-};
+import { isWonLeadStatus, leadDrawerTimelineLabel } from './leadDetailDrawerCopy.js';
 
 // UX-11 (DEBT-0065): apiFetch (src/lib/api.ts) propaga erros HTTP como `Error(message)` sem
 // expor status — o backend responde 404 de GET /api/leads/:id com {error:'Lead not found'}
@@ -115,7 +104,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
       setLoadError(null);
       const data = await api.get<Lead>(`/api/leads/${leadId}`);
       setLead(data);
-      setQualDraft((data.qualification as LeadQualification) || {});
+      setQualDraft(normalizeBantQualification((data.qualification as LeadQualification) || {}));
       setActiveRecord({
         type: 'lead',
         id: data.id,
@@ -198,8 +187,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
       const updated = await api.put<Lead>(`/api/leads/${lead.id}`, { status: newStatus });
       setLead(updated);
       onChanged();
-      const isWon =
-        newStatus.toLowerCase().includes('ganho') || newStatus.toLowerCase().includes('convert');
+      const isWon = isWonLeadStatus(newStatus);
       if (isWon) {
         SoundFX.play('success');
         try {
@@ -300,7 +288,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
     setSavingQual(true);
     try {
       const updated = await api.put<Lead>(`/api/leads/${lead.id}`, {
-        qualification: qualDraft,
+        qualification: normalizeBantQualification(qualDraft),
         score: liveScore.score,
         temperature: liveScore.temperature,
       });
@@ -369,13 +357,16 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   // GET /api/leads/:id já inclui `timeline` (TimelineEvent[], PrismaLeadRepository.ts:99) desde
   // sempre — a UI nunca chegou a renderizar esse dado, só as notas manuais abaixo. Nenhuma rota,
   // migration ou campo novo foi necessário para esta seção.
-  const nativeTimelineEvents: RawTimelineEvent[] = (lead?.timeline ?? []).map((event) => ({
-    id: event.id,
-    title: TIMELINE_TYPE_LABELS[event.type] ?? event.type,
-    description: event.description,
-    createdAt: event.createdAt,
-    type: TIMELINE_ITEM_TYPE[event.type],
-  }));
+  const nativeTimelineEvents: RawTimelineEvent[] = (lead?.timeline ?? []).map((event) => {
+    const label = leadDrawerTimelineLabel(event.type);
+    return {
+      id: event.id,
+      title: label.title,
+      description: event.description,
+      createdAt: event.createdAt,
+      type: label.type,
+    };
+  });
   // Central unificada de conversas (item #18) — mescla os eventos nativos acima com WhatsApp,
   // e-mail e ligações de voz do mesmo lead num único feed cronológico. Ver
   // `useUnifiedLeadConversation.ts` — três buscas independentes, nunca bloqueiam a timeline

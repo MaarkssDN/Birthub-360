@@ -61,6 +61,9 @@ export function Landing360({
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const publicScrollYRef = useRef(0);
+  const publicReturnFocusRef = useRef<HTMLElement | null>(null);
+  const publicReturnSelectorRef = useRef<string | null>(null);
 
   // Destino pós-autenticação: o ProtectedRoute envia `state.from` ao redirecionar para
   // /login; sem honrá-lo toda autenticação caía em /app e a rota originalmente pedida
@@ -282,10 +285,47 @@ export function Landing360({
 
   const handleSwitchView = (mode: 'public' | 'command') => {
     SoundFX.play('click');
-    setViewMode(mode);
-    if (typeof window.scrollTo === 'function') {
-      window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    if (mode === 'command' && viewMode === 'public') {
+      publicScrollYRef.current = window.scrollY;
+      const activeEl = document.activeElement as HTMLElement | null;
+      publicReturnFocusRef.current = activeEl;
+      if (activeEl?.id) {
+        publicReturnSelectorRef.current = `#${CSS.escape(activeEl.id)}`;
+      } else if (activeEl?.closest('#inicio') && activeEl.classList.contains('bh-n1-btn-secondary')) {
+        publicReturnSelectorRef.current = '#inicio .bh-n1-btn-secondary';
+      } else if (activeEl?.closest('.b360-topbar')) {
+        publicReturnSelectorRef.current = '.b360-topbar .b360-topnav-btn[aria-pressed]';
+      } else if (activeEl?.closest('#cenario-demonstrativo')) {
+        publicReturnSelectorRef.current = '#cenario-demonstrativo .bh-n1-btn-secondary';
+      } else {
+        publicReturnSelectorRef.current = '#inicio .bh-n1-btn-secondary';
+      }
+      setViewMode('command');
+      if (typeof window.scrollTo === 'function') {
+        window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+      }
+      return;
     }
+
+    if (mode === 'public' && viewMode === 'command') {
+      const targetY = publicScrollYRef.current;
+      const returnEl = publicReturnFocusRef.current;
+      const selector = publicReturnSelectorRef.current;
+      setViewMode('public');
+      window.setTimeout(() => {
+        if (typeof window.scrollTo === 'function') {
+          window.scrollTo({ top: targetY, behavior: 'auto' });
+        }
+        if (returnEl?.isConnected) {
+          returnEl.focus({ preventScroll: true });
+        } else if (selector) {
+          document.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+        }
+      }, 90);
+      return;
+    }
+
+    setViewMode(mode);
   };
 
   const handleOpenModal = (title: string, desc: string, pillarNum?: string) => {
@@ -305,6 +345,22 @@ export function Landing360({
     trackHeroRoiSimulatorOpened(abVariant, 'landing_adaptive_hero');
     setIsSimulatorOpen(true);
   };
+
+  useEffect(() => {
+    if (activeScreen !== 'intro') return;
+    document.title = 'Birth Hub 360° | Veja onde suas vendas travam e o que fazer a seguir';
+    const host = window.location.hostname;
+    const isPreviewHost = host === 'localhost' || host === '127.0.0.1';
+    let robotsMeta = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
+    if (isPreviewHost) {
+      if (!robotsMeta) {
+        robotsMeta = document.createElement('meta');
+        robotsMeta.name = 'robots';
+        document.head.appendChild(robotsMeta);
+      }
+      robotsMeta.content = 'noindex, nofollow';
+    }
+  }, [activeScreen]);
 
   const isLuxuryMode =
     searchParams.get('mode') === 'luxury' || searchParams.get('view') === 'luxury';
@@ -326,7 +382,7 @@ export function Landing360({
     return (
       <div
         className={`min-h-screen flex items-center justify-center transition-colors ${
-          theme === 'dark' ? 'bg-[#0B1120]' : 'bg-[#F8FAFC]'
+          theme === 'dark' ? 'bg-[#0D0D0D]' : 'bg-[#F4F7FB]'
         }`}
       >
         <Loader2 className="animate-spin text-[#00D4FF] w-10 h-10" />
@@ -337,9 +393,14 @@ export function Landing360({
   return (
     <main
       className={`relative w-full min-h-screen overflow-x-clip font-sans selection:bg-[#FF2D9B]/30 selection:text-[#00D4FF] landing-neon-root transition-colors duration-300 ${
-        theme === 'dark' ? 'bg-[#06111e] text-slate-100' : 'bg-[#F8FAFC] text-slate-800'
+        theme === 'dark' ? 'bg-[#0D0D0D] text-slate-100' : 'bg-[#F4F7FB] text-slate-800'
       }`}
     >
+      {activeScreen === 'intro' && (
+        <a href="#conteudo-principal" className="b360-skip-link">
+          Pular para o conteúdo
+        </a>
+      )}
       {activeScreen === 'intro' && (
         <>
           <B360ScrollProgress />
@@ -385,8 +446,13 @@ export function Landing360({
           />
         )}
 
-        {/* MODO 2: COMMAND CENTER (SANDBOX INTERATIVO) */}
-        {viewMode === 'command' && <Landing360CommandCenter handleOpenModal={handleOpenModal} />}
+        {/* MODO 2: DEMONSTRAÇÃO INTERATIVA (NEGÓCIO #1042 + CENTRO DE COMANDO OPCIONAL) */}
+        {viewMode === 'command' && (
+          <Landing360CommandCenter
+            handleOpenModal={handleOpenModal}
+            onBackToPublic={() => handleSwitchView('public')}
+          />
+        )}
 
         <Landing360Footer
           showStickyBar={showScrollTop && viewMode === 'public' && activeScreen === 'intro'}

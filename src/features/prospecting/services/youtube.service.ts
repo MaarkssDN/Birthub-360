@@ -1,4 +1,5 @@
 import { fetchWithProviderRetry } from '../../../lib/enrichment/providerFetch.js';
+import { sanitizeProviderError } from '../../../lib/enrichment/sanitizeProviderError.js';
 import { logger } from '../../../lib/logger.js';
 import { buildProviderCacheKey, withProviderCache } from './providerCache.js';
 
@@ -69,18 +70,28 @@ async function getYoutubeVideoInfoUncached(
       const text = await res.text().catch(() => '');
       return {
         info: null,
-        error: `YouTube oEmbed respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `YouTube oEmbed respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
     const data = (await res.json()) as YoutubeOEmbedResponse;
-    if (!data.title)
+    if (!data || typeof data !== 'object' || typeof data.title !== 'string' || !data.title) {
       return { info: null, error: 'Resposta do YouTube sem título — tente outro link.' };
+    }
+    // URLs do payload só https — nunca repassar esquema executável à UI.
+    const httpsOrEmpty = (value: unknown): string => {
+      if (typeof value !== 'string') return '';
+      try {
+        return new URL(value).protocol === 'https:' ? value : '';
+      } catch {
+        return '';
+      }
+    };
     return {
       info: {
-        title: data.title,
-        authorName: data.author_name || '',
-        authorUrl: data.author_url || '',
-        thumbnailUrl: data.thumbnail_url || '',
+        title: data.title.slice(0, 300),
+        authorName: typeof data.author_name === 'string' ? data.author_name.slice(0, 200) : '',
+        authorUrl: httpsOrEmpty(data.author_url),
+        thumbnailUrl: httpsOrEmpty(data.thumbnail_url),
         videoUrl: url,
       },
     };

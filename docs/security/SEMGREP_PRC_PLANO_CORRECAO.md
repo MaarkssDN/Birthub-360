@@ -14,6 +14,13 @@ Inventário na calibração (2026-12-11, escopo do workflow): 54 achados =
 worker entrou na main pelo #746 (`followUp.worker.ts`, `withTenantContext`) —
 inventário da categoria B passa a 16, total 43.
 
+> Recontagem 2026-12-13 (semgrep 1.189.0, `--timeout 0`, escopo do workflow, regra
+> `birthub.no-bypass-rls-outside-allowlist`): 42 em `adab06b0` (41 em `src/` + `tmp-verify-user.ts`) e
+> 41 após o item F (só `src/`). Os mesmos 41 arquivos em `src/` já constavam em `4d93cdba` (PR-B,
+> anterior ao #746): `followUp.worker.ts` já tinha o site de bypass antes do #746, então o "+1 / total 43"
+> acima não aparece na contagem do scan. A soma da tabela abaixo (F+E+A+C+D+B = 1+4+10+7+5+15) é 42
+> antes do item F; a categoria B está em 15, não 16.
+
 ## Política de supressão
 `nosemgrep` pontual **só** para falso positivo comprovado ou exceção aprovada pelo
 13+99, sempre com categoria+model+motivo+dono na linha. Achado verdadeiro se corrige
@@ -22,7 +29,7 @@ ou entra neste plano — nunca se suprime. Exclusão por pasta (blanket) proibid
 ## Plano por categoria
 | Categoria | Sites | Dono | Prazo (pós-merge PR-C) | Destino |
 |---|---|---|---|---|
-| F. Script temporário que escreve sob bypass (`scripts/tmp-verify-user.ts`) | 1 | 99 + 14 | 7 dias | Remover o script |
+| F. Script temporário que escreve sob bypass (`scripts/tmp-verify-user.ts`) | 1 | 99 + 14 | 7 dias | **Removido em 2026-12-12** (item F fechado) |
 | E. Repositórios/rotas pontuais (signature, crm360, booking×2) | 4 | 13 + donos | 30 dias | Revisar um a um contra `BYPASS_RLS_ALLOWED_MODELS`; supressão pontual aprovada ou correção |
 | Unsafe: DbHandle legado outbound (`db.ts:33/45`) | 2 | 43 (Amon) + 13 | 30 dias p/ decidir, 60 p/ executar | Migrar p/ runInTransaction ou allowlist nomeada com prazo |
 | Unsafe: dbRoleCheck SQL constante (`:78/84`) + scripts (preflight, seed-video) | 4 | 90/13, 14 | 30 dias | Allowlist nomeada com motivo ou correção pontual |

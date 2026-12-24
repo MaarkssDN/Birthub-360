@@ -131,7 +131,10 @@ export function isEnrichmentFresh(
   ttlMs: number = getEnrichmentCacheTtlMs(),
 ): boolean {
   if (company.enrichmentStatus !== 'Enriquecido' || !company.enrichedAt) return false;
-  return now.getTime() - company.enrichedAt.getTime() < ttlMs;
+  const ageMs = now.getTime() - company.enrichedAt.getTime();
+  // enrichedAt no futuro (relógio/importação errada) não é cache válido — sem o
+  // piso, a idade negativa ficaria "fresca" até o TTL depois da data futura.
+  return ageMs >= 0 && ageMs < ttlMs;
 }
 
 /**
@@ -267,7 +270,11 @@ export async function enrichCompany(
   // throttle interno de 24h, então não adiciona latência nem pode derrubar o enriquecimento.
   void maybePurgeExpiredEnrichmentLogs(repo);
 
-  if (!options.force && isEnrichmentFresh(company)) {
+  // CNPJ informado diferente do gravado invalida o cache: o dado fresco é de outra
+  // identidade cadastral, devolver o cache esconderia a correção do operador.
+  const cnpjDivergente =
+    !!options.cnpj && sanitizeCnpj(options.cnpj) !== sanitizeCnpj(company.cnpj ?? '');
+  if (!options.force && !cnpjDivergente && isEnrichmentFresh(company)) {
     logger.info(
       { companyId, enrichedAt: company.enrichedAt },
       'enrichCompany: cache de enriquecimento ainda válido — pulando rechamada a Apollo/Hunter/Google Places/BrasilAPI (passe options.force para ignorar)',
@@ -275,14 +282,16 @@ export async function enrichCompany(
     return buildCachedEnrichmentResult(company, options);
   }
 
-  await repo.updateCompany(companyId, {
+  await repo.updateCompany(companyId, organizationId, {
     enrichmentStatus: 'Enriquecendo',
   });
 
   try {
     return await runEnrichment(company, options, repo);
   } catch (error: any) {
-    await repo.updateCompany(companyId, { enrichmentStatus: 'Falhou' }).catch(() => {});
+    await repo
+      .updateCompany(companyId, organizationId, { enrichmentStatus: 'Falhou' })
+      .catch(() => {});
     throw error;
   }
 }
@@ -370,10 +379,19 @@ async function saveDecisionMakersAsContacts(
   sourceLabel: 'Apollo' | 'Hunter',
   repo: IEnrichmentRepository,
 ): Promise<number> {
-  const validCandidates = candidates.filter((c) => c.name && c.name !== 'Sem Nome');
+  // Nome real, e-mail com forma válida (inválido vira null, não polui o Contact)
+  // e teto por execução — provider não despeja centenas de decisores num ciclo.
+  const validCandidates = candidates
+    .filter((c) => c.name && c.name.trim().length >= 2 && c.name !== 'Sem Nome')
+    .map((c) => ({
+      ...c,
+      email: c.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim()) ? c.email.trim() : null,
+    }))
+    .slice(0, 25);
   if (validCandidates.length === 0) return 0;
 
-  const existingContacts = await repo.findContactsEmailsAndPhones(companyId);
+  if (!organizationId) return 0;
+  const existingContacts = await repo.findContactsEmailsAndPhones(companyId, organizationId);
   const newContacts = filterNewContacts(validCandidates, existingContacts);
 
   const skippedCount = validCandidates.length - newContacts.length;
@@ -396,7 +414,7 @@ async function saveDecisionMakersAsContacts(
       source: sourceLabel,
       emailStatus: await resolveEmailStatus(c.email),
       companyId,
-      organizationId: organizationId || '',
+      organizationId,
     })),
   );
   return repo.createContacts(contactsData);
@@ -501,11 +519,14 @@ async function runEnrichment(
       // nossa. Ver handoff onda-7/05-para-01-enrichmentlog-provenance-fields.md.
       // ONDA-021 P0-02: 'confirmado' agora exige evidência de identidade (ver acima).
       dataOrigin: lookup.found ? cnpjDataOrigin : null,
-      appliedToCompany: lookup.found && !!lookup.data,
+      appliedToCompany: lookup.found && !!lookup.data && cnpjDataOrigin === 'confirmado',
       rawData: lookup.raw ? JSON.parse(JSON.stringify(lookup.raw)) : undefined,
     });
 
-    if (lookup.found && lookup.data) {
+    // Identidade não confirmada (descoberta 'provavel' ou razão social divergente):
+    // o log registra a evidência, mas NENHUM campo cadastral é aplicado — rotular
+    // 'inferido' e gravar mesmo assim contaminava a Company com dado de outra empresa.
+    if (lookup.found && lookup.data && cnpjDataOrigin === 'confirmado') {
       enrichmentSourceLabel = 'BrasilAPI/Receita Federal';
       cnaeDescription = lookup.data.cnaeDescription;
       Object.assign(updateData, {
@@ -518,16 +539,33 @@ async function runEnrichment(
         situacaoCadastral: lookup.data.situacaoCadastral,
         naturezaJuridica: lookup.data.naturezaJuridica,
         capitalSocial: lookup.data.capitalSocial,
-        dataAbertura: new Date(lookup.data.dataAbertura),
+        // Data inválida do provider não pode virar Invalid Date no Prisma.
+        dataAbertura: Number.isNaN(Date.parse(lookup.data.dataAbertura))
+          ? undefined
+          : new Date(lookup.data.dataAbertura),
         cnae: lookup.data.cnae,
         size: lookup.data.size,
-        employeeCount: lookup.data.employeeCountEstimate,
+        employeeCount: lookup.data.employeeCountEstimate ?? undefined,
         address: lookup.data.address,
         city: lookup.data.city,
         state: lookup.data.state,
         zipCode: lookup.data.zipCode,
-        phones: Array.from(new Set([...(company.phones || []), ...lookup.data.phones])),
-        emails: Array.from(new Set([...(company.emails || []), ...lookup.data.emails])),
+        // Só contato com forma válida entra, deduplicado e com teto — provider não
+        // pode poluir a Company com lixo nem crescer o array sem limite a cada ciclo.
+        phones: Array.from(
+          new Set(
+            [...(company.phones || []), ...lookup.data.phones].filter(
+              (phone) => /^\d{10,13}$/.test(phone.replace(/\D/g, '')),
+            ),
+          ),
+        ).slice(0, 10),
+        emails: Array.from(
+          new Set(
+            [...(company.emails || []), ...lookup.data.emails]
+              .map((email) => email.trim().toLowerCase())
+              .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
+          ),
+        ).slice(0, 10),
         qsa: lookup.data.qsa,
       } satisfies Partial<CompanyUpdateData>);
     }
@@ -682,8 +720,18 @@ async function runEnrichment(
 
     if (orgEnrich.organization) {
       const org = orgEnrich.organization;
-      updateData.technologies = org.technology_names?.slice(0, 20) || [];
-      updateData.keywords = org.keywords?.slice(0, 20) || [];
+      const cleanStrings = (values: unknown): string[] =>
+        Array.isArray(values)
+          ? Array.from(
+              new Set(
+                values
+                  .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+                  .map((v) => v.trim().slice(0, 80)),
+              ),
+            ).slice(0, 20)
+          : [];
+      updateData.technologies = cleanStrings(org.technology_names);
+      updateData.keywords = cleanStrings(org.keywords);
       if (org.logo_url) updateData.logoUrl = org.logo_url;
       if (org.id) updateData.apolloOrgId = org.id;
       if (org.linkedin_url && !company.linkedin) updateData.linkedin = org.linkedin_url;
@@ -851,15 +899,46 @@ async function runEnrichment(
   }
 
   if (summaryParts.length > 0) {
-    updateData.observations = `Resumo do enriquecimento — ${summaryParts.join('; ')}.`;
+    const summary = `Resumo do enriquecimento — ${summaryParts.join('; ')}.`;
+    // Nunca apagar observação escrita pelo operador: anexa o resumo ao texto existente.
+    updateData.observations = company.observations?.trim()
+      ? `${company.observations.trim()}\n${summary}`
+      : summary;
   }
 
-  const updated = await repo.updateCompany(companyId, {
-    ...updateData,
-    enrichmentStatus: 'Enriquecido',
-    enrichmentSource: enrichmentSourceLabel,
-    enrichedAt: new Date(),
-  });
+  // Verdade de estado: se nenhum provider trouxe dado aplicável, não carimbar
+  // 'Enriquecido'+enrichedAt — o carimbo alimenta o cache de 24h e suprimiria a
+  // próxima tentativa sem nada ter sido enriquecido.
+  const anyApplied =
+    summaryParts.length > 0 || apolloContacts.length > 0 || Object.keys(updateData).length > 0;
+  let updated: Awaited<ReturnType<IEnrichmentRepository['updateCompany']>>;
+  try {
+    updated = await repo.updateCompany(companyId, company.organizationId, {
+      ...updateData,
+      enrichmentStatus: anyApplied
+        ? 'Enriquecido'
+        : company.enrichmentStatus === 'Enriquecido'
+          ? 'Enriquecido'
+          : 'Pendente',
+      enrichmentSource: enrichmentSourceLabel,
+      enrichedAt: anyApplied ? new Date() : company.enrichedAt,
+    });
+  } catch (error) {
+    // Logs anteriores já afirmaram appliedToCompany — registrar a correção para a
+    // trilha não afirmar aplicação que não aconteceu, e propagar o erro real.
+    await repo
+      .createEnrichmentLog({
+        companyId,
+        source: 'Enrichment-Final-Update',
+        field: 'company-update',
+        status: 'failed',
+        dataOrigin: null,
+        appliedToCompany: false,
+        rawData: { error: error instanceof Error ? error.message.slice(0, 300) : 'unknown' },
+      })
+      .catch(() => undefined);
+    throw error;
+  }
 
   return {
     company: { ...updated, status: fromPrismaCompanyStatus(updated.status) },

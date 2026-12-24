@@ -151,7 +151,8 @@ describe('recordWhatsAppOptIn — grant', () => {
       where: { id: string };
       data: { customFields: Record<string, unknown> };
     };
-    expect(updateArgs.where.id).toBe('contact-1');
+    // FIX-LEADS-TENANT-4: update autocontido no tenant.
+    expect(updateArgs.where).toEqual({ id: 'contact-1', organizationId: ORG });
     expect(updateArgs.data.customFields.outro).toBe('campo');
     const optIn = updateArgs.data.customFields.whatsappOptIn as Record<string, unknown>;
     expect(optIn.source).toBe('manual_record');
@@ -257,5 +258,35 @@ describe('revokeWhatsAppOptIn — revogação', () => {
 
     expect(result.recorded).toBe(false);
     expect(result.reason).toBe('contact_not_found');
+  });
+});
+
+describe('FIX-CADENCIAS-40 — consentimento copiado', () => {
+  it('tenant/lead/telefone copiados resolvem o contato limpo e chave legada variante conta', async () => {
+    leadFindFirstMock.mockResolvedValue({ contactId: 'contact-1' });
+    contactFindFirstMock.mockResolvedValue({
+      customFields: {
+        ｗｈａｔｓａｐｐＯｐｔＩｎ: {
+          ｇｒａｎｔｅｄＡｔ: '2026-11-30T12:00:00.000Z',
+          ｒｅｖｏｋｅｄＡｔ: '\u200b\ufeff',
+        },
+      },
+    });
+
+    await expect(
+      hasWhatsAppOptIn('ｏｒｇ-ｃｏｎｓｅｎｔ-１\u200b', {
+        leadId: 'ｌｅａｄ-１\ufeff',
+        phoneE164: '（１１） ９９９９９-００００',
+      }),
+    ).resolves.toBe(true);
+    expect(leadFindFirstMock).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: ORG } }),
+    );
+  });
+
+  it('tenant só-invisível não consulta fantasma e devolve fail-closed', async () => {
+    await expect(hasWhatsAppOptIn('\u200b\ufeff', { leadId: 'lead-1' })).resolves.toBe(false);
+    expect(leadFindFirstMock).not.toHaveBeenCalled();
+    expect(contactFindFirstMock).not.toHaveBeenCalled();
   });
 });

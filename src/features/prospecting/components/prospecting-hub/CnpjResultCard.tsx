@@ -78,7 +78,11 @@ export function CnpjResultCard({
         <InfoTile
           icon={Users}
           label="Porte / Funcionários"
-          value={`${d.size} (${d.employeeCountEstimate}+ estimado)`}
+          value={
+            d.employeeCountEstimate != null
+              ? `${d.size} (${d.employeeCountEstimate}+ estimado)`
+              : d.size || 'Porte não informado'
+          }
         />
         <InfoTile
           icon={TrendingUp}

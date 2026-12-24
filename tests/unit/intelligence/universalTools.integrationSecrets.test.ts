@@ -291,8 +291,161 @@ describe('universalNotificationsTool', () => {
     expect(safeFetchMock.mock.calls[0][0]).toBe(PUSH_URL);
     const parsed = JSON.parse(out as string);
     expect(parsed.deliveries.mobile_push.remotePushGatewayDispatched).toBe(true);
+    expect(parsed.deliveries.mobile_push.deliveryState).toBe('gateway_accepted');
+    expect(parsed.deliveries.mobile_push.delivered).toBe(false);
+    expect(parsed.deliveries.mobile_push.queuedForMobileApp).toBe(false);
+    // SMS não é enviado por este dispatcher: sucesso parcial, sem fingir entrega.
+    expect(parsed.success).toBe(false);
+    expect(parsed.deliveries.sms_alert.deliveryState).toBe('not_sent_by_this_dispatcher');
+    const payload = JSON.parse(String(safeFetchMock.mock.calls[0][1].body));
+    expect(payload.deepLink).toBe('birthhub360://notifications');
     expect(parsed.deliveries.sms_alert.gatewayConfigured).toBe(true);
     expectNoSecret(out, PUSH_URL, SMS_URL, 'birthub-secret-topic');
+  });
+});
+
+describe('universalNotificationsTool — verdade de estado e tenant (FIX-PUSH-MOBILE)', () => {
+  it('sem gateway: mobile_push não entregue, não enfileirado, success false', async () => {
+    seedSettings({});
+    const out = await inTenant(() =>
+      universalNotificationsTool.invoke({
+        channels: ['mobile_push'],
+        title: 'Aviso',
+        message: 'Mensagem',
+        kind: 'Info',
+      }),
+    );
+    const parsed = JSON.parse(out as string);
+    expect(parsed.success).toBe(false);
+    expect(parsed.deliveries.mobile_push).toMatchObject({
+      delivered: false,
+      queuedForMobileApp: false,
+      remotePushGatewayDispatched: false,
+      deliveryState: 'not_dispatched_gateway_not_configured',
+    });
+    expect(safeFetchMock).not.toHaveBeenCalled();
+  });
+
+  it('alerta endereçado a usuário nunca vai para o webhook da organização', async () => {
+    seedSettings({
+      'integration.push_gateway': { webhookUrl: encryptField('https://ntfy.sh/topico-org') },
+    });
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'user-1' } as never);
+    (prismaMock as unknown as { pushDispatchLog: { create: unknown } }).pushDispatchLog = {
+      create: vi.fn().mockResolvedValue({ id: 'log-1' }),
+    };
+    (prismaMock as unknown as { pushDeviceToken: { findMany: unknown } }).pushDeviceToken = {
+      findMany: vi.fn().mockResolvedValue([
+        { id: 'dev-1', platform: 'android', appVersion: null, enabled: true, showBodyOnLockScreen: false, createdAt: new Date(), lastSeenAt: new Date() },
+        { id: 'dev-2', platform: 'ios', appVersion: null, enabled: true, showBodyOnLockScreen: false, createdAt: new Date(), lastSeenAt: new Date() },
+        { id: 'dev-3', platform: 'android', appVersion: null, enabled: false, showBodyOnLockScreen: false, createdAt: new Date(), lastSeenAt: new Date() },
+      ]),
+    };
+    safeFetchMock.mockResolvedValue(okResponse());
+    const out = await inTenant(() =>
+      universalNotificationsTool.invoke({
+        channels: ['mobile_push', 'smartwatch_wrist'],
+        title: 'Particular',
+        message: 'Só para o usuário',
+        kind: 'Alert',
+        userId: 'user-1',
+      }),
+    );
+    const parsed = JSON.parse(out as string);
+    expect(safeFetchMock).not.toHaveBeenCalled();
+    expect(parsed.success).toBe(false);
+    expect(parsed.deliveries.mobile_push.deliveryState).toBe(
+      'not_dispatched_provider_not_configured',
+    );
+    // 2 habilitados (o desabilitado não é alvo) + plano de despacho exposto.
+    expect(parsed.deliveries.mobile_push.registeredDeviceCount).toBe(2);
+    expect(parsed.deliveries.mobile_push.dispatchPlan.state).toBe('provider_not_configured');
+    expect(parsed.deliveries.mobile_push.dispatchPlan.dedupKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(parsed.deliveries.mobile_push.dispatchPlan.duplicate).toBe(false);
+    expect(parsed.deliveries.smartwatch_wrist.queuedForWearable).toBe(false);
+  });
+
+  it('alvo sem aparelho registrado tem estado próprio, sem fingir fila', async () => {
+    seedSettings({});
+    prismaMock.user.findFirst.mockResolvedValue({ id: 'user-1' } as never);
+    (prismaMock as unknown as { pushDeviceToken: { findMany: unknown } }).pushDeviceToken = {
+      findMany: vi.fn().mockResolvedValue([]),
+    };
+    const out = await inTenant(() =>
+      universalNotificationsTool.invoke({
+        channels: ['mobile_push'],
+        title: 'Particular',
+        message: 'Só para o usuário',
+        kind: 'Info',
+        userId: 'user-1',
+      }),
+    );
+    const parsed = JSON.parse(out as string);
+    expect(parsed.success).toBe(false);
+    expect(parsed.deliveries.mobile_push.deliveryState).toBe(
+      'not_dispatched_no_registered_devices',
+    );
+    expect(parsed.deliveries.mobile_push.registeredDeviceCount).toBe(0);
+  });
+
+  it('userId/leadId de outro tenant são rejeitados sem criar nem disparar', async () => {
+    seedSettings({
+      'integration.push_gateway': { webhookUrl: encryptField('https://ntfy.sh/topico-org') },
+    });
+    prismaMock.user.findFirst.mockResolvedValue(null as never);
+    const outUser = await inTenant(() =>
+      universalNotificationsTool.invoke({
+        channels: ['in_app_popup', 'mobile_push'],
+        title: 'Aviso',
+        message: 'Mensagem',
+        kind: 'Info',
+        userId: 'user-outra-org',
+      }),
+    );
+    expect(JSON.parse(outUser as string).error).toMatch(/não pertence à organização/);
+
+    prismaMock.lead.findFirst.mockResolvedValue(null as never);
+    const outLead = await inTenant(() =>
+      universalNotificationsTool.invoke({
+        channels: ['in_app_popup', 'mobile_push'],
+        title: 'Aviso',
+        message: 'Mensagem',
+        kind: 'Info',
+        leadId: 'lead-outra-org',
+      }),
+    );
+    expect(JSON.parse(outLead as string).error).toMatch(/não pertence à organização/);
+    expect(prismaMock.notification.create).not.toHaveBeenCalled();
+    expect(safeFetchMock).not.toHaveBeenCalled();
+  });
+
+  it('broadcast com lead do tenant carrega deep link da entidade e apiKey como Bearer', async () => {
+    seedSettings({
+      'integration.push_gateway': {
+        webhookUrl: encryptField('https://gateway.example.com/hook'),
+        apiKey: encryptField('chave-gateway'),
+      },
+    });
+    prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-9' } as never);
+    safeFetchMock.mockResolvedValue(okResponse());
+    const out = await inTenant(() =>
+      universalNotificationsTool.invoke({
+        channels: ['mobile_push'],
+        title: 'Lead quente',
+        message: 'Responder',
+        kind: 'Alert',
+        leadId: 'lead-9',
+      }),
+    );
+    const parsed = JSON.parse(out as string);
+    expect(parsed.success).toBe(true);
+    const init = safeFetchMock.mock.calls[0][1] as {
+      headers: Record<string, string>;
+      body: string;
+    };
+    expect(init.headers.Authorization).toBe('Bearer chave-gateway');
+    expect(JSON.parse(init.body).deepLink).toBe('birthhub360://crm?lead=lead-9');
+    expectNoSecret(out, 'chave-gateway');
   });
 });
 

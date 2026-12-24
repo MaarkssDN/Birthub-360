@@ -1,5 +1,15 @@
 import { prisma } from '../../lib/prisma.js';
 
+/** FIX-LEADS-57: cópia traz fullwidth/zero-width — variante casa a forma limpa, só-invisível vale ausente. */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /**
  * Ponto único de escrita de `LeadFieldChange` (ver comentário no schema). Mora em `src/shared/`
  * (não em `commercial-intelligence/infra/`) porque é consumido por três features distintas
@@ -27,14 +37,14 @@ export interface TrackedLeadFieldValues {
 }
 
 function normalizeDate(value: Date | string | null | undefined): string | null {
-  if (value == null || value === '') return null;
-  const date = value instanceof Date ? value : new Date(value);
+  if (value == null || (typeof value === 'string' && cleanCopyText(value) === '')) return null;
+  const date = value instanceof Date ? value : new Date(cleanCopyText(value));
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
 
 function normalizeText(value: string | null | undefined): string | null {
   if (value == null) return null;
-  const trimmed = value.trim();
+  const trimmed = cleanCopyText(value);
   return trimmed === '' ? null : trimmed;
 }
 
@@ -72,19 +82,23 @@ export async function recordLeadFieldChanges(
   next: TrackedLeadFieldValues,
   options: { changedBy?: string | null; source: FieldChangeSource; now?: Date },
 ): Promise<void> {
+  const cleanOrg = cleanCopyText(organizationId);
+  const cleanLead = cleanCopyText(leadId);
+  if (!cleanOrg || !cleanLead) return;
   const changes = diffTrackedFields(previous, next);
   if (changes.length === 0) return;
+  const cleanSource = cleanCopyText(options.source) as FieldChangeSource;
   const changedAt = options.now ?? new Date();
   try {
     await prisma.leadFieldChange.createMany({
       data: changes.map((change) => ({
-        organizationId,
-        leadId,
+        organizationId: cleanOrg,
+        leadId: cleanLead,
         field: change.field,
         previousValue: change.previousValue,
         newValue: change.newValue,
-        changedBy: options.changedBy ?? null,
-        source: options.source,
+        changedBy: cleanCopyText(options.changedBy) || null,
+        source: cleanSource,
         changedAt,
       })),
     });

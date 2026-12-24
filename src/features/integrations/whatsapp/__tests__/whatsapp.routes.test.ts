@@ -20,10 +20,16 @@ vi.mock('@/lib/queue/whatsappCommand.queue', () => ({
 }));
 
 const getStatusMock = vi.fn();
-vi.mock('../whatsapp.service', () => ({ getWhatsAppStatus: getStatusMock }));
+vi.mock('../whatsapp.service', () => ({
+  getWhatsAppStatus: getStatusMock,
+  recordEvolutionWhatsAppStatus: vi.fn().mockResolvedValue(undefined),
+}));
 
 const listConversationsMock = vi.fn();
-vi.mock('../whatsappMessage.service', () => ({ listConversations: listConversationsMock }));
+vi.mock('../whatsappMessage.service', () => ({
+  listConversations: listConversationsMock,
+  persistWhatsAppMessage: vi.fn().mockResolvedValue(undefined),
+}));
 
 const recordOptInMock = vi.fn();
 const revokeOptInMock = vi.fn();

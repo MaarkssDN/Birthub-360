@@ -151,6 +151,142 @@ describe('LeadController', () => {
       );
     });
 
+    // FIX-LEADS-22: status cru ia ao where do enum Prisma (500 p/ inválido).
+    it('apara bordas do status válido antes de repassar ao use case', async () => {
+      useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
+      const res = buildResponse();
+
+      await controller.getLeads(
+        buildRequest({ query: { status: '  Lead Recebido  ' } }),
+        res,
+        next,
+      );
+
+      expect(useCases.findLeads).toHaveBeenCalledWith(
+        'org-1',
+        'Lead Recebido',
+        1,
+        50,
+        undefined,
+        undefined,
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('status só-espaços é sem filtro, não erro de enum', async () => {
+      useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
+      const res = buildResponse();
+
+      await controller.getLeads(buildRequest({ query: { status: '   ' } }), res, next);
+
+      expect(useCases.findLeads).toHaveBeenCalledWith(
+        'org-1',
+        undefined,
+        1,
+        50,
+        undefined,
+        undefined,
+      );
+    });
+
+    it('status fora do enum é 400 via next, sem consultar o use case', async () => {
+      const res = buildResponse();
+
+      await controller.getLeads(buildRequest({ query: { status: 'Foo' } }), res, next);
+
+      expect(useCases.findLeads).not.toHaveBeenCalled();
+      expect(next).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode: 400, message: expect.stringContaining('Foo') }),
+      );
+    });
+
+    // FIX-LEADS-38: cópia de PDF/planilha traz funnel/status em largura
+    // total ou com zero-width — funnel válido era descartado em silêncio e
+    // status válido virava 400 falso; só-invisível é sem filtro.
+    it('normaliza funnel/status com invisível/fullwidth de cópia', async () => {
+      useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
+      const res = buildResponse();
+
+      await controller.getLeads(
+        buildRequest({ query: { funnel: 'Ｌｅａｄ', status: 'Lead\u200B Recebido' } }),
+        res,
+        next,
+      );
+
+      expect(useCases.findLeads).toHaveBeenCalledWith(
+        'org-1',
+        'Lead Recebido',
+        1,
+        50,
+        'Lead',
+        undefined,
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('status só-invisível é sem filtro, não 400', async () => {
+      useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
+      const res = buildResponse();
+
+      await controller.getLeads(buildRequest({ query: { status: '\u200B\uFEFF' } }), res, next);
+
+      expect(useCases.findLeads).toHaveBeenCalledWith(
+        'org-1',
+        undefined,
+        1,
+        50,
+        undefined,
+        undefined,
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    // FIX-LEADS-48: cópia de PDF/planilha traz page/limit em largura total
+    // ou com zero-width — parseInt cru caía no padrão em silêncio (página 1,
+    // limite 50) e a listagem mostrava a página errada; só-invisível é
+    // ausente (padrão), como valor não numérico.
+    it('normaliza page/limit com invisível/fullwidth de cópia', async () => {
+      useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
+      const res = buildResponse();
+
+      await controller.getLeads(
+        buildRequest({ query: { page: '２\u200B', limit: '２５\uFEFF' } }),
+        res,
+        next,
+      );
+
+      expect(useCases.findLeads).toHaveBeenCalledWith(
+        'org-1',
+        undefined,
+        2,
+        25,
+        undefined,
+        undefined,
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
+    it('page/limit só-invisível caem no padrão, sem erro', async () => {
+      useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
+      const res = buildResponse();
+
+      await controller.getLeads(
+        buildRequest({ query: { page: '\u200B\uFEFF', limit: '\u00AD' } }),
+        res,
+        next,
+      );
+
+      expect(useCases.findLeads).toHaveBeenCalledWith(
+        'org-1',
+        undefined,
+        1,
+        50,
+        undefined,
+        undefined,
+      );
+      expect(next).not.toHaveBeenCalled();
+    });
+
     it('usa página/limite default quando query não traz valores numéricos válidos', async () => {
       useCases.findLeads.mockResolvedValue({ data: [], meta: {} });
       const res = buildResponse();
@@ -427,4 +563,114 @@ describe('LeadController', () => {
       expect(handleAutomation).not.toHaveBeenCalled();
     });
   });
+
+  describe('triggerStaleFollowups', () => {
+    // FIX-LEADS-48: days copiado fullwidth/invisível caía no padrão 3.
+    it('normaliza days com invisível/fullwidth de cópia', async () => {
+      const res = buildResponse();
+
+      await controller.triggerStaleFollowups(
+        buildRequest({ query: { days: '７\u200B' } }),
+        res,
+        next,
+      );
+
+      expect(handleAutomation).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { daysStale: 7 } }),
+      );
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ message: expect.stringContaining('7 days') }),
+      );
+    });
+  });
+});
+
+describe('[40 · Ravi] LeadController.triggerStaleFollowups — janela sem máscara', () => {
+  it.each(['0', '-1', '366', 'abc', '1.5', '3x'])('days=%s → 400 via next, sem disparar', async (days) => {
+    const controller = new LeadController({} as never);
+    const res = buildResponse();
+    const nextFn = vi.fn();
+    await controller.triggerStaleFollowups(buildRequest({ query: { days } }), res, nextFn);
+    expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+    expect(handleAutomation).not.toHaveBeenCalled();
+    expect(res.json).not.toHaveBeenCalled();
+  });
+
+  it('sem days usa o padrão 3 declarado na resposta', async () => {
+    const controller = new LeadController({} as never);
+    const res = buildResponse();
+    await controller.triggerStaleFollowups(buildRequest(), res, vi.fn());
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ success: true, message: expect.stringContaining('3 days') }),
+    );
+    await flushMicrotasks();
+    expect(handleAutomation).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { daysStale: 3 } }),
+    );
+  });
+});
+
+describe('[40 · Ravi] LeadController.batchUpdate — updates sem falso sucesso', () => {
+  it.each([
+    { leadIds: ['lead-1'], updates: { organizationId: 'other' } },
+    { leadIds: ['lead-1'], updates: {} },
+    { leadIds: ['lead-1'], updates: [] },
+    { leadIds: ['lead-1'], updates: { owner: ' ' } },
+    { leadIds: ['lead-1'], updates: { tags: ['ok', 1] } },
+    { leadIds: ['lead-1'], updates: { tags: ['a'], addTags: ['b'] } },
+    { leadIds: ['lead-1', 'lead-1'], updates: { owner: 'user-2' } },
+    { leadIds: [' '], updates: { owner: 'user-2' } },
+  ])('rejeita %j com 400 sem chamar o use case', async (body) => {
+    const batchUpdateLeads = vi.fn();
+    const controller = new LeadController({ batchUpdateLeads } as never);
+    const res = buildResponse();
+    await controller.batchUpdate(buildRequest({ body }), res, vi.fn());
+    expect(res.status).toHaveBeenCalledWith(400);
+    expect(batchUpdateLeads).not.toHaveBeenCalled();
+  });
+});
+
+describe('[40 · Ravi] LeadController.enrichBatch — lista explícita não vira lote do tenant', () => {
+  it.each([{ leadIds: [] }, { leadIds: ['lead-1', 'lead-1'] }, { leadIds: [' '] }, { leadIds: [{}] }])(
+    'leadIds %j → 400 via next, sem enfileirar',
+    async ({ leadIds }) => {
+      const enqueueBatchEnrichment = vi.fn();
+      const controller = new LeadController({ enqueueBatchEnrichment } as never);
+      const res = buildResponse();
+      const nextFn = vi.fn();
+      await controller.enrichBatch(buildRequest({ body: { leadIds } }), res, nextFn);
+      expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+      expect(enqueueBatchEnrichment).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ausente mantém o lote padrão do tenant', async () => {
+    const enqueueBatchEnrichment = vi.fn().mockResolvedValue({ enqueued: 0, enfileirado: true });
+    const controller = new LeadController({ enqueueBatchEnrichment } as never);
+    const res = buildResponse();
+    await controller.enrichBatch(buildRequest({ body: {} }), res, vi.fn());
+    expect(enqueueBatchEnrichment).toHaveBeenCalledWith('org-1', undefined);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ success: true }));
+  });
+});
+
+describe('[40 · Ravi] LeadController.updateLead — corpo sem 500 nem sucesso vazio', () => {
+  it.each([{ body: null }, { body: [] }, { body: {} }, { body: { status: 1 } }, { body: { status: ' ' } }])(
+    'rejeita %j com 400 sem chamar use case',
+    async ({ body }) => {
+      const updateLead = vi.fn();
+      const updateLeadStatus = vi.fn();
+      const controller = new LeadController({ updateLead, updateLeadStatus } as never);
+      const res = buildResponse();
+      const nextFn = vi.fn();
+      await controller.updateLead(
+        buildRequest({ params: { id: 'lead-1' }, body }),
+        res,
+        nextFn,
+      );
+      expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
+      expect(updateLead).not.toHaveBeenCalled();
+      expect(updateLeadStatus).not.toHaveBeenCalled();
+    },
+  );
 });

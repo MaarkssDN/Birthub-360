@@ -1,48 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { requestContext } from '../src/lib/async-context.js';
-
-const FORBIDDEN_PRODUCTION_HOST_PATTERNS = [
-  /\.rds\.amazonaws\.com$/i,
-  /\.supabase\.co$/i,
-  /\.pooler\.supabase\.com$/i,
-  /\.neon\.tech$/i,
-  /\.postgres\.database\.azure\.com$/i,
-  /\.gcp\.cloudsql/i,
-  /^prod[-.]/i,
-  /\.prod\./i,
-];
+import { assertSeedNotProduction } from '../scripts/lib/prodGuard.js';
 
 /**
- * Trava obrigatória B-06 (Agente 14 — Bia):
- * Impede que dados sintéticos ([DEMO-SYNTHETIC]) sejam inseridos em ambiente produtivo
- * ou em hosts gerenciados de produção.
+ * Trava obrigatória B-06 (Agente 14 — Bia): delega à guarda canônica única
+ * (scripts/lib/prodGuard.ts), política absoluta sem bypass para seed/demo.
+ * Mantida como wrapper para preservar a API usada pelo seed e pelos testes.
  */
 export function assertSeedEnvironmentSafe(
   envVars: Record<string, string | undefined> = process.env,
 ): void {
-  const nodeEnv = (envVars.NODE_ENV ?? '').trim().toLowerCase();
-  if (nodeEnv === 'production') {
-    throw new Error(
-      '[SeedSafety/B-06] Execução abortada: prisma/seed.ts não pode ser executado com NODE_ENV=production.',
-    );
-  }
-
-  for (const key of ['DATABASE_URL', 'DIRECT_URL'] as const) {
-    const rawUrl = envVars[key];
-    if (!rawUrl) continue;
-    let hostname = '';
-    try {
-      hostname = new URL(rawUrl).hostname.toLowerCase();
-    } catch {
-      continue;
-    }
-    if (FORBIDDEN_PRODUCTION_HOST_PATTERNS.some((pattern) => pattern.test(hostname))) {
-      throw new Error(
-        `[SeedSafety/B-06] Execução abortada: ${key} aponta para host produtivo/gerenciado proibido ("${hostname}").`,
-      );
-    }
-  }
+  assertSeedNotProduction('prisma-seed', envVars);
 }
 
 /**
@@ -105,7 +74,7 @@ export async function runIsolatedSeed(db: PrismaClient) {
         name: `Dr. Roberto Demo ${seedRunId}`,
         role: 'Diretor Clínico',
         email: `roberto-${seedRunId}@clinicasantahelena.internal`,
-        phone: '+5511999990000',
+        phone: '+5500000000000' // sintético, padrão não discável (B-06),
       },
     });
 
