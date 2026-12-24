@@ -307,7 +307,7 @@ const captureParser = (schema: ZodTypeAny): SegmentParser => {
     );
   }
   const parser = parseAsync as SegmentParser;
-  try { void Promise.resolve(parser.call(schema, undefined)).catch(() => undefined); } catch { /* warmup de getters preguicosos do Zod antes do snapshot */ } const integrity = collectIntegrity(schema);
+  try { schema.safeParse(undefined); schema.safeParse({}); } catch { /* warmup sincrono de getters preguicosos do Zod antes do snapshot */ } const integrity = collectIntegrity(schema);
   return (data: unknown) => {
     assertIntegrity(integrity);
     return parser.call(schema, data);
