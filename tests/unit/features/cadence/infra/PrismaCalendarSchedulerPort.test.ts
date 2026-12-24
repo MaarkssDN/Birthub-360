@@ -158,4 +158,41 @@ describe('prismaCalendarSchedulerPort', () => {
     });
     expect(sendEmailMock).not.toHaveBeenCalled();
   });
+
+  // FIX-CADENCIAS-28: id/link do provedor só-espaços é truthy — gravava como
+  // evento real, liberava convite ICS com UID em branco e devolvia prova
+  // falsa de agendamento. Só-espaços vira null honesto (sem convite); com
+  // bordas, apara antes de gravar/devolver.
+  it('FIX-CADENCIAS-28: googleEventId/meetUrl/iCalUID só-espaços viram null e não enviam convite', async () => {
+    createCalendarEventMock.mockResolvedValueOnce({
+      googleEventId: '   ',
+      meetUrl: '  ',
+      iCalUID: ' ',
+    });
+
+    const result = await prismaCalendarSchedulerPort.createEvent(draft);
+
+    expect(result).toEqual({ googleEventId: null, meetUrl: null, iCalUID: null });
+    expect(cadenceCalendarEventCreate).toHaveBeenCalledWith({
+      data: expect.objectContaining({ googleEventId: null, meetUrl: null, iCalUID: null }),
+    });
+    expect(sendEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('FIX-CADENCIAS-28: googleEventId/meetUrl/iCalUID com bordas são aparados', async () => {
+    createCalendarEventMock.mockResolvedValueOnce({
+      googleEventId: '  real-google-event-id  ',
+      meetUrl: ' https://meet.google.com/abc-defg-hij ',
+      iCalUID: ' ical-uid-1 ',
+    });
+
+    const result = await prismaCalendarSchedulerPort.createEvent(draft);
+
+    expect(result).toEqual({
+      googleEventId: 'real-google-event-id',
+      meetUrl: 'https://meet.google.com/abc-defg-hij',
+      iCalUID: 'ical-uid-1',
+    });
+    expect(sendEmailMock).toHaveBeenCalledTimes(draft.attendeeEmails.length);
+  });
 });

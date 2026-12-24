@@ -1,6 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { DS_TOKENS, DS_CLASSES } from '@/lib/designSystem';
 import { BentoGrid, BentoCard, BentoMetric, BentoHero, BentoInsight } from '@/components/ui/bento';
@@ -89,16 +89,30 @@ describe('Onda 1 — Design System Foundation & Core Components', () => {
   });
 
   describe('Prompt 04: Mobile Navigation Drawer', () => {
-    it('should render mobile drawer with accessible aside and backdrop', () => {
-      render(
+    it('should render mobile drawer as modal dialog with non-tabbable backdrop', () => {
+      const onClose = vi.fn();
+      const { container } = render(
         <MemoryRouter>
           <AuthProvider>
-            <MobileNavDrawer isOpen={true} onClose={() => {}} activeTab="dashboard" />
+            <MobileNavDrawer isOpen={true} onClose={onClose} activeTab="dashboard" />
           </AuthProvider>
         </MemoryRouter>,
       );
-      expect(screen.getByRole('complementary', { name: /navegação móvel/i })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /fechar menu de navegação/i })).toBeInTheDocument();
+      const dialog = screen.getByRole('dialog', { name: /navegação móvel/i });
+      expect(dialog).toBeInTheDocument();
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      // Backdrop fecha ao clicar, mas fora da tabulação e da árvore de
+      // acessibilidade (M-3): teclado/tecnologia assistiva fecha com Escape.
+      const backdrop = container.querySelector('button[aria-hidden="true"]');
+      expect(backdrop).not.toBeNull();
+      expect(backdrop).toHaveAttribute('tabindex', '-1');
+      expect(
+        screen.queryByRole('button', { name: /fechar menu de navegação/i }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(backdrop as HTMLElement);
+      expect(onClose).toHaveBeenCalledTimes(1);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(onClose).toHaveBeenCalledTimes(2);
     });
   });
 

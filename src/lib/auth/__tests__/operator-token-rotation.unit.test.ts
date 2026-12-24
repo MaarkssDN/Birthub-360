@@ -32,6 +32,18 @@ describe('matchOperatorToken', () => {
     expect(matchOperatorToken(PREVIOUS, { current: '', previous: PREVIOUS })).toBeNull();
   });
 
+  it('token só de espaços não é utilizável em nenhum slot (FIX-AUTH-60)', () => {
+    // Configurado só com espaços era segredo universal/adivinhável: o mesmo
+    // número de espaços casava. Em branco = não configurado, fail-closed.
+    expect(matchOperatorToken('   ', { current: '   ', previous: PREVIOUS })).toBeNull();
+    expect(matchOperatorToken('   ', { current: CURRENT, previous: '   ' })).toBeNull();
+    expect(matchOperatorToken(' \t\n', { current: CURRENT, previous: PREVIOUS })).toBeNull();
+    // Token legítimo com espaços internos continua casando exatamente, sem aparar.
+    const spaced = ' token com espaços internos ';
+    expect(matchOperatorToken(spaced, { current: spaced })).toBe('current');
+    expect(matchOperatorToken(spaced.trim(), { current: spaced })).toBeNull();
+  });
+
   it('previous igual ao current conta como "current"', () => {
     expect(matchOperatorToken(CURRENT, { current: CURRENT, previous: CURRENT })).toBe('current');
   });
@@ -50,6 +62,40 @@ describe('logOperatorTokenUse', () => {
       ip: '10.0.0.1',
     });
     expect(JSON.stringify(payload) + msg).not.toContain(CURRENT);
+  });
+
+  it('conjunto malformado nega e logger que lança não derruba o acesso (FIX-AUTH-78)', () => {
+    // Config parcial/desserializada: conjunto ausente/não-objeto lançava
+    // TypeError (500) em vez de negar fail-closed; logger quebrado
+    // propagava do registro e derrubava um acesso já autorizado.
+    for (const tokens of [null, undefined, 'token', 42, [CURRENT]]) {
+      expect(matchOperatorToken(CURRENT, tokens as never)).toBeNull();
+    }
+    expect(
+      matchOperatorToken(CURRENT, { current: 42, previous: PREVIOUS } as never),
+    ).toBeNull();
+    const broken = {
+      info: vi.fn(() => {
+        throw new Error('transporte quebrado');
+      }),
+      warn: vi.fn(() => {
+        throw new Error('transporte quebrado');
+      }),
+    };
+    expect(() =>
+      logOperatorTokenUse(broken, { slot: 'current', route: '/metrics' }),
+    ).not.toThrow();
+    expect(() =>
+      logOperatorTokenUse(broken, { slot: 'previous', route: '/metrics' }),
+    ).not.toThrow();
+    expect(() => logOperatorTokenUse(null as never, { slot: 'current', route: '/metrics' })).not.toThrow();
+    expect(() =>
+      logOperatorTokenUse({ info: vi.fn(), warn: vi.fn() }, null as never),
+    ).not.toThrow();
+    // Uso válido segue registrando exatamente como antes.
+    const log = { info: vi.fn(), warn: vi.fn() };
+    logOperatorTokenUse(log, { slot: 'current', route: '/metrics' });
+    expect(log.info).toHaveBeenCalledTimes(1);
   });
 
   it('uso do token anterior sai como warn para rastrear quem não migrou', () => {

@@ -95,6 +95,93 @@ export function assertWellFormedInput(root: unknown, label: string): void {
 const ENCODED_NUL = /%00/i;
 
 /**
+ * FIX-AUTH-120: segmento atrás de accessor em `req` (o `req.query` do
+ * Express 5 é getter-only e devolve objeto novo a cada leitura) faz a
+ * sanitização valer só para o objeto efêmero lido no middleware — o
+ * handler lia outro objeto, com a chave proibida. Havendo accessor na
+ * cadeia, o sanitizado é instalado como propriedade própria de `req`;
+ * se a instalação falhar (accessor não-configurável, req congelado),
+ * retorna false e o chamador nega 400 fail-closed.
+ */
+function hasAccessor(req: Request, key: 'body' | 'query' | 'params'): boolean {
+  let obj: object | null = req;
+  while (obj !== null) {
+    const descriptor = Object.getOwnPropertyDescriptor(obj, key);
+    if (descriptor) return 'get' in descriptor || 'set' in descriptor;
+    obj = Object.getPrototypeOf(obj);
+  }
+  return false;
+}
+
+function installSanitized(
+  req: Request,
+  key: 'body' | 'query' | 'params',
+  sanitized: unknown,
+): boolean {
+  if (!hasAccessor(req, key)) return false;
+  return Reflect.defineProperty(req, key, {
+    configurable: true,
+    enumerable: true,
+    value: sanitized,
+    writable: true,
+  });
+}
+
+// FIX-AUTH-123: conferir cada segmento só na hora de instalar não
+// basta — body já sanitizado/instalado (e query já esvaziada in-place)
+// ficava na requisição quando um segmento posterior não podia ser
+// instalado (query congelada, getter não-configurável), e error
+// handler/retry enxergava estado parcialmente sanitizado, com o
+// segmento cru ao lado do limpo. A instalabilidade de todos os
+// segmentos é conferida antes de mutar qualquer um; segmento
+// impossível nega fail-closed sem mutar nenhum.
+function canInstallSanitized(
+  req: Request,
+  key: 'body' | 'query' | 'params',
+  raw: unknown,
+  sanitized: unknown,
+): boolean {
+  let obj: object | null = req;
+  let descriptor: PropertyDescriptor | undefined;
+  let own = false;
+  while (obj !== null) {
+    descriptor = Object.getOwnPropertyDescriptor(obj, key);
+    if (descriptor) {
+      own = obj === req;
+      break;
+    }
+    obj = Object.getPrototypeOf(obj);
+  }
+  if (descriptor && ('get' in descriptor || 'set' in descriptor)) {
+    // Accessor: o sanitizado entra como propriedade própria (FIX-AUTH-120).
+    return own ? Boolean(descriptor.configurable) : Object.isExtensible(req);
+  }
+  if (key === 'query' && raw !== null && typeof raw === 'object') {
+    // Query sem accessor é sanitizada in-place, preservando a
+    // identidade que o Express entrega ao handler.
+    const queryObj = raw as Record<string, unknown>;
+    const sanitizedObj = sanitized as Record<string, unknown>;
+    const remaining = Object.getOwnPropertyNames(queryObj);
+    const sanitizedKeys = Object.keys(sanitizedObj);
+    // Já idêntica ao sanitizado: a conferência pós-instalação passa
+    // mesmo sem conseguir apagar/definir (ex.: query congelada limpa).
+    if (
+      Object.getOwnPropertySymbols(queryObj).length === 0 &&
+      remaining.length === sanitizedKeys.length &&
+      sanitizedKeys.every((name) => queryObj[name] === sanitizedObj[name])
+    ) {
+      return true;
+    }
+    if (!Object.isExtensible(queryObj)) return false;
+    return [...remaining, ...Object.getOwnPropertySymbols(queryObj)].every(
+      (name) => Object.getOwnPropertyDescriptor(queryObj, name)?.configurable,
+    );
+  }
+  if (!descriptor) return Object.isExtensible(req);
+  return Boolean(descriptor.writable) && (own || Object.isExtensible(req));
+}
+
+/**
  * Defensive Middleware for Prototype Pollution and String Poisoning Prevention
  */
 export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction): void => {
@@ -103,42 +190,120 @@ export const sanitizeRequest = (req: Request, _res: Response, next: NextFunction
   // handler que faz `const { campo } = req.body` explode com TypeError e o errorHandler devolve
   // 500 em vez de 400 de validação (achado do fuzz Schemathesis, PR #567). Com `{}` o fluxo
   // normal de validação (Zod/guards) responde 400 com a lista de campos ausentes.
-  if (req.body === undefined) {
-    req.body = {};
-  }
   try {
-    assertWellFormedInput(req.body, 'body');
-    assertWellFormedInput(req.query, 'query');
+    // FIX-AUTH-120: cada segmento é lido uma única vez — getter em
+    // req pode devolver objeto diferente a cada leitura.
+    let rawBody: unknown = req.body;
+    const rawQuery: unknown = req.query;
+    const rawParams: unknown = req.params;
+    // FIX-AUTH-123: o default `{}` também só entra depois da
+    // pré-conferência de todos os segmentos — instalar antes deixava
+    // a requisição mutada quando query/params negava.
+    if (rawBody === undefined) {
+      rawBody = {};
+    }
+    assertWellFormedInput(rawBody, 'body');
+    assertWellFormedInput(rawQuery, 'query');
+    // FIX-AUTH-105: params também varridos — NUL/surrogate solto em valor/chave de
+    // path param (ex.: decode de %ED%A0%80) não chega ao handler/Prisma como 500.
+    assertWellFormedInput(rawParams, 'params');
     const rawPath = req.originalUrl ?? req.url ?? '';
+    if (typeof rawPath !== 'string') {
+      throw new AppError('Parâmetro de caminho inválido.', 400);
+    }
     const queryStart = rawPath.indexOf('?');
     if (ENCODED_NUL.test(queryStart === -1 ? rawPath : rawPath.slice(0, queryStart))) {
       throw new AppError('Parâmetro de caminho inválido (NUL).', 400);
     }
+    // FIX-AUTH-117: sanitizar sem conferir o resultado não basta — em
+    // query congelada/não-configurável o Reflect.delete/define falha em
+    // silêncio e a chave proibida seguia para o handler com next() de
+    // sucesso; atribuição a req congelado/setter que ignora também
+    // lançava fora do try ou mantinha o objeto não sanitizado. Qualquer
+    // divergência entre o sanitizado e o que ficou na requisição nega
+    // fail-closed (400) em vez de seguir sem sanitizar.
+    // FIX-AUTH-119: getter/Proxy pode devolver texto limpo na
+    // varredura inicial e surrogate solto na leitura da sanitização
+    // (TOCTOU entre assert e sanitize) — o sanitizado é reconferido
+    // antes de entrar na requisição, senão o surrogate chegava ao
+    // handler/Prisma como 500 apesar da varredura.
+    // FIX-AUTH-123: todos os sanitizados são computados e a
+    // instalabilidade de todos os segmentos é conferida antes de
+    // mutar qualquer um — sem estado parcialmente sanitizado quando
+    // um segmento posterior nega.
+    type Segment = 'body' | 'query' | 'params';
+    const installs: Array<{ key: Segment; raw: unknown; sanitized: unknown }> = [];
+    const raws: Array<[Segment, unknown]> = [
+      ['body', rawBody],
+      ['query', rawQuery],
+      ['params', rawParams],
+    ];
+    for (const [key, raw] of raws) {
+      if (raw && typeof raw === 'object') {
+        const sanitized = sanitizeValue(raw);
+        assertWellFormedInput(sanitized, key);
+        installs.push({ key, raw, sanitized });
+      }
+    }
+    for (const { key, raw, sanitized } of installs) {
+      if (!canInstallSanitized(req, key, raw, sanitized)) {
+        throw new AppError(`Entrada inválida (${key} não sanitizável).`, 400);
+      }
+    }
+    for (const { key, raw, sanitized } of installs) {
+      if (hasAccessor(req, key)) {
+        // Express 5: req.query é getter-only — instalar o sanitizado
+        // como propriedade própria, senão o handler relê o getter.
+        if (!installSanitized(req, key, sanitized)) {
+          throw new AppError(`Entrada inválida (${key} não sanitizável).`, 400);
+        }
+        if (req[key] !== sanitized) {
+          throw new AppError(`Entrada inválida (${key} não sanitizável).`, 400);
+        }
+      } else if (key === 'query') {
+        const queryObj = raw as Record<string, unknown>;
+        const sanitizedQuery = sanitized as Record<string, unknown>;
+        // FIX-AUTH-118: Object.keys só enxerga enumeráveis — chave
+        // proibida/com NUL não-enumerável ou Symbol sobrevivia à
+        // sanitização in-place e à conferência, seguindo ao handler.
+        // Apagar e conferir todas as propriedades próprias.
+        for (const name of Object.getOwnPropertyNames(queryObj)) {
+          Reflect.deleteProperty(queryObj, name);
+        }
+        for (const name of Object.getOwnPropertySymbols(queryObj)) {
+          Reflect.deleteProperty(queryObj, name);
+        }
+        for (const [name, value] of Object.entries(sanitizedQuery)) {
+          Reflect.defineProperty(queryObj, name, {
+            configurable: true,
+            enumerable: true,
+            value,
+            writable: true,
+          });
+        }
+        const remainingKeys = Object.getOwnPropertyNames(queryObj);
+        const sanitizedKeys = Object.keys(sanitizedQuery);
+        if (
+          Object.getOwnPropertySymbols(queryObj).length !== 0 ||
+          remainingKeys.length !== sanitizedKeys.length ||
+          sanitizedKeys.some((name) => queryObj[name] !== sanitizedQuery[name])
+        ) {
+          throw new AppError('Entrada inválida (query não sanitizável).', 400);
+        }
+      } else {
+        (req as unknown as Record<string, unknown>)[key] = sanitized;
+        if (req[key] !== sanitized) {
+          throw new AppError(`Entrada inválida (${key} não sanitizável).`, 400);
+        }
+      }
+    }
   } catch (err) {
-    next(err);
+    next(
+      err instanceof AppError
+        ? err
+        : new AppError('Entrada inválida (não sanitizável).', 400),
+    );
     return;
-  }
-  if (req.body && typeof req.body === 'object') {
-    req.body = sanitizeValue(req.body);
-  }
-  if (req.query && typeof req.query === 'object') {
-    // Express 5: req.query é getter-only — sanitizar in-place
-    const sanitizedQuery = sanitizeValue(req.query) as Record<string, unknown>;
-    const queryObj = req.query as Record<string, unknown>;
-    for (const key of Object.keys(queryObj)) {
-      Reflect.deleteProperty(queryObj, key);
-    }
-    for (const [key, value] of Object.entries(sanitizedQuery)) {
-      Reflect.defineProperty(queryObj, key, {
-        configurable: true,
-        enumerable: true,
-        value,
-        writable: true,
-      });
-    }
-  }
-  if (req.params && typeof req.params === 'object') {
-    req.params = sanitizeValue(req.params) as any;
   }
   next();
 };

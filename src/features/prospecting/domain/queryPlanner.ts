@@ -4,7 +4,7 @@ import {
   isProviderAvailable,
   PROVIDER_CAPABILITIES,
 } from './providerCapabilities.js';
-import type { SearchIntent } from './searchIntent.js';
+import { MAX_LEADS_PER_SEARCH, type SearchIntent } from './searchIntent.js';
 
 /**
  * CPI DEC-12 (opção A) — camada `QueryPlanner`.
@@ -130,10 +130,18 @@ const NOMINATIM_QUOTA_CAP = 20;
 const CITY_SPECIFIC_GOOGLE_PLACES_SHARE = 0.4;
 const GOOGLE_PLACES_QUOTA_CAP = 25;
 
+/** Intent montado fora de buildSearchIntent não pode gerar cota NaN/gigante. */
+function safeQuantity(intent: SearchIntent): number {
+  return Number.isFinite(intent.quantityRequested) && intent.quantityRequested !== 0
+    ? Math.max(1, Math.min(MAX_LEADS_PER_SEARCH, Math.floor(intent.quantityRequested)))
+    : MAX_LEADS_PER_SEARCH;
+}
+
 function googlePlacesQuota(intent: SearchIntent): number {
+  const quantity = safeQuantity(intent);
   return intent.location.isCitySpecific
-    ? Math.max(1, Math.round(intent.quantityRequested * CITY_SPECIFIC_GOOGLE_PLACES_SHARE))
-    : Math.min(intent.quantityRequested, GOOGLE_PLACES_QUOTA_CAP);
+    ? Math.max(1, Math.round(quantity * CITY_SPECIFIC_GOOGLE_PLACES_SHARE))
+    : Math.min(quantity, GOOGLE_PLACES_QUOTA_CAP);
 }
 
 /**
@@ -146,6 +154,7 @@ export function planCompanyDiscovery(
   providerMode: ProspectingProviderMode,
 ): QueryPlan {
   const steps: ProviderPlanStep[] = [];
+  const quantity = safeQuantity(intent);
 
   // Apollo só participa em modo 'hybrid' — em 'free' não há chave paga habilitada
   // (`getPaidProspectingKey`) e o cascade anterior já pulava a chamada inteiramente nesse caso
@@ -156,7 +165,7 @@ export function planCompanyDiscovery(
     const { score, reasons } = scoreProvider('apollo', intent);
     steps.push({
       provider: 'apollo',
-      quota: intent.quantityRequested,
+      quota: quantity,
       score,
       reasons: [...reasons, `providerMode='hybrid' habilita este provider pago`],
     });
@@ -173,15 +182,15 @@ export function planCompanyDiscovery(
     steps.push({ provider: 'googlePlaces', quota: googlePlacesQuota(intent), score, reasons });
   }
 
-  if (intent.quantityRequested > NOMINATIM_SUPPLEMENT_MIN_QUANTITY) {
+  if (quantity > NOMINATIM_SUPPLEMENT_MIN_QUANTITY) {
     const { score, reasons } = scoreProvider('nominatim', intent);
     steps.push({
       provider: 'nominatim',
-      quota: Math.min(intent.quantityRequested, NOMINATIM_QUOTA_CAP),
+      quota: Math.min(quantity, NOMINATIM_QUOTA_CAP),
       score,
       reasons: [
         ...reasons,
-        `quantidade solicitada (${intent.quantityRequested}) > ${NOMINATIM_SUPPLEMENT_MIN_QUANTITY} — cota grande o bastante para justificar uma terceira fonte gratuita`,
+        `quantidade solicitada (${quantity}) > ${NOMINATIM_SUPPLEMENT_MIN_QUANTITY} — cota grande o bastante para justificar uma terceira fonte gratuita`,
       ],
     });
   }
@@ -192,7 +201,7 @@ export function planCompanyDiscovery(
   // scoring acima foi desenhado (ver `BASE_SCORE`) para reproduzir exatamente essa ordem por
   // padrão, mas agora de forma explícita e auditável — a posição no array de código deixou de
   // ser o que determina a prioridade.
-  steps.sort((a, b) => b.score - a.score);
+  steps.sort((a, b) => b.score - a.score || a.provider.localeCompare(b.provider));
 
   return { steps, intent, providerMode };
 }
@@ -212,9 +221,12 @@ export function planShortfallFallback(
   gatheredCount: number,
 ): ProviderPlanStep | null {
   if (providerMode !== 'hybrid') return null;
-  if (gatheredCount >= intent.quantityRequested) return null;
+  const quantity = safeQuantity(intent);
+  const gathered =
+    Number.isFinite(gatheredCount) && gatheredCount > 0 ? Math.floor(gatheredCount) : 0;
+  if (gathered >= quantity) return null;
 
-  const remaining = intent.quantityRequested - gatheredCount;
+  const remaining = quantity - gathered;
   const { score, reasons } = scoreProvider('googlePlaces', intent);
   return {
     provider: 'googlePlaces',
@@ -222,7 +234,7 @@ export function planShortfallFallback(
     score,
     reasons: [
       ...reasons,
-      `leva primária trouxe só ${gatheredCount}/${intent.quantityRequested} candidatos — reforço para completar a cota`,
+      `leva primária trouxe só ${gathered}/${quantity} candidatos — reforço para completar a cota`,
     ],
   };
 }

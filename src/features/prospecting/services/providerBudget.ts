@@ -30,6 +30,36 @@ export const DEFAULT_PROVIDER_COST_PER_CALL_USD: Record<ProspectingCostProvider,
   hunter: 0.02,
 };
 
+/**
+ * Artefato de cópia (PDF/planilha/painel): fullwidth dobra via NFKC e
+ * zero-width/BOM/hífen suave somem. Tenant/provider em variante têm de casar a
+ * forma limpa — senão a chave do ledger fragmenta, o Prisma consulta fantasma,
+ * o teto vira "sem limite" (fail-open) e o gasto pago fura o orçamento.
+ * Só-invisível vale ausente.
+ */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanProvider(provider: ProspectingCostProvider): ProspectingCostProvider {
+  const cleaned = cleanCopyText(provider).toLowerCase();
+  return cleaned as ProspectingCostProvider;
+}
+
+/** Número textual em variante ('１０', '０．０５') casa o valor limpo; só-invisível é NaN. */
+function cleanNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return NaN;
+  const cleaned = cleanCopyText(value).replace(/\s/g, '');
+  if (!cleaned) return NaN;
+  return Number(cleaned.includes('.') ? cleaned : cleaned.replace(',', '.'));
+}
+
 function envVarNameFor(provider: ProspectingCostProvider): string {
   return provider === 'apollo'
     ? 'PROSPECTING_APOLLO_COST_PER_CALL_USD'
@@ -41,10 +71,13 @@ export function getCostPerCallUsd(
   provider: ProspectingCostProvider,
   environment: NodeJS.ProcessEnv = process.env,
 ): number {
-  const raw = environment[envVarNameFor(provider)];
-  const parsed = raw != null ? Number(raw) : NaN;
-  if (Number.isFinite(parsed) && parsed >= 0) return parsed;
-  return DEFAULT_PROVIDER_COST_PER_CALL_USD[provider];
+  const clean = cleanProvider(provider);
+  const raw = environment[envVarNameFor(clean)];
+  const parsed = raw != null ? cleanNumber(raw) : NaN;
+  // Custo 0/negativo desligaria o teto de orçamento em silêncio; valor absurdo
+  // bloquearia tudo na primeira chamada. Fora da faixa sã, vale o default.
+  if (Number.isFinite(parsed) && parsed > 0 && parsed <= 10) return parsed;
+  return DEFAULT_PROVIDER_COST_PER_CALL_USD[clean] ?? DEFAULT_PROVIDER_COST_PER_CALL_USD.apollo;
 }
 
 /**
@@ -99,7 +132,14 @@ function currentMonthKey(date: Date = new Date()): string {
 }
 
 function buildKey(organizationId: string, monthKey: string = currentMonthKey()): string {
-  return `${REDIS_KEY_PREFIX}${organizationId}:${monthKey}`;
+  // encodeURIComponent evita colisão de chave entre tenants com ':' no id e o sufixo do mês.
+  return `${REDIS_KEY_PREFIX}${encodeURIComponent(cleanCopyText(organizationId))}:${monthKey}`;
+}
+
+/** Total armazenado corrompido (NaN/negativo) não pode desligar o teto silenciosamente. */
+function saneTotal(raw: unknown): number {
+  const parsed = cleanNumber(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 // Fallback em memória — bounded (mesma eviction simples "mais antigo inserido" de providerCache.ts)
@@ -170,12 +210,12 @@ async function readStoredTotal(key: string): Promise<number> {
   if (redisConfigured) {
     try {
       const raw = await cacheConnection.get(key);
-      return raw != null ? Number(raw) : 0;
+      return raw != null ? saneTotal(raw) : 0;
     } catch {
       return 0;
     }
   }
-  return memoryTotals.get(key) ?? 0;
+  return saneTotal(memoryTotals.get(key) ?? 0);
 }
 
 /** Só para testes: limpa o fallback em memória entre casos. */
@@ -196,41 +236,45 @@ export async function recordProspectingProviderSpend(
   costUsd: number,
   organizationId: string | undefined = getTenantId(),
 ): Promise<void> {
-  if (!organizationId) return; // chamada sem tenant conhecido (script/worker) — nada a debitar por organização
-  if (!Number.isFinite(costUsd) || costUsd <= 0) return;
+  const orgId = cleanCopyText(organizationId);
+  if (!orgId) return; // chamada sem tenant conhecido (script/worker) — nada a debitar por organização
+  const cost = cleanNumber(costUsd);
+  if (!Number.isFinite(cost) || cost <= 0) return;
 
-  const key = buildKey(organizationId);
+  const key = buildKey(orgId);
   if (redisConfigured) {
     try {
-      await cacheConnection.incrbyfloat(key, costUsd);
+      await cacheConnection.incrbyfloat(key, cost);
       await cacheConnection.expire(key, REDIS_KEY_TTL_SECONDS);
       return;
     } catch (err: any) {
       logger.warn(
-        { err, organizationId, provider },
+        { err, organizationId: orgId, provider: cleanProvider(provider) },
         'providerBudget: falha ao gravar gasto no Redis — usando fallback em memória só para esta chamada',
       );
     }
   }
-  memoryIncr(key, costUsd);
+  memoryIncr(key, cost);
 }
 
 /** Gasto acumulado (USD) do mês corrente de UMA organização com providers de prospecção pagos. */
 export async function getOrgMonthProspectingCostUsd(organizationId: string): Promise<number> {
-  const key = buildKey(organizationId);
+  const orgId = cleanCopyText(organizationId);
+  if (!orgId) return 0;
+  const key = buildKey(orgId);
   if (redisConfigured) {
     try {
       const raw = await cacheConnection.get(key);
-      return raw != null ? Number(raw) : 0;
+      return raw != null ? saneTotal(raw) : 0;
     } catch (err: any) {
       logger.warn(
-        { err, organizationId },
+        { err, organizationId: orgId },
         'providerBudget: falha ao ler gasto do Redis — tratando como custo desconhecido (nunca bloqueia por falha de leitura)',
       );
       return 0;
     }
   }
-  return memoryTotals.get(key) ?? 0;
+  return saneTotal(memoryTotals.get(key) ?? 0);
 }
 
 /**
@@ -238,15 +282,19 @@ export async function getOrgMonthProspectingCostUsd(organizationId: string): Pro
  * (`Organization.monthlyProspectingBudgetUsd`). `null`/ausente = sem teto (nunca bloqueia).
  */
 async function getOrgProspectingBudgetUsd(organizationId: string): Promise<number | null> {
+  const orgId = cleanCopyText(organizationId);
+  if (!orgId) return null;
   try {
     const org = await prisma.organization.findUnique({
-      where: { id: organizationId },
+      where: { id: orgId },
       select: { monthlyProspectingBudgetUsd: true },
     });
-    return org?.monthlyProspectingBudgetUsd ?? null;
+    const budget = cleanNumber(org?.monthlyProspectingBudgetUsd);
+    if (!Number.isFinite(budget)) return null;
+    return Math.max(0, budget);
   } catch (err: any) {
     logger.warn(
-      { err, organizationId },
+      { err, organizationId: orgId },
       'providerBudget: falha ao ler o teto mensal de prospecção da organização — tratando como sem teto configurado',
     );
     return null;
@@ -293,16 +341,17 @@ export class ProspectingBudgetExceededError extends AppError {
 export async function assertProspectingBudgetNotExceeded(
   provider: ProspectingCostProvider,
 ): Promise<void> {
-  const organizationId = getTenantId();
+  const organizationId = cleanCopyText(getTenantId());
   if (!organizationId) return;
+  const clean = cleanProvider(provider);
 
   const budgetUsd = await getOrgProspectingBudgetUsd(organizationId);
   if (budgetUsd === null) return;
 
   const monthCostUsd = await getOrgMonthProspectingCostUsd(organizationId);
   if (monthCostUsd >= budgetUsd) {
-    prospectingBudgetBlockedTotal.inc({ organization: organizationId, provider });
-    throw new ProspectingBudgetExceededError(organizationId, provider, monthCostUsd, budgetUsd);
+    prospectingBudgetBlockedTotal.inc({ organization: organizationId, provider: clean });
+    throw new ProspectingBudgetExceededError(organizationId, clean, monthCostUsd, budgetUsd);
   }
 }
 
@@ -336,15 +385,17 @@ export async function consumeProspectingProviderCredit(
   provider: ProspectingCostProvider,
   organizationId: string | undefined = getTenantId(),
 ): Promise<void> {
-  if (!organizationId) return;
+  const orgId = cleanCopyText(organizationId);
+  if (!orgId) return;
+  const clean = cleanProvider(provider);
 
-  const budgetUsd = await getOrgProspectingBudgetUsd(organizationId);
+  const budgetUsd = await getOrgProspectingBudgetUsd(orgId);
   if (budgetUsd === null) return; // sem teto configurado = sem débito e sem bloqueio
 
-  const costUsd = getCostPerCallUsd(provider);
+  const costUsd = getCostPerCallUsd(clean);
   if (!Number.isFinite(costUsd) || costUsd <= 0) return;
 
-  const key = buildKey(organizationId);
+  const key = buildKey(orgId);
   let allowed: boolean;
   let monthCostUsd: number;
 
@@ -362,7 +413,7 @@ export async function consumeProspectingProviderCredit(
       monthCostUsd = allowed ? 0 : await readStoredTotal(key);
     } catch (err: any) {
       logger.warn(
-        { err, organizationId, provider },
+        { err, organizationId: orgId, provider: clean },
         'providerBudget: falha no débito atômico via Redis — usando fallback em memória só para esta chamada',
       );
       const mem = memoryTryDebit(key, costUsd, budgetUsd);
@@ -376,7 +427,7 @@ export async function consumeProspectingProviderCredit(
   }
 
   if (!allowed) {
-    prospectingBudgetBlockedTotal.inc({ organization: organizationId, provider });
-    throw new ProspectingBudgetExceededError(organizationId, provider, monthCostUsd, budgetUsd);
+    prospectingBudgetBlockedTotal.inc({ organization: orgId, provider: clean });
+    throw new ProspectingBudgetExceededError(orgId, clean, monthCostUsd, budgetUsd);
   }
 }

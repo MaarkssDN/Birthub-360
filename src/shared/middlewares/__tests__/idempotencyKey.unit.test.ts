@@ -119,6 +119,50 @@ describe('idempotencyKeyMiddleware', () => {
     expect(b2.body.data.org).toBe('org-B');
   });
 
+  // FIX-AUTH-103: a chave do store não pode ser a concatenação crua
+  // organizationId+key — ('org', '-Ashared') e ('org-A', 'shared') colidiam
+  // no mesmo namespace e a segunda org recebia replay da resposta da
+  // primeira. organizationId fora da forma string não-vazia (em branco,
+  // array coagido) também não compartilha namespace: sem deduplicar.
+  it('pares org/key ambíguos não colidem e org malformada não deduplica', async () => {
+    const payload = { name: 'Lead', phone: '1' };
+
+    const first = await request(appForOrg('org'))
+      .post('/api/leads')
+      .set('X-Idempotency-Key', '-Ashared')
+      .send(payload);
+    expect(first.status).toBe(201);
+    expect(first.body.data.org).toBe('org');
+
+    const second = await request(appForOrg('org-A'))
+      .post('/api/leads')
+      .set('X-Idempotency-Key', 'shared')
+      .send(payload);
+    expect(second.status).toBe(201);
+    expect(second.headers['x-idempotent-replay']).toBeUndefined();
+    expect(second.body.data.org).toBe('org-A');
+
+    // Org só de espaços: cada request executa, nada é replayado.
+    const blank = buildApp('   ');
+    await request(blank.app).post('/api/leads').set('X-Idempotency-Key', 'k').send(payload);
+    const blankSecond = await request(blank.app)
+      .post('/api/leads')
+      .set('X-Idempotency-Key', 'k')
+      .send(payload);
+    expect(blankSecond.headers['x-idempotent-replay']).toBeUndefined();
+    expect(blank.counter.calls).toBe(2);
+
+    // Org em array coagiria para 'org-A' e replayaria o registro alheio.
+    const coerced = buildApp(['org-A'] as unknown as string);
+    const coercedRes = await request(coerced.app)
+      .post('/api/leads')
+      .set('X-Idempotency-Key', 'shared')
+      .send(payload);
+    expect(coercedRes.status).toBe(201);
+    expect(coercedRes.headers['x-idempotent-replay']).toBeUndefined();
+    expect(coerced.counter.calls).toBe(1);
+  });
+
   it('mesma key + payload diferente → 409 IDEMPOTENCY_KEY_CONFLICT', async () => {
     const { app, counter } = buildApp();
 

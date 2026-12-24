@@ -42,7 +42,8 @@ router.get('/products', (req, res, next) =>
 );
 
 router.post('/products', writeRoles, (req, res, next) => {
-  crmProductSchema.parse(req.body);
+  // FIX-PIPELINES-44: usa o corpo PARSEADO (normalizado/defaults).
+  req.body = crmProductSchema.parse(req.body);
   return container.resolve<Crm360Controller>('Crm360Controller').createProduct(req, res, next);
 });
 
@@ -70,7 +71,8 @@ router.get('/documents', (req, res, next) =>
 );
 
 router.post('/documents', writeRoles, (req, res, next) => {
-  crmDocumentSchema.parse(req.body);
+  // FIX-PIPELINES-43: usa o corpo PARSEADO (normalizado/defaults), como nos itens do deal.
+  req.body = crmDocumentSchema.parse(req.body);
   return container.resolve<Crm360Controller>('Crm360Controller').createDocument(req, res, next);
 });
 
@@ -90,7 +92,7 @@ router.post('/documents/:id/reconcile-stripe-payment', writeRoles, (req, res, ne
 
 // CYC-005 (onda 25): edição de conteúdo cria uma nova versão — nunca sobrescreve o histórico.
 router.put('/documents/:id', writeRoles, (req, res, next) => {
-  crmDocumentUpdateSchema.parse(req.body);
+  req.body = crmDocumentUpdateSchema.parse(req.body);
   return container
     .resolve<Crm360Controller>('Crm360Controller')
     .updateDocumentContent(req, res, next);
@@ -104,7 +106,7 @@ router.get('/documents/:id/versions', (req, res, next) =>
 // ver GovBrSignatureProviderPort.ts). signerEmail/signerName no body são opcionais: caem no
 // e-mail/nome do Contact vinculado ao documento quando ausentes.
 router.post('/documents/:id/request-signature', writeRoles, (req, res, next) => {
-  crmDocumentSignatureRequestSchema.parse(req.body);
+  req.body = crmDocumentSignatureRequestSchema.parse(req.body);
   return container
     .resolve<Crm360Controller>('Crm360Controller')
     .requestDocumentSignature(req, res, next);

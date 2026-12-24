@@ -5,87 +5,93 @@ import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.
 import { publishCrmStageChange } from '../../../shared/services/crmEventBus.js';
 import type { Crm360UseCases } from '../application/Crm360UseCases.js';
 
+/**
+ * FIX-PIPELINES-38/39/40/41/42/43/44/45: cópia de PDF/planilha/página traz funnel/pipelineId/
+ * stageId/leadId/expectedCloseDate/id do item/documento/status/busca e campos de produto/documento em largura total ou com zero-width — só
+ * `trim()` não casava o registro limpo e só-invisível passava como presente.
+ * NFKC dobra fullwidth/NBSP para ASCII e zero-width/BOM/hífen suave são
+ * removidos; só-invisível vale como vazio.
+ */
+function cleanCopyId(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+/**
+ * FIX-PIPELINES-45: identidade da sessão (tenant/ator) também pode vir com
+ * artefato de cópia (claim importado/IA) — crua consultava tenant fantasma
+ * (board/documentos vazios em silêncio) e ator só-invisível passava como
+ * identificado. Variante casa a forma limpa; só-invisível vale como ausente.
+ */
+function cleanSessionId(value: unknown): string {
+  return typeof value === 'string' ? cleanCopyId(value) : '';
+}
+
 export class Crm360Controller {
   constructor(private crm360UseCases: Crm360UseCases) {}
 
-  getOverview = async (req: Request, res: Response, _next: NextFunction) => {
+  /**
+   * FIX-PIPELINES-8: handlers de pipeline/board/mover/converter acessavam
+   * `req.user.organizationId` sem guarda — sessão sem usuário/organização virava
+   * TypeError 500 em vez de 401 (overview/deals já tinham a guarda da 1ª frente).
+   * Retorna o orgId ou já responde 401 e devolve null.
+   */
+  private requireOrganizationId(req: Request, res: Response): string | null {
+    const orgId = cleanSessionId((req as AuthRequest).user?.organizationId);
+    if (!orgId) {
+      res.status(401).json({ success: false, error: 'Organização não identificada na sessão.' });
+      return null;
+    }
+    return orgId;
+  }
+
+  getOverview = async (req: Request, res: Response, next: NextFunction) => {
+    // FIX-PIPELINES-DEALS-20261215: sem organização ou com falha real, responder
+    // success:true com KPIs zerados é falso sucesso — o cockpit exibia "pipeline vazio"
+    // para o que era erro de autenticação/banco. O frontend já trata erro (CrmOverview).
+    const orgId = cleanSessionId((req as AuthRequest).user?.organizationId);
+    if (!orgId) {
+      return res
+        .status(401)
+        .json({ success: false, error: 'Organização não identificada na sessão.' });
+    }
     try {
-      const orgId = (req as AuthRequest).user?.organizationId;
-      if (!orgId) {
-        return res.json({
-          success: true,
-          data: {
-            kpis: {
-              leads: 0,
-              openDeals: 0,
-              wonDeals: 0,
-              lostDeals: 0,
-              conversionRate: 0,
-              pipelineValue: 0,
-              weightedPipeline: 0,
-              overdueActivities: 0,
-              todayActivities: 0,
-              pendingDocuments: 0,
-            },
-            focusActivities: [],
-            recentDeals: [],
-            stageCounts: [],
-          },
-        });
-      }
       const data = await this.crm360UseCases.getOverview(orgId);
       res.json({ success: true, data });
     } catch (error) {
-      // TAREFA-SANEAMENTO-018 (BT360-DT-0024): fallback de zeros é mantido para não quebrar
-      // o carregamento do painel, mas a falha real precisa ser observável no log.
-      logger.error({ err: error }, 'crm360.getOverview falhou — respondendo KPIs zerados');
-      res.json({
-        success: true,
-        data: {
-          kpis: {
-            leads: 0,
-            openDeals: 0,
-            wonDeals: 0,
-            lostDeals: 0,
-            conversionRate: 0,
-            pipelineValue: 0,
-            weightedPipeline: 0,
-            overdueActivities: 0,
-            todayActivities: 0,
-            pendingDocuments: 0,
-          },
-          focusActivities: [],
-          recentDeals: [],
-          stageCounts: [],
-        },
-      });
+      logger.error({ err: error, organizationId: orgId }, 'crm360.getOverview falhou');
+      next(error);
     }
   };
 
   /**
    * GET /api/crm/deals
-   * Handler defensivo para consulta de negócios:
-   * Retorna array vazio em vez de estourar exceção não tratada no carregamento de /app/crm360.
-   * TAREFA-SANEAMENTO-018 (BT360-DT-0024): o catch silencioso anterior escondia falhas reais
-   * de banco/RLS — agora o erro é registrado no log antes do fallback de resposta.
+   * FIX-PIPELINES-DEALS-20261215: lista vazia só quando realmente não há negócios.
+   * Sem organização → 401; falha de banco/RLS → erro propagado (antes: 200 + [],
+   * indistinguível de "sem negócios").
    */
-  getDeals = async (req: Request, res: Response, _next: NextFunction) => {
-    const orgId = (req as AuthRequest).user?.organizationId;
+  getDeals = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = cleanSessionId((req as AuthRequest).user?.organizationId);
     if (!orgId) {
-      return res.status(200).json([]);
+      return res
+        .status(401)
+        .json({ success: false, error: 'Organização não identificada na sessão.' });
     }
     try {
       const data = await this.crm360UseCases.getDeals(orgId);
       return res.status(200).json(Array.isArray(data) ? data : []);
     } catch (error) {
       logger.error({ err: error, organizationId: orgId }, 'crm360.getDeals falhou');
-      return res.status(200).json([]);
+      next(error);
     }
   };
 
   getPipelines = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
       const data = await this.crm360UseCases.getPipelines(orgId);
       res.json({ success: true, data });
     } catch (error: any) {
@@ -94,10 +100,24 @@ export class Crm360Controller {
   };
 
   getBoardLeads = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
+    // Query repetida/objeto (qs) chegava castada como string e estourava 500 no Prisma.
+    const { funnel, pipelineId } = req.query;
+    if (
+      (funnel !== undefined && typeof funnel !== 'string') ||
+      (pipelineId !== undefined && typeof pipelineId !== 'string')
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'funnel e pipelineId devem ser strings únicas.' });
+    }
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const { funnel, pipelineId } = req.query as { funnel?: string; pipelineId?: string };
-      const data = await this.crm360UseCases.getBoardLeads(orgId, funnel, pipelineId);
+      const data = await this.crm360UseCases.getBoardLeads(
+        orgId,
+        (funnel && cleanCopyId(funnel)) || undefined,
+        (pipelineId && cleanCopyId(pipelineId)) || undefined,
+      );
       res.json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -105,15 +125,50 @@ export class Crm360Controller {
   };
 
   moveRecord = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
+    const actorUserId = cleanSessionId((req as AuthRequest).user?.id) || undefined;
+    // Body nulo/sem stageId válido virava TypeError/erro de validação do Prisma (500);
+    // entrada do cliente é 400.
+    const body = (req.body ?? {}) as { stageId?: unknown; expectedCloseDate?: unknown };
+    if (typeof body.stageId !== 'string' || !cleanCopyId(body.stageId)) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'stageId é obrigatório e deve ser uma string.' });
+    }
+    const stageId = cleanCopyId(body.stageId);
+    const { expectedCloseDate } = body;
+    if (
+      expectedCloseDate !== undefined &&
+      typeof expectedCloseDate !== 'string' &&
+      typeof expectedCloseDate !== 'number'
+    ) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'expectedCloseDate deve ser uma data válida.' });
+    }
+    const cleanExpectedCloseDate =
+      typeof expectedCloseDate === 'string' ? cleanCopyId(expectedCloseDate) : expectedCloseDate;
+    const parsedExpectedCloseDate = cleanExpectedCloseDate
+      ? new Date(cleanExpectedCloseDate)
+      : undefined;
+    if (parsedExpectedCloseDate && Number.isNaN(parsedExpectedCloseDate.getTime())) {
+      return res
+        .status(400)
+        .json({ success: false, error: 'expectedCloseDate deve ser uma data válida.' });
+    }
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
-      const { stageId, expectedCloseDate } = req.body;
-      const leadId = routeParam(req.params.id, 'id');
+      const leadId = cleanCopyId(routeParam(req.params.id, 'id'));
+      if (!leadId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id é obrigatório e deve ser uma string.' });
+      }
       const data = await this.crm360UseCases.updateLeadStage(
         orgId,
         leadId,
         stageId,
-        expectedCloseDate ? new Date(expectedCloseDate) : undefined,
+        parsedExpectedCloseDate,
         actorUserId,
       );
 
@@ -133,9 +188,15 @@ export class Crm360Controller {
   };
 
   convertLead = async (req: Request, res: Response, next: NextFunction) => {
+    const orgId = this.requireOrganizationId(req, res);
+    if (!orgId) return;
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const leadId = routeParam(req.params.id, 'id');
+      const leadId = cleanCopyId(routeParam(req.params.id, 'id'));
+      if (!leadId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id é obrigatório e deve ser uma string.' });
+      }
       const data = await this.crm360UseCases.convertLead(orgId, leadId);
 
       if (data) {
@@ -155,8 +216,9 @@ export class Crm360Controller {
 
   listProducts = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const search = typeof req.query.q === 'string' ? req.query.q : undefined;
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const search =
+        typeof req.query.q === 'string' ? cleanCopyId(req.query.q) || undefined : undefined;
       const data = await this.crm360UseCases.listProducts(orgId, search);
       res.json({ success: true, data });
     } catch (error: any) {
@@ -166,8 +228,20 @@ export class Crm360Controller {
 
   createProduct = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const data = await this.crm360UseCases.createProduct(orgId, req.body);
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const body = { ...((req.body ?? {}) as Record<string, unknown>) };
+      for (const field of ['name', 'sku', 'type', 'category', 'unit', 'currency'] as const) {
+        if (typeof body[field] === 'string') {
+          const cleaned = cleanCopyId(body[field]);
+          if (!cleaned && field !== 'sku' && field !== 'category') {
+            return res
+              .status(400)
+              .json({ success: false, error: `${field} é obrigatório e deve ser uma string.` });
+          }
+          body[field] = cleaned || null;
+        }
+      }
+      const data = await this.crm360UseCases.createProduct(orgId, body as never);
       res.status(201).json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -176,11 +250,14 @@ export class Crm360Controller {
 
   getDealItems = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const data = await this.crm360UseCases.getDealItems(
-        orgId,
-        routeParam(req.params.leadId, 'leadId'),
-      );
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const leadId = cleanCopyId(routeParam(req.params.leadId, 'leadId'));
+      if (!leadId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'leadId é obrigatório e deve ser uma string.' });
+      }
+      const data = await this.crm360UseCases.getDealItems(orgId, leadId);
       res.json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -189,13 +266,28 @@ export class Crm360Controller {
 
   addDealItem = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
-      const data = await this.crm360UseCases.addDealItem(
-        orgId,
-        routeParam(req.params.leadId, 'leadId'),
-        req.body,
-        actorUserId,
-      );
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
+      const leadId = cleanCopyId(routeParam(req.params.leadId, 'leadId'));
+      if (!leadId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'leadId é obrigatório e deve ser uma string.' });
+      }
+      // FIX-PIPELINES-44: chamador direto sem o parse da rota também normaliza.
+      const body = { ...((req.body ?? {}) as Record<string, unknown>) };
+      for (const field of ['productId', 'name', 'sku'] as const) {
+        if (typeof body[field] === 'string') {
+          const cleaned = cleanCopyId(body[field]);
+          if (!cleaned && field === 'name') {
+            return res
+              .status(400)
+              .json({ success: false, error: 'name é obrigatório e deve ser uma string.' });
+          }
+          body[field] = cleaned || null;
+        }
+      }
+      const data = await this.crm360UseCases.addDealItem(orgId, leadId, body as never, actorUserId);
       res.status(201).json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -204,12 +296,15 @@ export class Crm360Controller {
 
   removeDealItem = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      await this.crm360UseCases.removeDealItem(
-        orgId,
-        routeParam(req.params.leadId, 'leadId'),
-        routeParam(req.params.id, 'id'),
-      );
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const leadId = cleanCopyId(routeParam(req.params.leadId, 'leadId'));
+      const itemId = cleanCopyId(routeParam(req.params.id, 'id'));
+      if (!leadId || !itemId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'leadId e id são obrigatórios e devem ser strings.' });
+      }
+      await this.crm360UseCases.removeDealItem(orgId, leadId, itemId);
       res.status(204).send();
     } catch (error: any) {
       next(error);
@@ -218,8 +313,11 @@ export class Crm360Controller {
 
   listDocuments = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const leadId = typeof req.query.leadId === 'string' ? req.query.leadId : undefined;
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const leadId =
+        typeof req.query.leadId === 'string'
+          ? cleanCopyId(req.query.leadId) || undefined
+          : undefined;
       const data = await this.crm360UseCases.listDocuments(orgId, leadId);
       res.json({ success: true, data });
     } catch (error: any) {
@@ -229,8 +327,48 @@ export class Crm360Controller {
 
   createDocument = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
-      const data = await this.crm360UseCases.createDocument(orgId, req.body, actorUserId);
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
+      // FIX-PIPELINES-43: chamador direto sem o parse da rota também normaliza
+      // campo máquina/rótulo de cópia; obrigatório só-invisível é 400.
+      const body = { ...((req.body ?? {}) as Record<string, unknown>) };
+      for (const field of ['number', 'type', 'status', 'title', 'currency'] as const) {
+        if (typeof body[field] === 'string') {
+          const cleaned = cleanCopyId(body[field]);
+          if (!cleaned && (field === 'type' || field === 'title')) {
+            return res
+              .status(400)
+              .json({ success: false, error: `${field} é obrigatório e deve ser uma string.` });
+          }
+          body[field] = cleaned || undefined;
+        }
+      }
+      for (const field of ['leadId', 'companyId', 'contactId'] as const) {
+        if (typeof body[field] === 'string') {
+          body[field] = cleanCopyId(body[field]) || null;
+        }
+      }
+      if (Array.isArray(body.lineItems)) {
+        body.lineItems = body.lineItems.map((item) => {
+          if (!item || typeof item !== 'object') return item;
+          const cleanedItem = { ...(item as Record<string, unknown>) };
+          for (const field of ['productId', 'name', 'sku'] as const) {
+            if (typeof cleanedItem[field] === 'string') {
+              cleanedItem[field] = cleanCopyId(cleanedItem[field]) || null;
+            }
+          }
+          return cleanedItem;
+        });
+        const invalidItem = (body.lineItems as Record<string, unknown>[]).some(
+          (item) => item && typeof item === 'object' && !item.name,
+        );
+        if (invalidItem) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'name é obrigatório e deve ser uma string.' });
+        }
+      }
+      const data = await this.crm360UseCases.createDocument(orgId, body as never, actorUserId);
       res.status(201).json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -239,11 +377,55 @@ export class Crm360Controller {
 
   updateDocumentContent = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
+      const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
+      if (!documentId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id é obrigatório e deve ser uma string.' });
+      }
+      const body = { ...((req.body ?? {}) as Record<string, unknown>) };
+      for (const field of ['title', 'currency'] as const) {
+        if (typeof body[field] === 'string') {
+          const cleaned = cleanCopyId(body[field]);
+          if (!cleaned && field === 'title') {
+            return res
+              .status(400)
+              .json({ success: false, error: 'title é obrigatório e deve ser uma string.' });
+          }
+          body[field] = cleaned || undefined;
+        }
+      }
+      for (const field of ['validUntil', 'dueDate', 'changeReason'] as const) {
+        if (typeof body[field] === 'string') {
+          body[field] = cleanCopyId(body[field]) || null;
+        }
+      }
+      if (Array.isArray(body.lineItems)) {
+        body.lineItems = body.lineItems.map((item) => {
+          if (!item || typeof item !== 'object') return item;
+          const cleanedItem = { ...(item as Record<string, unknown>) };
+          for (const field of ['productId', 'name', 'sku'] as const) {
+            if (typeof cleanedItem[field] === 'string') {
+              cleanedItem[field] = cleanCopyId(cleanedItem[field]) || null;
+            }
+          }
+          return cleanedItem;
+        });
+        const invalidItem = (body.lineItems as Record<string, unknown>[]).some(
+          (item) => item && typeof item === 'object' && !item.name,
+        );
+        if (invalidItem) {
+          return res
+            .status(400)
+            .json({ success: false, error: 'name é obrigatório e deve ser uma string.' });
+        }
+      }
       const data = await this.crm360UseCases.updateDocumentContent(
         orgId,
-        routeParam(req.params.id, 'id'),
-        req.body,
+        documentId,
+        body as never,
         actorUserId,
       );
       res.json({ success: true, data });
@@ -254,11 +436,14 @@ export class Crm360Controller {
 
   listDocumentVersions = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const orgId = (req as AuthRequest).user.organizationId;
-      const data = await this.crm360UseCases.listDocumentVersions(
-        orgId,
-        routeParam(req.params.id, 'id'),
-      );
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
+      if (!documentId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id é obrigatório e deve ser uma string.' });
+      }
+      const data = await this.crm360UseCases.listDocumentVersions(orgId, documentId);
       res.json({ success: true, data });
     } catch (error: any) {
       next(error);
@@ -267,11 +452,19 @@ export class Crm360Controller {
 
   updateDocumentStatus = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
-      const { status } = req.body;
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
+      const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
+      const status =
+        typeof req.body?.status === 'string' ? cleanCopyId(req.body.status) : req.body?.status;
+      if (!documentId || !status) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id e status são obrigatórios e devem ser strings.' });
+      }
       const data = await this.crm360UseCases.updateDocumentStatus(
         orgId,
-        routeParam(req.params.id, 'id'),
+        documentId,
         status,
         actorUserId,
       );
@@ -284,11 +477,25 @@ export class Crm360Controller {
   /** BILLING-003 (onda 5) — ver Crm360UseCases.reconcileFaturaStripePayment. */
   reconcileFaturaStripePayment = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
-      const { connectionId, paymentIntentId } = req.body;
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
+      const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
+      const connectionId =
+        typeof req.body?.connectionId === 'string'
+          ? cleanCopyId(req.body.connectionId)
+          : req.body?.connectionId;
+      const paymentIntentId =
+        typeof req.body?.paymentIntentId === 'string'
+          ? cleanCopyId(req.body.paymentIntentId)
+          : req.body?.paymentIntentId;
+      if (!documentId || !connectionId || !paymentIntentId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id, connectionId e paymentIntentId são obrigatórios.' });
+      }
       const data = await this.crm360UseCases.reconcileFaturaStripePayment(
         orgId,
-        routeParam(req.params.id, 'id'),
+        documentId,
         connectionId,
         paymentIntentId,
         actorUserId,
@@ -302,9 +509,10 @@ export class Crm360Controller {
   /** Rota pública (sem `authenticateToken`) — ver `crm360Public.routes.ts`. */
   viewPublicDocument = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const data = await this.crm360UseCases.recordDocumentView(
-        routeParam(req.params.token, 'token'),
-      );
+      // Token copiado de PDF/e-mail/página em largura total ou com zero-width
+      // nunca casava o uuid limpo; só-invisível é 404 sem consultar fantasma.
+      const publicToken = cleanCopyId(routeParam(req.params.token, 'token'));
+      const data = publicToken ? await this.crm360UseCases.recordDocumentView(publicToken) : null;
       if (!data) {
         res.status(404).json({ success: false, error: 'Proposta não encontrada.' });
         return;
@@ -317,12 +525,27 @@ export class Crm360Controller {
 
   requestDocumentSignature = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
+      const orgId = cleanSessionId((req as AuthRequest).user.organizationId);
+      const actorUserId = cleanSessionId((req as AuthRequest).user.id) || undefined;
+      const documentId = cleanCopyId(routeParam(req.params.id, 'id'));
+      if (!documentId) {
+        return res
+          .status(400)
+          .json({ success: false, error: 'id é obrigatório e deve ser uma string.' });
+      }
+      const body = { ...((req.body ?? {}) as Record<string, unknown>) };
+      for (const field of ['signerEmail', 'signerName'] as const) {
+        if (typeof body[field] === 'string') {
+          const cleaned = cleanCopyId(body[field]);
+          if (cleaned) body[field] = cleaned;
+          else delete body[field];
+        }
+      }
       const data = await this.crm360UseCases.requestDocumentSignature(
         orgId,
-        routeParam(req.params.id, 'id'),
+        documentId,
         actorUserId,
-        req.body,
+        body as never,
       );
       res.status(201).json({ success: true, data });
     } catch (error: any) {

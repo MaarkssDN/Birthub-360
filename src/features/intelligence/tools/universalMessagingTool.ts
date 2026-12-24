@@ -5,9 +5,25 @@ import { fetchWithTimeout } from '../../../lib/http.js';
 import { integrationSettingsRepository } from '../../../lib/integrations/integrationSettings.repository.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
+import { prismaOptOutRepository } from '../../../shared/infra/PrismaOptOutRepository.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../shared/security/urlGuard.js';
+import { type CadenceChannel, isOptedOut } from '../../../shared/services/optOutService.js';
 import { sendSlackMessage } from '../../integrations/slack/slack.service.js';
 import { reconfigurationRequired } from './integrationConfigState.js';
+
+/**
+ * Artefato de cópia (PDF/planilha/página/IA) não é outro identificador:
+ * largura total dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem.
+ * Só-invisível vale como ausente. Texto livre preserva a grafia, só perde o
+ * invisível.
+ */
+function cleanCopyIdentifier(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
 
 /**
  * Ferramenta Universal de Mensageria Corporativa e Instantânea:
@@ -17,9 +33,24 @@ import { reconfigurationRequired } from './integrationConfigState.js';
  * - Slack (via `SlackConnection` — Webhook ou Bot Token)
  * - SMS / Mensagem de Texto (via Setting `integration.sms` + fila de aprovação `AIPendingAction`)
  */
+function cleanFreeText(value: string | null | undefined): string | null {
+  const cleaned = value?.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
+  return cleaned ? cleaned : null;
+}
+
 export const universalMessagingTool = tool(
-  async ({ action, platform, leadId, recipientOrChannel, message, limit }) => {
-    const organizationId = getTenantId();
+  async ({
+    action,
+    platform,
+    leadId: rawLeadId,
+    recipientOrChannel: rawRecipientOrChannel,
+    message: rawMessage,
+    limit,
+  }) => {
+    const organizationId = cleanCopyIdentifier(getTenantId());
+    const leadId = cleanCopyIdentifier(rawLeadId);
+    const recipientOrChannel = cleanCopyIdentifier(rawRecipientOrChannel);
+    const message = cleanFreeText(rawMessage);
     if (!organizationId) {
       return JSON.stringify(
         { success: false, erro: 'Contexto de organização (tenant) ausente.' },
@@ -95,7 +126,7 @@ export const universalMessagingTool = tool(
         );
       }
 
-      if (!message?.trim()) {
+      if (!message) {
         return JSON.stringify(
           {
             success: false,
@@ -184,6 +215,43 @@ export const universalMessagingTool = tool(
         );
       }
 
+      // Consentimento centralizado (R626-2), sem bypass: sujeito limpo
+      // (lead + e-mail/telefone do destinatário) consultado no serviço
+      // unificado — a consulta direta crua só por leadId deixava lead/
+      // telefone copiados e opt-out só por telefone enfileirarem proposta.
+      // Sem identificador aproveitável não há prova de elegibilidade:
+      // fail-closed para canal externo voltado a lead/cliente.
+      const recipientIsEmail = recipientOrChannel?.includes('@') ?? false;
+      const optOutSubject = {
+        leadId,
+        email: recipientIsEmail ? recipientOrChannel : null,
+        phoneE164: recipientIsEmail ? null : recipientOrChannel,
+      };
+      const blockedByOptOut = async (channels: CadenceChannel[]): Promise<boolean> => {
+        if (!leadId && !recipientOrChannel) return true;
+        for (const channel of channels) {
+          if (await isOptedOut(prismaOptOutRepository, organizationId, optOutSubject, channel)) {
+            return true;
+          }
+        }
+        return false;
+      };
+      const optOutError = () =>
+        JSON.stringify(
+          {
+            success: false,
+            platform,
+            erro: 'Envio bloqueado por LGPD/Opt-Out ativo ou sem identificador aproveitável para provar elegibilidade.',
+          },
+          null,
+          2,
+        );
+
+      if (platform === 'telegram' && leadId) {
+        // Telegram para lead é contato externo: qualquer escopo de opt-out bloqueia.
+        if (await blockedByOptOut(['email', 'whatsapp', 'voice'])) return optOutError();
+      }
+
       if (platform === 'telegram') {
         // Fallback para TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID (bot da PLATAFORMA) mantido de
         // propósito — decisão de produto pendente, ver handoff 15-para-24.
@@ -252,27 +320,10 @@ export const universalMessagingTool = tool(
         );
       }
 
-      // Para WhatsApp e SMS voltados a Leads/Clientes: verificar OptOutRecord e registrar AIPendingAction (governança LGPD)
-      if (leadId) {
-        const optOut = await prisma.optOutRecord.findFirst({
-          where: {
-            organizationId,
-            leadId,
-            scope: { in: ['Global', 'WhatsApp'] },
-          },
-        });
-        if (optOut) {
-          return JSON.stringify(
-            {
-              success: false,
-              platform,
-              erro: `Envio bloqueado por LGPD/Opt-Out ativo para o lead ${leadId} (escopo: ${optOut.scope}).`,
-            },
-            null,
-            2,
-          );
-        }
-      }
+      // Para WhatsApp e SMS voltados a Leads/Clientes: opt-out unificado
+      // (SMS é canal telefônico: escopo WhatsApp ou voz do mesmo número bloqueia).
+      const channels: CadenceChannel[] = platform === 'sms' ? ['whatsapp', 'voice'] : ['whatsapp'];
+      if (await blockedByOptOut(channels)) return optOutError();
 
       const pendingAction = await prisma.aIPendingAction.create({
         data: {

@@ -15,7 +15,7 @@ export interface VoiceCommand {
   /** Mensagem de confirmação mostrada como `lastAction` depois que o comando dispara (ex.:
    *  "Bloco de foco iniciado"). */
   confirmationLabel: string;
-  handler: () => void;
+  handler: () => boolean | void | Promise<boolean | undefined>;
 }
 
 const registrations = new Map<string, VoiceCommand[]>();
@@ -40,12 +40,13 @@ export const voiceCommandBus = {
    *  qualquer dono — primeiro que bater dispara e vence. Devolve o `confirmationLabel` do comando
    *  disparado, ou `null` quando nenhum comando de nenhuma tela ativa reconheceu a fala (o
    *  chamador cai para o vocabulário global de navegação). */
-  tryHandle(textLower: string): string | null {
+  async tryHandle(textLower: string): Promise<string | null> {
     for (const commands of registrations.values()) {
       for (const command of commands) {
         if (command.keywords.some((k) => textLower.includes(k))) {
-          command.handler();
-          return command.confirmationLabel;
+          // Só confirma depois que o handler realmente conclui; `false` = falhou.
+          const result = await command.handler();
+          return result === false ? null : command.confirmationLabel;
         }
       }
     }

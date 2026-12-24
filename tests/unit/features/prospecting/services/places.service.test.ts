@@ -15,6 +15,7 @@ vi.mock('@/lib/logger.js', () => ({
 import {
   searchGooglePlace,
   searchGooglePlaceDetailed,
+  searchGooglePlacesCandidates,
 } from '@/features/prospecting/services/places.service.js';
 
 function jsonResponse(status: number, body: unknown = {}): Response {
@@ -110,4 +111,91 @@ describe('searchGooglePlace — compatibilidade com enrichment.service.ts', () =
 
     expect(place).toBeNull();
   }, 15_000);
+});
+
+describe('places — payload fora do contrato (pilha Elisa)', () => {
+  it('places não-array / corpo nulo vira place null sem error (detailed)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { places: 'oops' })));
+    await expect(searchGooglePlaceDetailed('Empresa', 'São Paulo')).resolves.toEqual({
+      place: null,
+    });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    await expect(searchGooglePlaceDetailed('Empresa', 'São Paulo')).resolves.toEqual({
+      place: null,
+    });
+  });
+
+  it('filtra itens não-objeto e campos fora do tipo não vazam (detailed)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          places: [
+            null,
+            'lixo',
+            {
+              id: 42,
+              displayName: { text: 7 },
+              formattedAddress: ['Rua X'],
+              rating: '4.5',
+              userRatingCount: '10',
+              nationalPhoneNumber: 11999999999,
+              websiteUri: { url: 'https://empresa.com.br' },
+            },
+          ],
+        }),
+      ),
+    );
+    const { place, error } = await searchGooglePlaceDetailed('Empresa Real', 'São Paulo');
+    expect(error).toBeUndefined();
+    expect(place).toMatchObject({ id: '', displayName: 'Empresa Real' });
+    expect(place?.rating).toBeUndefined();
+    expect(place?.formattedAddress).toBeUndefined();
+    expect(place?.nationalPhoneNumber).toBeUndefined();
+    expect(place?.websiteUri).toBeUndefined();
+  });
+});
+
+describe('places candidates — payload fora do contrato (pilha Elisa)', () => {
+  it('places não-array vira lista vazia; itens inválidos filtrados e componentes fora do tipo ignorados', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { places: {} })));
+    await expect(searchGooglePlacesCandidates('transportadora', 5)).resolves.toEqual([]);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          places: [
+            null,
+            {
+              displayName: { text: 'Empresa Real' },
+              formattedAddress: 'Rua X, 1',
+              addressComponents: 'oops',
+              rating: '4.5',
+              userRatingCount: null,
+              nationalPhoneNumber: 11999999999,
+              websiteUri: 42,
+            },
+            {
+              displayName: { text: 'Empresa Dois' },
+              addressComponents: [
+                null,
+                { types: 'administrative_area_level_2', longText: 'Cidade Errada' },
+                { types: ['administrative_area_level_2'], longText: 'Curitiba' },
+                { types: ['administrative_area_level_1'], shortText: 'PR' },
+              ],
+            },
+          ],
+        }),
+      ),
+    );
+    const result = await searchGooglePlacesCandidates('transportadora', 5);
+    expect(result).toHaveLength(2);
+    expect(result[0]).toMatchObject({ tradeName: 'Empresa Real', address: 'Rua X, 1' });
+    expect(result[0].rating).toBeUndefined();
+    expect(result[0].phone).toBeUndefined();
+    expect(result[0].website).toBeUndefined();
+    expect(result[1]).toMatchObject({ tradeName: 'Empresa Dois', city: 'Curitiba', state: 'PR' });
+  });
 });

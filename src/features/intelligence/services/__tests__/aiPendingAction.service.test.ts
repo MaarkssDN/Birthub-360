@@ -10,7 +10,13 @@ const { FakeMailerNotConfiguredError } = vi.hoisted(() => ({
 
 vi.mock('@/lib/email/mailer', () => ({
   sendEmail: (...args: unknown[]) => sendEmailMock(...args),
+  effectiveFromEmail: () => 'vendas@empresa.com',
   MailerNotConfiguredError: FakeMailerNotConfiguredError,
+}));
+
+const recordSentEmailMock = vi.fn();
+vi.mock('@/lib/integrations/email/outboundEmailLog', () => ({
+  recordSentEmailBestEffort: (...args: unknown[]) => recordSentEmailMock(...args),
 }));
 
 const sendWhatsAppMessageMock = vi.fn();
@@ -48,6 +54,12 @@ vi.mock('@/features/notifications/notification.service', () => ({
   notificationService: { create: (...args: unknown[]) => notificationCreateMock(...args) },
 }));
 
+// FIX-CADENCIAS-43: execução de send_email/send_sms consulta o opt-out
+// centralizado antes de enviar — sem registro, não bloqueia.
+vi.mock('@/shared/infra/PrismaOptOutRepository', () => ({
+  prismaOptOutRepository: { findMatches: vi.fn(async () => []) },
+}));
+
 import { prisma } from '@/lib/prisma';
 import { executeAction, executeAndRecord } from '../aiPendingAction.service.js';
 
@@ -70,7 +82,8 @@ const emailAction = {
 
 describe('executeAction', () => {
   it('envia e-mail quando o SMTP está configurado', async () => {
-    sendEmailMock.mockResolvedValue(undefined);
+    sendEmailMock.mockResolvedValue({ messageId: '<smtp-1@mailer>' });
+    recordSentEmailMock.mockResolvedValue('recorded');
 
     const result = await executeAction(emailAction);
 
@@ -80,6 +93,15 @@ describe('executeAction', () => {
       text: 'Olá, tudo bem?',
     });
     expect(result).toEqual({ sent: true });
+    // F1 (Agente 55): envio de IA aprovada entra no histórico outbound.
+    expect(recordSentEmailMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        messageId: '<smtp-1@mailer>',
+        fallbackKey: 'ai-action:act-1',
+        toEmail: 'lead@empresa.com',
+      }),
+    );
   });
 
   it('reporta not_configured sem lançar quando não há SMTP', async () => {

@@ -57,10 +57,21 @@ export function isVerifiableConfirmation(
 ): boolean {
   if (!VALID_EVIDENCE_TYPES.has(confirmation.evidenceType as ConfirmationEvidenceType))
     return false;
-  if (FORBIDDEN_EVIDENCE_MARKERS.has(confirmation.evidenceRef.trim().toLowerCase())) return false;
+  if (!confirmation.organizationId?.trim() || !confirmation.leadId?.trim()) return false;
   if (!confirmation.evidenceRef?.trim()) return false;
-  if (confirmation.proposedEnd.getTime() <= confirmation.proposedStart.getTime()) return false;
-  if (confirmation.proposedStart.getTime() <= now.getTime()) return false;
+  if (FORBIDDEN_EVIDENCE_MARKERS.has(confirmation.evidenceRef.trim().toLowerCase())) return false;
+  // Data inválida (NaN) faz toda comparação abaixo ser falsa — sem esta trava, um
+  // `new Date('lixo')` de chamador fora da rota zod passava como "verificável" e o
+  // preflight de `scheduleVerifiedMeeting` gravava a nota de confirmação antes de o
+  // scheduler explodir no horário inválido.
+  const startMs = confirmation.proposedStart?.getTime();
+  const endMs = confirmation.proposedEnd?.getTime();
+  const nowMs = now?.getTime();
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || !Number.isFinite(nowMs)) {
+    return false;
+  }
+  if (endMs <= startMs) return false;
+  if (startMs <= nowMs) return false;
   return true;
 }
 
@@ -85,16 +96,30 @@ export function buildCalendarEventDraft(
   confirmation: AvailabilityConfirmation,
   context: { leadTitle: string; leadEmail: string; ownerEmail: string; ownerUserId: string },
 ): CalendarEventDraft {
+  // FIX-CADENCIAS-27: `isVerifiableConfirmation` aceita ids com bordas (só exige
+  // não-branco), mas o rascunho gravava tudo cru — tenant/lead/evidenceRef com
+  // espaços não casam com o registro real (Google/local) e e-mail de convidado
+  // com bordas ou repetido (lead == vendedor) faz o convite falhar/duplicar em
+  // silêncio, com a reunião marcada como confirmada. Normaliza aqui, na borda
+  // única que monta o evento.
+  const attendeeEmails: string[] = [];
+  for (const email of [context.leadEmail, context.ownerEmail]) {
+    const trimmed = email?.trim();
+    if (trimmed && !attendeeEmails.some((seen) => seen.toLowerCase() === trimmed.toLowerCase())) {
+      attendeeEmails.push(trimmed);
+    }
+  }
+  const leadTitle = context.leadTitle?.trim();
   return {
-    organizationId: confirmation.organizationId,
-    leadId: confirmation.leadId,
+    organizationId: confirmation.organizationId.trim(),
+    leadId: confirmation.leadId.trim(),
     start: confirmation.proposedStart,
     end: confirmation.proposedEnd,
-    attendeeEmails: [context.leadEmail, context.ownerEmail].filter((e) => e?.trim()),
-    ownerUserId: context.ownerUserId,
-    title: `Reunião comercial — ${context.leadTitle}`,
+    attendeeEmails,
+    ownerUserId: context.ownerUserId?.trim() ?? '',
+    title: leadTitle ? `Reunião comercial — ${leadTitle}` : 'Reunião comercial',
     confirmationEvidenceType: confirmation.evidenceType as ConfirmationEvidenceType,
-    confirmationEvidenceRef: confirmation.evidenceRef,
+    confirmationEvidenceRef: confirmation.evidenceRef.trim(),
   };
 }
 

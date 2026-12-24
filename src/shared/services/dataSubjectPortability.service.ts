@@ -4,6 +4,7 @@ import { logger } from '../../lib/logger.js';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
+import { ANONYMIZED_CONTACT_NAME } from './dataSubjectErasure.service.js';
 
 export interface PortabilityRequest {
   organizationId: string;
@@ -136,7 +137,12 @@ export async function exportDataSubjectDossier(
         where: { id: request.contactId, organizationId: request.organizationId },
       });
 
-      if (!contact) {
+      // Titular já anonimizado (DELETE /lgpd/titular/:contactId preserva a linha com o
+      // marcador canônico e PII zerado) não é mais exportável: para o contrato da API o
+      // recurso foi removido, então responde o mesmo 404 de contato inexistente — sem
+      // montar dossiê anonimizado, sem consultar as demais entidades e sem registrar
+      // auditoria de exportação (ST301 do API Schema Fuzz).
+      if (!contact || contact.name === ANONYMIZED_CONTACT_NAME) {
         throw new AppError(
           `Contato ${request.contactId} não encontrado na organização ${request.organizationId}.`,
           404,

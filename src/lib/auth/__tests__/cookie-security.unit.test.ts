@@ -48,6 +48,57 @@ describe('resolveSecureCookiesEnabled — decisão do atributo Secure', () => {
     ).toBe(true);
   });
 
+  // FIX-AUTH-65: caixa/espaços de painel/.env não desligam o Secure —
+  // "Production"/" TRUE "/" HTTPS://..." são a mesma intenção declarada.
+  it('caixa e espaços não desligam o Secure (produção, flag e scheme https)', () => {
+    expect(
+      resolveSecureCookiesEnabled({ NODE_ENV: ' Production ', SECURE_COOKIES: 'false' }),
+    ).toBe(true);
+    expect(
+      resolveSecureCookiesEnabled({ NODE_ENV: 'development', SECURE_COOKIES: ' TRUE ' }),
+    ).toBe(true);
+    expect(
+      resolveSecureCookiesEnabled({
+        NODE_ENV: 'development',
+        SECURE_COOKIES: 'false',
+        BETTER_AUTH_URL: ' HTTPS://preview.example.com ',
+      }),
+    ).toBe(true);
+    // Normalizar só liga: false/http com caixa continuam desligados em dev.
+    expect(
+      resolveSecureCookiesEnabled({
+        NODE_ENV: 'development',
+        SECURE_COOKIES: ' FALSE ',
+        BETTER_AUTH_URL: ' HTTP://localhost:3024 ',
+      }),
+    ).toBe(false);
+  });
+
+  // FIX-AUTH-77: fonte/campo malformados (config parcial/desserializada:
+  // null, número, boolean, objeto) lançavam TypeError no boot em vez de
+  // fail-closed. Sem provar dev, Secure liga; dev válido segue intacto.
+  it('fonte ou campo malformado → Secure ligado sem lançar (fail-closed)', () => {
+    const malformed: unknown[] = [
+      null,
+      'production',
+      42,
+      { NODE_ENV: 42 },
+      { NODE_ENV: null },
+      { NODE_ENV: 'development', SECURE_COOKIES: true },
+      { NODE_ENV: 'development', SECURE_COOKIES: 'false', BETTER_AUTH_URL: { href: 'https://x' } },
+    ];
+    for (const source of malformed) {
+      expect(resolveSecureCookiesEnabled(source as never)).toBe(true);
+    }
+    expect(
+      resolveSecureCookiesEnabled({
+        NODE_ENV: 'development',
+        SECURE_COOKIES: 'false',
+        BETTER_AUTH_URL: 'http://localhost:3024',
+      }),
+    ).toBe(false);
+  });
+
   it('desenvolvimento com BETTER_AUTH_URL https → Secure ligado', () => {
     expect(
       resolveSecureCookiesEnabled({
@@ -107,6 +158,9 @@ describe('auth.options.advanced — fiação real do Better Auth', () => {
     process.env.MEILI_MASTER_KEY = 'test-only-meili-key-not-a-secret';
 
     vi.resetModules();
+    // Evita que o .env local (http://localhost:*) seja recarregado por `dotenv/config` em env.ts
+    // após removermos BETTER_AUTH_URL/PUBLIC_BASE_URL para simular produção mínima.
+    vi.doMock('dotenv/config', () => ({}));
     const { auth } = await import('../../auth.js');
     const advanced = (auth.options as any).advanced;
 

@@ -1,0 +1,62 @@
+# FIX-KUBERNETES-12 (Kora 92, 17/12/2026): CI do chart Helm.
+# Antes nenhum workflow mencionava helm: a suíte helm-unittest e o
+# values.schema.json só rodavam manualmente, regressão de chart não era
+# barrada em PR. Sem cluster, sem credencial, sem push de chart.
+# Ressalva de governança: .github/AGENTS.md atribui pipelines ao Agente 08;
+# este workflow entra por critério expresso da frente, para ciência/G4.
+name: Helm CI
+
+on:
+  pull_request:
+    paths:
+      - 'charts/**'
+      - '.github/workflows/helm-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  helm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Versões pinadas, as mesmas usadas nas validações locais do chart.
+      # Risco de rede: os dois passos abaixo baixam de get.helm.sh e do
+      # GitHub; falha de rede quebra o job sem mascarar (sem continue-on-error).
+      - name: Instalar Helm v3.16.3
+        run: |
+          curl -fsSL https://get.helm.sh/helm-v3.16.3-linux-amd64.tar.gz -o /tmp/helm.tar.gz
+          tar -xzf /tmp/helm.tar.gz -C /tmp
+          sudo install -m 0755 /tmp/linux-amd64/helm /usr/local/bin/helm
+          helm version
+
+      - name: Instalar helm-unittest v0.6.3
+        run: helm plugin install https://github.com/helm-unittest/helm-unittest --version v0.6.3
+
+      - name: Helm lint
+        run: helm lint charts/birthhub-360
+
+      # Segredos dummy só para o fail-fast de render (validations.yaml exige
+      # DATABASE_URL/REDIS_URL ou existingSecret); nenhum valor real no CI.
+      - name: Helm template (default parseável)
+        run: |
+          helm template birthhub-360 charts/birthhub-360 \
+            --set secrets.DATABASE_URL=postgresql://ci:ci@localhost:5432/ci \
+            --set secrets.REDIS_URL=redis://localhost:6379 > /tmp/render.yaml
+          python3 -c "import yaml,sys; docs=[d for d in yaml.safe_load_all(open('/tmp/render.yaml')) if d]; print(f'{len(docs)} recursos parseados'); sys.exit(0 if docs else 1)"
+
+      - name: Helm unittest
+        run: helm unittest charts/birthhub-360
+
+      # FIX-KUBERNETES-20 (Kora 92, 18/12/2026): os scripts de cobertura
+      # do README (values/templates/testes) só rodavam manualmente; a
+      # cobertura podia apodrecer sem o CI perceber. Python3 stdlib, sem
+      # credencial, sem rede. Ressalva de governança: pipelines são do
+      # Agente 08; passo entra por critério expresso da frente, ciência/G4.
+      - name: Cobertura do README do chart
+        run: |
+          python3 charts/birthhub-360/tests/check-readme-values.py
+          python3 charts/birthhub-360/tests/check-readme-templates.py
+          python3 charts/birthhub-360/tests/check-readme-tests.py

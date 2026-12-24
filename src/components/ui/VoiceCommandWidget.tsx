@@ -8,6 +8,11 @@ import { createSpeechRecognition } from '../../lib/nativeSpeech.js';
 import { navigationBus } from '../../lib/navigationBus.js';
 import { SoundFX } from '../../lib/soundEffects.js';
 import { toast } from '../../lib/toast.js';
+import {
+  decideVoiceConfirmation,
+  isCrmVoiceCommand,
+  sendVoiceCommand,
+} from '../../lib/voiceCommandApi.js';
 import { voiceCommandBus } from '../../lib/voiceCommandBus.js';
 
 // SpeechRecognitionLike / Window.SpeechRecognition são tipos ambient globais definidos em
@@ -18,6 +23,7 @@ export function VoiceCommandWidget() {
   const [transcript, setTranscript] = useState('');
   const [lastAction, setLastAction] = useState<string | null>(null);
   const [recognition, setRecognition] = useState<SpeechRecognitionLike | null>(null);
+  const [pendingConfirmation, setPendingConfirmation] = useState<string | null>(null);
   const { setPlaybook } = useActivePlaybook();
 
   // `stopListening` é declarado abaixo deste efeito (TDZ) — incluí-lo no array quebraria com
@@ -33,12 +39,15 @@ export function VoiceCommandWidget() {
       rec.interimResults = true;
       rec.lang = 'pt-BR';
 
-      rec.onresult = (event) => {
+      rec.onresult = async (event) => {
         const currentText = Array.from(event.results)
           .map((result) => result[0].transcript)
           .join('');
 
         setTranscript(currentText);
+
+        // Nunca executar sobre transcrição interina: ela ainda pode mudar.
+        if (!event.results[event.results.length - 1]?.isFinal) return;
 
         // Processamento de Comandos de Voz em Português. `navigateOrReportFailure` só anuncia
         // sucesso quando `navigationBus.requestNavigation` confirma que a navegação foi
@@ -64,7 +73,36 @@ export function VoiceCommandWidget() {
         // Comandos registrados pela tela atualmente ativa (ex.: Mesa de Tratamento — "iniciar
         // foco", "sincronizar") sempre têm prioridade sobre o vocabulário global de navegação
         // abaixo: são mais específicos e, quando existem, é porque a tela precisa deles agora.
-        const localHint = voiceCommandBus.tryHandle(textLower);
+        if (/\b(não|nao|nunca)\b/.test(textLower)) {
+          SoundFX.play('error');
+          setLastAction('Comando negado detectado — nenhuma ação foi executada.');
+          stopListening();
+          return;
+        }
+        // Comandos CRM executam no servidor (endpoint autenticado); sucesso
+        // só é anunciado com status 'executed' após commit real, e comando
+        // crítico pede confirmação ativa nos botões abaixo.
+        if (isCrmVoiceCommand(currentText)) {
+          try {
+            const result = await sendVoiceCommand(currentText);
+            if (result.status === 'executed') {
+              SoundFX.play('confirm');
+              setLastAction('Comando executado e confirmado pelo servidor.');
+            } else if (result.status === 'needs_confirmation' && result.confirmationId) {
+              setPendingConfirmation(result.confirmationId);
+              setLastAction('Confirme para executar este comando.');
+            } else {
+              SoundFX.play('error');
+              setLastAction(result.reason ?? 'O comando não foi executado.');
+            }
+          } catch {
+            SoundFX.play('error');
+            setLastAction('Falha de rede ao enviar o comando — nada foi executado.');
+          }
+          stopListening();
+          return;
+        }
+        const localHint = await voiceCommandBus.tryHandle(textLower);
         if (localHint) {
           SoundFX.play('confirm');
           setLastAction(localHint);
@@ -237,6 +275,43 @@ export function VoiceCommandWidget() {
                     &ldquo;{transcript}&rdquo;
                   </p>
                 )}
+              </div>
+            )}
+
+            {pendingConfirmation && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="flex-1 px-3 py-2 rounded-xl bg-brand text-on-brand font-bold"
+                  onClick={async () => {
+                    const id = pendingConfirmation;
+                    setPendingConfirmation(null);
+                    try {
+                      const result = await decideVoiceConfirmation(id, 'confirm');
+                      setLastAction(
+                        result.status === 'executed'
+                          ? 'Comando executado e confirmado pelo servidor.'
+                          : (result.reason ?? 'O comando não foi executado.'),
+                      );
+                    } catch {
+                      setLastAction('Falha de rede na confirmação — nada foi executado.');
+                    }
+                  }}
+                >
+                  Confirmar
+                </button>
+                <button
+                  type="button"
+                  className="flex-1 px-3 py-2 rounded-xl border border-line font-bold"
+                  onClick={async () => {
+                    const id = pendingConfirmation;
+                    setPendingConfirmation(null);
+                    await decideVoiceConfirmation(id, 'cancel').catch(() => undefined);
+                    setLastAction('Comando cancelado — nenhuma ação foi executada.');
+                  }}
+                >
+                  Cancelar
+                </button>
               </div>
             )}
 

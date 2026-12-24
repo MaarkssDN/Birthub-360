@@ -68,12 +68,9 @@ vi.mock('../../../../lib/prisma.js', () => ({
         const store = getStore.fn();
         db.contactReads.push({ store: store ? { ...store } : undefined });
         const found = db.contacts.find(
-          (c) =>
-            c.organizationId === store?.tenantId &&
-            c.id === args.where.id &&
-            c.name === args.where.name,
+          (c) => c.organizationId === store?.tenantId && c.id === args.where.id,
         );
-        return found ? { id: found.id } : null;
+        return found ? { id: found.id, name: found.name } : null;
       },
     },
   },

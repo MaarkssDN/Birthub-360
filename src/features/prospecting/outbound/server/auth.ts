@@ -130,16 +130,30 @@ export function verifySessionToken(
     return null;
   }
 
+  // FIX-AUTH-8-20261216 (Nera 96): validação estrita do payload. Antes, `iat` não era
+  // conferido (token com vida útil arbitrariamente longa era aceito se assinado) e
+  // `company` aceitava qualquer tipo — um objeto virava '[object Object]' no escopo de
+  // tenant em vez de ser rejeitado. Agora: tipos exatos, iat não-futuro (tolerância de
+  // 60s) e vida útil máxima de SESSION_TTL_MS entre iat e exp.
   if (
     !payload ||
+    typeof payload !== 'object' ||
     typeof payload.exp !== 'number' ||
+    !Number.isFinite(payload.exp) ||
+    typeof payload.iat !== 'number' ||
+    !Number.isFinite(payload.iat) ||
     typeof payload.id !== 'string' ||
     !payload.id ||
     typeof payload.role !== 'string' ||
-    !payload.role
+    !payload.role ||
+    (payload.company !== null &&
+      payload.company !== undefined &&
+      typeof payload.company !== 'string')
   ) {
     return null;
   }
+  if (payload.iat > now + 60_000) return null;
+  if (payload.exp <= payload.iat || payload.exp - payload.iat > SESSION_TTL_MS) return null;
   if (now > payload.exp) return null;
 
   return { id: payload.id, role: payload.role, company: payload.company ?? null };

@@ -7,7 +7,7 @@
 // apontam para `prospecting/services/cnpj.util`.
 export { formatCnpj, isValidCnpj, sanitizeCnpj, toDeterministicCnpj } from '../../../lib/cnpj.js';
 
-import { isValidCnpj } from '../../../lib/cnpj.js';
+import { isValidCnpj, sanitizeCnpj } from '../../../lib/cnpj.js';
 import { fetchWithTimeout } from '../../../lib/http.js';
 import { logger } from '../../../lib/logger.js';
 
@@ -41,10 +41,23 @@ const CNPJ_FORMATTED_RE = /\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/g;
  * Retorna lista deduplicada e validada por `isValidCnpj` (dígito verificador oficial) —
  * formatação pontuada preservada, mesmo formato que `fetchCnpjData`/`formatCnpj` esperam.
  */
+const MAX_CNPJ_CANDIDATES = 10;
+
+// Cópia de PDF/planilha/página traz nome e CNPJ em largura total ou com
+// zero-width/BOM/hífen suave: nome só-invisível não é consulta, nome copiado
+// busca a forma limpa e CNPJ fullwidth no HTML casa o regex pontuado.
+function cleanCopyText(value?: string | null): string {
+  return (value || '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
 export async function extractCnpjCandidatesByName(companyName: string): Promise<string[]> {
-  if (!companyName) return [];
+  const name = cleanCopyText(companyName).slice(0, 200);
+  if (!name) return [];
   try {
-    const q = encodeURIComponent(`${companyName} cnpj`);
+    const q = encodeURIComponent(`${name} cnpj`);
     const url = `https://${DUCKDUCKGO_HTML_HOST}/html/?q=${q}`;
     const res = await fetchWithTimeout(
       url,
@@ -54,28 +67,31 @@ export async function extractCnpjCandidatesByName(companyName: string): Promise<
     );
     if (!res.ok) {
       logger.warn(
-        { status: res.status, companyName },
+        { status: res.status, companyName: name },
         'extractCnpjCandidatesByName: DuckDuckGo respondeu erro ao buscar CNPJ por nome',
       );
       return [];
     }
-    const html = await res.text();
+    const html = cleanCopyText(await res.text());
     const seen = new Set<string>();
     const candidates: string[] = [];
     for (const match of html.matchAll(CNPJ_FORMATTED_RE)) {
       const formatted = match[0];
       // Dedup por forma normalizada — o mesmo CNPJ pode aparecer pontuado e sem pontuação
       // (ou em variantes de separador) em resultados diferentes da mesma página.
-      const digits = formatted.replace(/\D/g, '');
+      const digits = sanitizeCnpj(formatted);
       if (seen.has(digits)) continue;
       if (!isValidCnpj(formatted)) continue;
       seen.add(digits);
       candidates.push(formatted);
+      // Teto: cada candidato vira chamada BrasilAPI downstream; página com dezenas de
+      // CNPJs não pode gerar dezenas de verificações por candidato de descoberta.
+      if (candidates.length >= MAX_CNPJ_CANDIDATES) break;
     }
     return candidates;
   } catch (error: any) {
     logger.warn(
-      { err: error, companyName },
+      { err: error, companyName: name },
       'extractCnpjCandidatesByName: falha ao buscar CNPJ por nome via DuckDuckGo',
     );
     return [];

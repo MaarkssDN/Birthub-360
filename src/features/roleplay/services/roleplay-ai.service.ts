@@ -42,6 +42,99 @@ export interface RoleplayEvaluationResult {
   actionableFeedback: string;
 }
 
+/**
+ * Saída da IA é texto não confiável (FIX-PLAYBOOKS-46): nota/interesse
+ * textuais em variante fullwidth (`８５`, `４５,５`) persistiam como string —
+ * a média SPIN do chamador concatenava em vez de somar —, `isDealClosed:
+ * "false"` em string é truthy e fechava o negócio simulado, réplica
+ * só-invisível passava como turno válido e força nas duas grafias duplicava.
+ * Número textual em variante vira número limitado a 0–100; booleano textual
+ * casa true/false na forma limpa (qualquer outra coisa é false, nunca
+ * fechamento por truthiness); texto livre preserva a grafia e perde só o
+ * invisível; saída sem campo obrigatório real lança — falha explícita da
+ * IA (roleplay/AGENTS.md), nunca nota/réplica fabricada.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim()
+    : '';
+}
+function cleanFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(INVISIBLE_COPY_CHARS, '').trim() : '';
+}
+function cleanScore(value: unknown): number | null {
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && cleanCopyText(value)
+        ? Number(cleanCopyText(value).replace(',', '.'))
+        : Number.NaN;
+  return Number.isFinite(parsed) ? Math.min(100, Math.max(0, parsed)) : null;
+}
+function cleanBoolean(value: unknown): boolean {
+  return value === true || cleanCopyText(value).toLowerCase() === 'true';
+}
+function cleanFreeTextList(values: unknown): string[] {
+  if (!Array.isArray(values)) return [];
+  const seen = new Set<string>();
+  return values
+    .map((value) => cleanFreeText(value))
+    .filter((value) => {
+      const key = cleanCopyText(value).toLowerCase();
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+function isUserSender(sender: unknown): boolean {
+  return cleanCopyText(sender).toLowerCase() === 'user';
+}
+
+function normalizeTurnOutput(raw: unknown): RoleplayTurnOutput {
+  const data = (raw ?? {}) as Record<string, unknown>;
+  const personaReply = cleanFreeText(data.personaReply);
+  const currentLeadInterest = cleanScore(data.currentLeadInterest);
+  if (!personaReply || currentLeadInterest === null) {
+    throw new Error('Saída da IA do roleplay sem réplica/interesse válidos.');
+  }
+  return {
+    personaReply,
+    currentLeadInterest,
+    objectionRaised: cleanFreeText(data.objectionRaised) || undefined,
+    coachingTip: cleanFreeText(data.coachingTip) || undefined,
+    isDealClosed: cleanBoolean(data.isDealClosed),
+    isDealLost: cleanBoolean(data.isDealLost),
+  };
+}
+
+function normalizeEvaluation(raw: unknown): RoleplayEvaluationResult {
+  const data = (raw ?? {}) as Record<string, unknown>;
+  const overallScore = cleanScore(data.overallScore);
+  const objectionHandlingScore = cleanScore(data.objectionHandlingScore);
+  const clarityScore = cleanScore(data.clarityScore);
+  const closingAttemptScore = cleanScore(data.closingAttemptScore);
+  const actionableFeedback = cleanFreeText(data.actionableFeedback);
+  if (
+    overallScore === null ||
+    objectionHandlingScore === null ||
+    clarityScore === null ||
+    closingAttemptScore === null ||
+    !actionableFeedback
+  ) {
+    throw new Error('Saída da IA do roleplay sem avaliação válida.');
+  }
+  return {
+    overallScore,
+    strengths: cleanFreeTextList(data.strengths),
+    weaknesses: cleanFreeTextList(data.weaknesses),
+    objectionHandlingScore,
+    clarityScore,
+    closingAttemptScore,
+    actionableFeedback,
+  };
+}
+
 export class RoleplayAiService {
   async simulateCustomerResponse(input: RoleplayTurnInput): Promise<RoleplayTurnOutput> {
     const model = getAiModel('local-llama3', 0.7, 'roleplay-sim');
@@ -73,7 +166,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
 
     try {
       const formattedHistory = input.history
-        .map((h) => `${h.sender === 'user' ? 'Vendedor' : input.persona.name}: ${h.text}`)
+        .map((h) => `${isUserSender(h.sender) ? 'Vendedor' : input.persona.name}: ${h.text}`)
         .join('\n');
       const response = await model.invoke([
         new SystemMessage(systemPrompt),
@@ -101,7 +194,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         promptId: 'roleplay-turn',
       });
 
-      return cleanAndParseJson<RoleplayTurnOutput>(response.content);
+      return normalizeTurnOutput(cleanAndParseJson<unknown>(response.content));
     } catch (error: any) {
       // roleplay/AGENTS.md: "Simulação nunca deve afirmar que executou ação real" e "estados
       // de simulação e falhas de IA são explícitos e testados". Antes, uma falha do provedor
@@ -153,7 +246,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
 
     try {
       const formattedHistory = history
-        .map((h) => `${h.sender === 'user' ? 'Vendedor' : persona.name}: ${h.text}`)
+        .map((h) => `${isUserSender(h.sender) ? 'Vendedor' : persona.name}: ${h.text}`)
         .join('\n');
       const response = await model.invoke([
         new SystemMessage(systemPrompt),
@@ -176,7 +269,7 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         promptId: 'roleplay-eval',
       });
 
-      return cleanAndParseJson<RoleplayEvaluationResult>(response.content);
+      return normalizeEvaluation(cleanAndParseJson<unknown>(response.content));
     } catch (error: any) {
       // Mesmo raciocínio de simulateCustomerResponse acima: uma avaliação fabricada
       // (overallScore: 75 fixo, elogios genéricos) quando a IA falhou é pior que nenhuma

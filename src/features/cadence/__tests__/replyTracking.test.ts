@@ -45,6 +45,20 @@ describe('isGenuineLeadReply', () => {
     expect(isGenuineLeadReply({ ...BASE, subject })).toBe(false);
   });
 
+  it('FIX-CADENCIAS-41: cópia fullwidth/zero-width não disfarça auto-resposta nem apaga resposta real', () => {
+    expect(isGenuineLeadReply({ ...BASE, body: '\u200b\ufeff' })).toBe(false);
+    expect(isGenuineLeadReply({ ...BASE, autoSubmittedHeader: 'ｎｏ' })).toBe(true);
+    expect(isGenuineLeadReply({ ...BASE, autoSubmittedHeader: 'ａｕｔｏ-ｒｅｐｌｉｅｄ' })).toBe(
+      false,
+    );
+    expect(isGenuineLeadReply({ ...BASE, subject: 'Ｏｕｔ ｏｆ Ｏｆｆｉｃｅ: férias' })).toBe(
+      false,
+    );
+    expect(isGenuineLeadReply({ ...BASE, subject: 'Ｒｅｓｐｏｓｔａ ａｕｔｏｍáｔｉｃａ' })).toBe(
+      false,
+    );
+  });
+
   it('não confunde assunto real que só contém a palavra "auto" no meio da frase', () => {
     expect(isGenuineLeadReply({ ...BASE, subject: 'Re: frota automotiva' })).toBe(true);
   });

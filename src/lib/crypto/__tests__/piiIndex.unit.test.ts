@@ -42,6 +42,29 @@ describe('piiIndex — índice cego (HMAC-SHA256) de busca exata sobre PII de Co
     expect(contactEmailIndex('outro@example.com')).not.toBe(contactEmailIndex('ana@example.com'));
   });
 
+  it('FIX-CADENCIAS-41: artefato de cópia (fullwidth/zero-width) casa o índice limpo; só-invisível é null', () => {
+    expect(contactEmailIndex('ａｎａ＠ｅｘａｍｐｌｅ．ｃｏｍ\u200b')).toBe(
+      contactEmailIndex('ana@example.com'),
+    );
+    expect(contactEmailDomainIndex('ana@ｅｘａｍｐｌｅ．ｃｏｍ\ufeff')).toBe(
+      emailDomainIndexOf('ｅｘａｍｐｌｅ．ｃｏｍ'),
+    );
+    expect(contactPhoneIndex('（１１） ９１２３４-５６７８')).toBe(
+      contactPhoneIndex('(11) 91234-5678'),
+    );
+    expect(contactWhatsappIndex('１１９１２３４５６７８\u200b')).toBe(
+      contactWhatsappIndex('11912345678'),
+    );
+    expect(last8DigitsIndex('（１１） ９１２３４-５６７８')).toBe(last8DigitsIndex('91234-5678'));
+    expect(contactSearchIndexClauses('ａｎａ＠ｅｘａｍｐｌｅ．ｃｏｍ')).toContainEqual({
+      emailIndex: contactEmailIndex('ana@example.com'),
+    });
+    expect(contactEmailIndex('\u200b\ufeff')).toBeNull();
+    expect(contactPhoneIndex('\u200b')).toBeNull();
+    expect(contactWhatsappIndex('\ufeff')).toBeNull();
+    expect(emailDomainIndexOf('\u200b')).toBeNull();
+  });
+
   it('índice de domínio bate entre e-mails diferentes do mesmo domínio, e com o domínio isolado (emailDomainIndexOf)', () => {
     expect(contactEmailDomainIndex('ana@example.com')).toBe(
       contactEmailDomainIndex('joao@EXAMPLE.com'),

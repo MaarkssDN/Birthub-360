@@ -3,14 +3,21 @@
  * Integração Apollo.io / BrasilAPI com cache de 30 dias.
  */
 
+import { sanitizeCnpj } from '../../../lib/cnpj.js';
 import {
-  companyCacheRepository,
   type CachedCompany,
+  companyCacheRepository,
 } from '../infra/PrismaCompanyCacheRepository.js';
 
 export class CompanyEnrichmentService {
   public async enrichByCnpj(cnpj: string): Promise<CachedCompany> {
-    const cleanCnpj = cnpj.replace(/\D/g, '');
+    // `sanitizeCnpj` (ponto único) dobra dígitos fullwidth de cópia antes de extrair:
+    // o `\D` cru apagava `００．０００．０００／０００１-９１` inteiro e todas as empresas
+    // copiadas colidiam na chave vazia do cache. Só-invisível/vazio é erro visível.
+    const cleanCnpj = sanitizeCnpj(cnpj);
+    if (!cleanCnpj) {
+      throw new Error('CNPJ ausente ou só com caracteres invisíveis: nada a enriquecer.');
+    }
     const cached = await companyCacheRepository.get(cleanCnpj);
     if (cached) {
       return cached;

@@ -4,14 +4,14 @@ import { contactEmailIndex } from '../../lib/crypto/piiIndex.js';
 import { logger } from '../../lib/logger.js';
 import { prisma, runInTransaction } from '../../lib/prisma.js';
 import { consentAuditChain } from '../../lib/security/consentChainFactory.js';
-import { sendLandingLeadConfirmationEmail } from './publicLead.confirmationEmail.js';
 import {
   LANDING_DEMO_CONSENT_CHAIN_PURPOSE,
   LANDING_DEMO_CONSENT_TEXT,
   LANDING_DEMO_CONSENT_VERSION,
   LANDING_LEAD_SOURCE,
 } from '../../shared/contracts/publicLead.constants.js';
-import type { PublicLeadInput } from './publicLead.schema.js';
+import { sendLandingLeadConfirmationEmail } from './publicLead.confirmationEmail.js';
+import { cleanCopyText, normalizeBrWhatsapp, type PublicLeadInput } from './publicLead.schema.js';
 
 export class PublicLeadUnavailableError extends Error {
   readonly statusCode = 503;
@@ -33,11 +33,9 @@ export type CapturePublicLeadOptions = {
 function resolveLandingOrganizationId(): string {
   // process.env vive (testes podem ajustar o tenant sem reparse de env.ts);
   // env cobre o caminho de produção já validado pelo schema Zod.
-  const organizationId = (
-    process.env.LANDING_LEAD_ORGANIZATION_ID ??
-    env.LANDING_LEAD_ORGANIZATION_ID ??
-    ''
-  ).trim();
+  const organizationId = cleanCopyText(
+    process.env.LANDING_LEAD_ORGANIZATION_ID ?? env.LANDING_LEAD_ORGANIZATION_ID ?? '',
+  );
   if (!organizationId) {
     throw new PublicLeadUnavailableError();
   }
@@ -73,6 +71,15 @@ export async function capturePublicLead(
   options: CapturePublicLeadOptions = {},
 ): Promise<PublicLeadCaptureResult> {
   const organizationId = resolveLandingOrganizationId();
+  // Chamador direto fora do schema: mesma forma limpa gravada/consultada.
+  input = {
+    ...input,
+    nome: cleanCopyText(input.nome),
+    email: cleanCopyText(input.email).toLowerCase(),
+    ...(input.whatsapp ? { whatsapp: normalizeBrWhatsapp(input.whatsapp) } : {}),
+    equipe: cleanCopyText(input.equipe) as PublicLeadInput['equipe'],
+    purpose: cleanCopyText(input.purpose) as PublicLeadInput['purpose'],
+  };
   const emailIndex = contactEmailIndex(input.email);
   if (!emailIndex) {
     // contactEmailIndex só retorna null para e-mail vazio — o schema já bloqueia isso.
@@ -191,7 +198,10 @@ export async function capturePublicLead(
         subjectRef: input.email,
         purpose: LANDING_DEMO_CONSENT_CHAIN_PURPOSE[input.purpose],
         termsVersion: LANDING_DEMO_CONSENT_VERSION,
-        detail: chainDetailPayload(options.ipHash, input.purpose),
+        detail: chainDetailPayload(
+          options.ipHash ? cleanCopyText(options.ipHash) : options.ipHash,
+          input.purpose,
+        ),
       });
     } catch (err: unknown) {
       // A prova operacional (PublicLeadConsent) já foi gravada. A cadeia oficial é

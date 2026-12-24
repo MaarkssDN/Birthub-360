@@ -21,7 +21,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
     publicBookingLink: {
       findFirst: (...a: unknown[]) => publicBookingLinkFindFirst(...a),
-      update: (...a: unknown[]) => publicBookingLinkUpdate(...a),
+      updateMany: (...a: unknown[]) => publicBookingLinkUpdate(...a),
     },
   },
 }));
@@ -60,7 +60,7 @@ describe('PATCH /booking-links/:id — ativa/desativa link de agendamento', () =
       organizationId: 'org-1',
       active: true,
     });
-    publicBookingLinkUpdate.mockResolvedValue({ id: 'link-1', active: false });
+    publicBookingLinkUpdate.mockResolvedValue({ count: 1 });
 
     const res = await request(app).patch('/booking-links/link-1').send({ active: false });
 
@@ -70,8 +70,9 @@ describe('PATCH /booking-links/:id — ativa/desativa link de agendamento', () =
     expect(publicBookingLinkFindFirst).toHaveBeenCalledWith({
       where: { id: 'link-1', organizationId: 'org-1', userId: 'user-1' },
     });
+    // Escrita também escopada por tenant+dono, não só a leitura de posse.
     expect(publicBookingLinkUpdate).toHaveBeenCalledWith({
-      where: { id: 'link-1' },
+      where: { id: 'link-1', organizationId: 'org-1', userId: 'user-1' },
       data: { active: false },
     });
   });
@@ -95,7 +96,7 @@ describe('PATCH /booking-links/:id — ativa/desativa link de agendamento', () =
       organizationId: 'org-1',
       active: true,
     });
-    publicBookingLinkUpdate.mockResolvedValue({ id: 'link-3', active: false });
+    publicBookingLinkUpdate.mockResolvedValue({ count: 1 });
 
     const res = await request(app).patch('/booking-links/link-3').send({ active: false });
 
@@ -114,13 +115,13 @@ describe('PATCH /booking-links/:id — ativa/desativa link de agendamento', () =
       organizationId: 'org-1',
       active: false,
     });
-    publicBookingLinkUpdate.mockResolvedValue({ id: 'link-4', active: true });
+    publicBookingLinkUpdate.mockResolvedValue({ count: 1 });
 
     const res = await request(app).patch('/booking-links/link-4').send({ active: true });
 
     expect(res.status).toBe(200);
     expect(publicBookingLinkUpdate).toHaveBeenCalledWith({
-      where: { id: 'link-4' },
+      where: { id: 'link-4', organizationId: 'org-1' },
       data: { active: true },
     });
   });

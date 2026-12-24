@@ -188,6 +188,35 @@ export const shimmer: Variants = {
 };
 
 /**
+ * Loops de opacity/backgroundPosition não são desligados pelo
+ * MotionConfig reducedMotion="user" (só transform/layout). Estes
+ * getters/hooks zeram o loop quando o usuário prefere menos movimento;
+ * consumidores novos devem usar os hooks, não as variants estáticas.
+ */
+export function getPulseGlowVariants(reduceMotion: boolean | null): Variants {
+  return reduceMotion
+    ? { initial: { scale: 1, opacity: 1 }, animate: { scale: 1, opacity: 1 } }
+    : pulseGlow;
+}
+
+export function getShimmerVariants(reduceMotion: boolean | null): Variants {
+  return reduceMotion
+    ? {
+        initial: { backgroundPosition: '0% 0' },
+        animate: { backgroundPosition: '0% 0' },
+      }
+    : shimmer;
+}
+
+export function usePulseGlowVariants(): Variants {
+  return getPulseGlowVariants(useReducedMotion());
+}
+
+export function useShimmerVariants(): Variants {
+  return getShimmerVariants(useReducedMotion());
+}
+
+/**
  * Inclinação 3D sutil (Spatial UI) que segue o cursor sobre o elemento.
  * Desativada automaticamente quando o usuário prefere menos movimento.
  */
@@ -289,6 +318,16 @@ export const pulseGlowInfinite: Variants = {
     transition: { duration: 2.4, repeat: Infinity, ease: EASE_SMOOTH },
   },
 };
+
+export function getPulseGlowInfiniteVariants(reduceMotion: boolean | null): Variants {
+  return reduceMotion
+    ? { initial: { scale: 1, opacity: 1 }, animate: { scale: 1, opacity: 1 } }
+    : pulseGlowInfinite;
+}
+
+export function usePulseGlowInfiniteVariants(): Variants {
+  return getPulseGlowInfiniteVariants(useReducedMotion());
+}
 
 export const badgePop: Variants = {
   hidden: { scale: 0, opacity: 0 },

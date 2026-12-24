@@ -13,9 +13,11 @@ const sendWhatsAppMessage = vi.fn();
 const sendEmail = vi.fn();
 const checkOptOutStatus = vi.fn();
 const syncActivityToBitrix = vi.fn();
+const recordSentEmail = vi.fn(async () => 'recorded');
 
 let leadRow: Record<string, unknown> | null;
 let calendarEventRow: Record<string, unknown> | null;
+let calendarEventQuery: Record<string, unknown> | null;
 let bookingLinkRow: Record<string, unknown> | null;
 
 vi.mock('../../../lib/prisma.js', () => ({
@@ -24,7 +26,10 @@ vi.mock('../../../lib/prisma.js', () => ({
       findFirst: vi.fn(async () => leadRow),
     },
     cadenceCalendarEvent: {
-      findFirst: vi.fn(async () => calendarEventRow),
+      findFirst: vi.fn(async (query: Record<string, unknown>) => {
+        calendarEventQuery = query;
+        return calendarEventRow;
+      }),
     },
     publicBookingLink: {
       findFirst: vi.fn(async () => bookingLinkRow),
@@ -40,7 +45,12 @@ vi.mock('../../../lib/logger.js', () => ({
 
 vi.mock('../../../lib/email/mailer.js', () => ({
   sendEmail: (...args: unknown[]) => sendEmail(...args),
+  effectiveFromEmail: () => 'vendas@empresa.com',
   MailerNotConfiguredError: class MailerNotConfiguredError extends Error {},
+}));
+
+vi.mock('../../../lib/integrations/email/outboundEmailLog.js', () => ({
+  recordSentEmailBestEffort: (...args: unknown[]) => recordSentEmail(...args),
 }));
 
 vi.mock('../../integrations/whatsapp/whatsapp.service.js', () => ({
@@ -98,6 +108,7 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
       company: { tradeName: 'Acme', legalName: 'Acme LTDA' },
     };
     calendarEventRow = null;
+    calendarEventQuery = null;
     bookingLinkRow = null;
   });
 
@@ -167,6 +178,15 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
       subject: 'Assunto: Proposta — Acme',
       text: 'Olá Maria Silva, segue a proposta.\n\n--\nPara não receber mais e-mails como este, responda esta mensagem com "SAIR" ou "descadastrar".',
     });
+    // F1 (Agente 55): toque de cadência entra no histórico outbound.
+    expect(recordSentEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        toEmail: 'maria@acme.com',
+        leadId: 'lead-1',
+        fallbackKey: expect.stringMatching(/^cadence:/),
+      }),
+    );
   });
 
   // DEBT-0010 — nenhuma mensagem outbound de cadência sai sem instrução de opt-out; as
@@ -213,6 +233,13 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
     expect(sent.text).toContain('https://meet.google.com/abc-defg-hij');
     expect(sent.text).not.toContain('{{');
     expect(sent.text).toContain('Maria Silva');
+    // FIX-CADENCIAS-22: só a próxima reunião futura preenche a confirmação —
+    // evento passado ou o mais distante davam data/link errados ao lead.
+    const where = calendarEventQuery?.where as {
+      scheduledStart?: { gte?: Date };
+    };
+    expect(where.scheduledStart?.gte).toBeInstanceOf(Date);
+    expect(calendarEventQuery?.orderBy).toEqual({ scheduledStart: 'asc' });
   });
 
   it('E-mail: booking_link é resolvido a partir do PublicBookingLink da organização', async () => {
@@ -248,5 +275,20 @@ describe('Pipeline real de cadência — renderização de placeholders via Cade
     expect(outcome.result).toBe('sent');
     const sent = sendEmail.mock.calls[0][0] as { subject: string; text: string };
     expect(sent.text).toContain('https://app.birthub360.com.br');
+  });
+
+  // FIX-CADENCIAS-16 — placeholder malformado não casava a regex do renderer,
+  // atravessava o modo strict e ia cru para o lead.
+  it('WhatsApp: bloqueia placeholder malformado (hífen, default sem aspas, sem fechar)', async () => {
+    for (const templateRef of [
+      'Olá {{contact-name}}, tudo bem?',
+      'Olá {{contact_name | default: Prezado(a)}}, tudo bem?',
+      'Olá {{contact_name}, tudo bem?',
+    ]) {
+      const outcome = await whatsAppCadenceDispatcher.dispatch(makeTouch(templateRef), makeRun());
+      expect(outcome.result).toBe('failed');
+      expect(outcome.error).toContain('{{');
+    }
+    expect(sendWhatsAppMessage).not.toHaveBeenCalled();
   });
 });

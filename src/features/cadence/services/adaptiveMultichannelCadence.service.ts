@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { domainEventMesh } from '../../../lib/queue/domainEventMesh.service.js';
@@ -10,6 +9,10 @@ import type {
   MultichannelCadenceEnrollment,
   StepDispatchResult,
 } from '../../../shared/contracts/multichannelCadence.contract.js';
+import {
+  normalizeOptOutChannel,
+  normalizeOptOutIdentifier,
+} from '../../../shared/domain/optOut.js';
 import { prismaMultichannelCadenceEnrollmentStore } from '../../../shared/infra/PrismaMultichannelCadenceEnrollmentStore.js';
 import {
   isOptedOut,
@@ -18,7 +21,52 @@ import {
   type OptOutSubject,
   recordOptOut,
 } from '../application/optOutService.js';
+import { hasLeadReplied } from '../infra/hasLeadReplied.js';
 import { prismaOptOutRepository } from '../infra/PrismaOptOutRepository.js';
+
+/**
+ * Porta de despacho real de um passo adaptativo. Quem integra um canal de verdade
+ * (e-mail/WhatsApp/voz) injeta esta função; ela só resolve com o identificador REAL
+ * devolvido pelo provedor. Sem dispatcher injetado, `executeNextStep` é fail-closed:
+ * nenhum sucesso é declarado, nenhum `messageId` é fabricado e o passo não avança
+ * (antes: "execução simulada bem-sucedida" com `msg-<uuid>` inventado — verdade de
+ * envio falsa, residual MOD-07 FIX-CADENCIAS-2).
+ */
+export type AdaptiveStepDispatcher = (params: {
+  organizationId: string;
+  enrollment: MultichannelCadenceEnrollment;
+  step: CadenceStep;
+}) => Promise<{ messageId?: string; callId?: string }>;
+
+/**
+ * FIX-CADENCIAS-31: identificador do provedor só-espaços ou só com caractere
+ * invisível (zero-width/BOM/hífen suave, artefato de cópia) é truthy, mas não
+ * prova envio — a cadência adaptativa avançava o passo e declarava sucesso com
+ * prova em branco, diferente dos demais canais (FIX-CADENCIAS-24/25/29/30).
+ * Só-branco vale como ausente; invisível dentro de id real é removido e as
+ * bordas são aparadas antes de devolver.
+ */
+function nonBlank(value: string | null | undefined): string | undefined {
+  const trimmed = value?.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim();
+  return trimmed ? trimmed : undefined;
+}
+
+/**
+ * FIX-CADENCIAS-38: campo máquina copiado (PDF/planilha/página) não é outro
+ * tenant/cadência/lead/status — largura total dobra para ASCII (NFKC) e
+ * zero-width/BOM/hífen suave somem. Sem isso, cadenceId na variante esvaziava
+ * a lista de passos e a matrícula nascia SEM checagem de opt-out, status
+ * legado na variante concluía a cadência em falso e tenant/lead só-invisível
+ * declarava halt sem gravar registro (bypass de consentimento, R626-2).
+ * Só-invisível vale como ausente.
+ */
+function cleanCopy(value: string | null | undefined): string | null {
+  return normalizeOptOutIdentifier(value);
+}
+
+function cleanCopyLower(value: string | null | undefined): string | null {
+  return cleanCopy(value)?.toLowerCase() ?? null;
+}
 
 export class AdaptiveMultichannelCadenceService implements IMultichannelCadencePort {
   private cadenceStepsStore = new Map<string, CadenceStep[]>();
@@ -26,6 +74,12 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
   constructor(
     private readonly enrollmentsStore: IMultichannelCadenceEnrollmentStore = prismaMultichannelCadenceEnrollmentStore,
     private readonly optOutRepo: OptOutRepository = prismaOptOutRepository,
+    private readonly hasLeadRepliedFn: (
+      organizationId: string,
+      leadId: string,
+      since: Date,
+    ) => Promise<boolean> = hasLeadReplied,
+    private readonly stepDispatcher: AdaptiveStepDispatcher | null = null,
   ) {
     // Configurar uma cadência modelo padrão (Passo 1: E-mail -> Passo 2: WhatsApp -> Passo 3: Voz)
     this.cadenceStepsStore.set('default-b2b-cadence', [
@@ -63,20 +117,53 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     contactEmail: string;
     contactPhone: string;
   }): Promise<MultichannelCadenceEnrollment> {
-    if (!params.organizationId || params.organizationId.trim() === '') {
+    const organizationId = cleanCopy(params.organizationId);
+    const cadenceId = cleanCopy(params.cadenceId);
+    const leadId = cleanCopy(params.leadId);
+    if (!organizationId) {
       throw new Error('Tenancy violation: organizationId obrigatório para matrícula em cadência');
+    }
+    if (!cadenceId || !leadId) {
+      throw new Error('Matrícula em cadência exige cadenceId e leadId aproveitáveis');
+    }
+    const contactEmail = cleanCopyLower(params.contactEmail) ?? '';
+    const contactPhone = cleanCopy(params.contactPhone) ?? '';
+
+    // Opt-out é a trava mais forte: matrícula com descadastro em qualquer canal da
+    // cadência nem nasce (mesma regra do POST /api/cadence/runs). Sujeito completo
+    // leadId+e-mail+telefone para casar opt-out gravado só por um identificador.
+    // Cadência sem passos conhecidos não prova canal seguro: checa os três.
+    const steps = this.cadenceStepsStore.get(cadenceId) || [];
+    const channels = new Set(
+      steps
+        .map((step) => normalizeOptOutChannel(step.channel))
+        .filter((channel): channel is CadenceChannel => channel !== null),
+    );
+    if (channels.size === 0) {
+      for (const channel of ['email', 'whatsapp', 'voice'] as const) channels.add(channel);
+    }
+    const subject = await this.resolveOptOutSubject(organizationId, leadId, {
+      email: contactEmail,
+      phone: contactPhone,
+    });
+    for (const channel of channels) {
+      if (await isOptedOut(this.optOutRepo, organizationId, subject, channel)) {
+        throw new Error(
+          `Matrícula bloqueada: opt-out registrado para o canal '${channel}' (ou global) deste lead.`,
+        );
+      }
     }
 
     const enrollment = await this.enrollmentsStore.enroll({
-      organizationId: params.organizationId,
-      cadenceId: params.cadenceId,
-      leadId: params.leadId,
-      contactEmail: params.contactEmail,
-      contactPhone: params.contactPhone,
+      organizationId,
+      cadenceId,
+      leadId,
+      contactEmail,
+      contactPhone,
     });
 
     logger.info(
-      `[MultichannelCadence] Lead ${params.leadId} matriculado na cadência ${params.cadenceId} no tenant ${params.organizationId}.`,
+      `[MultichannelCadence] Lead ${leadId} matriculado na cadência ${cadenceId} no tenant ${organizationId}.`,
     );
 
     return enrollment;
@@ -85,26 +172,57 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
   /**
    * Executa o próximo passo da cadência, respeitando a trava de opt-out unificado.
    */
-  async executeNextStep(enrollmentId: string, organizationId: string): Promise<StepDispatchResult> {
-    const enrollment = await this.enrollmentsStore.get(organizationId, enrollmentId);
+  async executeNextStep(
+    enrollmentIdInput: string,
+    organizationIdInput: string,
+  ): Promise<StepDispatchResult> {
+    const organizationId = cleanCopy(organizationIdInput);
+    const enrollmentId = cleanCopy(enrollmentIdInput);
+    const stored =
+      organizationId && enrollmentId
+        ? await this.enrollmentsStore.get(organizationId, enrollmentId)
+        : undefined;
 
-    if (!enrollment) {
-      throw new Error(`Enrollment ${enrollmentId} não encontrado no tenant ${organizationId}`);
+    if (!stored || !organizationId || !enrollmentId) {
+      throw new Error(
+        `Enrollment ${enrollmentIdInput} não encontrado no tenant ${organizationIdInput}`,
+      );
     }
+    // Matrícula legada com campo máquina na variante casa a forma limpa —
+    // status/cadência crus concluíam a cadência em falso sem checar opt-out.
+    const enrollment: MultichannelCadenceEnrollment = {
+      ...stored,
+      enrollmentId: cleanCopy(stored.enrollmentId) ?? enrollmentId,
+      organizationId,
+      cadenceId: cleanCopy(stored.cadenceId) ?? stored.cadenceId,
+      leadId: cleanCopy(stored.leadId) ?? stored.leadId,
+      contactEmail: cleanCopyLower(stored.contactEmail) ?? '',
+      contactPhone: cleanCopy(stored.contactPhone) ?? '',
+      status: (cleanCopyLower(stored.status) ??
+        stored.status) as MultichannelCadenceEnrollment['status'],
+    };
 
-    if (enrollment.status === 'opted_out' || enrollment.status === 'completed') {
+    if (enrollment.status !== 'active') {
       return {
         stepNumber: enrollment.currentStep,
         channel: 'email',
         executedAt: new Date().toISOString(),
         success: false,
-        suppressedByOptOut: true,
-        suppressionReason: `Cadência já finalizada ou suspensa por opt-out prévio (status: ${enrollment.status})`,
+        suppressedByOptOut: enrollment.status === 'opted_out',
+        suppressionReason: `Cadência não está ativa (status: ${enrollment.status}) — nenhum passo executado.`,
       };
     }
 
     const steps = this.cadenceStepsStore.get(enrollment.cadenceId) || [];
-    const step = steps.find((s) => s.stepNumber === enrollment.currentStep);
+    const foundStep = steps.find((s) => s.stepNumber === enrollment.currentStep);
+    const step = foundStep
+      ? {
+          ...foundStep,
+          channel: normalizeOptOutChannel(foundStep.channel) ?? foundStep.channel,
+          condition: (cleanCopyLower(foundStep.condition) ??
+            foundStep.condition) as CadenceStep['condition'],
+        }
+      : undefined;
 
     if (!step) {
       await this.enrollmentsStore.update(organizationId, enrollmentId, { status: 'completed' });
@@ -161,7 +279,69 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       };
     }
 
-    // Execução simulada bem-sucedida do passo
+    // Condição `no_reply`: resposta do lead desde a matrícula encerra a cadência sem
+    // executar o passo. O corte é `enrolledAt` (DEBT-0008) — resposta histórica anterior
+    // à matrícula nunca encerra. Data de matrícula ilegível é fail-closed.
+    if (step.condition === 'no_reply') {
+      const enrolledAt = new Date(enrollment.enrolledAt);
+      if (Number.isNaN(enrolledAt.getTime())) {
+        throw new Error(
+          `Enrollment ${enrollmentId} com enrolledAt inválido — passo bloqueado (fail-closed).`,
+        );
+      }
+      if (await this.hasLeadRepliedFn(organizationId, enrollment.leadId, enrolledAt)) {
+        await this.enrollmentsStore.update(organizationId, enrollmentId, { status: 'completed' });
+        return {
+          stepNumber: step.stepNumber,
+          channel: step.channel,
+          executedAt: new Date().toISOString(),
+          success: false,
+          suppressedByOptOut: false,
+          suppressionReason:
+            'Lead respondeu desde a matrícula — cadência encerrada sem novo toque.',
+        };
+      }
+    }
+
+    // Verdade de envio: sem dispatcher real injetado, nada foi enviado — fail-closed
+    // sem avançar o passo nem fabricar identificador. Com dispatcher, só avança com o
+    // resultado real dele; erro do provedor propaga sem avançar (retry é do chamador).
+    if (!this.stepDispatcher) {
+      logger.error(
+        { organizationId, enrollmentId, leadId: enrollment.leadId, channel: step.channel },
+        '[MultichannelCadence] Passo NÃO executado: nenhum dispatcher real configurado (fail-closed).',
+      );
+      return {
+        stepNumber: step.stepNumber,
+        channel: step.channel,
+        executedAt: new Date().toISOString(),
+        success: false,
+        suppressedByOptOut: false,
+        suppressionReason:
+          'Execução não realizada: cadência adaptativa sem dispatcher real configurado (fail-closed, nenhum envio simulado).',
+      };
+    }
+
+    const dispatched = await this.stepDispatcher({ organizationId, enrollment, step });
+    const messageId = nonBlank(dispatched.messageId);
+    const callId = nonBlank(dispatched.callId);
+    if (!messageId && !callId) {
+      // Dispatcher que não devolve identificador do provedor não prova envio.
+      logger.error(
+        { organizationId, enrollmentId, leadId: enrollment.leadId, channel: step.channel },
+        '[MultichannelCadence] Dispatcher não devolveu messageId/callId — passo não avançado.',
+      );
+      return {
+        stepNumber: step.stepNumber,
+        channel: step.channel,
+        executedAt: new Date().toISOString(),
+        success: false,
+        suppressedByOptOut: false,
+        suppressionReason:
+          'Execução não comprovada: dispatcher não devolveu identificador do provedor.',
+      };
+    }
+
     const executedAt = new Date().toISOString();
     await this.enrollmentsStore.update(organizationId, enrollmentId, {
       currentStep: enrollment.currentStep + 1,
@@ -169,7 +349,7 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     });
 
     logger.info(
-      `[MultichannelCadence] Passo ${step.stepNumber} (${step.channel}) executado com sucesso para lead ${enrollment.leadId}.`,
+      `[MultichannelCadence] Passo ${step.stepNumber} (${step.channel}) despachado para lead ${enrollment.leadId}.`,
     );
 
     return {
@@ -178,7 +358,8 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       executedAt,
       success: true,
       suppressedByOptOut: false,
-      messageId: `msg-${randomUUID()}`,
+      messageId,
+      callId,
     };
   }
 
@@ -191,23 +372,36 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     channelSource: CadenceChannel;
     reason: string;
   }): Promise<{ halted: boolean; channelsSuppressed: CadenceChannel[] }> {
-    if (!params.organizationId) {
+    const organizationId = cleanCopy(params.organizationId);
+    const leadId = cleanCopy(params.leadId);
+    const channelSource = normalizeOptOutChannel(params.channelSource);
+    if (!organizationId) {
       throw new Error('Tenancy violation: organizationId obrigatório');
+    }
+    if (!leadId) {
+      throw new Error('Opt-out exige leadId aproveitável — nada foi bloqueado.');
+    }
+    if (!channelSource) {
+      throw new Error('Opt-out exige canal de origem reconhecível — nada foi bloqueado.');
     }
 
     // Regra LGPD / Art. 18: Opt-out em um canal cessa imediatamente todos os canais da organização.
     // Persistido na tabela OptOutRecord (scope 'global') — sobrevive a restart e vale para todos
     // os canais que consultam `isOptedOut`/`assertNotOptedOut`.
-    await recordOptOut(this.optOutRepo, {
-      organizationId: params.organizationId,
+    const recorded = await recordOptOut(this.optOutRepo, {
+      organizationId,
       scope: 'global',
-      subject: { leadId: params.leadId },
-      originChannel: params.channelSource,
+      subject: { leadId },
+      originChannel: channelSource,
       reason: params.reason,
     });
+    if (!recorded) {
+      // Nunca declarar halt sem registro gravado (sucesso falso em LGPD).
+      throw new Error('Opt-out não registrado — nenhuma matrícula foi bloqueada.');
+    }
 
     // Marcar todas as matrículas do lead no tenant como opted_out (durável).
-    await this.enrollmentsStore.updateByLead(params.organizationId, params.leadId, {
+    await this.enrollmentsStore.updateByLead(organizationId, leadId, {
       status: 'opted_out',
     });
 
@@ -215,21 +409,21 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
       {
         eventType: 'CROSS_CHANNEL_OPTOUT_ENFORCED',
         eventVersion: '1.0.0',
-        organizationId: params.organizationId,
-        correlationId: `optout-${params.leadId}`,
+        organizationId,
+        correlationId: `optout-${leadId}`,
         producer: 'multichannel-cadence-engine',
-        aggregateId: params.leadId,
+        aggregateId: leadId,
         payload: {
-          leadId: params.leadId,
-          channelSource: params.channelSource,
+          leadId,
+          channelSource,
           reason: params.reason,
         },
       },
-      { idempotencyKey: `optout-registered:${params.leadId}` },
+      { idempotencyKey: `optout-registered:${leadId}` },
     );
 
     logger.info(
-      `[MultichannelCadence] Opt-out cross-channel registrado para lead ${params.leadId} via ${params.channelSource}. Todos os canais bloqueados.`,
+      `[MultichannelCadence] Opt-out cross-channel registrado para lead ${leadId} via ${channelSource}. Todos os canais bloqueados.`,
     );
 
     return {
@@ -242,14 +436,20 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     organizationId: string,
     enrollmentId: string,
   ): Promise<MultichannelCadenceEnrollment | undefined> {
-    return this.enrollmentsStore.get(organizationId, enrollmentId);
+    const cleanOrganizationId = cleanCopy(organizationId);
+    const cleanEnrollmentId = cleanCopy(enrollmentId);
+    if (!cleanOrganizationId || !cleanEnrollmentId) return undefined;
+    return this.enrollmentsStore.get(cleanOrganizationId, cleanEnrollmentId);
   }
 
   async findEnrollmentByLead(
     organizationId: string,
     leadId: string,
   ): Promise<MultichannelCadenceEnrollment | undefined> {
-    return this.enrollmentsStore.findByLead(organizationId, leadId);
+    const cleanOrganizationId = cleanCopy(organizationId);
+    const cleanLeadId = cleanCopy(leadId);
+    if (!cleanOrganizationId || !cleanLeadId) return undefined;
+    return this.enrollmentsStore.findByLead(cleanOrganizationId, cleanLeadId);
   }
 
   /**
@@ -264,23 +464,29 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
     leadId: string,
     enrollmentContact?: { email?: string | null; phone?: string | null },
   ): Promise<OptOutSubject> {
-    let email = enrollmentContact?.email?.trim() || null;
-    let phoneE164 = enrollmentContact?.phone?.trim() || null;
+    const cleanOrganizationId = cleanCopy(organizationId);
+    const cleanLeadId = cleanCopy(leadId);
+    let email = cleanCopyLower(enrollmentContact?.email);
+    let phoneE164 = cleanCopy(enrollmentContact?.phone);
     try {
-      const lead = await prisma.lead.findFirst({
-        where: { id: leadId, organizationId },
-        select: { contact: { select: { email: true, whatsapp: true, phone: true } } },
-      });
-      // `||` (não `??`): contato pode ter string vazia — ela não pode mascarar o fallback do enrollment.
-      email = lead?.contact?.email || email;
-      phoneE164 = lead?.contact?.whatsapp || lead?.contact?.phone || phoneE164;
+      const lead =
+        cleanOrganizationId && cleanLeadId
+          ? await prisma.lead.findFirst({
+              where: { id: cleanLeadId, organizationId: cleanOrganizationId, deletedAt: null },
+              select: { contact: { select: { email: true, whatsapp: true, phone: true } } },
+            })
+          : null;
+      // Contato só-invisível/vazio não mascara o fallback do enrollment.
+      email = cleanCopyLower(lead?.contact?.email) ?? email;
+      phoneE164 =
+        cleanCopy(lead?.contact?.whatsapp) ?? cleanCopy(lead?.contact?.phone) ?? phoneE164;
     } catch (err) {
       logger.warn(
-        { err, organizationId, leadId },
+        { err, organizationId: cleanOrganizationId, leadId: cleanLeadId },
         '[MultichannelCadence] Falha ao enriquecer sujeito de opt-out com contato do lead — usando apenas identificadores disponíveis.',
       );
     }
-    return { leadId, email, phoneE164 };
+    return { leadId: cleanLeadId, email, phoneE164 };
   }
 
   /**
@@ -290,9 +496,13 @@ export class AdaptiveMultichannelCadenceService implements IMultichannelCadenceP
    * gravado só por e-mail/telefone também bloqueia.
    */
   async isLeadOptedOut(organizationId: string, leadId: string): Promise<boolean> {
-    const subject = await this.resolveOptOutSubject(organizationId, leadId);
+    const cleanOrganizationId = cleanCopy(organizationId);
+    const cleanLeadId = cleanCopy(leadId);
+    // Sem tenant/lead real não há prova de elegibilidade: fail-closed.
+    if (!cleanOrganizationId || !cleanLeadId) return true;
+    const subject = await this.resolveOptOutSubject(cleanOrganizationId, cleanLeadId);
     const matches = await this.optOutRepo.findMatches(
-      organizationId,
+      cleanOrganizationId,
       normalizeOptOutSubject(subject),
     );
     return matches.length > 0;

@@ -140,12 +140,32 @@ services:
 
   alertmanager:
     image: prom/alertmanager:v0.28.0
-    command: ['--config.file=/etc/alertmanager/alertmanager.yml']
+    # O Alertmanager v0.28.0 NÃO expande variáveis de ambiente no
+    # config (provado com amtool em 2026-12-14) e a imagem oficial
+    # (Alpine/BusyBox) não traz envsubst: o entrypoint POSIX renderiza
+    # o template a partir do ambiente para tmpfs (0600) e só então
+    # executa o binário com o config renderizado.
+    entrypoint: ['/bin/sh', '/etc/alertmanager/alertmanager-entrypoint.sh']
+    command: ['--storage.path=/alertmanager']
     volumes:
-      - ./infrastructure/observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-    ports: ['9093:9093']
+      - ./infrastructure/observability/alertmanager.yml.tmpl:/etc/alertmanager/alertmanager.yml.tmpl:ro
+      - ./infrastructure/observability/alertmanager-entrypoint.sh:/etc/alertmanager/alertmanager-entrypoint.sh:ro
+    tmpfs:
+      - /tmp/alertmanager:rw,noexec,nosuid,uid=65534,gid=65534,mode=0700
+    ports: ['127.0.0.1:9093:9093']
     environment:
-      - SLACK_WEBHOOK_URL=${SLACK_WEBHOOK_URL:-}
+      # Fiação R2/R3 (G4-0796): variáveis consumidas pelo entrypoint
+      # ao renderizar o template. Defaults inertes; valores reais só
+      # por ambiente na implantação (custódia SMTP Marcelo/Safira),
+      # nunca neste arquivo.
+      - ALERT_SMTP_SMARTHOST=${ALERT_SMTP_SMARTHOST:-localhost:1025}
+      - ALERT_SMTP_FROM=${ALERT_SMTP_FROM:-alertas@birthhub.local}
+      - ALERT_SMTP_USERNAME=${ALERT_SMTP_USERNAME:-}
+      - ALERT_SMTP_PASSWORD=${ALERT_SMTP_PASSWORD:-}
+      - ALERT_EMAIL_TO=${ALERT_EMAIL_TO:-alertas@birthhub.local}
+      - CENTRAL_NOTIFICACOES_WEBHOOK_URL=${CENTRAL_NOTIFICACOES_WEBHOOK_URL:-http://localhost:9/central-notificacoes}
+      # TLS por ambiente, padrão seguro (true); false só relay local explícito.
+      - ALERT_SMTP_REQUIRE_TLS=${ALERT_SMTP_REQUIRE_TLS:-true}
     security_opt:
       - no-new-privileges:true
   prometheus:

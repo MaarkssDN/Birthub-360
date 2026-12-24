@@ -218,7 +218,7 @@ export function ModuleNavPanel({
                       active ? 'text-neon-cyan' : 'text-ink-2 group-hover:text-ink'
                     }`}
                   >
-                    <Icon size={16} strokeWidth={active ? 2 : 1.75} />
+                    <Icon size={16} strokeWidth={active ? 2 : 1.75} aria-hidden="true" />
                   </span>
                   <span
                     className={`truncate font-sans ${

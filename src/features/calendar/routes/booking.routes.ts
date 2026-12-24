@@ -28,22 +28,222 @@ interface GoogleCalendarServiceContract {
 
 const DEFAULT_BOOKING_TIMEZONE = 'America/Sao_Paulo';
 
+/**
+ * FIX-AGENDA-49: cópia de PDF/planilha/página traz slug/data/identidade em
+ * largura total ou com zero-width. Rótulo/identificador casa a forma limpa
+ * (NFKC dobra fullwidth/NBSP, invisível sai); texto livre preserva a grafia.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200b-\u200d\ufeff\u00ad]/g;
+function cleanCopyText(value: string): string {
+  return value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim();
+}
+function cleanFreeText(value: string): string {
+  return value.replace(INVISIBLE_COPY_CHARS, '').trim();
+}
+const copyString = z.string().transform(cleanCopyText);
+const optionalCopyString = z
+  .string()
+  .transform((v) => cleanCopyText(v) || undefined)
+  .optional();
+const optionalFreeString = z
+  .string()
+  .transform((v) => cleanFreeText(v) || undefined)
+  .optional();
+
+/**
+ * FIX-AGENDA-61: `durationMin`/`active` do link seguiam crus no servidor —
+ * duração textual fullwidth e ativo textual em variante (cópia/IA) viravam
+ * 400 falso. Textual limpo casa o valor; só-invisível/inválido rejeita,
+ * nunca vira default nem truthy (`'false'` textual desativa).
+ */
+const bookingDurationMin = z
+  .union([z.number(), z.string()])
+  .transform((v) => (typeof v === 'number' ? v : Number(cleanCopyText(v) || Number.NaN)))
+  .pipe(z.number().int().min(15).max(120));
+const bookingActive = z.union([z.boolean(), z.string()]).transform((v, ctx) => {
+  if (typeof v === 'boolean') return v;
+  const cleaned = cleanCopyText(v).toLowerCase();
+  if (cleaned === 'true') return true;
+  if (cleaned === 'false') return false;
+  ctx.addIssue({ code: 'custom', message: 'active deve ser true ou false.' });
+  return z.NEVER;
+});
+
+const STANDARD_BOOKING_SLOTS = [
+  '09:00',
+  '09:30',
+  '10:00',
+  '10:30',
+  '11:00',
+  '11:30',
+  '14:00',
+  '14:30',
+  '15:00',
+  '15:30',
+  '16:00',
+  '16:30',
+  '17:00',
+] as const;
+
+/**
+ * Converte data civil + horário de parede em America/Sao_Paulo para o instante UTC.
+ * Antes o booking fazia `new Date('YYYY-MM-DDTHH:mm:00')` no fuso DO SERVIDOR
+ * (UTC em produção): reunião das 09:00 caía às 06:00 no fuso do produto.
+ */
+function bookingWallTimeToUtc(date: string, time: string): Date {
+  const [y, mo, d] = date.split('-').map(Number);
+  const [h, mi] = time.split(':').map(Number);
+  const wallAsUtc = Date.UTC(y, mo - 1, d, h, mi);
+  const offsetMs = (instant: Date) => {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: DEFAULT_BOOKING_TIMEZONE,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(instant);
+    const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? '0');
+    return (
+      Date.UTC(
+        get('year'),
+        get('month') - 1,
+        get('day'),
+        get('hour'),
+        get('minute'),
+        get('second'),
+      ) -
+      Math.floor(instant.getTime() / 1000) * 1000
+    );
+  };
+  const firstGuess = wallAsUtc - offsetMs(new Date(wallAsUtc));
+  return new Date(wallAsUtc - offsetMs(new Date(firstGuess)));
+}
+
+/** Valida e resolve o instante do agendamento público; erro do cliente vira 400, nunca 500. */
+function resolvePublicBookingInstant(date: string, time: string, durationMin: number): Date {
+  const [y, mo, d] = date.split('-').map(Number);
+  const probe = new Date(Date.UTC(y, mo - 1, d));
+  if (probe.getUTCFullYear() !== y || probe.getUTCMonth() !== mo - 1 || probe.getUTCDate() !== d) {
+    throw new AppError('Data de agendamento inexistente.', 400);
+  }
+  if (!(STANDARD_BOOKING_SLOTS as readonly string[]).includes(time)) {
+    throw new AppError('Horário fora da grade de agendamento.', 400);
+  }
+  const weekday = probe.getUTCDay();
+  if (weekday === 0 || weekday === 6) {
+    throw new AppError('Agendamentos só em dias úteis (segunda a sexta).', 400);
+  }
+  const [h, mi] = time.split(':').map(Number);
+  if (h * 60 + mi + durationMin > 18 * 60) {
+    throw new AppError('Horário não comporta a duração da reunião até as 18:00.', 400);
+  }
+  const instant = bookingWallTimeToUtc(date, time);
+  const now = Date.now();
+  if (instant.getTime() <= now) {
+    throw new AppError('Não é possível agendar em horário passado.', 400);
+  }
+  if (instant.getTime() > now + 90 * 24 * 60 * 60 * 1000) {
+    throw new AppError('Agendamentos só com até 90 dias de antecedência.', 400);
+  }
+  return instant;
+}
+
+/** Duração assumida de atividade existente sem endsAt/duration no schema (mesma do iCal). */
+const EXISTING_ACTIVITY_DURATION_MIN = 45;
+
+function civilDateInBookingZone(instant: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: DEFAULT_BOOKING_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(instant);
+}
+
+/**
+ * Instante de início de uma atividade existente: dia civil (em São Paulo) do
+ * `date` gravado + horário de parede `time`. Cobre as duas representações
+ * reais (booking grava o instante da reunião; criação manual grava meia-noite
+ * civil + time). Sem `time` válido não há intervalo para conflitar.
+ */
+function existingActivityStartUtc(activity: { date: Date; time: string | null }): Date | null {
+  const time = activity.time ? cleanCopyText(activity.time) : '';
+  if (!/^([01]\d|2[0-3]):[0-5]\d/.test(time)) return null;
+  return bookingWallTimeToUtc(civilDateInBookingZone(activity.date), time.slice(0, 5));
+}
+
+function intervalsOverlap(aStart: Date, aDurationMin: number, bStart: Date, bDurationMin: number) {
+  const aEnd = aStart.getTime() + aDurationMin * 60_000;
+  const bEnd = bStart.getTime() + bDurationMin * 60_000;
+  return aStart.getTime() < bEnd && bStart.getTime() < aEnd;
+}
+
+/** Atividades do host no dia civil pedido, para conflito por intervalo (não só horário exato). */
+async function loadHostDayActivities(organizationId: string, ownerName: string, date: string) {
+  const dayStart = bookingWallTimeToUtc(date, '00:00');
+  const activities = await requestContext.run({ tenantId: organizationId }, () =>
+    prisma.activity.findMany({
+      where: {
+        organizationId,
+        deletedAt: null,
+        // Janela larga o bastante para as duas representações de `date`; o
+        // filtro fino é o dia civil em São Paulo, abaixo.
+        date: {
+          gte: new Date(dayStart.getTime() - 12 * 60 * 60 * 1000),
+          lt: new Date(dayStart.getTime() + 36 * 60 * 60 * 1000),
+        },
+      },
+      select: { date: true, time: true, owner: true, status: true },
+    }),
+  );
+  // Owner/status legados gravados na variante de cópia não casam filtro cru:
+  // owner em variante escapava do conflito (duplo agendamento) e status
+  // 'Cancelada' em variante bloqueava slot livre. Filtro fino na forma limpa,
+  // sobre a janela de um dia do tenant.
+  const host = cleanCopyText(ownerName);
+  return activities.filter(
+    (a) =>
+      civilDateInBookingZone(a.date) === date &&
+      cleanCopyText(a.owner ?? '') === host &&
+      !['Cancelada', 'Concluída'].includes(cleanCopyText(a.status ?? '')),
+  );
+}
+
+function hasIntervalConflict(
+  activities: Array<{ date: Date; time: string | null }>,
+  start: Date,
+  durationMin: number,
+): boolean {
+  return activities.some((activity) => {
+    const existingStart = existingActivityStartUtc(activity);
+    return (
+      existingStart !== null &&
+      intervalsOverlap(start, durationMin, existingStart, EXISTING_ACTIVITY_DURATION_MIN)
+    );
+  });
+}
+
 // Schema para criação/atualização de link de agendamento
 const bookingLinkSchema = z.object({
-  slug: z
-    .string()
-    .min(3)
-    .max(50)
-    .regex(/^[a-z0-9-]+$/, 'Slug deve conter apenas letras minúsculas, números e hifens'),
-  title: z.string().min(3).max(100),
-  description: z.string().max(500).optional(),
-  durationMin: z.number().int().min(15).max(120).default(30),
-  active: z.boolean().default(true),
+  slug: copyString.pipe(
+    z
+      .string()
+      .min(3)
+      .max(50)
+      .regex(/^[a-z0-9-]+$/, 'Slug deve conter apenas letras minúsculas, números e hifens'),
+  ),
+  title: copyString.pipe(z.string().min(3).max(100)),
+  description: optionalFreeString.pipe(z.string().max(500).optional()),
+  durationMin: bookingDurationMin.default(30),
+  active: bookingActive.default(true),
 });
 
 // Schema para alternar ativo/inativo de um link já existente
 const bookingLinkActiveSchema = z.object({
-  active: z.boolean(),
+  active: bookingActive,
 });
 
 /**
@@ -74,21 +274,30 @@ async function setBookingLinkActive(
       404,
     );
   }
-  return prisma.publicBookingLink.update({
-    where: { id: link.id },
+  const { count } = await prisma.publicBookingLink.updateMany({
+    where: { id: link.id, organizationId, ...(isManager ? {} : { userId }) },
     data: { active },
   });
+  if (count === 0) {
+    throw new AppError(
+      'Link de agendamento não encontrado ou você não tem permissão para alterá-lo.',
+      404,
+    );
+  }
+  return { ...link, active };
 }
 
 // Schema para realização pública de agendamento
 const publicBookSchema = z.object({
-  name: z.string().min(2, 'Nome é obrigatório'),
-  email: z.string().email('E-mail inválido'),
-  phone: z.string().min(8, 'Telefone é obrigatório'),
-  company: z.string().optional(),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD'),
-  time: z.string().regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:mm'),
-  notes: z.string().max(500).optional(),
+  name: copyString.pipe(z.string().min(2, 'Nome é obrigatório')),
+  email: copyString.pipe(z.string().email('E-mail inválido')),
+  phone: copyString.pipe(z.string().min(8, 'Telefone é obrigatório')),
+  company: optionalCopyString,
+  date: copyString.pipe(
+    z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data deve estar no formato YYYY-MM-DD'),
+  ),
+  time: copyString.pipe(z.string().regex(/^\d{2}:\d{2}$/, 'Horário deve estar no formato HH:mm')),
+  notes: optionalFreeString.pipe(z.string().max(500).optional()),
 });
 
 // ── Rotas Autenticadas (Gerenciamento de Links pelo Vendedor) ──────────────────
@@ -158,7 +367,7 @@ privateBookingRouter.patch(
         organizationId,
         userId,
         role,
-        routeParam(req.params.id, 'id'),
+        cleanCopyText(routeParam(req.params.id, 'id')),
         active,
       );
       res.json({ success: true, data: link });
@@ -174,9 +383,13 @@ privateBookingRouter.delete(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      await prisma.publicBookingLink.deleteMany({
-        where: { id: routeParam(req.params.id, 'id'), organizationId, userId },
+      const { count } = await prisma.publicBookingLink.deleteMany({
+        where: { id: cleanCopyText(routeParam(req.params.id, 'id')), organizationId, userId },
       });
+      // 204 sem apagar nada era falso sucesso (link de outro dono/tenant).
+      if (count === 0) {
+        throw new AppError('Link de agendamento não encontrado.', 404);
+      }
       res.status(204).send();
     } catch (err: any) {
       next(err);
@@ -238,7 +451,9 @@ publicBookingRouter.get(
   '/:slug',
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const link = await findPublicBookingLinkBySlug(
+        cleanCopyText(routeParam(req.params.slug, 'slug')),
+      );
 
       if (!link?.active) {
         res
@@ -259,22 +474,45 @@ publicBookingRouter.get(
         return;
       }
 
-      // Horários de atendimento padrão (09:00 às 18:00 de segunda a sexta)
-      const standardSlots = [
-        '09:00',
-        '09:30',
-        '10:00',
-        '10:30',
-        '11:00',
-        '11:30',
-        '14:00',
-        '14:30',
-        '15:00',
-        '15:30',
-        '16:00',
-        '16:30',
-        '17:00',
-      ];
+      // Com ?date=YYYY-MM-DD os slots são REAIS para aquele dia civil em
+      // São Paulo: fora passado/fim de semana e qualquer slot que sobreponha
+      // atividade existente do host (intervalo, não só início exato). Sem
+      // date, mantém a grade padrão (compatibilidade).
+      const requestedDate =
+        typeof req.query.date === 'string' ? cleanCopyText(req.query.date) : undefined;
+      let availableSlots: string[] = [...STANDARD_BOOKING_SLOTS];
+      if (requestedDate !== undefined) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(requestedDate)) {
+          throw new AppError('Data de disponibilidade inválida.', 400);
+        }
+        const [y, mo, d] = requestedDate.split('-').map(Number);
+        const probe = new Date(Date.UTC(y, mo - 1, d));
+        if (
+          probe.getUTCFullYear() !== y ||
+          probe.getUTCMonth() !== mo - 1 ||
+          probe.getUTCDate() !== d
+        ) {
+          throw new AppError('Data de disponibilidade inexistente.', 400);
+        }
+        if (probe.getUTCDay() === 0 || probe.getUTCDay() === 6) {
+          availableSlots = [];
+        } else {
+          const dayActivities = await loadHostDayActivities(
+            link.organizationId,
+            user.name,
+            requestedDate,
+          );
+          availableSlots = STANDARD_BOOKING_SLOTS.filter((slot) => {
+            const start = bookingWallTimeToUtc(requestedDate, slot);
+            const [h, mi] = slot.split(':').map(Number);
+            return (
+              start.getTime() > Date.now() &&
+              h * 60 + mi + link.durationMin <= 18 * 60 &&
+              !hasIntervalConflict(dayActivities, start, link.durationMin)
+            );
+          });
+        }
+      }
 
       res.json({
         success: true,
@@ -289,7 +527,9 @@ publicBookingRouter.get(
             role: user.role,
             organization: organization.name,
           },
-          availableSlots: standardSlots,
+          availableSlots,
+          date: requestedDate ?? null,
+          timeZone: DEFAULT_BOOKING_TIMEZONE,
         },
       });
     } catch (err: any) {
@@ -303,7 +543,9 @@ publicBookingRouter.post(
   '/:slug',
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const link = await findPublicBookingLinkBySlug(routeParam(req.params.slug, 'slug'));
+      const link = await findPublicBookingLinkBySlug(
+        cleanCopyText(routeParam(req.params.slug, 'slug')),
+      );
 
       if (!link?.active) {
         res
@@ -325,6 +567,7 @@ publicBookingRouter.post(
       }
 
       const body = publicBookSchema.parse(req.body);
+      const meetingStart = resolvePublicBookingInstant(body.date, body.time, link.durationMin);
 
       // Todo o restante roda dentro do tenant real do link (`link.organizationId`, descoberto
       // pelo slug opaco acima — mesmo modelo de confiança do lookup de `BitrixConnection`/
@@ -338,17 +581,16 @@ publicBookingRouter.post(
           // consulta a agenda real do vendedor — nada impedia dois leads diferentes de agendar o
           // mesmo horário com o mesmo host. Checagem de conflito antes de criar qualquer registro
           // (Company/Contact/Lead seriam órfãos se a Activity final falhasse depois).
-          const activityDate = new Date(`${body.date}T${body.time}:00`);
-          const conflict = await prisma.activity.findFirst({
-            where: {
-              organizationId: link.organizationId,
-              owner: hostUser.name,
-              date: activityDate,
-              time: body.time,
-              status: { not: 'Cancelada' },
-            },
-          });
-          if (conflict) {
+          const activityDate = meetingStart;
+          // Conflito por INTERVALO: o check antigo comparava só date+time
+          // exatos — reunião de 60min às 10:00 não bloqueava 10:30, e
+          // atividade manual das 09:45 (45min) não bloqueava 10:00.
+          const dayActivities = await loadHostDayActivities(
+            link.organizationId,
+            hostUser.name,
+            body.date,
+          );
+          if (hasIntervalConflict(dayActivities, meetingStart, link.durationMin)) {
             throw new AppError(
               'Este horário acabou de ser reservado por outra pessoa. Escolha outro horário.',
               409,
@@ -442,7 +684,7 @@ publicBookingRouter.post(
           const activity = await prisma.activity.create({
             data: {
               type: 'Reuniao',
-              owner: hostUser.name,
+              owner: cleanCopyText(hostUser.name),
               date: activityDate,
               time: body.time,
               status: 'Pendente',
@@ -462,9 +704,9 @@ publicBookingRouter.post(
       // agendamento em si (o registro no CRM já está feito). ACHADO REAL: até esta mudança, a
       // mensagem de sucesso abaixo já prometia "você receberá os detalhes em seu e-mail" sem que
       // nada fosse enviado de verdade.
-      const meetingStart = new Date(`${body.date}T${body.time}:00`);
       const meetingEnd = new Date(meetingStart.getTime() + link.durationMin * 60_000);
       let meetUrl: string | null = null;
+      let emailSent = false;
       let googleEventId: string | null = null;
       let iCalUID: string | null = null;
       try {
@@ -502,12 +744,13 @@ publicBookingRouter.post(
             html: invite.html,
             icalEvent: invite.icalEvent,
           });
+          emailSent = true;
         }
 
         if (meetUrl) {
           await requestContext.run({ tenantId: link.organizationId }, () =>
             prisma.activity.update({
-              where: { id: activity.id },
+              where: { id: activity.id, organizationId: link.organizationId },
               data: { observations: `${activity.observations}\nGoogle Meet: ${meetUrl}` },
             }),
           );
@@ -557,7 +800,7 @@ publicBookingRouter.post(
             });
 
             await prisma.cadenceRun.update({
-              where: { id: activeRun.id },
+              where: { id: activeRun.id, organizationId: link.organizationId },
               data: {
                 status: 'Completed',
                 stopReason: 'LeadReply',
@@ -588,7 +831,12 @@ publicBookingRouter.post(
           host: hostUser.name,
           title: link.title,
           meetUrl,
-          message: 'Reunião confirmada com sucesso! Você receberá os detalhes em seu e-mail.',
+          emailSent,
+          timeZone: DEFAULT_BOOKING_TIMEZONE,
+          // Sem falso sucesso: só promete e-mail quando ele foi realmente enviado.
+          message: emailSent
+            ? 'Reunião confirmada com sucesso! Você receberá os detalhes em seu e-mail.'
+            : 'Reunião confirmada com sucesso! Não foi possível enviar o e-mail de confirmação; guarde os dados desta tela.',
         },
       });
     } catch (err: any) {

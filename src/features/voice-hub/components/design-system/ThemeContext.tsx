@@ -27,12 +27,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setTheme = (newTheme: ThemeMode) => {
+    const previous = theme;
     setThemeState(newTheme);
+    // PUT merges into the existing settings blob server-side; POST replaces it
+    // wholesale (saveUserSettings merge=false) and would silently wipe out
+    // favorites/recentRoutes/preferences saved by Sidebar/Preferences.
+    // Falha de persistência reverte: tema aplicado sem salvar voltaria ao
+    // anterior no próximo reload sem explicação (mesmo padrão dos favoritos).
     fetch('/api/settings', {
-      method: 'POST',
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ settings: { theme: newTheme } }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      })
+      .catch(() => setThemeState(previous));
   };
 
   useEffect(() => {

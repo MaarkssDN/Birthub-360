@@ -1,57 +1,78 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
-import bcrypt from 'bcrypt';
+import { hashPassword } from 'better-auth/crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { prisma } from '../src/lib/prisma.js';
+import { assertSeedNotProduction } from './lib/prodGuard.js';
 
-// DATA-002 / DATA-005: Trava rígida de ambiente. Este script cria usuário/organização com credenciais estáticas de teste.
-if (process.env.NODE_ENV === 'production' && !process.argv.includes('--allow-demo-creation')) {
-  console.error(
-    'ERRO DE SEGURANÇA: scripts/create-demo.ts não pode ser executado em produção sem o flag explícito --allow-demo-creation.',
-  );
-  process.exit(1);
-}
+// B-06 (DATA-002/DATA-005): seed/demo bloqueado em produção, sem bypass —
+// nem ALLOW_PROD_SEED nem flag de linha de comando liberam.
+assertSeedNotProduction('create-demo');
+
+const DEMO_ORG_NAME = '[DEMO-SYNTHETIC] Demo Organization';
+const DEMO_EMAIL = 'demo@demo.invalid';
 
 async function main() {
   try {
-    console.log('Creating Organization...');
-    const org = await prisma.organization.create({
-      data: { name: 'Demo Organization ' + Date.now() },
+    // Idempotente: upsert por nome/e-mail — reexecutar não cria org órfã nem duplica usuário.
+    const org = await prisma.organization.upsert({
+      where: { name: DEMO_ORG_NAME },
+      update: {},
+      create: { name: DEMO_ORG_NAME },
     });
 
-    const demoPassword = process.env.DEMO_USER_PASSWORD || `demo-${crypto.randomBytes(6).toString('hex')}!`;
-    console.log('Hashing password...');
-    const hashedPassword = await bcrypt.hash(demoPassword, 10);
+    const demoPassword =
+      process.env.DEMO_USER_PASSWORD || crypto.randomBytes(18).toString('base64url');
+    // Mesmo hash do Better Auth (scrypt) usado no login — bcrypt aqui gerava conta que não loga.
+    const hashedPassword = await hashPassword(demoPassword);
 
-    console.log('Creating User...');
-    const userId = uuidv4();
-
-    const user = await prisma.user.create({
-      data: {
-        id: userId,
-        name: 'Demo User',
-        email: 'demo@demo.com',
+    const user = await prisma.user.upsert({
+      where: { email: DEMO_EMAIL },
+      update: {
+        name: '[DEMO-SYNTHETIC] Demo User',
         passwordHash: hashedPassword,
-        role: 'ADMINISTRADOR',
+        role: 'ADMIN',
+        organizationId: org.id,
+        emailVerified: true,
+      },
+      create: {
+        id: uuidv4(),
+        name: '[DEMO-SYNTHETIC] Demo User',
+        email: DEMO_EMAIL,
+        passwordHash: hashedPassword,
+        role: 'ADMIN',
         organizationId: org.id,
         emailVerified: true,
       },
     });
 
-    console.log('Creating Account...');
-    await prisma.account.create({
-      data: {
-        id: uuidv4(),
-        userId: user.id,
-        accountId: user.email,
-        providerId: 'credential',
-        password: hashedPassword,
-      },
+    const existingAccount = await prisma.account.findFirst({
+      where: { userId: user.id, providerId: 'credential' },
     });
+    if (existingAccount) {
+      await prisma.account.update({
+        where: { id: existingAccount.id },
+        data: { password: hashedPassword },
+      });
+    } else {
+      await prisma.account.create({
+        data: {
+          id: uuidv4(),
+          userId: user.id,
+          accountId: user.id,
+          providerId: 'credential',
+          password: hashedPassword,
+        },
+      });
+    }
 
-    console.log(`User successfully created: demo@demo.com / ${demoPassword}`);
+    // Senha nunca impressa: defina DEMO_USER_PASSWORD no ambiente seguro para conhecer a credencial.
+    console.log(
+      `Usuário demo pronto: ${DEMO_EMAIL} (senha via DEMO_USER_PASSWORD; valor não exibido).`,
+    );
   } catch (e) {
     console.error(e);
+    process.exitCode = 1;
   } finally {
     await prisma.$disconnect();
   }

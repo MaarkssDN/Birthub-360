@@ -23,9 +23,93 @@ jobs:
       - name: Validar Nome da Branch (agente/NN-slug)
         env:
           BRANCH_NAME: ${{ github.head_ref }}
+          # Autor do PR, não github.actor: quem dispara synchronize pode ser humano
+          # (ex.: merge da main viva num PR do Dependabot) sem mudar a autoria do PR.
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          PR_AUTHOR_ID: ${{ github.event.pull_request.user.id }}
+          PR_AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.event.pull_request.base.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          if [[ ! "$BRANCH_NAME" =~ ^agente/[0-9]{2}-.+$ ]] && [[ ! "$BRANCH_NAME" =~ ^integracao/onda-[0-9]+$ ]] && [[ ! "$BRANCH_NAME" =~ ^integracao/consolidacao-[a-z0-9-]+$ ]]; then
-            echo "Erro: A branch '$BRANCH_NAME' não segue o padrão 'agente/NN-slug', 'integracao/onda-N' ou 'integracao/consolidacao-<slug>'."
+          if [[ "$BRANCH_NAME" =~ ^agente/[0-9]{2}-.+$ ]] || [[ "$BRANCH_NAME" =~ ^integracao/onda-[0-9]+$ ]] || [[ "$BRANCH_NAME" =~ ^integracao/consolidacao-[a-z0-9-]+$ ]]; then
+            echo "Branch '$BRANCH_NAME' segue o padrão de agente/integração."
+          elif [[ "$BRANCH_NAME" =~ ^dependabot/.+$ \
+               && -n "$PR_AUTHOR" && -n "$PR_AUTHOR_ID" && -n "$PR_AUTHOR_TYPE" \
+               && -n "$HEAD_REPO" && -n "$BASE_REPO" && -n "$REPOSITORY" \
+               && "$PR_AUTHOR" == "dependabot[bot]" \
+               && "$PR_AUTHOR_ID" == "49699333" \
+               && "$PR_AUTHOR_TYPE" == "Bot" \
+               && "$HEAD_REPO" == "$REPOSITORY" \
+               && "$BASE_REPO" == "$REPOSITORY" ]]; then
+            echo "Branch '$BRANCH_NAME' aceita pela exceção do Dependabot (autor do PR: $PR_AUTHOR)."
+          else
+            echo "Erro: A branch '$BRANCH_NAME' não segue o padrão 'agente/NN-slug', 'integracao/onda-N' ou 'integracao/consolidacao-<slug>'. Branch 'dependabot/*' só é aceita com autoria comprovada do Dependabot neste repositório; metadado ausente ou divergente reprova."
+            exit 1
+          fi
+
+      # Caminho próprio do Dependabot: a exceção de nome não dispensa escopo.
+      # Hoje .github/dependabot.yml só atualiza npm na raiz, então o PR só pode
+      # modificar package.json/package-lock.json já existentes como arquivos
+      # regulares 100644. Deleção, renomeação, cópia, mudança de tipo/modo,
+      # adição e caminho inesperado reprovam. Ampliar ecossistema ou diretório
+      # no dependabot.yml exige atualizar esta allowlist no mesmo PR.
+      # Os passos de matriz e parecer abaixo continuam rodando; a exceção não
+      # dispensa o parecer do Silas para o merge.
+      - name: Validar Escopo do Dependabot
+        if: startsWith(github.head_ref, 'dependabot/')
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ -z "$BASE_REF" || -z "$BASE_SHA" || -z "$HEAD_SHA" ]]; then
+            echo "Erro: metadados do PR incompletos para validar o escopo do Dependabot."
+            exit 1
+          fi
+          if ! git rev-parse --verify --quiet "$BASE_SHA^{commit}" > /dev/null \
+             || ! git rev-parse --verify --quiet "$HEAD_SHA^{commit}" > /dev/null; then
+            echo "Erro: base ou head do PR não conferível no checkout."
+            exit 1
+          fi
+          for file in package.json package-lock.json; do
+            for rev in "$BASE_SHA" "$HEAD_SHA"; do
+              entry="$(git ls-tree "$rev" -- "$file")"
+              if [[ "$entry" != "100644 blob "* ]]; then
+                echo "Erro: $file não é arquivo regular existente em $rev."
+                exit 1
+              fi
+            done
+          done
+          raw="$(mktemp)"
+          trap 'rm -f "$raw"' EXIT
+          if ! git diff --no-renames --raw -z "$BASE_SHA...$HEAD_SHA" > "$raw"; then
+            echo "Erro: não foi possível conferir o diff do PR do Dependabot."
+            exit 1
+          fi
+          count=0
+          while IFS= read -r -d '' meta; do
+            if ! IFS= read -r -d '' file; then
+              echo "Erro: diff incompleto do PR do Dependabot."
+              exit 1
+            fi
+            read -r old_mode new_mode _old_blob _new_blob status <<< "${meta#:}"
+            count=$((count + 1))
+            case "$file" in
+              package.json|package-lock.json) ;;
+              *)
+                echo "Erro: arquivo fora do escopo do Dependabot (npm na raiz): $file"
+                exit 1
+                ;;
+            esac
+            if [[ "$status" != "M" || "$old_mode" != "100644" || "$new_mode" != "100644" ]]; then
+              echo "Erro: alteração não permitida no escopo do Dependabot: $status $old_mode->$new_mode $file"
+              exit 1
+            fi
+            echo "Escopo válido: $status $file"
+          done < "$raw"
+          if [[ "$count" -eq 0 ]]; then
+            echo "Erro: PR do Dependabot sem arquivos alterados contra a base."
             exit 1
           fi
 

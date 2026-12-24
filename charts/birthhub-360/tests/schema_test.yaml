@@ -1,0 +1,749 @@
+suite: values.schema.json completo
+templates:
+  - deployment.yaml
+  - configmap.yaml
+  - service.yaml
+tests:
+  - it: chave top-level desconhecida falha no schema
+    set:
+      existingSecret: ext
+      workerr:
+        enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: workerr
+  - it: tipo errado em worker falha no schema
+    set:
+      existingSecret: ext
+      worker.replicaCount: dois
+    asserts:
+      - failedTemplate:
+          errorPattern: worker.replicaCount
+  - it: tipo errado em serviceAccount falha no schema
+    set:
+      existingSecret: ext
+      serviceAccount.create: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: serviceAccount.create
+  - it: tipo errado em podDisruptionBudget falha no schema
+    set:
+      existingSecret: ext
+      podDisruptionBudget.minAvailable: um
+    asserts:
+      - failedTemplate:
+          errorPattern: podDisruptionBudget.minAvailable
+  - it: service.type ExternalName falha no schema
+    set:
+      existingSecret: ext
+      service.type: ExternalName
+    asserts:
+      - failedTemplate:
+          errorPattern: service.type
+  - it: service.type NodePort é válido
+    template: service.yaml
+    set:
+      existingSecret: ext
+      service.type: NodePort
+    asserts:
+      - hasDocuments:
+          count: 1
+  - it: replicaCount zero falha no schema
+    set:
+      existingSecret: ext
+      replicaCount: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: replicaCount
+  - it: image.pullPolicy fora do enum falha no schema
+    set:
+      existingSecret: ext
+      image.pullPolicy: Sometimes
+    asserts:
+      - failedTemplate:
+          errorPattern: image.pullPolicy
+  - it: image.repository vazio falha no schema
+    set:
+      existingSecret: ext
+      image.repository: ''
+    asserts:
+      - failedTemplate:
+          errorPattern: image.repository
+  - it: chave desconhecida aninhada em image falha no schema
+    set:
+      existingSecret: ext
+      image.foo: bar
+    asserts:
+      - failedTemplate:
+          errorPattern: Additional property foo is not allowed
+  - it: autoscaling CPU acima de 100 falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.targetCPUUtilizationPercentage: 101
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.targetCPUUtilizationPercentage
+  - it: worker autoscaling memória acima de 100 falha no schema
+    set:
+      existingSecret: ext
+      worker.autoscaling.targetMemoryUtilizationPercentage: 101
+    asserts:
+      - failedTemplate:
+          errorPattern: worker.autoscaling.targetMemoryUtilizationPercentage
+  - it: service.port acima de 65535 falha no schema
+    set:
+      existingSecret: ext
+      service.port: 65536
+    asserts:
+      - failedTemplate:
+          errorPattern: service.port
+  - it: networkPolicy egressPorts zero falha no schema
+    set:
+      existingSecret: ext
+      networkPolicy.egressPorts:
+        - 0
+    asserts:
+      - failedTemplate:
+          errorPattern: networkPolicy.egressPorts
+  - it: migrations activeDeadlineSeconds zero falha no schema
+    set:
+      existingSecret: ext
+      migrations.activeDeadlineSeconds: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: migrations.activeDeadlineSeconds
+  - it: strategy maxSurge string sem porcento falha no schema
+    set:
+      existingSecret: ext
+      strategy.rollingUpdate.maxSurge: '50'
+    asserts:
+      - failedTemplate:
+          errorPattern: strategy.rollingUpdate.maxSurge
+  - it: ingress pathType fora do enum falha no schema
+    set:
+      existingSecret: ext
+      ingress.hosts:
+        - host: app.exemplo.com
+          paths:
+            - path: /
+              pathType: Invalid
+    asserts:
+      - failedTemplate:
+          errorPattern: pathType
+  - it: imagePullSecrets sem name falha no schema
+    set:
+      existingSecret: ext
+      imagePullSecrets:
+        - foo: bar
+    asserts:
+      - failedTemplate:
+          errorPattern: name is required
+  - it: secrets com valor numérico falha no schema
+    set:
+      existingSecret: ext
+      secrets:
+        FOO: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: secrets
+  - it: strategy.type fora do enum falha no schema
+    set:
+      existingSecret: ext
+      strategy.type: BlueGreen
+    asserts:
+      - failedTemplate:
+          errorPattern: strategy.type
+  - it: strategy maxUnavailable string sem porcento falha no schema
+    set:
+      existingSecret: ext
+      strategy.rollingUpdate.maxUnavailable: '50'
+    asserts:
+      - failedTemplate:
+          errorPattern: strategy.rollingUpdate.maxUnavailable
+  - it: revisionHistoryLimit negativo falha no schema
+    set:
+      existingSecret: ext
+      revisionHistoryLimit: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: revisionHistoryLimit
+  - it: blueGreen autoPromotionSeconds negativo falha no schema
+    set:
+      existingSecret: ext
+      blueGreen.autoPromotionSeconds: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: blueGreen.autoPromotionSeconds
+  - it: migrations backoffLimit negativo falha no schema
+    set:
+      existingSecret: ext
+      migrations.backoffLimit: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: migrations.backoffLimit
+  - it: worker replicaCount zero falha no schema
+    set:
+      existingSecret: ext
+      worker.replicaCount: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: worker.replicaCount
+  - it: autoscaling minReplicas zero falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.minReplicas: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.minReplicas
+  - it: autoscaling maxReplicas zero falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.maxReplicas: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.maxReplicas
+  - it: autoscaling CPU negativa falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.targetCPUUtilizationPercentage: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.targetCPUUtilizationPercentage
+  - it: podDisruptionBudget workerMinAvailable negativo falha no schema
+    set:
+      existingSecret: ext
+      podDisruptionBudget.workerMinAvailable: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: podDisruptionBudget.workerMinAvailable
+  - it: service.port zero falha no schema
+    set:
+      existingSecret: ext
+      service.port: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: service.port
+  - it: networkPolicy egressPorts acima de 65535 falha no schema
+    set:
+      existingSecret: ext
+      networkPolicy.egressPorts:
+        - 65536
+    asserts:
+      - failedTemplate:
+          errorPattern: networkPolicy.egressPorts
+  - it: imagePullSecrets name vazio falha no schema
+    set:
+      existingSecret: ext
+      imagePullSecrets:
+        - name: ''
+    asserts:
+      - failedTemplate:
+          errorPattern: imagePullSecrets.0.name
+  - it: ingress host vazio falha no schema
+    set:
+      existingSecret: ext
+      ingress.hosts:
+        - host: ''
+          paths: []
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.hosts.0.host
+  - it: nodeSelector com valor numérico falha no schema
+    set:
+      existingSecret: ext
+      nodeSelector:
+        disco: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: nodeSelector.disco
+  - it: chave desconhecida em autoscaling falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'autoscaling: Additional property foo is not allowed'
+  - it: chave desconhecida em worker.autoscaling falha no schema
+    set:
+      existingSecret: ext
+      worker.autoscaling.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'worker.autoscaling: Additional property foo is not allowed'
+  - it: chave desconhecida em blueGreen falha no schema
+    set:
+      existingSecret: ext
+      blueGreen.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'blueGreen: Additional property foo is not allowed'
+  - it: chave desconhecida em imagePullSecrets falha no schema
+    set:
+      existingSecret: ext
+      imagePullSecrets:
+        - name: x
+          foo: bar
+    asserts:
+      - failedTemplate:
+          errorPattern: 'imagePullSecrets.0: Additional property foo is not allowed'
+  - it: chave desconhecida em ingress falha no schema
+    set:
+      existingSecret: ext
+      ingress.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'ingress: Additional property foo is not allowed'
+  - it: chave desconhecida em ingress.hosts falha no schema
+    set:
+      existingSecret: ext
+      ingress.hosts:
+        - host: app.exemplo.com
+          paths: []
+          foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'ingress.hosts.0: Additional property foo is not allowed'
+  - it: chave desconhecida em ingress.hosts.paths falha no schema
+    set:
+      existingSecret: ext
+      ingress.hosts:
+        - host: app.exemplo.com
+          paths:
+            - path: /
+              pathType: Prefix
+              foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'ingress.hosts.0.paths.0: Additional property foo is not allowed'
+  - it: chave desconhecida em ingress.tls falha no schema
+    set:
+      existingSecret: ext
+      ingress.tls:
+        - hosts:
+            - app.exemplo.com
+          secretName: s
+          foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'ingress.tls.0: Additional property foo is not allowed'
+  - it: chave desconhecida em migrations falha no schema
+    set:
+      existingSecret: ext
+      migrations.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'migrations: Additional property foo is not allowed'
+  - it: chave desconhecida em migrations.image falha no schema
+    set:
+      existingSecret: ext
+      migrations.image.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'migrations.image: Additional property foo is not allowed'
+  - it: chave desconhecida em networkPolicy falha no schema
+    set:
+      existingSecret: ext
+      networkPolicy.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'networkPolicy: Additional property foo is not allowed'
+  - it: chave desconhecida em podDisruptionBudget falha no schema
+    set:
+      existingSecret: ext
+      podDisruptionBudget.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'podDisruptionBudget: Additional property foo is not allowed'
+  - it: chave desconhecida em service falha no schema
+    set:
+      existingSecret: ext
+      service.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'service: Additional property foo is not allowed'
+  - it: chave desconhecida em serviceAccount falha no schema
+    set:
+      existingSecret: ext
+      serviceAccount.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'serviceAccount: Additional property foo is not allowed'
+  - it: chave desconhecida em strategy falha no schema
+    set:
+      existingSecret: ext
+      strategy.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'strategy: Additional property foo is not allowed'
+  - it: chave desconhecida em strategy.rollingUpdate falha no schema
+    set:
+      existingSecret: ext
+      strategy.rollingUpdate.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'strategy.rollingUpdate: Additional property foo is not allowed'
+  - it: chave desconhecida em worker falha no schema
+    set:
+      existingSecret: ext
+      worker.foo: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: 'worker: Additional property foo is not allowed'
+  - it: tipo errado em autoscaling.enabled falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.enabled
+  - it: tipo errado em blueGreen.enabled falha no schema
+    set:
+      existingSecret: ext
+      blueGreen.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: blueGreen.enabled
+  - it: tipo errado em blueGreen.autoPromotionEnabled falha no schema
+    set:
+      existingSecret: ext
+      blueGreen.autoPromotionEnabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: blueGreen.autoPromotionEnabled
+  - it: tipo errado em ingress.enabled falha no schema
+    set:
+      existingSecret: ext
+      ingress.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.enabled
+  - it: tipo errado em migrations.enabled falha no schema
+    set:
+      existingSecret: ext
+      migrations.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: migrations.enabled
+  - it: tipo errado em networkPolicy.enabled falha no schema
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: networkPolicy.enabled
+  - it: tipo errado em podDisruptionBudget.enabled falha no schema
+    set:
+      existingSecret: ext
+      podDisruptionBudget.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: podDisruptionBudget.enabled
+  - it: tipo errado em worker.enabled falha no schema
+    set:
+      existingSecret: ext
+      worker.enabled: sim
+    asserts:
+      - failedTemplate:
+          errorPattern: worker.enabled
+  - it: existingConfigMap numérico falha no schema
+    set:
+      existingSecret: ext
+      existingConfigMap: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: existingConfigMap
+  - it: existingSecret numérico falha no schema
+    set:
+      existingSecret: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: existingSecret
+  - it: fullnameOverride numérico falha no schema
+    set:
+      existingSecret: ext
+      fullnameOverride: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: fullnameOverride
+  - it: nameOverride numérico falha no schema
+    set:
+      existingSecret: ext
+      nameOverride: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: nameOverride
+  - it: image.tag numérica falha no schema
+    set:
+      existingSecret: ext
+      image.tag: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: image.tag
+  - it: migrations.image.repository numérico falha no schema
+    set:
+      existingSecret: ext
+      migrations.image.repository: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: migrations.image.repository
+  - it: migrations.image.tag numérica falha no schema
+    set:
+      existingSecret: ext
+      migrations.image.tag: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: migrations.image.tag
+  - it: ingress.className numérico falha no schema
+    set:
+      existingSecret: ext
+      ingress.className: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.className
+  - it: ingress path numérico falha no schema
+    set:
+      existingSecret: ext
+      ingress.hosts:
+        - host: app.exemplo.com
+          paths:
+            - path: 123
+              pathType: Prefix
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.hosts.0.paths.0.path
+  - it: ingress tls host numérico falha no schema
+    set:
+      existingSecret: ext
+      ingress.tls:
+        - hosts:
+            - 123
+          secretName: s
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.tls.0.hosts.0
+  - it: ingress tls secretName numérico falha no schema
+    set:
+      existingSecret: ext
+      ingress.tls:
+        - hosts:
+            - app.exemplo.com
+          secretName: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.tls.0.secretName
+  - it: serviceAccount.name numérico falha no schema
+    set:
+      existingSecret: ext
+      serviceAccount.name: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: serviceAccount.name
+  - it: podDisruptionBudget minAvailable negativo falha no schema
+    set:
+      existingSecret: ext
+      podDisruptionBudget.minAvailable: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: podDisruptionBudget.minAvailable
+  - it: autoscaling memória negativa falha no schema
+    set:
+      existingSecret: ext
+      autoscaling.targetMemoryUtilizationPercentage: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: autoscaling.targetMemoryUtilizationPercentage
+  - it: strategy maxSurge inteiro negativo falha no schema
+    set:
+      existingSecret: ext
+      strategy.rollingUpdate.maxSurge: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: strategy.rollingUpdate.maxSurge
+  - it: strategy maxUnavailable inteiro negativo falha no schema
+    set:
+      existingSecret: ext
+      strategy.rollingUpdate.maxUnavailable: -1
+    asserts:
+      - failedTemplate:
+          errorPattern: strategy.rollingUpdate.maxUnavailable
+  - it: affinity como string falha no schema
+    set:
+      existingSecret: ext
+      affinity: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: affinity
+  - it: podSecurityContext como string falha no schema
+    set:
+      existingSecret: ext
+      podSecurityContext: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: podSecurityContext
+  - it: securityContext como string falha no schema
+    set:
+      existingSecret: ext
+      securityContext: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: securityContext
+  - it: tolerations como objeto falha no schema
+    set:
+      existingSecret: ext
+      tolerations:
+        key: exemplo
+    asserts:
+      - failedTemplate:
+          errorPattern: tolerations
+  - it: tolerations com item string falha no schema
+    set:
+      existingSecret: ext
+      tolerations:
+        - texto
+    asserts:
+      - failedTemplate:
+          errorPattern: tolerations.0
+  - it: topologySpreadConstraints como objeto falha no schema
+    set:
+      existingSecret: ext
+      topologySpreadConstraints:
+        maxSkew: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: topologySpreadConstraints
+  - it: topologySpreadConstraints com item string falha no schema
+    set:
+      existingSecret: ext
+      topologySpreadConstraints:
+        - texto
+    asserts:
+      - failedTemplate:
+          errorPattern: topologySpreadConstraints.0
+  - it: resources como string falha no schema
+    set:
+      existingSecret: ext
+      resources: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: resources
+  - it: resources.limits como string falha no schema
+    set:
+      existingSecret: ext
+      resources.limits: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.limits
+  - it: resources.limits.cpu booleano falha no schema
+    set:
+      existingSecret: ext
+      resources.limits.cpu: true
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.limits.cpu
+  - it: resources.requests como string falha no schema
+    set:
+      existingSecret: ext
+      resources.requests: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.requests
+  - it: resources.requests.memory booleano falha no schema
+    set:
+      existingSecret: ext
+      resources.requests.memory: true
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.requests.memory
+  - it: resources.claims como objeto falha no schema
+    set:
+      existingSecret: ext
+      resources.claims:
+        name: exemplo
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.claims
+  - it: resources.claims com item string falha no schema
+    set:
+      existingSecret: ext
+      resources.claims:
+        - texto
+    asserts:
+      - failedTemplate:
+          errorPattern: resources.claims.0
+  - it: worker.resources.limits.cpu booleano falha no schema
+    set:
+      existingSecret: ext
+      worker.resources.limits.cpu: true
+    asserts:
+      - failedTemplate:
+          errorPattern: worker.resources.limits.cpu
+  - it: migrations.resources.requests.memory booleano falha no schema
+    set:
+      existingSecret: ext
+      migrations.resources.requests.memory: true
+    asserts:
+      - failedTemplate:
+          errorPattern: migrations.resources.requests.memory
+  - it: env como string falha no schema
+    set:
+      existingSecret: ext
+      env: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: env
+  - it: env extra com valor objeto falha no schema
+    set:
+      existingSecret: ext
+      env:
+        EXTRA:
+          aninhado: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: env.EXTRA
+  - it: env extra com valor lista falha no schema
+    set:
+      existingSecret: ext
+      env:
+        EXTRA:
+          - 1
+    asserts:
+      - failedTemplate:
+          errorPattern: env.EXTRA
+  - it: podAnnotations com valor numérico falha no schema
+    set:
+      existingSecret: ext
+      podAnnotations:
+        exemplo: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: podAnnotations.exemplo
+  - it: ingress.annotations com valor numérico falha no schema
+    set:
+      existingSecret: ext
+      ingress.annotations:
+        exemplo: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: ingress.annotations.exemplo
+  - it: serviceAccount.annotations com valor numérico falha no schema
+    set:
+      existingSecret: ext
+      serviceAccount.annotations:
+        exemplo: 123
+    asserts:
+      - failedTemplate:
+          errorPattern: serviceAccount.annotations.exemplo
+  - it: secrets como string falha no schema
+    set:
+      existingSecret: ext
+      secrets: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: secrets
+  - it: nodeSelector como string falha no schema
+    set:
+      existingSecret: ext
+      nodeSelector: texto
+    asserts:
+      - failedTemplate:
+          errorPattern: nodeSelector

@@ -27,16 +27,41 @@ const TYPE_TO_DB: Record<
   manual_crm_confirmation: 'ManualCrmConfirmation',
 };
 
+/**
+ * FIX-CRM-RECEITA-25: o domínio (`dealClosure.ts`) já limpa a cópia, mas esta
+ * fronteira Prisma seguia crua para chamador direto/interno — tenant/lead/autor
+ * em largura total ou com zero-width consultavam fantasma (404 falso) ou
+ * gravavam autor fantasma, tipo em variante gravava enum indefinido e
+ * evidência/ator só-invisível passavam como presentes. NFKC dobra
+ * fullwidth/NBSP para ASCII e zero-width/BOM/hífen suave saem antes de
+ * consultar/gravar; obrigatório só-invisível é 400 visível sem consultar.
+ */
+function cleanCopyText(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+function requireCopyText(value: string | null | undefined, field: string): string {
+  const clean = cleanCopyText(value);
+  if (!clean) throw new AppError(`Campo obrigatório ausente: ${field}.`, 400);
+  return clean;
+}
+
 async function assertLeadInTenant(organizationId: string, leadId: string): Promise<void> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { id: true },
   });
   if (!lead) throw new AppError('Lead não encontrado.', 404);
 }
 
 export const prismaDealClosureGate: DealClosureEvidencePort = {
-  async createConfirmationNote({ organizationId, leadId, authorUserId }) {
+  async createConfirmationNote(input) {
+    const organizationId = requireCopyText(input.organizationId, 'organizationId');
+    const leadId = requireCopyText(input.leadId, 'leadId');
+    const authorUserId = requireCopyText(input.authorUserId, 'authorUserId');
     await assertLeadInTenant(organizationId, leadId);
     const note = await prisma.note.create({
       data: {
@@ -51,17 +76,24 @@ export const prismaDealClosureGate: DealClosureEvidencePort = {
   },
 
   async saveDealClosureEvent(event) {
+    const id = requireCopyText(event.id, 'id');
+    const organizationId = requireCopyText(event.organizationId, 'organizationId');
+    const leadId = requireCopyText(event.leadId, 'leadId');
+    const type = TYPE_TO_DB[cleanCopyText(event.type) as DealClosureEventType];
+    if (!type) throw new AppError('Tipo de evento de fechamento inválido.', 400);
+    const evidenceRef = requireCopyText(event.evidenceRef, 'evidenceRef');
+    const triggeredBy = requireCopyText(event.triggeredBy, 'triggeredBy');
     // Cobre também `ensureDealClosureAllowed` (evidência já existente fora deste gate — ex.:
     // documento pago / assinatura), que não passa por createConfirmationNote.
-    await assertLeadInTenant(event.organizationId, event.leadId);
+    await assertLeadInTenant(organizationId, leadId);
     await prisma.dealClosureEvent.create({
       data: {
-        id: event.id,
-        organizationId: event.organizationId,
-        leadId: event.leadId,
-        type: TYPE_TO_DB[event.type],
-        evidenceRef: event.evidenceRef,
-        triggeredBy: event.triggeredBy,
+        id,
+        organizationId,
+        leadId,
+        type,
+        evidenceRef,
+        triggeredBy,
         occurredAt: event.occurredAt,
       },
     });

@@ -167,6 +167,53 @@ describe('LeadUseCases.exportLeadsCsv', () => {
     expect(row[54]).toBe('Indicação');
   });
 
+  it('FIX-LEADS-45: qualification legada com chave/valor fullwidth/invisível exporta na coluna limpa', async () => {
+    const useCases = makeUseCases([
+      makeLead({
+        qualification: {
+          ｔｉｐｏＣａｒｇａ: 'Ｆｒａｃｉｏｎａｄａ\u200b',
+          'segmentoOperacao\ufeff': '\u200b\ufeff',
+          ｐｏｓｓｕｉＧＲ: 'Ｓｉｍ',
+        },
+        company: { segment: 'Transporte' },
+      }),
+    ]);
+    const csv = await useCases.exportLeadsCsv('org-1');
+    const row = csv.split('\n')[1].split(';');
+
+    expect(row[75]).toBe('Transporte');
+    expect(row[76]).toBe('Fracionada');
+    expect(row[86]).toBe('Sim');
+  });
+
+  it('FIX-LEADS-45: relação legada só-invisível não bloqueia fallback do export', async () => {
+    const useCases = makeUseCases([
+      makeLead({
+        source: 'Indicação',
+        contact: {
+          name: 'Ｍａｒｉａ\u200b Ｓｉｌｖａ',
+          phone: '\u200b\ufeff',
+          linkedin: '\u200b',
+        },
+        company: {
+          tradeName: '\u200b\ufeff',
+          legalName: 'Acme Ltda',
+          phones: ['\u200b', '１１９９９９９８８８８'],
+          linkedin: 'linkedin.com/company/acme',
+        },
+      }),
+    ]);
+    const csv = await useCases.exportLeadsCsv('org-1');
+    const row = csv.split('\n')[1].split(';');
+
+    expect(row[1]).toBe('Acme Ltda');
+    expect(row[3]).toBe('Maria');
+    expect(row[4]).toBe('Silva');
+    expect(row[16]).toBe('11999998888');
+    expect(row[44]).toBe('Acme Ltda');
+    expect(row[95]).toBe('linkedin.com/company/acme');
+  });
+
   it('usa string vazia para campos ausentes em vez de "null"/"undefined" literal', async () => {
     const useCases = makeUseCases([makeLead()]);
     const csv = await useCases.exportLeadsCsv('org-1');

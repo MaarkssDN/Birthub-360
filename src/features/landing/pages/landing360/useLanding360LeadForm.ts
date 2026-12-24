@@ -7,12 +7,17 @@ import {
   LANDING_DEMO_CONSENT_VERSION,
 } from '@/shared/contracts/publicLead.constants';
 
-// Extraído verbatim de ../Landing360.tsx (DEM-20261210-HOTSPOTS-MODULARIZACAO).
-// Refatoração mecânica: JSX/estado movidos sem alteração de conteúdo, ordem ou props.
+export interface LeadFormFieldErrors {
+  nome?: string;
+  email?: string;
+  whatsapp?: string;
+  consent?: string;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export function useLanding360LeadForm(abVariant: HeroVariant) {
-  // --- FORMULÁRIO OBJETIVO DE CAPTURA DE LEAD ---
-  // LGPD (validação Agente 21, 2026-11-13): consentimento NUNCA pré-marcado;
-  // o texto exibido é o canônico gravado pelo servidor (publicLead.constants).
+  // LGPD: consentimento nunca pré-marcado; o texto exibido é o canônico gravado pelo servidor.
   const [leadForm, setLeadForm] = useState({
     nome: '',
     email: '',
@@ -24,6 +29,8 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
   const [leadLoading, setLeadLoading] = useState(false);
   const [leadSubmitted, setLeadSubmitted] = useState(false);
   const [leadError, setLeadError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<LeadFormFieldErrors>({});
+
   // Validação mínima de WhatsApp BR: DDI opcional + DDD + número (10–13 dígitos no total).
   const isValidWhatsapp = (raw: string): boolean => {
     const digits = raw.replace(/\D/g, '');
@@ -43,33 +50,63 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
     return 'Não foi possível enviar sua solicitação agora. Tente novamente em instantes.';
   };
 
+  const clearFieldError = (field: keyof LeadFormFieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
   const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLeadError('');
+
+    const nextFieldErrors: LeadFormFieldErrors = {};
+
+    if (leadForm.nome.trim().length < 2) {
+      nextFieldErrors.nome = 'Informe seu nome completo (mínimo de 2 caracteres).';
+    }
+
+    if (!EMAIL_RE.test(leadForm.email.trim())) {
+      nextFieldErrors.email = 'Informe um e-mail corporativo válido.';
+    }
+
+    // WhatsApp é opcional (coleta mínima LGPD): só valida formato se preenchido.
+    if (leadForm.whatsapp.trim() !== '' && !isValidWhatsapp(leadForm.whatsapp)) {
+      nextFieldErrors.whatsapp = 'Informe um WhatsApp válido com DDD (ex: (11) 99999-9999).';
+    }
+
     // LGPD: consentimento nunca pré-marcado — o envio exige a caixa marcada.
     if (!leadForm.consent) {
-      setLeadError('É necessário concordar com o tratamento de dados (LGPD) para continuar.');
+      nextFieldErrors.consent =
+        'É necessário concordar com o tratamento de dados (LGPD) para continuar.';
+    }
+
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      const firstMsg =
+        nextFieldErrors.consent ||
+        nextFieldErrors.whatsapp ||
+        nextFieldErrors.nome ||
+        nextFieldErrors.email ||
+        'Verifique os campos destacados.';
+      setLeadError(firstMsg);
       return;
     }
-    // WhatsApp é opcional (decisão LGPD confirmada): só valida formato se preenchido.
-    if (leadForm.whatsapp.trim() !== '' && !isValidWhatsapp(leadForm.whatsapp)) {
-      setLeadError('Informe um WhatsApp válido com DDD (ex: (11) 99999-9999).');
-      return;
-    }
+
+    setFieldErrors({});
     setLeadLoading(true);
     SoundFX.play('click');
     try {
-      // Contrato real: POST /api/public/demo-leads (Agente 01, PR #216).
-      // O servidor valida consent === true, consentTextVersion e purpose,
-      // e ancora a prova em ConsentAuditRecord com IP hasheado e timestamp do servidor.
-      // Qualquer falha é exibida de forma observável — nunca sucesso falso.
       const res = await fetch('/api/public/demo-leads', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nome: leadForm.nome,
-          email: leadForm.email,
-          whatsapp: leadForm.whatsapp.trim() === '' ? undefined : leadForm.whatsapp,
+          nome: leadForm.nome.trim(),
+          email: leadForm.email.trim(),
+          whatsapp: leadForm.whatsapp.trim() === '' ? undefined : leadForm.whatsapp.trim(),
           equipe: leadForm.equipe,
           consent: true,
           consentTextVersion: LANDING_DEMO_CONSENT_VERSION,
@@ -81,8 +118,20 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
         ok?: boolean;
         success?: boolean;
         error?: string;
+        fields?: Record<string, string>;
       } | null;
       if (!res.ok || data?.ok === false || data?.success === false) {
+        if (data?.fields) {
+          const serverFields: LeadFormFieldErrors = {};
+          if (data.fields.nome) serverFields.nome = 'Informe seu nome completo.';
+          if (data.fields.email) serverFields.email = 'Informe um e-mail válido.';
+          if (data.fields.whatsapp)
+            serverFields.whatsapp = 'Informe um WhatsApp válido com DDD (ex: (11) 99999-9999).';
+          if (data.fields.consent)
+            serverFields.consent =
+              'É necessário concordar com o tratamento de dados (LGPD) para continuar.';
+          setFieldErrors(serverFields);
+        }
         setLeadError(leadSubmitErrorMessage(data?.error));
         return;
       }
@@ -97,6 +146,7 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
       setLeadLoading(false);
     }
   };
+
   return {
     leadForm,
     setLeadForm,
@@ -104,6 +154,8 @@ export function useLanding360LeadForm(abVariant: HeroVariant) {
     leadSubmitted,
     setLeadSubmitted,
     leadError,
+    fieldErrors,
+    clearFieldError,
     handleLeadSubmit,
   };
 }

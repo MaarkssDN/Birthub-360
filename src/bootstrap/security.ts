@@ -3,16 +3,20 @@ import cors from 'cors';
 import type { Express } from 'express';
 import helmet from 'helmet';
 import { env } from '../config/env.js';
+import { parseAllowedOrigins } from '../config/network.js';
 import { csrfGuard } from '../shared/security/csrfGuard.js';
 
 // Sem isto, esquecer de definir ALLOWED_ORIGINS em produção fazia o servidor subir "com sucesso"
 // mas só aceitando as origens de localhost do fallback abaixo — todo tráfego do frontend real de
 // produção era rejeitado por CORS, uma falha silenciosa e difícil de diagnosticar (o deploy parece
 // saudável nos logs). Falhar rápido aqui torna o erro óbvio no boot em vez de um mistério em runtime.
+// FIX-AUTH-16: parse fail-closed compartilhado com trustedOrigins/csrfGuard
+// (src/config/network.ts) — entrada inválida (wildcard, path, credencial,
+// http público em produção) falha o boot em vez de virar origem confiável.
 export const ALLOWED_ORIGINS = env.ALLOWED_ORIGINS
-  ? env.ALLOWED_ORIGINS.split(',')
-      .map((o) => o.trim())
-      .filter(Boolean)
+  ? parseAllowedOrigins(env.ALLOWED_ORIGINS, {
+      production: env.NODE_ENV === 'production',
+    })
   : ['http://localhost:3005', 'http://localhost:3000', 'http://localhost:5173'];
 
 /**
@@ -197,17 +201,13 @@ export function applySecurityMiddleware(app: Express): void {
         // instalações, então não há um id único para hardcodear aqui; o mecanismo correto já
         // existe (ALLOWED_ORIGINS aceita `chrome-extension://<id>` como qualquer outra origem —
         // ver o `includes` abaixo), só faltava remover este bypass amplo.
-        const isAllowed =
-          ALLOWED_ORIGINS.includes(origin) ||
-          ALLOWED_ORIGINS.some((allowed) => {
-            try {
-              const allowedUrl = new URL(allowed);
-              const originUrl = new URL(origin);
-              return allowedUrl.hostname === originUrl.hostname;
-            } catch {
-              return false;
-            }
-          });
+        // FIX-AUTH-16: match EXATO da origem normalizada. O fallback anterior
+        // por hostname liberava, com credentials:true, qualquer scheme/porta
+        // do mesmo host listado (ex.: http://app.example.com ou
+        // https://app.example.com:8443 quando só https://app.example.com
+        // estava configurada) — a origem real do frontend deve estar listada
+        // exatamente em ALLOWED_ORIGINS.
+        const isAllowed = ALLOWED_ORIGINS.includes(origin);
         if (isAllowed) return callback(null, true);
         callback(new Error(`CORS policy: origin ${origin} not allowed`));
       },

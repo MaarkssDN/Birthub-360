@@ -11,7 +11,14 @@
 // schema ter sentido (duas linhas só colidem se o CNPJ normalizado for igual).
 
 export function sanitizeCnpj(cnpj: string): string {
-  return (cnpj || '').replace(/\D/g, '');
+  // Cópia de PDF/planilha/página pode trazer dígitos/pontuação em largura total
+  // (００．０００．０００／０００１-９１) e zero-width/BOM/hífen suave entre os dígitos.
+  // NFKC dobra fullwidth/NBSP para ASCII antes de extrair os dígitos; sem isso,
+  // `\D` apagava os dígitos fullwidth e o CNPJ real virava vazio/inválido.
+  return (cnpj || '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\D/g, '');
 }
 
 export function formatCnpj(cnpj: string): string {

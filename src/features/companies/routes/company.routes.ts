@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { auditAccessMiddleware } from '../../../lib/security/auditLog.middleware.js';
-import { companySchema } from '../../../lib/zod.js';
+import { companySchema, companyUpdateSchema } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
@@ -21,7 +21,7 @@ router.get('/:id', auditAccessMiddleware('Company'), (req, res, next) =>
 router.post('/', writeRoles, validateRequest(companySchema), (req, res, next) =>
   container.resolve<CompanyController>('CompanyController').createCompany(req, res, next),
 );
-router.put('/:id', writeRoles, validateRequest(companySchema.partial()), (req, res, next) =>
+router.put('/:id', writeRoles, validateRequest(companyUpdateSchema), (req, res, next) =>
   container.resolve<CompanyController>('CompanyController').updateCompany(req, res, next),
 );
 

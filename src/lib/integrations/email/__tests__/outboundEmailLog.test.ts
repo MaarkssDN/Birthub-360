@@ -27,7 +27,7 @@ vi.mock('../leadByEmail.js', () => ({
 }));
 
 import { findOpenLeadByEmail } from '../leadByEmail.js';
-import { recordOutboundEmailMessage } from '../outboundEmailLog.js';
+import { recordOutboundEmailMessage, recordSentEmailBestEffort } from '../outboundEmailLog.js';
 
 const findOpenLeadMock = vi.mocked(findOpenLeadByEmail);
 
@@ -109,5 +109,51 @@ describe('recordOutboundEmailMessage', () => {
     expect(await recordOutboundEmailMessage({ ...BASE, providerMessageId: ' ' })).toBe('invalid');
     expect(await recordOutboundEmailMessage({ ...BASE, toEmail: '' })).toBe('invalid');
     expect(findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe('recordSentEmailBestEffort (F1 — porta dos envios comerciais)', () => {
+  const SENT = {
+    organizationId: 'org-1',
+    messageId: '<smtp-9@mailer>' as string | null,
+    fallbackKey: 'cadence:run-1:2',
+    fromEmail: 'vendas@empresa.com',
+    toEmail: 'lead@exemplo.com',
+    subject: 'Proposta',
+    body: 'Corpo',
+    leadId: 'lead-1',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    findOpenLeadMock.mockResolvedValue(null);
+    findUnique.mockResolvedValue(null);
+    create.mockResolvedValue({ id: 'em-9' });
+    leadFindFirst.mockResolvedValue({ id: 'lead-1' });
+  });
+
+  it('usa o Message-ID real do SMTP como providerMessageId', async () => {
+    expect(await recordSentEmailBestEffort(SENT)).toBe('recorded');
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ providerMessageId: '<smtp-9@mailer>', leadId: 'lead-1' }),
+    });
+  });
+
+  it('sem Message-ID usa a chave determinística do disparo (retry não duplica)', async () => {
+    expect(await recordSentEmailBestEffort({ ...SENT, messageId: null })).toBe('recorded');
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ providerMessageId: 'cadence:run-1:2' }),
+    });
+  });
+
+  it('sem organização ou sem remetente retorna skipped sem tocar no banco', async () => {
+    expect(await recordSentEmailBestEffort({ ...SENT, organizationId: null })).toBe('skipped');
+    expect(await recordSentEmailBestEffort({ ...SENT, fromEmail: null })).toBe('skipped');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('falha de trilha retorna failed e nunca lança (e-mail já saiu)', async () => {
+    create.mockRejectedValue(new Error('db down'));
+    expect(await recordSentEmailBestEffort(SENT)).toBe('failed');
   });
 });

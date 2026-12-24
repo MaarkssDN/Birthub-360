@@ -8,7 +8,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '../../lib/utils.js';
 
 export type VisualStateType =
@@ -143,10 +143,15 @@ function SpinIcon({ className }: { className?: string }) {
 }
 
 function PulseLoader({ className }: { className?: string }) {
+  const reduceMotion = useReducedMotion();
   return (
     <motion.span
-      animate={{ opacity: [0.4, 1, 0.4] }}
-      transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }}
+      animate={reduceMotion ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
+      transition={
+        reduceMotion
+          ? { duration: 0 }
+          : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
+      }
       className={cn('inline-flex', className)}
     >
       <Loader2 className="h-full w-full" />
