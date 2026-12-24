@@ -1,5 +1,5 @@
 import { HumanMessage, SystemMessage } from '@langchain/core/messages';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { getAiModel, logAiUsage, streamChatCompletion } from '../../../../lib/ai/gateway.js';
 import { createStreamingRedactor, redactAndTrackPiiLeak } from '../guardrails.service.js';
@@ -122,6 +122,26 @@ export async function streamText(
   }
 }
 
+/**
+ * Restrições do schema derivadas do próprio Zod (minLength/maxLength/minItems/maxItems/enum),
+ * para o modelo conhecer os limites ANTES de gerar — e de novo no reparo. Sem isto, o prompt
+ * só descrevia o formato e a validação rejeitava saídas que o modelo não tinha como saber que
+ * estavam fora do limite (ex.: icpAnalysis > 600 caracteres derrubando o Verify AI no CI).
+ * Se a conversão falhar para algum schema, cai para a descrição textual do gerador.
+ */
+export function schemaConstraintsInstruction<T>(
+  schema: z.ZodType<T>,
+  schemaDescription: string,
+): string {
+  let constraints = schemaDescription;
+  try {
+    constraints = JSON.stringify(z.toJSONSchema(schema));
+  } catch {
+    // Mantém a descrição textual: nunca bloquear a geração por falha de introspecção.
+  }
+  return `Restrições obrigatórias de formato e tamanho (JSON Schema) — respeite TODOS os limites minLength/maxLength/minItems/maxItems e enums; texto acima do maxLength deve ser encurtado, nunca truncado no meio de uma palavra:\n${constraints}`;
+}
+
 export async function invokeStructured<T>(
   prompt: string,
   context: string,
@@ -129,15 +149,17 @@ export async function invokeStructured<T>(
   schemaDescription: string,
   temperature: number,
 ): Promise<T> {
-  const first = await invokeText(prompt, context, temperature);
+  const constraints = schemaConstraintsInstruction(schema, schemaDescription);
+  const first = await invokeText(`${prompt}\n\n${constraints}`, context, temperature);
   try {
     return schema.parse(extractJson(first));
   } catch {
     const repaired = await invokeText(
       `${SYSTEM_RULES}
 
-Reformate a resposta abaixo. Preserve o conteúdo útil, mas corrija o formato.
+Reformate a resposta abaixo. Preserve o conteúdo útil, mas corrija o formato e os tamanhos.
 ${jsonOnlyInstruction(schemaDescription)}
+${constraints}
 
 RESPOSTA A CORRIGIR:
 ${first}`,

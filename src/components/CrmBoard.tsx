@@ -20,20 +20,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BRAND } from '../config/brand.js';
 import { BitrixImportModal } from '../features/crm/components/BitrixImportModal.js';
+import {
+  boardPipelineMetrics,
+  canonicalBoardStatus,
+  cleanCrmBoardCopyText,
+  filterBoardLeads,
+  groupLeadsByBoardStatus,
+} from '../features/crm/components/crmBoardCopy.js';
 import { KanbanCard } from '../features/crm/components/KanbanCard.js';
 import { KanbanColumn } from '../features/crm/components/KanbanColumn.js';
 import { LeadDetailDrawer } from '../features/crm/components/LeadDetailDrawer.js';
 import { SavedViewsPanel } from '../features/crm/components/SavedViewsPanel.js';
+import type { CrmPipeline } from '../features/crm360/crm360.types.js';
 import { useCrmBoardBatchActions } from '../hooks/useCrmBoardBatchActions.js';
 import { useCrmBoardController } from '../hooks/useCrmBoardController.js';
 import { useCrmBoardUrlParams } from '../hooks/useCrmBoardUrlParams.js';
 import { api } from '../lib/api.js';
 import { clientLogger } from '../lib/clientLogger.js';
+import { fromPrismaLeadStatus } from '../lib/enumMap.js';
 import { downloadBlob } from '../lib/nativeDownload.js';
 import { SoundFX } from '../lib/soundEffects.js';
 import { toast } from '../lib/toast.js';
-import { fromPrismaLeadStatus } from '../lib/enumMap.js';
-import type { CrmPipeline } from '../features/crm360/crm360.types.js';
 import type { Lead, LeadStatus } from '../types/index.js';
 import {
   CrmBoardBatchBar,
@@ -99,22 +106,31 @@ export function resolveDealPipelineColumns(
   pipelines: CrmPipeline[],
   activeLeads: Lead[] = [],
 ): { columns: LeadStatus[]; stageLabelsByStatus: Partial<Record<LeadStatus, string>> } {
+  const isActive = (value: unknown) =>
+    value === true || cleanCrmBoardCopyText(String(value ?? '')) === 'true';
   const dealPipeline =
-    pipelines.find((p) => p.entity === 'Negocio' && p.active) ??
-    pipelines.find((p) => p.entity === 'Negocio');
+    pipelines.find((p) => cleanCrmBoardCopyText(p.entity) === 'Negocio' && isActive(p.active)) ??
+    pipelines.find((p) => cleanCrmBoardCopyText(p.entity) === 'Negocio');
   const rawStages = dealPipeline?.stages ?? [];
-  const sortedStages = [...rawStages].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sortValue = (value: unknown) => {
+    const parsed = Number(cleanCrmBoardCopyText(String(value ?? '')));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const sortedStages = [...rawStages].sort(
+    (a, b) => sortValue(a.sortOrder) - sortValue(b.sortOrder),
+  );
 
   const dynamicColumns: LeadStatus[] = [];
   const stageLabelsByStatus: Partial<Record<LeadStatus, string>> = { ...STAGE_DISPLAY_LABELS };
 
   for (const stage of sortedStages) {
-    if (!stage.leadStatus) continue;
-    const status = fromPrismaLeadStatus(stage.leadStatus);
+    const cleanLeadStatus = cleanCrmBoardCopyText(stage.leadStatus);
+    if (!cleanLeadStatus) continue;
+    const status = cleanCrmBoardCopyText(fromPrismaLeadStatus(cleanLeadStatus)) as LeadStatus;
     if (!dynamicColumns.includes(status)) {
       dynamicColumns.push(status);
     }
-    const trimmedName = stage.name?.trim();
+    const trimmedName = cleanCrmBoardCopyText(stage.name);
     // Se o estágio no banco foi customizado pelo tenant (diferente do nome bruto da chave enum),
     // preserva o rótulo customizado; caso seja o nome legado bruto de piloto (ex: 'Piloto VTECH'),
     // mantém o rótulo neutro desacoplado de STAGE_DISPLAY_LABELS.
@@ -127,8 +143,9 @@ export function resolveDealPipelineColumns(
 
   const baseColumns = dynamicColumns.length > 0 ? dynamicColumns : [...DEAL_COLUMNS];
   for (const lead of activeLeads) {
-    if (lead.status && !baseColumns.includes(lead.status)) {
-      baseColumns.push(lead.status);
+    const status = cleanCrmBoardCopyText(lead.status) as LeadStatus;
+    if (status && !canonicalBoardStatus(status, baseColumns)) {
+      baseColumns.push(status);
     }
   }
 
@@ -144,7 +161,8 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   // (identidade da plataforma vem de BRAND)
   const [searchParams, setSearchParams] = useSearchParams();
   const funnel: 'Lead' | 'Negocio' =
-    funnelProp ?? (searchParams.get('funnel') === 'Negocio' ? 'Negocio' : 'Lead');
+    funnelProp ??
+    (cleanCrmBoardCopyText(searchParams.get('funnel')) === 'Negocio' ? 'Negocio' : 'Lead');
   const {
     leads,
     setLeads,
@@ -218,49 +236,22 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   const temperatureFilter = searchParams.get('temp') ?? '';
 
   const ownerNameById = useMemo(
-    () => Object.fromEntries(users.map((u) => [u.id, u.name])),
+    () =>
+      Object.fromEntries(
+        users
+          .map((u) => [cleanCrmBoardCopyText(u.id), cleanCrmBoardCopyText(u.name)] as const)
+          .filter(([id]) => id),
+      ),
     [users],
   );
 
-  const filteredLeads = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return leads.filter((lead) => {
-      if (ownerFilter && lead.owner !== ownerFilter) return false;
-      if (enrichmentFilter) {
-        const status = lead.company?.enrichmentStatus || 'Pendente';
-        if (enrichmentFilter === 'Enriquecido' && status !== 'Enriquecido') return false;
-        if (enrichmentFilter === 'Pendente' && status !== 'Pendente') return false;
-        if (enrichmentFilter === 'Falhou' && status !== 'Falhou') return false;
-      }
-      if (temperatureFilter && lead.temperature !== temperatureFilter) return false;
-      if (query) {
-        const haystack = [lead.company?.tradeName, lead.company?.legalName, lead.contact?.name]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-      return true;
-    });
-  }, [leads, ownerFilter, searchQuery, enrichmentFilter, temperatureFilter]);
+  const filteredLeads = useMemo(
+    () =>
+      filterBoardLeads(leads, { ownerFilter, searchQuery, enrichmentFilter, temperatureFilter }),
+    [leads, ownerFilter, searchQuery, enrichmentFilter, temperatureFilter],
+  );
 
-  const pipelineMetrics = useMemo(() => {
-    const totalAmount = leads.reduce((acc, l) => acc + (Number(l.amount) || 0), 0);
-    const hotLeads = leads.filter((l) => l.temperature === 'Quente').length;
-    const enrichedCount = leads.filter((l) => l.company?.enrichmentStatus === 'Enriquecido').length;
-    const winCount = leads.filter(
-      (l) => l.status === 'Convertido em Oportunidade' || l.status === 'Negócios Ganhos',
-    ).length;
-    const winRate = leads.length > 0 ? Math.round((winCount / leads.length) * 100) : 0;
-
-    return {
-      totalAmount,
-      totalCount: leads.length,
-      hotLeads,
-      enrichedCount,
-      winRate,
-    };
-  }, [leads]);
+  const pipelineMetrics = useMemo(() => boardPipelineMetrics(leads), [leads]);
 
   useEffect(() => {
     // /api/users nunca existiu como rota (404 silencioso todo carregamento — achado do teste
@@ -393,16 +384,17 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   const resolveStatusFromOverId = useCallback(
     (overId: string | number): LeadStatus | null => {
       if (typeof overId === 'string') {
-        if (columns.includes(overId as LeadStatus)) {
-          return overId as LeadStatus;
-        }
-        const matchedByLabel = columns.find((col) => getStageLabel(col) === overId);
-        if (matchedByLabel) {
-          return matchedByLabel;
-        }
+        const matched = canonicalBoardStatus(overId, columns);
+        if (matched) return matched;
+        const cleanOverId = cleanCrmBoardCopyText(overId);
+        const matchedByLabel = columns.find(
+          (col) => cleanCrmBoardCopyText(getStageLabel(col)) === cleanOverId,
+        );
+        if (matchedByLabel) return matchedByLabel;
       }
-      const overLead = leads.find((l) => l.id === overId);
-      return overLead ? overLead.status : null;
+      const cleanOverId = cleanCrmBoardCopyText(String(overId));
+      const overLead = leads.find((l) => cleanCrmBoardCopyText(l.id) === cleanOverId);
+      return overLead ? canonicalBoardStatus(overLead.status, columns) : null;
     },
     [leads, columns, getStageLabel],
   );
@@ -410,21 +402,26 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   const leadLabel = useCallback((lead: Lead | null | undefined) => {
     if (!lead) return 'Card';
     return (
-      lead.company?.tradeName || lead.company?.legalName || lead.contact?.name || 'Lead sem empresa'
+      cleanCrmBoardCopyText(lead.company?.tradeName) ||
+      cleanCrmBoardCopyText(lead.company?.legalName) ||
+      cleanCrmBoardCopyText(lead.contact?.name) ||
+      'Lead sem empresa'
     );
   }, []);
 
   const handleDragStart = useCallback(
     (event: DragStartEvent) => {
       const { active } = event;
-      const lead = leads.find((l) => l.id === active.id);
+      const lead = leads.find(
+        (l) => cleanCrmBoardCopyText(l.id) === cleanCrmBoardCopyText(String(active.id)),
+      );
       if (lead) {
         setActiveLead(lead);
-        keyboardDragStatusRef.current = lead.status;
+        keyboardDragStatusRef.current = canonicalBoardStatus(lead.status, columns);
         SoundFX.play('focus');
       }
     },
-    [leads],
+    [leads, columns],
   );
 
   const handleDragEnd = useCallback(
@@ -439,8 +436,9 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
       const targetStatus = resolveStatusFromOverId(over.id);
       if (!targetStatus) return;
 
-      const currentLead = leads.find((l) => l.id === leadId);
-      if (currentLead && currentLead.status !== targetStatus) {
+      const cleanLeadId = cleanCrmBoardCopyText(String(leadId));
+      const currentLead = leads.find((l) => cleanCrmBoardCopyText(l.id) === cleanLeadId);
+      if (currentLead && canonicalBoardStatus(currentLead.status, columns) !== targetStatus) {
         if (targetStatus === 'Negócios Ganhos' || targetStatus === 'Convertido em Oportunidade') {
           SoundFX.play('success');
           confetti({
@@ -463,7 +461,11 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
         }
 
         setLeads((prev) =>
-          prev.map((lead) => (lead.id === leadId ? { ...lead, status: targetStatus } : lead)),
+          prev.map((lead) =>
+            cleanCrmBoardCopyText(lead.id) === cleanLeadId
+              ? { ...lead, status: targetStatus }
+              : lead,
+          ),
         );
 
         try {
@@ -471,7 +473,7 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
           // que o backend nunca registrou (404 silencioso engolido pelo catch abaixo).
           // Resultado real: mover um card no Kanban nunca persistia, sempre revertia com o
           // toast "a alteração foi desfeita" (achado do teste E2E de drag-and-drop).
-          await api.put(`/api/leads/${leadId}`, { status: targetStatus });
+          await api.put(`/api/leads/${cleanLeadId}`, { status: targetStatus });
         } catch (error: any) {
           SoundFX.play('error');
           clientLogger.error({ err: error }, 'Error updating lead status');
@@ -482,7 +484,7 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
         }
       }
     },
-    [leads, setLeads, fetchLeads, resolveStatusFromOverId, leadLabel],
+    [leads, columns, setLeads, fetchLeads, resolveStatusFromOverId, leadLabel],
   );
 
   const handleDragCancel = useCallback(() => {
@@ -496,31 +498,41 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
   const announcements: Announcements = useMemo(
     () => ({
       onDragStart({ active }) {
-        const lead = leads.find((l) => l.id === active.id);
-        const currentLabel = lead?.status ? getStageLabel(lead.status) : '';
+        const lead = leads.find(
+          (l) => cleanCrmBoardCopyText(l.id) === cleanCrmBoardCopyText(String(active.id)),
+        );
+        const currentStatus = lead ? canonicalBoardStatus(lead.status, columns) : null;
+        const currentLabel = currentStatus ? getStageLabel(currentStatus) : '';
         return `${leadLabel(lead)} selecionado para mover, coluna atual ${currentLabel}. Use as setas para escolher o destino, espaço para soltar, Esc para cancelar.`;
       },
       onDragOver({ active, over }) {
-        const lead = leads.find((l) => l.id === active.id);
+        const lead = leads.find(
+          (l) => cleanCrmBoardCopyText(l.id) === cleanCrmBoardCopyText(String(active.id)),
+        );
         const status = over ? resolveStatusFromOverId(over.id) : null;
         if (!status) return `${leadLabel(lead)} não está sobre nenhuma coluna.`;
         return `${leadLabel(lead)} sobre a coluna ${getStageLabel(status)}.`;
       },
       onDragEnd({ active, over }) {
-        const lead = leads.find((l) => l.id === active.id);
+        const lead = leads.find(
+          (l) => cleanCrmBoardCopyText(l.id) === cleanCrmBoardCopyText(String(active.id)),
+        );
         const status = over ? resolveStatusFromOverId(over.id) : null;
         if (!status) return `Movimentação de ${leadLabel(lead)} cancelada.`;
         return `${leadLabel(lead)} movido para ${getStageLabel(status)}.`;
       },
       onDragCancel({ active }) {
-        const lead = leads.find((l) => l.id === active.id);
-        const currentLabel = lead?.status ? getStageLabel(lead.status) : '';
+        const lead = leads.find(
+          (l) => cleanCrmBoardCopyText(l.id) === cleanCrmBoardCopyText(String(active.id)),
+        );
+        const currentStatus = lead ? canonicalBoardStatus(lead.status, columns) : null;
+        const currentLabel = currentStatus ? getStageLabel(currentStatus) : '';
         // `leads` nunca é tocado durante o drag (só no drop, em handleDragEnd), então
         // lead.status aqui já é a coluna de origem, sem precisar de nenhuma ref à parte.
         return `Movimentação de ${leadLabel(lead)} cancelada. O card permanece em ${currentLabel}.`;
       },
     }),
-    [leads, leadLabel, resolveStatusFromOverId, getStageLabel],
+    [leads, columns, leadLabel, resolveStatusFromOverId, getStageLabel],
   );
 
   const handleToggleSelect = useCallback((leadId: string) => {
@@ -643,15 +655,10 @@ export function CrmBoard({ funnel: funnelProp, embedded = false }: CrmBoardProps
     }
   };
 
-  const groupedLeads = useMemo(() => {
-    const grouped: Partial<Record<LeadStatus, Lead[]>> = Object.fromEntries(
-      columns.map((status) => [status, [] as Lead[]]),
-    );
-    filteredLeads.forEach((lead) => {
-      grouped[lead.status]?.push(lead);
-    });
-    return grouped;
-  }, [filteredLeads, columns]);
+  const groupedLeads = useMemo(
+    () => groupLeadsByBoardStatus(filteredLeads, columns),
+    [filteredLeads, columns],
+  );
 
   return (
     <div

@@ -5,6 +5,13 @@ import { SoundFX } from '../../../lib/soundEffects.js';
 import { LEAD_STATUS } from '../../../lib/zod.js';
 import type { Lead, LeadStatus } from '../../../types/index.js';
 import { TEMPERATURE_EMOJI } from './leadDetailDrawer.constants.js';
+import {
+  cleanLeadDrawerCopyText,
+  cleanLeadDrawerStatus,
+  leadDrawerDisplayName,
+  leadDrawerTemperature,
+  resolveLeadDrawerOwnerValue,
+} from './leadDetailDrawerCopy.js';
 
 const LEAD_STATUSES: LeadStatus[] = [...LEAD_STATUS];
 
@@ -33,6 +40,9 @@ export function LeadDetailDrawerHeader({
 }: LeadDetailDrawerHeaderProps) {
   const statusSelectId = useId();
   const ownerSelectId = useId();
+  // FIX-PIPELINES-53: snapshot legado em variante casa domínio/dono/rótulo na forma limpa.
+  const temperature = leadDrawerTemperature(lead.temperature);
+  const legalName = cleanLeadDrawerCopyText(company?.legalName);
 
   return (
     <div className="p-6 border-b border-line bg-surface-2/50 backdrop-blur-sm shrink-0">
@@ -43,15 +53,15 @@ export function LeadDetailDrawerHeader({
           </div>
           <div>
             <h2 id={titleId} className="text-xl font-bold text-title-default leading-tight">
-              {company?.tradeName || lead.contact?.name || 'Lead sem nome'}
+              {leadDrawerDisplayName(company?.tradeName, lead.contact?.name, 'Lead sem nome')}
             </h2>
             <div className="flex items-center gap-2 mt-1">
-              {company?.legalName && (
-                <span className="text-xs text-ink-2 truncate max-w-xs">{company.legalName}</span>
+              {legalName && (
+                <span className="text-xs text-ink-2 truncate max-w-xs">{legalName}</span>
               )}
-              {lead.temperature && (
+              {temperature && (
                 <span className="text-xs px-2 py-0.5 rounded-full bg-surface border border-line font-medium text-ink">
-                  {TEMPERATURE_EMOJI[lead.temperature] || ''} {lead.temperature}
+                  {TEMPERATURE_EMOJI[temperature] || ''} {temperature}
                 </span>
               )}
             </div>
@@ -82,7 +92,7 @@ export function LeadDetailDrawerHeader({
           <div className="relative">
             <select
               id={statusSelectId}
-              value={lead.status}
+              value={cleanLeadDrawerStatus(lead.status)}
               onChange={(e) => onStatusChange(e.target.value)}
               className="w-full pl-3 pr-8 py-2 bg-surface/90 border border-line rounded-xl text-sm font-semibold text-ink appearance-none focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 hover:border-brand/40 transition-all cursor-pointer"
             >
@@ -103,7 +113,7 @@ export function LeadDetailDrawerHeader({
           <div className="relative">
             <select
               id={ownerSelectId}
-              value={owners.find((o) => o.name === lead.owner)?.id || lead.owner || ''}
+              value={resolveLeadDrawerOwnerValue(owners, lead.owner)}
               onChange={(e) => onOwnerChange(e.target.value)}
               disabled={savingOwner}
               className="w-full pl-3 pr-8 py-2 bg-surface border border-line rounded-xl text-sm font-semibold text-ink appearance-none focus:outline-none focus:border-brand disabled:opacity-50"

@@ -9,11 +9,11 @@ import { prisma } from '../../../lib/prisma.js';
  * ainda não tem transporte de entrada persistido — uma cadência com toques de voz que recebe
  * resposta só por ligação não vai parar sozinha por esta checagem.
  *
- * DEBT-0008: `since` é o corte temporal obrigatório para quem avança uma cadência — sem ele,
- * uma resposta ANTERIOR ao início do run (histórica, de uma cadência ou campanha passada)
- * encerrava o run novo no primeiro tick com `stopReason: 'lead-reply'`. Quem chama
- * `advanceCadenceRun` deve passar `run.startedAt`; omitir `since` mantém o comportamento
- * histórico (qualquer réplica já registrada conta) para usos fora do ciclo de cadência.
+ * DEBT-0008: `since` é o corte temporal OBRIGATÓRIO (tipo e runtime) — sem ele, uma resposta
+ * ANTERIOR ao início do run (histórica, de uma cadência ou campanha passada) encerrava o run
+ * novo no primeiro tick com `stopReason: 'lead-reply'`. Não existe mais modo "qualquer réplica
+ * já registrada conta": quem chama passa `run.startedAt`/`enrolledAt`, e data inválida falha
+ * fechado em vez de degradar para consulta sem corte.
  *
  * Campos temporais por modelo (schema.prisma): `WhatsAppMessage`/`EmailMessage` usam
  * `receivedAt` (não existe `createdAt`); `VoiceCallLog` usa `createdAt`.
@@ -21,16 +21,21 @@ import { prisma } from '../../../lib/prisma.js';
 export async function hasLeadReplied(
   organizationId: string,
   leadId: string,
-  since?: Date,
+  since: Date,
 ): Promise<boolean> {
-  const receivedSince = since ? { gte: since } : undefined;
+  if (!(since instanceof Date) || Number.isNaN(since.getTime())) {
+    throw new Error(
+      'hasLeadReplied exige `since` válido (corte temporal anti-resposta-histórica).',
+    );
+  }
+  const receivedSince = { gte: since };
   const [inboundWhatsApp, inboundEmail, completedVoiceCall] = await Promise.all([
     prisma.whatsAppMessage.findFirst({
       where: {
         organizationId,
         leadId,
         direction: 'inbound',
-        ...(receivedSince ? { receivedAt: receivedSince } : {}),
+        receivedAt: receivedSince,
       },
       select: { id: true },
     }),
@@ -39,7 +44,7 @@ export async function hasLeadReplied(
         organizationId,
         leadId,
         direction: 'inbound',
-        ...(receivedSince ? { receivedAt: receivedSince } : {}),
+        receivedAt: receivedSince,
       },
       select: { id: true },
     }),
@@ -48,7 +53,7 @@ export async function hasLeadReplied(
         organizationId,
         leadId,
         outcome: { in: ['completed', 'conversa'] },
-        ...(receivedSince ? { createdAt: receivedSince } : {}),
+        createdAt: receivedSince,
       },
       select: { id: true },
     }),

@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Bell, LogOut, Menu, Moon, Search, Sun, Volume2, VolumeX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -22,6 +22,7 @@ interface AppTopbarProps {
 
 export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
   const now = useLiveClock();
+  const reduceMotion = useReducedMotion();
   const { currentUser, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -83,27 +84,27 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
   };
 
   return (
-    <header className="bh-topbar relative sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center gap-1.5 sm:gap-2.5 border-b px-2.5 sm:px-6 overflow-hidden immobile-element">
+    <header className="bh-topbar relative sticky top-0 z-20 flex h-14 sm:h-16 shrink-0 items-center gap-1.5 sm:gap-2.5 border-b px-2.5 sm:px-6 overflow-x-clip immobile-element">
       <button
         type="button"
         onClick={onOpenMobileNav}
-        className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] lg:hidden"
+        className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface lg:hidden"
         aria-label="Abrir menu de navegação"
         data-testid="topbar-open-mobile-nav"
       >
-        <Menu className="h-4 w-4" strokeWidth={1.5} />
+        <Menu className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
       </button>
 
       {!isHome && (
         <button
           type="button"
           onClick={handleBack}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] hover:-translate-x-0.5"
+          className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] hover:border-[color:var(--color-brand-accent)] motion-safe:hover:-translate-x-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           aria-label="Voltar"
           title="Voltar"
           data-testid="topbar-back"
         >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} />
+          <ArrowLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
       )}
 
@@ -139,16 +140,21 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           SoundFX.play('focus');
           window.dispatchEvent(new Event(OPEN_COMMAND_PALETTE_EVENT));
         }}
-        className="group ml-5 hidden max-w-md flex-1 items-center gap-3 rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface)]/70 px-4 py-2.5 text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-slowest)] hover:border-[color:var(--color-brand-accent)] hover:bg-[color:var(--surface)] hover:text-[color:var(--color-text-primary)] hover:shadow-[var(--shadow-card)] lg:flex"
+        className="group ml-5 hidden max-w-md flex-1 items-center gap-3 rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface)]/70 px-4 py-2.5 text-[color:var(--color-text-secondary)] motion-safe:transition-all motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:bg-[color:var(--surface)] hover:text-[color:var(--color-text-primary)] hover:shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface lg:flex"
         data-testid="topbar-command-palette"
         aria-label="Abrir command palette (Buscar empresa, decisor ou comando)"
+        aria-keyshortcuts="Control+K Meta+K"
       >
         <Search
-          className="h-3.5 w-3.5 shrink-0 transition-all duration-[var(--dur-slowest)] group-hover:text-[color:var(--color-brand-accent)] group-hover:rotate-12"
+          className="h-3.5 w-3.5 shrink-0 motion-safe:transition-all motion-safe:duration-[var(--dur-base)] group-hover:text-[color:var(--color-brand-accent)] motion-safe:group-hover:rotate-12"
           strokeWidth={1.5}
+          aria-hidden="true"
         />
         <span className="text-xs font-sans">Buscar empresa, decisor ou comando…</span>
-        <kbd className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]">
+        <kbd
+          aria-hidden="true"
+          className="ml-auto rounded-full border border-[color:var(--color-border-strong)] bg-[color:var(--surface-2)] px-2 py-0.5 text-[9px] font-medium text-ink-2 transition-colors group-hover:border-[color:var(--color-brand-accent)]"
+        >
           ⌘K
         </kbd>
       </button>
@@ -169,32 +175,33 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.1, rotate: 15 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+          whileHover={reduceMotion ? undefined : { scale: 1.06, rotate: 12 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.94 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => {
             SoundFX.play('navigate');
             toggleTheme();
           }}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]"
+          className="flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           aria-label="Alternar tema"
+          aria-pressed={theme === 'dark'}
           title={`Mudar para modo ${theme === 'dark' ? 'claro' : 'escuro'}`}
           data-testid="topbar-toggle-theme"
         >
           {theme === 'dark' ? (
-            <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+            <Sun className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+            <Moon className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} aria-hidden="true" />
           )}
         </motion.button>
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+          whileHover={reduceMotion ? undefined : { scale: 1.06 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.94 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={toggleSound}
-          className={`hidden md:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-all duration-[var(--dur-base)] ${
+          className={`hidden md:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface ${
             soundEnabled
               ? 'border-[color:var(--color-brand-accent)] bg-[color:var(--color-brand-accent)]/10 text-[color:var(--color-brand-accent)]'
               : 'border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] hover:border-[color:var(--color-brand-accent)] hover:text-[color:var(--color-brand-accent)]'
@@ -204,26 +211,26 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           data-testid="topbar-toggle-sound"
         >
           {soundEnabled ? (
-            <Volume2 className="h-4 w-4" strokeWidth={1.5} />
+            <Volume2 className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           ) : (
-            <VolumeX className="h-4 w-4" strokeWidth={1.5} />
+            <VolumeX className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
           )}
         </motion.button>
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+          whileHover={reduceMotion ? undefined : { scale: 1.06 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.94 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={() => {
             SoundFX.play('navigate');
             navigate('/app/notifications');
           }}
-          className="relative flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
+          className="relative flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           aria-label={unreadCount > 0 ? `Notificações — ${unreadCount} não lidas` : 'Notificações'}
           data-testid="topbar-notifications"
         >
-          <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} />
+          <Bell className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.5} aria-hidden="true" />
           {unreadCount > 0 && (
             <span
               className="absolute right-[6px] top-[6px] sm:right-[7px] sm:top-[7px] h-1.5 w-1.5 rounded-full motion-safe:animate-pulse"
@@ -236,12 +243,12 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
           )}
         </motion.button>
 
+        {/* Avatar é apenas identificação (role="img"), sem ação: sem
+            cursor-pointer/anel de foco/hover que sugiram botão inerte. */}
         <motion.div
-          whileHover={{ scale: 1.1 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
           role="img"
           aria-label={`Avatar de ${currentUser?.name || 'Usuário'}`}
-          className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] cursor-pointer border border-[color:var(--color-brand-accent)]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-sans text-xs sm:text-sm font-semibold text-[color:var(--color-text-primary)] border border-[color:var(--color-brand-accent)]"
           style={{ background: 'var(--color-surface-elevated)', boxShadow: 'var(--shadow-card)' }}
           title={`${currentUser?.name || 'Usuário'}`}
           data-testid="topbar-avatar"
@@ -251,16 +258,16 @@ export function AppTopbar({ activeTab, onOpenMobileNav }: AppTopbarProps) {
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.1 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+          whileHover={reduceMotion ? undefined : { scale: 1.06 }}
+          whileTap={reduceMotion ? undefined : { scale: 0.94 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
           onClick={logout}
-          className="hidden sm:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] transition-all duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)]"
+          className="hidden sm:flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[color:var(--color-border-subtle)] text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:border-[color:var(--color-brand-secondary)] hover:text-[color:var(--color-brand-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           aria-label="Sair da conta"
           title="Sair da conta"
           data-testid="topbar-logout"
         >
-          <LogOut className="h-4 w-4" strokeWidth={1.5} />
+          <LogOut className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </motion.button>
       </div>
     </header>

@@ -31,6 +31,6 @@ export const LANDING_DEMO_CONSENT_TEXT =
 /** Valor gravado em Lead.source e usado na idempotência por e-mail + origem. */
 export const LANDING_LEAD_SOURCE = 'landing_360';
 
-export const LANDING_LEAD_EQUIPE_VALUES = ['1 a 5', '6 a 15', '16 a 50', '50+'] as const;
+export const LANDING_LEAD_EQUIPE_VALUES = ['1 a 5', '6 a 15', '16 a 50', '51+'] as const;
 
 export type LandingLeadEquipe = (typeof LANDING_LEAD_EQUIPE_VALUES)[number];

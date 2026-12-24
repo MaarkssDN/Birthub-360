@@ -123,7 +123,7 @@ export const ADAPTIVE_PILLARS = [
   adaptivePillar(['04', 'b360-bento-p4', 'Performance comercial', 'Acompanhe conversão, velocidade do funil, metas e produtividade da equipe.', '/landing/assets/pillar-performance.jpg', 'b360-c-iris', '#8B7DFF', 'TELEMETRIA & METAS', 'Simulação:', '+24,8% conversão', 'Performance Comercial', 'Telemetria de conversão, velocidade de ciclo entre etapas, metas operacionais e produtividade da equipe com atualização contínua.']),
   adaptivePillar(['05', 'b360-bento-p5', 'Previsibilidade comercial', 'Modele probabilidades, pipeline ponderado e cenários baseados no histórico real.', '/landing/assets/pillar-forecast.jpg', '', '#00D4FF', 'FORECAST PROBABILÍSTICO', 'Simulação:', '94,2% acurácia', 'Previsibilidade Comercial', 'Modelagem estatística de probabilidade, análise de pipeline ponderado e projeções de receita embasadas no histórico real.']),
   adaptivePillar(['06', 'b360-bento-p6', 'Inteligência artificial', 'Um enxame de 20+ agentes especializados e um copiloto conectado aos dados da empresa.', '/landing/assets/pillar-ai.jpg', 'b360-c-pink', '#FF2D9B', 'COPILOTO DE NEGOCIAÇÕES', 'Modo:', 'NBA contextual', 'Inteligência Artificial', 'Copiloto de negociações contextualizado com dados da organização, diagnóstico de entraves e recomendações acionáveis no contexto da conta.']),
-  adaptivePillar(['07', 'b360-bento-p7', 'Automação & conectividade', 'Motor de regras, scanners inteligentes e uma malha de 9 conectores — incluindo Bitrix24.', '/landing/assets/pillar-automation.jpg', 'b360-c-gold', '#FFC107', 'MOTOR DE REGRAS & CONECTORES', 'Simulação:', 'Fila idempotente', 'Automação & Conectividade Multi-CRM', 'Sincronização por APIs abertas e webhooks com conectores em produção (Bitrix24, WhatsApp Official API, VoiceHub e Webhooks/REST); HubSpot, Salesforce e Pipedrive seguem em homologação.']),
+  adaptivePillar(['07', 'b360-bento-p7', 'Automação & conectividade', 'Motor de regras, scanners inteligentes e conectores de CRM e mensageria — incluindo Bitrix24.', '/landing/assets/pillar-automation.jpg', 'b360-c-gold', '#FFC107', 'MOTOR DE REGRAS & CONECTORES', 'Simulação:', 'Fila idempotente', 'Automação & Conectividade Multi-CRM', 'Sincronização por APIs abertas e webhooks com conectores disponíveis na plataforma (Bitrix24, WhatsApp API, VoiceHub e Webhooks/REST); HubSpot, Salesforce e Pipedrive seguem em homologação.']),
   adaptivePillar(['08', 'b360-bento-p8', 'Engajamento comercial', 'Reúna telefonia, interações e histórico de contatos em uma comunicação integrada.', '/landing/assets/pillar-engagement.jpg', 'b360-c-iris', '#8B7DFF', 'VOICEHUB & WHATSAPP', 'Simulação:', '94% sentimento', 'Engajamento Comercial', 'Voice Hub com studio visual e supervisão de chamadas, cold call governado, WhatsApp Official API, mesa de tratamento e app Android dedicado.']),
   adaptivePillar(['09', 'b360-bento-p9', 'Administração e Operações', 'Fundação operacional: settings globais, equipe e papéis, acesso por módulo e feature flags.', '/landing/assets/pillar-admin.jpg', '', '#00D4FF', 'GOVERNANÇA DA PLATAFORMA', 'Escopo:', 'Por organização', 'Administração e Operações', 'Camada de administração da plataforma: configurações globais, gestão de equipe e papéis, controle de acesso a módulos, feature flags e telemetria de consumo.']),
   adaptivePillar(['10', 'b360-bento-p10', 'Mobile & field sales', 'Vendas em campo com gravação de reuniões, sincronização offline e IA edge no app Android.', '/landing/assets/pillar-mobile.jpg', 'b360-c-pink', '#FF2D9B', 'FORÇA DE CAMPO', 'Modo:', 'Offline-first', 'Mobile & Field Sales', 'FieldMeetingRecorder para registrar reuniões externas, sincronização offline, gravação de áudio e IA edge — o vendedor trabalha fora do escritório com a mesma plataforma via app Android (Capacitor).']),
@@ -133,15 +133,15 @@ export const ADAPTIVE_PILLARS = [
 // ECOSSISTEMA DE INTEGRAÇÕES OFICIAIS
 // biome-ignore format: entradas em uma linha para não repetir a estrutura (duplicação Sonar)
 export const ADAPTIVE_INTEGRATIONS = [
-  adaptiveIntegration(['Bitrix24', 'Sincronização bidirecional de leads, contatos, negócios e etapas de funil.', '/landing/assets/bitrix24.svg', 'active' as const, 'Em Produção']),
-  adaptiveIntegration(['WhatsApp Oficial API', 'Conversas oficiais registradas na linha do tempo com opt-in auditável.', '/landing/assets/whatsapp.svg', 'active' as const, 'Em Produção']),
-  adaptiveIntegration(['VoiceHub Telefonia', 'Telefonia em nuvem com discador inteligente, gravação, transcrição e análise por IA.', '/landing/assets/voice.svg', 'active' as const, 'Em Produção']),
-  adaptiveIntegration(['Webhooks & REST APIs', 'Disparo e recepção de eventos customizados com autenticação segura.', '/landing/assets/webhooks.svg', 'active' as const, 'Em Produção']),
-  adaptiveIntegration(['HubSpot', 'Conector em homologação para alinhar inbound marketing e pipeline de vendas.', '/landing/assets/hubspot.svg', 'in_dev' as const, 'Em Homologação']),
-  adaptiveIntegration(['Salesforce', 'Conector em homologação para mapear contas estratégicas e histórico de negociações.', '/landing/assets/salesforce.svg', 'in_dev' as const, 'Em Homologação']),
-  adaptiveIntegration(['Pipedrive', 'Conector em homologação para gestão visual de etapas e atividades comerciais.', '/landing/assets/pipedrive.svg', 'in_dev' as const, 'Em Homologação']),
-  adaptiveIntegration(['Google Workspace', 'Integração planejada com Google Agenda, e-mails corporativos e documentos.', '/landing/assets/google.svg', 'planned' as const, 'Planejado']),
-  adaptiveIntegration(['Microsoft 365', 'Integração planejada com Outlook, Teams e ecossistema de produtividade.', '/landing/assets/microsoft.svg', 'planned' as const, 'Planejado']),
+  adaptiveIntegration(['Bitrix24', 'Sincronização bidirecional de leads, contatos, negócios e etapas de funil.', '/landing/assets/bitrix24.svg', 'active' as const, 'Conector disponível']),
+  adaptiveIntegration(['WhatsApp API', 'Conversas registradas na linha do tempo com controle de opt-out.', '/landing/assets/whatsapp.svg', 'active' as const, 'Conector disponível']),
+  adaptiveIntegration(['VoiceHub Telefonia', 'Discador, gravação, transcrição e resumo de chamadas integrados ao funil.', '/landing/assets/voice.svg', 'active' as const, 'Conector disponível']),
+  adaptiveIntegration(['Webhooks & REST APIs', 'Disparo e recepção de eventos customizados com autenticação por token.', '/landing/assets/webhooks.svg', 'active' as const, 'Conector disponível']),
+  adaptiveIntegration(['HubSpot', 'Conector em homologação para alinhar marketing e pipeline de vendas.', '/landing/assets/hubspot.svg', 'in_dev' as const, 'Em homologação']),
+  adaptiveIntegration(['Salesforce', 'Conector em homologação para sincronizar contas e histórico de negociações.', '/landing/assets/salesforce.svg', 'in_dev' as const, 'Em homologação']),
+  adaptiveIntegration(['Pipedrive', 'Conector em homologação para gestão visual de etapas e atividades.', '/landing/assets/pipedrive.svg', 'in_dev' as const, 'Em homologação']),
+  adaptiveIntegration(['Google Workspace', 'Integração planejada com Google Agenda e e-mails corporativos.', '/landing/assets/google.svg', 'planned' as const, 'Planejado']),
+  adaptiveIntegration(['Microsoft 365', 'Integração planejada com Outlook, Teams e calendário corporativo.', '/landing/assets/microsoft.svg', 'planned' as const, 'Planejado']),
 ];
 
 export function renderPillarIcon(num: string) {
@@ -205,8 +205,8 @@ export function renderPillarVisual(num: string) {
     case '06':
       return (
         <div className="b360-p-float b360-pf6" aria-hidden="true">
-          <b>NBA · simulação contextual</b>
-          <span>Enviar proposta parcelada com ROI estimado em 45 dias.</span>
+          <b>Próxima ação · simulação</b>
+          <span>Retomar contato técnico após 4 dias sem resposta na proposta.</span>
         </div>
       );
     case '08':

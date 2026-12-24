@@ -16,6 +16,45 @@
 
 import type { ProviderResult, ProviderResultStatus } from './search/providers/types.js';
 
+/** Artefato de cópia (PDF/planilha/página): fullwidth dobra via NFKC, invisível sai. */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Chave/provider em variante ('ａｐｏｌｌｏ' + BOM, 'ｃｎｐｊ：１２３') é a mesma identidade:
+ * sem limpar, ganhava circuito/cache novo e furava o cooldown ou duplicava a chamada paga.
+ * Só-invisível preserva a grafia original como identidade própria — nunca funde desconhecidos.
+ */
+function cleanIdentityKey(value: string): string {
+  return cleanCopyText(value) || value;
+}
+
+function cleanProviderKey(provider: string): string {
+  const cleaned = cleanCopyText(provider).toLowerCase();
+  return cleaned || provider;
+}
+
+/** Número textual em variante ('５', '２,０') casa o valor limpo; só-invisível é NaN. */
+function cleanNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return NaN;
+  const cleaned = cleanCopyText(value).replace(/\s/g, '');
+  if (!cleaned) return NaN;
+  return Number(cleaned.includes('.') ? cleaned : cleaned.replace(',', '.'));
+}
+
+/** Opção numérica textual em variante casa o valor; inválida mantém o default documentado. */
+function cleanOption(value: unknown, fallback: number): number {
+  const parsed = cleanNumber(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 // ---------------------------------------------------------------------------
 // 1. Cache TTL em memória
 // ---------------------------------------------------------------------------
@@ -46,7 +85,7 @@ export const CACHE_TTL_MS = {
 
 /** Existe uma entrada de cache válida (não expirada) para esta chave agora? */
 export function hasFreshCacheEntry(key: string): boolean {
-  const hit = cacheStore.get(key);
+  const hit = cacheStore.get(cleanIdentityKey(key));
   return Boolean(hit && hit.expiresAt > Date.now());
 }
 
@@ -73,8 +112,9 @@ export async function withCache<T>(
   fn: () => Promise<T>,
   shouldCache: (value: T) => boolean = () => true,
 ): Promise<T> {
+  const cleanKey = cleanIdentityKey(key);
   const now = Date.now();
-  const hit = cacheStore.get(key);
+  const hit = cacheStore.get(cleanKey);
   if (hit && hit.expiresAt > now) {
     return hit.value as T;
   }
@@ -82,10 +122,10 @@ export async function withCache<T>(
   const value = await fn();
 
   if (shouldCache(value)) {
-    const ttlMs = typeof ttl === 'function' ? ttl(value) : ttl;
-    cacheStore.set(key, { value, expiresAt: now + ttlMs });
+    const ttlMs = cleanOption(typeof ttl === 'function' ? ttl(value) : ttl, 0);
+    cacheStore.set(cleanKey, { value, expiresAt: now + ttlMs });
   } else {
-    cacheStore.delete(key);
+    cacheStore.delete(cleanKey);
   }
 
   return value;
@@ -108,7 +148,11 @@ const RETRYABLE_PROVIDER_STATUSES: ReadonlySet<ProviderResultStatus> = new Set([
 ]);
 
 export function isRetryableProviderStatus(status: ProviderResultStatus): boolean {
-  return RETRYABLE_PROVIDER_STATUSES.has(status);
+  // Status transitório em variante ('ｒａｔｅ＿ｌｉｍｉｔｅｄ') continua transitório;
+  // definitivo em variante não vira transitório e só-invisível não casa nenhum dos dois.
+  return RETRYABLE_PROVIDER_STATUSES.has(
+    cleanCopyText(status).toLowerCase() as ProviderResultStatus,
+  );
 }
 
 export interface RetryOptions {
@@ -131,9 +175,9 @@ export async function withRetry<T>(
   isRetryable: (result: T) => boolean,
   opts: RetryOptions = {},
 ): Promise<T> {
-  const maxRetries = opts.maxRetries ?? 2;
-  const baseDelayMs = opts.baseDelayMs ?? 200;
-  const maxDelayMs = opts.maxDelayMs ?? 2000;
+  const maxRetries = Math.floor(cleanOption(opts.maxRetries, 2));
+  const baseDelayMs = cleanOption(opts.baseDelayMs, 200);
+  const maxDelayMs = cleanOption(opts.maxDelayMs, 2000);
   const sleep = opts.sleep ?? realSleep;
 
   let attempt = 0;
@@ -186,10 +230,11 @@ interface Circuit {
 const circuits = new Map<string, Circuit>();
 
 function getOrCreateCircuit(provider: string): Circuit {
-  let circuit = circuits.get(provider);
+  const key = cleanProviderKey(provider);
+  let circuit = circuits.get(key);
   if (!circuit) {
     circuit = { state: 'closed', consecutiveFailures: 0 };
-    circuits.set(provider, circuit);
+    circuits.set(key, circuit);
   }
   return circuit;
 }
@@ -199,7 +244,7 @@ export function getCircuitState(provider: string): CircuitState {
 }
 
 export function resetCircuit(provider: string): void {
-  circuits.set(provider, { state: 'closed', consecutiveFailures: 0 });
+  circuits.set(cleanProviderKey(provider), { state: 'closed', consecutiveFailures: 0 });
 }
 
 export function resetAllCircuits(): void {
@@ -224,8 +269,8 @@ export async function withCircuitBreaker<T>(
   isFailure: (result: T) => boolean,
   opts: CircuitBreakerOptions = {},
 ): Promise<CircuitBreakerOutcome<T>> {
-  const failureThreshold = opts.failureThreshold ?? 3;
-  const cooldownMs = opts.cooldownMs ?? 30_000;
+  const failureThreshold = Math.max(1, Math.floor(cleanOption(opts.failureThreshold, 3)));
+  const cooldownMs = cleanOption(opts.cooldownMs, 30_000);
   const circuit = getOrCreateCircuit(provider);
   const now = Date.now();
 
@@ -266,14 +311,15 @@ export async function withProviderCircuitBreaker<T>(
   fn: () => Promise<ProviderResult<T>>,
   opts: CircuitBreakerOptions = {},
 ): Promise<ProviderResult<T>> {
+  const cleanProvider = cleanProviderKey(provider);
   const { result } = await withCircuitBreaker<ProviderResult<T>>(
-    provider,
+    cleanProvider,
     fn,
     () => ({
       status: 'error',
-      source: provider,
+      source: cleanProvider,
       latencyMs: 0,
-      errorMessage: `Circuito aberto para "${provider}" — falhas consecutivas recentes; chamada evitada durante o cooldown.`,
+      errorMessage: `Circuito aberto para "${cleanProvider}" — falhas consecutivas recentes; chamada evitada durante o cooldown.`,
     }),
     (result) => isRetryableProviderStatus(result.status),
     opts,
@@ -317,8 +363,23 @@ export interface BudgetTracker {
 }
 
 export function createBudgetTracker(overrides?: Partial<SearchBudget>): BudgetTracker {
+  // Teto textual em variante ('１') casa o valor pedido (zero explícito inclusive);
+  // inválido/só-invisível mantém o default documentado — nunca NaN, que desligaria a
+  // comparação e liberaria o gasto.
+  const budget = { ...DEFAULT_SEARCH_BUDGET };
+  if (overrides && typeof overrides === 'object') {
+    const entries = Object.entries(overrides).sort(([a], [b]) =>
+      a === cleanCopyText(a) ? 1 : b === cleanCopyText(b) ? -1 : 0,
+    );
+    for (const [key, value] of entries) {
+      const field = cleanCopyText(key) as keyof SearchBudget;
+      if (!(field in DEFAULT_SEARCH_BUDGET)) continue;
+      const parsed = cleanNumber(value);
+      if (Number.isFinite(parsed) && parsed >= 0) budget[field] = Math.floor(parsed);
+    }
+  }
   return {
-    budget: { ...DEFAULT_SEARCH_BUDGET, ...(overrides || {}) },
+    budget,
     used: { apiCalls: 0, paidCredits: 0, enrichments: 0 },
   };
 }
@@ -336,10 +397,16 @@ export function isBudgetExhausted(tracker: BudgetTracker): boolean {
   return !hasEnrichmentBudget(tracker);
 }
 
+/** Custo textual em variante casa o valor; inválido/negativo não envenena nem devolve orçamento. */
+function cleanCost(value: unknown, fallback: number): number {
+  const parsed = cleanNumber(value);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
 /** Registra uma chamada de API "comum" (ex: consulta de CNPJ, gratuita). */
 export function recordApiCall(tracker: BudgetTracker, cost: { paidCredits?: number } = {}): void {
   tracker.used.apiCalls += 1;
-  tracker.used.paidCredits += cost.paidCredits ?? 0;
+  tracker.used.paidCredits += cleanCost(cost.paidCredits, 0);
 }
 
 /** Registra uma operação de enriquecimento (ex: Apollo) — paga por definição. */
@@ -348,8 +415,8 @@ export function recordEnrichment(
   cost: { apiCalls?: number; paidCredits?: number } = {},
 ): void {
   tracker.used.enrichments += 1;
-  tracker.used.apiCalls += cost.apiCalls ?? 1;
-  tracker.used.paidCredits += cost.paidCredits ?? 0;
+  tracker.used.apiCalls += cleanCost(cost.apiCalls, 1);
+  tracker.used.paidCredits += cleanCost(cost.paidCredits, 0);
 }
 
 /**
@@ -363,9 +430,16 @@ export function parseSearchBudget(input: unknown): Partial<SearchBudget> | undef
   const raw = input as Record<string, unknown>;
   const out: Partial<SearchBudget> = {};
 
-  for (const field of ['maxApiCalls', 'maxPaidCredits', 'maxEnrichments'] as const) {
-    const value = raw[field];
-    if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
+  // Chave/valor em variante ('ｍａｘＰａｉｄＣｒｅｄｉｔｓ': '５') casa o teto pedido —
+  // ignorar cairia no default frouxo. Chave exata vence a variante; só-invisível é inválido.
+  const entries = Object.entries(raw).sort(([a], [b]) =>
+    a === cleanCopyText(a) ? 1 : b === cleanCopyText(b) ? -1 : 0,
+  );
+  for (const [key, rawValue] of entries) {
+    const field = cleanCopyText(key) as keyof SearchBudget;
+    if (!['maxApiCalls', 'maxPaidCredits', 'maxEnrichments'].includes(field)) continue;
+    const value = cleanNumber(rawValue);
+    if (Number.isFinite(value) && value > 0) {
       out[field] = Math.floor(value);
     }
   }

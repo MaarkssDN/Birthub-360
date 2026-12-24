@@ -26,15 +26,24 @@ import type { UserRole } from '@prisma/client';
 
 export type Role = UserRole;
 
-export const ROLE_HIERARCHY: Record<Role, number> = {
+// FIX-AUTH-69: fonte canônica imutável em runtime. Sem congelar, qualquer
+// importador podia elevar um nível aqui ou empurrar um papel fraco numa
+// lista de piso abaixo — como o piso de `hasRequiredRole` é o MENOR nível
+// da lista, um `push('VISUALIZADOR')` numa lista ADMIN/GESTOR liberava o
+// módulo para todo mundo no processo, sem revisão. `Object.freeze` +
+// tipos readonly: mudar papel/nível/piso volta a ser edição revisável
+// neste arquivo, nunca mutação em runtime.
+export const ROLE_HIERARCHY: Readonly<Record<Role, number>> = Object.freeze({
   ADMIN: 100,
   GESTOR: 75,
   CLOSER: 50,
   SDR: 40,
   VISUALIZADOR: 10,
-};
+});
 
-export const ASSIGNABLE_ROLES: Role[] = Object.keys(ROLE_HIERARCHY) as Role[];
+export const ASSIGNABLE_ROLES: readonly Role[] = Object.freeze(
+  Object.keys(ROLE_HIERARCHY) as Role[],
+);
 
 /**
  * Papel-sentinela para sessões sem um `role` reconhecível (nunca deve acontecer em uso normal —
@@ -50,13 +59,30 @@ export const UNVERIFIED_ROLE = 'UNVERIFIED' as const;
  * Papel desconhecido (fora da hierarquia, dos dois lados) nunca satisfaz uma checagem.
  */
 export function hasRequiredRole(userRole: string, allowedRoles: readonly string[]): boolean {
-  const userLevel = ROLE_HIERARCHY[userRole as Role] ?? 0;
-  const requiredLevel = Math.min(...allowedRoles.map((r) => ROLE_HIERARCHY[r as Role] ?? 999));
+  // FIX-AUTH-71: papel não-string coagia pela chave de objeto —
+  // `ROLE_HIERARCHY[['ADMIN']]` e `ROLE_HIERARCHY[{ toString: () => 'ADMIN' }]`
+  // resolvem 100: contexto de autenticação parcial/malformado (role de JSON
+  // sem validação de tipo, mesma classe da FIX-AUTH-70 no tenant) passava
+  // como ADMIN, e entrada não-string na lista exigida rebaixava o piso.
+  // Só string exata da hierarquia conta, dos dois lados; o resto é
+  // desconhecido (nível 0 / piso inalcançável), fail-closed.
+  const levelOf = (role: unknown): number | null =>
+    typeof role === 'string' && Object.hasOwn(ROLE_HIERARCHY, role)
+      ? ROLE_HIERARCHY[role as Role]
+      : null;
+  // FIX-AUTH-76: lista exigida fora da forma array (string/null/objeto de
+  // config sem validação de tipo) lançava TypeError no `.map` — 500 em vez
+  // de negação — e objeto com `map` forjado rebaixava o piso. Sem array
+  // real não há piso válido: nega até ADMIN, sem lançar.
+  if (!Array.isArray(allowedRoles)) return false;
+  const userLevel = levelOf(userRole) ?? 0;
+  const requiredLevel = Math.min(...allowedRoles.map((r) => levelOf(r) ?? 999));
   return userLevel >= requiredLevel;
 }
 
 export function isKnownRole(role: string): role is Role {
-  return Object.hasOwn(ROLE_HIERARCHY, role);
+  // FIX-AUTH-71: `Object.hasOwn` também coage (`['ADMIN']` → true).
+  return typeof role === 'string' && Object.hasOwn(ROLE_HIERARCHY, role);
 }
 
 /**
@@ -79,7 +105,7 @@ export function isKnownRole(role: string): role is Role {
  * `hasRequiredRole` é a MESMA função usada por todo o resto do RBAC — nenhuma lógica nova, só um
  * nome de domínio para o nível mínimo exigido por este módulo específico.
  */
-export const COMMERCIAL_INTELLIGENCE_ROLES: readonly Role[] = ['ADMIN', 'GESTOR'];
+export const COMMERCIAL_INTELLIGENCE_ROLES: readonly Role[] = Object.freeze(['ADMIN', 'GESTOR']);
 
 export function canAccessCommercialIntelligence(role: string): boolean {
   return hasRequiredRole(role, COMMERCIAL_INTELLIGENCE_ROLES);
@@ -91,7 +117,7 @@ export function canAccessCommercialIntelligence(role: string): boolean {
  * (`RequireRole` em `App.tsx`) e o item de navegação condicional (`Sidebar.tsx`) nunca divergirem
  * do que o backend realmente exige — só VISUALIZADOR (e papel desconhecido) ficam de fora.
  */
-export const MESA_TRATAMENTO_ROLES: readonly Role[] = ['ADMIN', 'GESTOR', 'CLOSER', 'SDR'];
+export const MESA_TRATAMENTO_ROLES: readonly Role[] = Object.freeze(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
 
 export function canAccessMesaTratamento(role: string): boolean {
   return hasRequiredRole(role, MESA_TRATAMENTO_ROLES);
@@ -103,7 +129,7 @@ export function canAccessMesaTratamento(role: string): boolean {
  * de papéis de `MESA_TRATAMENTO_ROLES` (ADMIN/GESTOR/CLOSER/SDR). VISUALIZADOR fica de fora porque
  * este módulo cria/altera dado (consentimento, sugestão de campo de CRM), não é só leitura.
  */
-export const COPILOTO_IA_ROLES: readonly Role[] = ['ADMIN', 'GESTOR', 'CLOSER', 'SDR'];
+export const COPILOTO_IA_ROLES: readonly Role[] = Object.freeze(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
 
 export function canAccessCopilotoIa(role: string): boolean {
   return hasRequiredRole(role, COPILOTO_IA_ROLES);
@@ -116,7 +142,7 @@ export function canAccessCopilotoIa(role: string): boolean {
  * (conectar/desconectar/testar webhook) — CLOSER/SDR aprovam a sugestão (`COPILOTO_IA_ROLES`), mas
  * não configuram o destino nem disparam a escrita no Bitrix.
  */
-export const COPILOTO_IA_MANAGEMENT_ROLES: readonly Role[] = ['ADMIN', 'GESTOR'];
+export const COPILOTO_IA_MANAGEMENT_ROLES: readonly Role[] = Object.freeze(['ADMIN', 'GESTOR']);
 
 export function canManageCopilotoIaBitrixMapping(role: string): boolean {
   return hasRequiredRole(role, COPILOTO_IA_MANAGEMENT_ROLES);

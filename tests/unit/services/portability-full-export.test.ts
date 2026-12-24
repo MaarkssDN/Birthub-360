@@ -31,6 +31,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }));
 
+import { ANONYMIZED_CONTACT_NAME } from '@/shared/services/dataSubjectErasure.service.js';
 import { exportDataSubjectDossier } from '@/shared/services/dataSubjectPortability.service.js';
 
 const ORG_ID = 'org-portability-test';
@@ -125,6 +126,39 @@ describe('LGPD Data Subject Portability Service (Art. 18, V / DIV-AGENTE-21-002)
         contactId: 'inexistente',
       }),
     ).rejects.toThrow(/não encontrado na organização/);
+  });
+
+  it('retorna 404 para titular já anonimizado, sem consultar entidades nem auditar export', async () => {
+    contactFindFirstMock.mockResolvedValueOnce({
+      id: CONTACT_ID,
+      organizationId: ORG_ID,
+      name: ANONYMIZED_CONTACT_NAME,
+      email: null,
+      phone: null,
+      whatsapp: null,
+      birthDate: null,
+      observations: null,
+      customFields: {},
+      createdAt: new Date('2026-01-01T10:00:00Z'),
+      updatedAt: new Date('2026-06-01T10:00:00Z'),
+    });
+
+    await expect(
+      exportDataSubjectDossier({
+        organizationId: ORG_ID,
+        contactId: CONTACT_ID,
+      }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: expect.stringContaining('não encontrado na organização'),
+    });
+
+    expect(leadFindManyMock).not.toHaveBeenCalled();
+    expect(whatsAppFindManyMock).not.toHaveBeenCalled();
+    expect(voiceCallFindManyMock).not.toHaveBeenCalled();
+    expect(copilotoFindManyMock).not.toHaveBeenCalled();
+    expect(timelineFindManyMock).not.toHaveBeenCalled();
+    expect(auditLogCreateMock).not.toHaveBeenCalled();
   });
 
   it('compila dossiê completo de dados agregando todas as entidades sem dados de terceiros', async () => {

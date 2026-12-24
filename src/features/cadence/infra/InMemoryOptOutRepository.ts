@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   type NormalizedOptOutSubject,
+  normalizeOptOutIdentifier,
   type OptOutRecord,
   type OptOutRepository,
   subjectsMatch,
@@ -27,16 +28,23 @@ export class InMemoryOptOutRepository implements OptOutRepository {
     organizationId: string,
     subject: NormalizedOptOutSubject,
   ): Promise<OptOutRecord[]> {
+    const normalizedOrganizationId = normalizeOptOutIdentifier(organizationId);
     return this.records.filter(
       (r) =>
-        r.organizationId === organizationId &&
+        normalizedOrganizationId !== null &&
+        normalizeOptOutIdentifier(r.organizationId) === normalizedOrganizationId &&
         subjectsMatch({ leadId: r.leadId, email: r.email, phoneE164: r.phoneE164 }, subject),
     );
   }
 
   async list(organizationId: string, limit?: number): Promise<OptOutRecord[]> {
+    const normalizedOrganizationId = normalizeOptOutIdentifier(organizationId);
     const sorted = this.records
-      .filter((r) => r.organizationId === organizationId)
+      .filter(
+        (r) =>
+          normalizedOrganizationId !== null &&
+          normalizeOptOutIdentifier(r.organizationId) === normalizedOrganizationId,
+      )
       .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
 
     if (limit === undefined) {

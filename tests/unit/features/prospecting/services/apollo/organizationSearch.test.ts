@@ -143,3 +143,59 @@ describe('fetchApolloCandidates — 4xx definitivo (não retenta)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1); // 401 é definitivo — nunca retenta
   });
 });
+
+describe('fetchApolloCandidates — payload fora do contrato (pilha Elisa)', () => {
+  it('organizations não-array / corpo nulo vira lista vazia sem error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { organizations: 'oops' })),
+    );
+    await expect(fetchApolloCandidates(criteria, 5)).resolves.toEqual({ candidates: [] });
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    await expect(fetchApolloCandidates(criteria, 5)).resolves.toEqual({ candidates: [] });
+  });
+
+  it('filtra itens não-objeto e campos fora do tipo não vazam nem derrubam o ranking', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          organizations: [
+            null,
+            'lixo',
+            {
+              name: 42,
+              industry: 7,
+              estimated_num_employees: '80',
+              city: ['Niterói'],
+              state: { uf: 'RJ' },
+              primary_domain: 123,
+              website_url: null,
+              linkedin_url: ['https://linkedin.com/company/x'],
+              phone: 21999999999,
+              primary_phone: '21999999999',
+              founded_year: '2001',
+              annual_revenue: '1000000',
+              technology_names: 'salesforce',
+            },
+          ],
+        }),
+      ),
+    );
+    const result = await fetchApolloCandidates(criteria, 5);
+    expect(result.error).toBeUndefined();
+    expect(result.candidates).toHaveLength(1);
+    expect(result.candidates[0].tradeName).toBe('Empresa sem nome (Apollo)');
+    expect(result.candidates[0].segment).toBe(criteria.segmento);
+    expect(result.candidates[0].segmentObserved).toBe(false);
+    expect(result.candidates[0].size).toBe('Não informado');
+    expect(result.candidates[0].location).toBe('');
+    expect(result.candidates[0].website).toBeNull();
+    expect(result.candidates[0].linkedinUrl).toBeNull();
+    expect(result.candidates[0].phone).toBeNull();
+    expect(result.candidates[0].foundedYear).toBeNull();
+    expect(result.candidates[0].annualRevenue).toBeNull();
+    expect(result.candidates[0].technologies).toBeUndefined();
+  });
+});

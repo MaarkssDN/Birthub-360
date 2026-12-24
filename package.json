@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "type": "module",
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=22.0.0"
   },
   "allowScripts": {
     "@prisma/engines@7.10.0": true,
@@ -17,7 +17,7 @@
     "msgpackr-extract@3.0.4": true,
     "msw@2.15.0": true,
     "prisma@7.10.0": true,
-    "protobufjs@7.6.5": true,
+    "protobufjs@7.6.6": true,
     "ssh2@1.17.0": true,
     "tesseract.js@7.0.0": true
   },
@@ -88,6 +88,7 @@
     "verify:openapi-drift": "tsx scripts/verify-openapi-drift.ts",
     "verify:rls-coverage": "tsx scripts/security/check-rls-coverage.ts",
     "verify:migration-drift": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+    "eval:promptfoo": "npx --yes promptfoo@0.128.0 eval -c tests/evals/promptfoo.config.yaml --no-cache",
     "eval:golden": "tsx scripts/evaluate-golden-dataset-live.ts",
     "verify:prod": "tsx scripts/verify-prod.ts",
     "reset:passwords": "tsx scripts/reset-passwords.ts",
@@ -257,7 +258,7 @@
     "@xenova/transformers": {
       "sharp": "^0.35.3"
     },
-    "protobufjs": "7.6.5",
+    "protobufjs": "7.6.6",
     "lodash": "^4.17.24",
     "react-router": "^7.18.7",
     "js-yaml": "^4.1.0",
@@ -320,6 +321,7 @@
     "@axe-core/playwright": "^4.13.0",
     "@biomejs/biome": "^2.6.8",
     "@cyclonedx/cyclonedx-npm": "^6.0.1",
+    "@electric-sql/pglite": "0.4.3",
     "@eslint/js": "^10.0.1",
     "@faker-js/faker": "^10.6.0",
     "@opentelemetry/auto-instrumentations-node": "^0.83.1",
@@ -380,7 +382,7 @@
     "tsx": "^4.23.13",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.2",
-    "vite": "^6.4.4",
+    "vite": "^6.4.6",
     "vite-plugin-pwa": "^1.3.0",
     "vitest": "^4.1.12",
     "vitest-mock-extended": "^5.0.0"

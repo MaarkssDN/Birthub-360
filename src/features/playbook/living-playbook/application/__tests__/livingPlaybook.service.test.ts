@@ -15,6 +15,7 @@ const cleanAndParseJsonMock = vi.fn();
 const playbookInsightFindFirstMock = vi.fn();
 const playbookInsightCreateMock = vi.fn();
 const playbookInsightUpdateMock = vi.fn();
+const playbookInsightUpdateManyMock = vi.fn();
 
 vi.mock('../../../../../lib/prisma.js', () => ({
   prisma: {
@@ -25,6 +26,7 @@ vi.mock('../../../../../lib/prisma.js', () => ({
       findFirst: (...args: unknown[]) => playbookInsightFindFirstMock(...args),
       create: (...args: unknown[]) => playbookInsightCreateMock(...args),
       update: (...args: unknown[]) => playbookInsightUpdateMock(...args),
+      updateMany: (...args: unknown[]) => playbookInsightUpdateManyMock(...args),
     },
   },
 }));
@@ -56,6 +58,7 @@ afterEach(() => {
   playbookInsightFindFirstMock.mockResolvedValue(null);
   playbookInsightCreateMock.mockResolvedValue({ id: 'insight-1' });
   playbookInsightUpdateMock.mockResolvedValue({ id: 'insight-1' });
+  playbookInsightUpdateManyMock.mockResolvedValue({ count: 1 });
 });
 
 function positiveAction(leadId: string, body: string, id = `action-${leadId}`) {
@@ -135,6 +138,86 @@ describe('generateWinningPatterns', () => {
       sourceExcerpts: ['Abordagem consultiva A', 'Abordagem consultiva B'],
       sourceActionIds: ['action-lead-1', 'action-lead-2'],
       insightId: 'insight-1',
+    });
+  });
+
+  it('agrupa segmento com caixa/acento e owner/leadId com bordas — mesmo vendedor+segmento não fragmenta abaixo do mínimo (FIX-PLAYBOOKS-18)', async () => {
+    pendingActionFindManyMock.mockResolvedValue([
+      positiveAction(' lead-1 ', 'Abordagem consultiva A', 'action-1'),
+      positiveAction('lead-2', 'Abordagem consultiva B', 'action-2'),
+    ]);
+    leadFindManyMock.mockResolvedValue([
+      { id: 'lead-1', owner: ' user-1 ', company: { segment: 'Saúde' } },
+      { id: 'lead-2', owner: 'user-1', company: { segment: ' saude ' } },
+    ]);
+    userFindManyMock.mockResolvedValue([{ id: 'user-1', name: 'Maria Souza' }]);
+    invokeMock.mockResolvedValue({
+      content: 'x',
+      response_metadata: { model: 'm', tokenUsage: {} },
+    });
+    cleanAndParseJsonMock.mockReturnValue([
+      {
+        patternTitle: 'Abertura consultiva',
+        patternDescription: 'Valida a dor antes de apresentar a solução.',
+        suggestedScript: 'Oi! Notei que vocês costumam enfrentar X — é algo real pra vocês hoje?',
+      },
+    ]);
+
+    const result = await generateWinningPatterns('org-1');
+
+    expect(leadFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ['lead-1', 'lead-2'] } }),
+      }),
+    );
+    expect(result.suggestions).toHaveLength(1);
+    expect(result.suggestions[0]).toMatchObject({
+      sellerId: 'user-1',
+      sellerName: 'Maria Souza',
+      segment: 'Saúde',
+      evidenceCount: 2,
+      sourceActionIds: ['action-1', 'action-2'],
+    });
+  });
+
+  it('casa leadId/owner/segmento copiados invisível/fullwidth e ignora trecho só-invisível (FIX-PLAYBOOKS-30)', async () => {
+    pendingActionFindManyMock.mockResolvedValue([
+      positiveAction('ｌｅａｄ-１', 'Abordagem consultiva A', 'action-1'),
+      positiveAction('lead-2', 'Abordagem consultiva B', 'action-2'),
+      positiveAction('lead-3', '\u200b\ufeff', 'action-3'),
+    ]);
+    leadFindManyMock.mockResolvedValue([
+      { id: 'lead-1', owner: 'ｕｓｅｒ-１', company: { segment: 'Ｓａúｄｅ' } },
+      { id: 'lead-2', owner: 'user-1\u200b', company: { segment: 'saude' } },
+      { id: 'lead-3', owner: 'user-1', company: { segment: 'Saúde' } },
+    ]);
+    userFindManyMock.mockResolvedValue([{ id: 'user-1', name: 'Maria Souza' }]);
+    invokeMock.mockResolvedValue({
+      content: 'x',
+      response_metadata: { model: 'm', tokenUsage: {} },
+    });
+    cleanAndParseJsonMock.mockReturnValue([
+      {
+        patternTitle: 'Abertura consultiva',
+        patternDescription: 'Valida a dor antes de apresentar a solução.',
+        suggestedScript: 'Oi! Notei que vocês costumam enfrentar X — é algo real pra vocês hoje?',
+      },
+    ]);
+
+    const result = await generateWinningPatterns('org-1');
+
+    expect(leadFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { in: ['lead-1', 'lead-2', 'lead-3'] } }),
+      }),
+    );
+    expect(result.suggestions).toHaveLength(1);
+    expect(result.suggestions[0]).toMatchObject({
+      sellerId: 'user-1',
+      sellerName: 'Maria Souza',
+      segment: 'Saúde',
+      evidenceCount: 2,
+      sourceActionIds: ['action-1', 'action-2'],
     });
   });
 
@@ -316,12 +399,13 @@ describe('broadcastWinningPattern', () => {
         body: expect.stringContaining('Maria Souza'),
       }),
     );
-    expect(playbookInsightUpdateMock).not.toHaveBeenCalled();
+    expect(playbookInsightUpdateManyMock).not.toHaveBeenCalled();
   });
 
   it('marca o PlaybookInsight como BROADCAST quando insightId é informado, sem impedir a notificação', async () => {
     notificationCreateMock.mockResolvedValue({ id: 'notif-2' });
     playbookInsightUpdateMock.mockResolvedValue({ id: 'insight-1' });
+    playbookInsightUpdateManyMock.mockResolvedValue({ count: 1 });
 
     const result = await broadcastWinningPattern(
       'org-1',
@@ -336,15 +420,15 @@ describe('broadcastWinningPattern', () => {
     );
 
     expect(result).toEqual({ id: 'notif-2' });
-    expect(playbookInsightUpdateMock).toHaveBeenCalledWith({
-      where: { id: 'insight-1' },
+    expect(playbookInsightUpdateManyMock).toHaveBeenCalledWith({
+      where: { id: 'insight-1', organizationId: 'org-1' },
       data: expect.objectContaining({ status: 'BROADCAST', broadcastBy: 'user-gestor-1' }),
     });
   });
 
   it('não desfaz a notificação já criada quando a atualização do PlaybookInsight falha', async () => {
     notificationCreateMock.mockResolvedValue({ id: 'notif-3' });
-    playbookInsightUpdateMock.mockRejectedValue(new Error('banco fora do ar'));
+    playbookInsightUpdateManyMock.mockRejectedValue(new Error('banco fora do ar'));
 
     const result = await broadcastWinningPattern('org-1', {
       sellerName: 'Maria Souza',
@@ -355,5 +439,126 @@ describe('broadcastWinningPattern', () => {
     });
 
     expect(result).toEqual({ id: 'notif-3' });
+  });
+
+  it('escopa o insight ao tenant e apara bordas: id de outra org não casa e só-espaços é ausente', async () => {
+    notificationCreateMock.mockResolvedValue({ id: 'notif-4' });
+    playbookInsightUpdateManyMock.mockResolvedValue({ count: 0 });
+
+    const result = await broadcastWinningPattern('org-1', {
+      sellerName: 'Maria Souza',
+      segment: 'Varejo',
+      patternTitle: 'Abertura consultiva',
+      suggestedScript: 'Oi! Notei que vocês...',
+      insightId: '  insight-de-outra-org  ',
+    });
+
+    expect(result).toEqual({ id: 'notif-4' });
+    expect(playbookInsightUpdateManyMock).toHaveBeenCalledWith({
+      where: { id: 'insight-de-outra-org', organizationId: 'org-1' },
+      data: expect.objectContaining({ status: 'BROADCAST' }),
+    });
+    expect(playbookInsightUpdateMock).not.toHaveBeenCalled();
+
+    playbookInsightUpdateManyMock.mockClear();
+    await broadcastWinningPattern('org-1', {
+      sellerName: 'Maria Souza',
+      segment: 'Varejo',
+      patternTitle: 'Abertura consultiva',
+      suggestedScript: 'Oi! Notei que vocês...',
+      insightId: '   ',
+    });
+    expect(playbookInsightUpdateManyMock).not.toHaveBeenCalled();
+  });
+
+  it('casa insightId copiado invisível/fullwidth e só-invisível é ausente (FIX-PLAYBOOKS-30)', async () => {
+    notificationCreateMock.mockResolvedValue({ id: 'notif-5' });
+
+    await broadcastWinningPattern('org-1', {
+      sellerName: 'Maria Souza',
+      segment: 'Varejo',
+      patternTitle: 'Abertura consultiva',
+      suggestedScript: 'Oi! Notei que vocês...',
+      insightId: 'ｉｎｓｉｇｈｔ-１\ufeff',
+    });
+    expect(playbookInsightUpdateManyMock).toHaveBeenCalledWith({
+      where: { id: 'insight-1', organizationId: 'org-1' },
+      data: expect.objectContaining({ status: 'BROADCAST' }),
+    });
+
+    playbookInsightUpdateManyMock.mockClear();
+    await broadcastWinningPattern('org-1', {
+      sellerName: 'Maria Souza',
+      segment: 'Varejo',
+      patternTitle: 'Abertura consultiva',
+      suggestedScript: 'Oi! Notei que vocês...',
+      insightId: '\u200b\ufeff',
+    });
+    expect(playbookInsightUpdateManyMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('FIX-PLAYBOOKS-33 — tenant/rótulo copiado invisível/fullwidth', () => {
+  it('geração casa tenant copiado e só-invisível não consulta fantasma nem chama IA', async () => {
+    pendingActionFindManyMock.mockResolvedValue([]);
+
+    await generateWinningPatterns('ｏｒｇ-１\u200b');
+    expect(pendingActionFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ organizationId: 'org-1' }) }),
+    );
+
+    pendingActionFindManyMock.mockClear();
+    const result = await generateWinningPatterns('\u200b\ufeff');
+    expect(result.suggestions).toEqual([]);
+    expect(result.emptyReason).toBeTruthy();
+    expect(pendingActionFindManyMock).not.toHaveBeenCalled();
+    expect(getAiModelMock).not.toHaveBeenCalled();
+  });
+
+  it('broadcast casa tenant/vendedor/segmento/título/ator copiados e só-invisível não anuncia', async () => {
+    notificationCreateMock.mockResolvedValue({ id: 'notif-6' });
+
+    const result = await broadcastWinningPattern(
+      'ｏｒｇ-１\ufeff',
+      {
+        sellerName: 'Ｍａｒｉａ Souza\u200b',
+        segment: 'Ｖａｒｅｊｏ',
+        patternTitle: 'Ａｂｅｒｔｕｒａ consultiva',
+        suggestedScript: 'Oi! Notei que vocês...',
+        insightId: 'ｉｎｓｉｇｈｔ-１',
+      },
+      'ｕｓｅｒ-gestor-１\u200b',
+    );
+
+    expect(result).toEqual({ id: 'notif-6' });
+    expect(notificationCreateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: 'org-1',
+        title: expect.stringContaining('Abertura consultiva'),
+        body: expect.stringContaining('Maria Souza'),
+      }),
+    );
+    expect(notificationCreateMock.mock.calls[0][0].body).toContain('"Varejo"');
+    expect(playbookInsightUpdateManyMock).toHaveBeenCalledWith({
+      where: { id: 'insight-1', organizationId: 'org-1' },
+      data: expect.objectContaining({ status: 'BROADCAST', broadcastBy: 'user-gestor-1' }),
+    });
+
+    notificationCreateMock.mockClear();
+    const ghost = await broadcastWinningPattern('\u200b\ufeff', {
+      sellerName: 'Maria Souza',
+      segment: 'Varejo',
+      patternTitle: 'Abertura consultiva',
+      suggestedScript: 'Oi!',
+    });
+    const blankLabel = await broadcastWinningPattern('org-1', {
+      sellerName: '\u200b',
+      segment: 'Varejo',
+      patternTitle: 'Abertura consultiva',
+      suggestedScript: 'Oi!',
+    });
+    expect(ghost).toBeNull();
+    expect(blankLabel).toBeNull();
+    expect(notificationCreateMock).not.toHaveBeenCalled();
   });
 });

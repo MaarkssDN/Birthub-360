@@ -333,3 +333,23 @@ describe('paridade com o cascade legado (prospecting.service.ts antes desta refa
     if (nominatimIdx !== -1) expect(placesIdx).toBeLessThan(nominatimIdx);
   });
 });
+
+describe('planCompanyDiscovery — limites (FIX-PROSPECCAO-9)', () => {
+  it('intent fora de buildSearchIntent não gera cota NaN nem acima do teto', () => {
+    const nanPlan = planCompanyDiscovery(baseIntent({ quantityRequested: Number.NaN }), 'hybrid');
+    expect(nanPlan.steps.every((step) => Number.isFinite(step.quota) && step.quota >= 1)).toBe(
+      true,
+    );
+    const hugePlan = planCompanyDiscovery(baseIntent({ quantityRequested: 100_000 }), 'hybrid');
+    expect(Math.max(...hugePlan.steps.map((step) => step.quota))).toBeLessThanOrEqual(25);
+  });
+
+  it('gatheredCount inválido não gera cota de reforço NaN', () => {
+    const fallback = planShortfallFallback(
+      baseIntent({ quantityRequested: 10 }),
+      'hybrid',
+      Number.NaN,
+    );
+    expect(fallback?.quota).toBe(10);
+  });
+});

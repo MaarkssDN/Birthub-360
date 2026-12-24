@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import 'dotenv/config';
 import { logger } from '../lib/logger.js';
+import { productionHttpsUrlViolation } from './network.js';
 
 const envSchema = z
   .object({
@@ -151,6 +152,13 @@ const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
+    // Kill switch global do acesso por API key (/api/v1, spec Ciro 20). Default false:
+    // mesmo com a feature flag API_KEY_ACCESS_ENABLED ligada por uma organização, nenhuma
+    // chave autentica sem esta env explicitamente 'true' (ativação controlada).
+    API_KEY_ACCESS_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
     // SEC-001/SEC-002 (Sprint 01/Onda 13): segredo de "operador de plataforma", separado do papel
     // ADMIN de tenant. ADMIN de tenant já é exigido pelo próprio RBAC de negócio — este token é a
     // segunda trava de "isso é infraestrutura compartilhada entre TODAS as organizações, não uma
@@ -205,6 +213,24 @@ const envSchema = z
       .default('false')
       .transform((value) => value === 'true'),
     N8N_WEBHOOK_URL: z.string().url().optional(),
+
+    // ── WhatsApp: transporte Baileys embutido (default) ou Evolution API 2.3.8 ──
+    // Blueprint 45 Onda 1 (Agente 56): a Evolution é só transporte atrás de
+    // whatsapp.service.ts; consentimento/opt-out/janela continuam no Birthub. Default
+    // 'baileys' = comportamento atual, rollback é voltar a flag. As EVOLUTION_* são
+    // opcionais aqui para a aplicação subir sem a Evolution; com WHATSAPP_TRANSPORT=evolution
+    // e sem URL/chave, o envio falha fechado (503) em vez de cair para o Baileys em silêncio.
+    WHATSAPP_TRANSPORT: z.enum(['baileys', 'evolution']).default('baileys'),
+    EVOLUTION_API_URL: z.string().url().optional(),
+    EVOLUTION_API_KEY: z.string().optional(),
+    // Segredo compartilhado do webhook de entrada da Evolution (header
+    // x-evolution-webhook-secret, comparado em tempo constante). Sem ele, o webhook
+    // responde 503 e nada é escrito.
+    EVOLUTION_WEBHOOK_SECRET: z.string().optional(),
+    // URL interna que a Evolution usa para devolver eventos ao Birthub
+    // (ex.: http://app:3005/api/whatsapp/evolution/webhook). Sem ela, a instância é
+    // criada sem webhook e a entrada não chega — configurar junto da flag.
+    EVOLUTION_WEBHOOK_URL: z.string().url().optional(),
 
     // ── SDR de voz (Birth Voices Hub) ────────────────────────────────────────
     // Todas opcionais: sem elas a integração fica inerte (nenhuma ligação é disparada e o webhook
@@ -296,6 +322,12 @@ const envSchema = z
      * (/api/public/lead-capture). Vazio = cai para SMTP_FROM/SMTP_USER; sem nenhum
      * dos três a rota responde 503 (nunca finge captura). */
     LEAD_CAPTURE_EMAIL: z.string().optional(),
+    /** Sync IMAP de caixa por organização (Ícaro 55 F2). Desligado por padrão;
+     * ligar exige decisão de Marcelo + custódia da credencial (Safira 98). */
+    IMAP_MAILBOX_SYNC_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
 
     // Segredo do webhook /api/webhooks/email/inbound (CYC-003, onda 26) — transporte de e-mail de
     // ENTRADA, hoje um stub (nenhum provedor real de inbound-parse plugado, ver
@@ -467,6 +499,31 @@ if (_env.success && _env.data.NODE_ENV === 'production') {
       if (process.env.NODE_ENV !== 'test') {
         process.exit(1);
       }
+    }
+  }
+}
+
+// FIX-AUTH-17: em produção, BETTER_AUTH_URL/PUBLIC_BASE_URL configuradas precisam ser https://
+// (resíduo da FIX-AUTH-16: a origem http da própria aplicação entrava em trustedOrigins e nos
+// callbacks/webhooks sem TLS). Sem exceção loopback/LAN: o .env.example só documenta
+// http://localhost em desenvolvimento e os docs de deploy fixam https:// em produção. Mesmo
+// padrão fail-fast das travas acima; a mensagem nomeia a variável, sem ecoar o valor bruto.
+if (_env.success && _env.data.NODE_ENV === 'production') {
+  const violations = [
+    productionHttpsUrlViolation('BETTER_AUTH_URL', _env.data.BETTER_AUTH_URL, {
+      production: true,
+    }),
+    productionHttpsUrlViolation('PUBLIC_BASE_URL', _env.data.PUBLIC_BASE_URL, {
+      production: true,
+    }),
+  ].filter((violation): violation is string => violation !== null);
+
+  if (violations.length > 0) {
+    logger.error(
+      `❌ Configuração inválida em produção: ${violations.join('; ')}. Abortando inicialização.`,
+    );
+    if (process.env.NODE_ENV !== 'test') {
+      process.exit(1);
     }
   }
 }

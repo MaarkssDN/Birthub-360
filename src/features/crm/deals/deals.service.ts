@@ -54,33 +54,105 @@ export class InvalidDealPatchError extends Error {
   }
 }
 
-function assertValidDealPatch(patch: DealUpdatePatch): void {
+const PATCH_KEYS = new Set(['title', 'stageId', 'valueCents']);
+/** Teto do lote atômico: transação gigante segura locks e estoura timeout sem erro claro. */
+export const MAX_DEAL_BATCH_SIZE = 500;
+
+// Cópia de PDF/planilha/página traz id em largura total ou com zero-width:
+// NFKC dobra fullwidth/NBSP para ASCII e invisível sai — nenhum faz parte de id real.
+function cleanCopyId(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
+function normalizeId(value: string | undefined, field: string): string {
+  const normalized = value === undefined ? '' : cleanCopyId(value);
+  if (!normalized) throw new Error(`${field} é obrigatório para atualizar um Deal.`);
+  return normalized;
+}
+
+function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
+  // Chave desconhecida não pode ser ignorada em silêncio queimando version:
+  // o caller acreditaria que gravou um campo que nunca foi persistido.
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
     throw new InvalidDealPatchError('o patch deve ser um objeto.');
   }
-  const keys = Object.keys(patch).filter(
-    (k) => (patch as Record<string, unknown>)[k] !== undefined,
-  );
+  // Chave máquina copiada (fullwidth/zero-width) casa o campo limpo; a mesma
+  // chave em duas grafias com valores divergentes é ambígua, não "última vence".
+  const canonical: Record<string, unknown> = {};
+  for (const [rawKey, value] of Object.entries(patch as Record<string, unknown>)) {
+    if (value === undefined) continue;
+    const key = cleanCopyId(rawKey);
+    if (key in canonical && canonical[key] !== value) {
+      throw new InvalidDealPatchError(`campo "${key}" aparece duplicado no patch.`);
+    }
+    canonical[key] = value;
+  }
+  const keys = Object.keys(canonical);
   if (keys.length === 0) {
     // Patch vazio não deve queimar um incremento de `version` nem gravar no-op.
     throw new InvalidDealPatchError('o patch não pode ser vazio.');
   }
+  const unknown = keys.filter((k) => !PATCH_KEYS.has(k));
+  if (unknown.length > 0) {
+    throw new InvalidDealPatchError(
+      `campo(s) não permitido(s) no patch: ${unknown.join(', ')}. Permitidos: title, stageId, valueCents.`,
+    );
+  }
+  patch = canonical as DealUpdatePatch;
+  // Título é texto do usuário: só invisível sai e bordas aparadas (sem NFKC —
+  // largura/acento preservados); só-invisível vale como vazio, não título fantasma.
+  const title =
+    patch.title === undefined
+      ? undefined
+      : typeof patch.title === 'string'
+        ? patch.title.replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').trim()
+        : null;
   if (patch.title !== undefined) {
-    if (typeof patch.title !== 'string' || !patch.title.trim() || patch.title.length > 500) {
+    if (!title || title.length > 500) {
       throw new InvalidDealPatchError('title deve ser uma string não vazia (máx. 500 caracteres).');
     }
   }
+  const stageId =
+    patch.stageId === undefined
+      ? undefined
+      : typeof patch.stageId === 'string'
+        ? cleanCopyId(patch.stageId)
+        : null;
   if (patch.stageId !== undefined) {
-    if (typeof patch.stageId !== 'string' || !patch.stageId.trim()) {
+    if (!stageId) {
       throw new InvalidDealPatchError('stageId deve ser uma string não vazia quando informado.');
     }
   }
   if (
     patch.valueCents !== undefined &&
-    (!Number.isInteger(patch.valueCents) || patch.valueCents < 0)
+    (!Number.isSafeInteger(patch.valueCents) || patch.valueCents < 0)
   ) {
-    throw new InvalidDealPatchError('valueCents deve ser um inteiro >= 0 (centavos).');
+    throw new InvalidDealPatchError('valueCents deve ser um inteiro seguro >= 0 (centavos).');
   }
+  return {
+    ...(title ? { title } : {}),
+    ...(stageId ? { stageId } : {}),
+    ...(patch.valueCents !== undefined ? { valueCents: patch.valueCents } : {}),
+  };
+}
+
+function assertReturnedRecord(
+  record: DealRecord,
+  tenantId: string,
+  dealId: string,
+  expectedVersion: number,
+): DealRecord {
+  // Não confiar cegamente no port: registro de outro tenant/deal ou sem o
+  // incremento de version é falso sucesso, não atualização comprovada.
+  if (record.tenantId !== tenantId || record.id !== dealId || record.version !== expectedVersion + 1) {
+    throw new Error(
+      `Repositório retornou registro inconsistente para o Deal "${dealId}" do tenant informado.`,
+    );
+  }
+  return record;
 }
 
 export class DealsService {
@@ -92,22 +164,23 @@ export class DealsService {
     expectedVersion: number;
     patch: DealUpdatePatch;
   }): Promise<DealRecord> {
-    if (!params.tenantId?.trim()) {
-      throw new Error('tenantId é obrigatório para atualizar um Deal.');
-    }
-    if (!params.dealId?.trim()) {
-      throw new Error('dealId é obrigatório para atualizar um Deal.');
-    }
+    const tenantId = normalizeId(params.tenantId, 'tenantId');
+    const dealId = normalizeId(params.dealId, 'dealId');
     if (!Number.isInteger(params.expectedVersion) || params.expectedVersion < 1) {
       throw new Error('expectedVersion deve ser um inteiro positivo (>= 1).');
     }
-    assertValidDealPatch(params.patch);
+    const patch = assertValidDealPatch(params.patch);
 
-    const updated = await this.repo.updateIfVersionMatches(params);
+    const updated = await this.repo.updateIfVersionMatches({
+      tenantId,
+      dealId,
+      expectedVersion: params.expectedVersion,
+      patch,
+    });
     if (!updated) {
-      throw new OptimisticLockConflictError(params.dealId, params.expectedVersion);
+      throw new OptimisticLockConflictError(dealId, params.expectedVersion);
     }
-    return updated;
+    return assertReturnedRecord(updated, tenantId, dealId, params.expectedVersion);
   }
 
   async batchUpdateDealStagesAtomically(params: {
@@ -115,48 +188,52 @@ export class DealsService {
     targetStageId: string;
     deals: readonly { dealId: string; expectedVersion: number }[];
   }): Promise<DealRecord[]> {
-    if (!params.tenantId?.trim()) {
-      throw new Error('tenantId é obrigatório para atualização em lote de Deals.');
-    }
-    if (!params.targetStageId?.trim()) {
-      throw new Error('targetStageId é obrigatório para atualização em lote de Deals.');
-    }
+    const tenantId = normalizeId(params.tenantId, 'tenantId');
+    const targetStageId = normalizeId(params.targetStageId, 'targetStageId');
     if (!Array.isArray(params.deals) || params.deals.length === 0) {
       throw new Error('A lista de deals para atualização em lote não pode ser vazia.');
+    }
+    if (params.deals.length > MAX_DEAL_BATCH_SIZE) {
+      throw new InvalidDealPatchError(
+        `lote com ${params.deals.length} deals excede o máximo de ${MAX_DEAL_BATCH_SIZE} por transação.`,
+      );
     }
     // dealId duplicado na mesma leva faria a 2ª tentativa falhar com
     // OptimisticLockConflictError (a versão já foi incrementada pela 1ª) — erro enganoso
     // para o que é um defeito de entrada do cliente. Detectar antes de abrir a transação.
     const seen = new Set<string>();
-    for (const item of params.deals) {
-      if (!item.dealId?.trim()) {
-        throw new Error('dealId é obrigatório em cada item do lote de Deals.');
-      }
+    const items = params.deals.map((item) => ({
+      dealId: normalizeId(item.dealId, 'dealId'),
+      expectedVersion: item.expectedVersion,
+    }));
+    for (const item of items) {
       if (!Number.isInteger(item.expectedVersion) || item.expectedVersion < 1) {
         throw new Error(
           `expectedVersion deve ser um inteiro positivo (>= 1) para o deal "${item.dealId}".`,
         );
       }
-      if (seen.has(item.dealId)) {
+      // 'd-1' e ' d-1 ' são o mesmo deal: deduplicar pelo id normalizado.
+      const normalizedDealId = item.dealId.trim();
+      if (seen.has(normalizedDealId)) {
         throw new InvalidDealPatchError(
-          `dealId "${item.dealId}" aparece duplicado na atualização em lote.`,
+          `dealId "${normalizedDealId}" aparece duplicado na atualização em lote.`,
         );
       }
-      seen.add(item.dealId);
+      seen.add(normalizedDealId);
     }
     return this.repo.runInTransaction(async (txRepo) => {
       const results: DealRecord[] = [];
-      for (const item of params.deals) {
+      for (const item of items) {
         const updated = await txRepo.updateIfVersionMatches({
-          tenantId: params.tenantId,
+          tenantId,
           dealId: item.dealId,
           expectedVersion: item.expectedVersion,
-          patch: { stageId: params.targetStageId },
+          patch: { stageId: targetStageId },
         });
         if (!updated) {
           throw new OptimisticLockConflictError(item.dealId, item.expectedVersion);
         }
-        results.push(updated);
+        results.push(assertReturnedRecord(updated, tenantId, item.dealId, item.expectedVersion));
       }
       return results;
     });

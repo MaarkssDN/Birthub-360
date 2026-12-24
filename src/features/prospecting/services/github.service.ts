@@ -1,4 +1,5 @@
 import { fetchWithProviderRetry } from '../../../lib/enrichment/providerFetch.js';
+import { sanitizeProviderError } from '../../../lib/enrichment/sanitizeProviderError.js';
 import { logger } from '../../../lib/logger.js';
 import { buildProviderCacheKey, withProviderCache } from './providerCache.js';
 import { checkProviderRateLimit } from './providerRateLimit.js';
@@ -96,15 +97,21 @@ async function searchGithubOrganizationsUncached(
       logger.error({ status: res.status, query }, 'GitHub Search API respondeu erro');
       return {
         organizations: [],
-        error: `GitHub Search API respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `GitHub Search API respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
     const data = (await res.json()) as GithubSearchUsersResponse;
-    const organizations: GithubOrgSummary[] = (data.items || []).map((item) => ({
-      login: item.login,
-      htmlUrl: item.html_url,
-      avatarUrl: item.avatar_url,
-    }));
+    const organizations: GithubOrgSummary[] = (Array.isArray(data?.items) ? data.items : [])
+      .filter(
+        (item): item is { login: string; html_url: string; avatar_url: string } =>
+          !!item && typeof item === 'object' && typeof item.login === 'string',
+      )
+      .slice(0, 25)
+      .map((item) => ({
+        login: item.login,
+        htmlUrl: typeof item.html_url === 'string' ? item.html_url : '',
+        avatarUrl: typeof item.avatar_url === 'string' ? item.avatar_url : '',
+      }));
     return { organizations };
   } catch (error: any) {
     logger.error({ err: error, query }, 'Error querying GitHub Search API');
@@ -149,20 +156,28 @@ async function getGithubOrganizationProfileUncached(
       const text = await res.text().catch(() => '');
       return {
         profile: null,
-        error: `GitHub Org Profile respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `GitHub Org Profile respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
     const data = (await res.json()) as GithubOrgResponse;
+    if (!data || typeof data !== 'object' || typeof data.login !== 'string') {
+      return { profile: null, error: 'GitHub Org Profile respondeu payload inesperado' };
+    }
+    const asStringOrNull = (value: unknown): string | null =>
+      typeof value === 'string' ? value : null;
     return {
       profile: {
         login: data.login,
-        name: data.name ?? null,
-        description: data.description ?? null,
-        blog: data.blog ?? null,
-        location: data.location ?? null,
-        publicRepos: data.public_repos ?? 0,
-        htmlUrl: data.html_url,
-        avatarUrl: data.avatar_url,
+        name: asStringOrNull(data.name),
+        description: asStringOrNull(data.description),
+        blog: asStringOrNull(data.blog),
+        location: asStringOrNull(data.location),
+        publicRepos:
+          typeof data.public_repos === 'number' && Number.isFinite(data.public_repos)
+            ? Math.max(0, Math.floor(data.public_repos))
+            : 0,
+        htmlUrl: typeof data.html_url === 'string' ? data.html_url : '',
+        avatarUrl: typeof data.avatar_url === 'string' ? data.avatar_url : '',
       },
     };
   } catch (error: any) {

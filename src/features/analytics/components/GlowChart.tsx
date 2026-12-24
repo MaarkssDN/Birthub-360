@@ -97,8 +97,9 @@ export function GlowChart({ data, error }: GlowChartProps) {
               Entrada, ganho e perda por mês
             </h3>
             <p className="mt-1 text-sm text-ink-2">
-              Explore as séries reais dos últimos {chartData.length} meses e isole o sinal que quer
-              analisar.
+              Explore as séries reais{' '}
+              {chartData.length === 1 ? 'do último mês' : `dos últimos ${chartData.length} meses`} e
+              isole o sinal que quer analisar.
             </p>
           </div>
 

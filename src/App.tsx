@@ -14,7 +14,6 @@ import { DailyClosingProvider } from './contexts/DailyClosingContext.js';
 import { ExperienceModeProvider } from './contexts/ExperienceModeContext.js';
 import { ThemeProvider } from './contexts/ThemeContext.js';
 import { I18nProvider } from './i18n/index.js';
-import { isDesignV2Enabled, DESIGN_V2_FLAGS } from './config/feature-flags.js';
 
 const SetupWizard = lazy(() =>
   import('./features/onboarding/components/SetupWizard.js').then((m) => ({
@@ -73,7 +72,6 @@ const PublicBookingPage = lazy(() =>
 );
 
 export default function App() {
-  const landingV2 = isDesignV2Enabled(DESIGN_V2_FLAGS.NEW_LANDING);
   return (
     // reducedMotion="user" faz o framer-motion respeitar prefers-reduced-motion do SO/navegador,
     // complementando o @media (prefers-reduced-motion: reduce) já aplicado às animações CSS puras
@@ -126,13 +124,9 @@ export default function App() {
                             </ProtectedRoute>
                           }
                         />
-                        <Route path="/" element={landingV2 ? <Landing360V2 /> : <Landing360 />} />
-                        <Route
-                          path="/welcome"
-                          element={
-                            landingV2 ? <Landing360V2 /> : <Landing360 initialScreen="intro" />
-                          }
-                        />
+                        <Route path="/" element={<Landing360 />} />
+                        <Route path="/welcome" element={<Landing360 initialScreen="intro" />} />
+                        <Route path="/landing-v2" element={<Landing360V2 />} />
                         <Route path="/landing-new" element={<LandingInnovative />} />
                         <Route path="/privacy" element={<PrivacyPolicy />} />
                         <Route path="/terms" element={<TermsOfUse />} />

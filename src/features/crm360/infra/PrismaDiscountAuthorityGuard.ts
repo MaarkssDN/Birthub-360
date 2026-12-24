@@ -26,6 +26,19 @@ import {
 
 const APPROVAL_THRESHOLDS_SETTING_KEY = 'approval_thresholds';
 
+// Cópia de PDF/planilha/página ou chamador interno/IA traz tenant/ator em
+// largura total ou com zero-width: NFKC dobra fullwidth/NBSP para ASCII e
+// invisível sai — nenhum faz parte de id real. Sem limpar na fronteira, a
+// guarda consultava tenant/ator fantasma, caía nos thresholds default
+// (possivelmente mais frouxos que os da org) e na menor alçada. Só-invisível
+// vale como ausente.
+function cleanCopyId(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
 async function loadActorRole(
   tx: TransactionalClient,
   organizationId: string,
@@ -47,9 +60,11 @@ async function loadOrganizationThresholds(
     where: { organizationId, key: APPROVAL_THRESHOLDS_SETTING_KEY },
     select: { userId: true, value: true },
   });
-  // A linha organizacional (userId null) é a que vale; uma linha por usuário, se existir, só
-  // entra como fallback — a governança de alçada é da organização, não do indivíduo.
-  const orgWide = settings.find((s) => s.userId === null) ?? settings[0];
+  // A linha organizacional (userId null — ou só-invisível legado, que vale
+  // como ausente) é a que vale; uma linha por usuário, se existir, só entra
+  // como fallback — a governança de alçada é da organização, não do indivíduo.
+  const orgWide =
+    settings.find((s) => s.userId === null || cleanCopyId(s.userId) === '') ?? settings[0];
   return parseDiscountAuthorityThresholds(orgWide?.value);
 }
 
@@ -66,8 +81,15 @@ export async function assertDiscountAuthorityWithinTransaction(
     lineItems: readonly DiscountableLineItem[];
   },
 ): Promise<void> {
-  const actorRole = await loadActorRole(tx, input.organizationId, input.actorUserId);
-  const thresholds = await loadOrganizationThresholds(tx, input.organizationId);
+  const organizationId = cleanCopyId(input.organizationId);
+  if (!organizationId) {
+    // Sem tenant real não há governança para consultar: erro visível, nunca
+    // liberar pelo threshold default consultando tenant fantasma.
+    throw new AppError('organizationId inválido para a trava de alçada de desconto.', 400);
+  }
+  const actorUserId = input.actorUserId ? cleanCopyId(input.actorUserId) : undefined;
+  const actorRole = await loadActorRole(tx, organizationId, actorUserId || undefined);
+  const thresholds = await loadOrganizationThresholds(tx, organizationId);
   const verdict = evaluateDiscountAuthority({
     actorRole,
     lineItems: input.lineItems,

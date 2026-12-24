@@ -194,11 +194,40 @@ export function validateSequence(sequence: CadenceSequenceDefinition): string[] 
 
   const validOrders = new Set(sequence.touches.map((t) => t.order));
   for (const touch of sequence.touches) {
+    if (!Number.isInteger(touch.delayHoursFromPrevious) || touch.delayHoursFromPrevious < 0) {
+      errors.push(`Toque ${touch.order}: delayHoursFromPrevious inválido.`);
+    }
+    if (
+      touch.maxAttempts !== undefined &&
+      (!Number.isInteger(touch.maxAttempts) || touch.maxAttempts < 1 || touch.maxAttempts > 5)
+    ) {
+      errors.push(`Toque ${touch.order}: maxAttempts fora de 1..5.`);
+    }
+    // Ciclo de fallback (1→2→1) nunca progride: segue a cadeia com visitados.
+    const visited = new Set<number>([touch.order]);
+    let cursor: CadenceTouch | undefined = touch;
+    while (cursor?.fallbackTouchOrder != null) {
+      const nextOrder = cursor.fallbackTouchOrder;
+      if (visited.has(nextOrder)) {
+        errors.push(`Toque ${touch.order}: ciclo de fallbackTouchOrder detectado.`);
+        break;
+      }
+      visited.add(nextOrder);
+      cursor = sequence.touches.find((t) => t.order === nextOrder);
+    }
     if ((touch.channel === 'email' || touch.channel === 'whatsapp') && !touch.templateRef?.trim()) {
       errors.push(`Toque ${touch.order}: conteúdo obrigatório para ${touch.channel}.`);
     }
     if (touch.fallbackTouchOrder == null) continue;
-    if (touch.fallbackTouchOrder === touch.order) {
+    // Fallback é desvio para FRENTE (pular o canal quebrado): apontar para toque
+    // anterior (ex.: 3→2) não forma ciclo na cadeia de fallbacks, mas o run volta
+    // a um toque já enviado, avança de novo até o que falha e repete para sempre
+    // — recontato infinito do mesmo lead sem nunca concluir a sequência.
+    if (touch.fallbackTouchOrder < touch.order) {
+      errors.push(
+        `Toque ${touch.order}: fallbackTouchOrder ${touch.fallbackTouchOrder} aponta para toque anterior — o desvio precisa avançar na sequência.`,
+      );
+    } else if (touch.fallbackTouchOrder === touch.order) {
       errors.push(
         `Toque ${touch.order}: fallbackTouchOrder não pode apontar para o próprio toque (criaria um laço sem progresso).`,
       );
@@ -279,9 +308,12 @@ export function decideCadenceAction(
     return { type: 'wait', reason: 'locked' };
   }
 
-  const earliestEligible = run.lastTouchAt
-    ? new Date(run.lastTouchAt.getTime() + touch.delayHoursFromPrevious * 3_600_000)
-    : run.startedAt;
+  // Sem toque anterior, o marco é o início do run: a UI/API aceitam delay no
+  // primeiro toque (ex.: aguardar 48h após iniciar) e antes ele era ignorado
+  // em silêncio, com contato imediato apesar do valor declarado/gravado.
+  const earliestEligible = new Date(
+    (run.lastTouchAt ?? run.startedAt).getTime() + touch.delayHoursFromPrevious * 3_600_000,
+  );
   if (now.getTime() < earliestEligible.getTime()) {
     return { type: 'wait', reason: 'delay-not-elapsed', nextEligibleAt: earliestEligible };
   }

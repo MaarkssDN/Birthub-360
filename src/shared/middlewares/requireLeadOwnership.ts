@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
+import { hasRequiredRole, UNVERIFIED_ROLE } from '../../lib/auth/authorization.js';
 import { prisma } from '../../lib/prisma.js';
-import { routeParam } from '../http/routeParams.js';
 import type { AuthRequest } from './authenticateToken.js';
 
 /**
@@ -23,24 +23,96 @@ export function requireLeadOwnership() {
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     const authReq = req as unknown as AuthRequest;
 
-    if (authReq.user.role !== 'CLOSER' && authReq.user.role !== 'SDR') {
+    // FIX-AUTH-95 — defesa em profundidade fail-closed: sem usuário ou com
+    // papel fora da forma string (array/objeto/número/branco de contexto
+    // parcial ou desserializado), a comparação abaixo tratava o contexto
+    // como gestão sem restrição ou lançava TypeError; a sentinela
+    // UNVERIFIED do authenticateToken (FIX-AUTH-89) também passava. Só
+    // papel string não-vazio e verificado segue para a checagem de posse.
+    const user: unknown = authReq.user;
+    const role =
+      user != null && typeof user === 'object' && !Array.isArray(user)
+        ? (user as { role?: unknown }).role
+        : undefined;
+    if (typeof role !== 'string' || role.trim().length === 0 || role === UNVERIFIED_ROLE) {
+      res.status(403).json({
+        success: false,
+        error: 'Você só pode editar leads que você capturou.',
+      });
+      return;
+    }
+
+    // FIX-AUTH-97 — só gestão canônica (ADMIN/GESTOR exatos, mesma fonte
+    // do requireRole) libera sem restrição de dono. Antes, qualquer papel
+    // string fora de CLOSER/SDR caía neste ramo: VISUALIZADOR, papel
+    // desconhecido e variantes de caixa/espaços ('closer', 'ADMIN ')
+    // passavam como gestão se a guarda fosse montada sem o requireRole
+    // antes — a defesa em profundidade não negava por si.
+    if (hasRequiredRole(role, ['ADMIN', 'GESTOR'])) {
       next();
       return;
     }
 
-    const lead = await prisma.lead.findFirst({
-      where: { id: routeParam(req.params.id, 'id'), organizationId: authReq.user.organizationId },
-      select: { owner: true },
-    });
+    if (role !== 'CLOSER' && role !== 'SDR') {
+      res.status(403).json({
+        success: false,
+        error: 'Você só pode editar leads que você capturou.',
+      });
+      return;
+    }
 
-    if (!lead) {
+    // FIX-AUTH-96 — papel válido não basta: id/organizationId em branco ou
+    // fora da forma string iam direto ao Prisma (500 em vez do 403
+    // fail-closed) e id em branco casava com owner em branco, liberando
+    // lead sem dono real. Só identidade string não-vazia consulta o banco,
+    // sem aparar o valor real (mesma semântica das FIX-AUTH-70/88/90).
+    const userId = (user as { id?: unknown }).id;
+    const organizationId = (user as { organizationId?: unknown }).organizationId;
+    if (
+      typeof userId !== 'string' ||
+      userId.trim().length === 0 ||
+      typeof organizationId !== 'string' ||
+      organizationId.trim().length === 0
+    ) {
+      res.status(403).json({
+        success: false,
+        error: 'Você só pode editar leads que você capturou.',
+      });
+      return;
+    }
+
+    // FIX-AUTH-98 — id do lead fora da forma string não-vazia (params
+    // ausente, array/número/branco de mount sem a rota canônica) lançava
+    // em routeParam/TypeError em vez do 404 de lead inexistente; e a
+    // rejeição do Prisma propagava sem resposta controlada da guarda.
+    // Id malformado nega 404 sem consultar o banco; falha do banco nega
+    // 500 genérico, sem vazar o erro nem liberar a rota.
+    const leadId: unknown = (req.params as { id?: unknown } | undefined)?.id;
+    if (typeof leadId !== 'string' || leadId.trim().length === 0) {
       res.status(404).json({ success: false, error: 'Lead not found' });
       return;
     }
 
-    const ownsById = lead.owner === authReq.user.id;
-    const ownsByLegacyName =
-      !ownsById && lead.owner != null && (await ownerMatchesUserName(lead.owner, authReq.user.id));
+    let ownsById: boolean;
+    let ownsByLegacyName: boolean;
+    try {
+      const lead = await prisma.lead.findFirst({
+        where: { id: leadId, organizationId },
+        select: { owner: true },
+      });
+
+      if (!lead) {
+        res.status(404).json({ success: false, error: 'Lead not found' });
+        return;
+      }
+
+      ownsById = lead.owner === userId;
+      ownsByLegacyName =
+        !ownsById && lead.owner != null && (await ownerMatchesUserName(lead.owner, userId));
+    } catch {
+      res.status(500).json({ success: false, error: 'Internal Server Error.' });
+      return;
+    }
 
     if (!ownsById && !ownsByLegacyName) {
       res.status(403).json({
@@ -55,6 +127,12 @@ export function requireLeadOwnership() {
 }
 
 async function ownerMatchesUserName(owner: string, userId: string): Promise<boolean> {
+  // FIX-AUTH-96: nome/owner só de espaços não são identidade — casar os
+  // dois liberava qualquer lead com owner em branco para CLOSER/SDR com
+  // nome em branco.
+  if (owner.trim().length === 0) return false;
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
-  return !!user?.name && user.name === owner;
+  return (
+    typeof user?.name === 'string' && user.name.trim().length > 0 && user.name === owner
+  );
 }

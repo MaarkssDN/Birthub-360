@@ -27,6 +27,36 @@ export type SignatureStatus =
 
 const TERMINAL_STATUSES = new Set<SignatureStatus>(['signed', 'declined', 'expired', 'cancelled']);
 
+const SIGNATURE_STATUSES = new Set<SignatureStatus>([
+  'created',
+  'sent',
+  'viewed',
+  'signed',
+  'declined',
+  'expired',
+  'cancelled',
+]);
+
+/**
+ * FIX-CRM-RECEITA-28 — cópia de PDF/planilha/página ou eco de webhook traz campo em largura
+ * total ou com zero-width: NFKC dobra fullwidth/NBSP para ASCII e os invisíveis saem, para a
+ * variante casar a forma limpa em vez de consultar/gravar fantasma.
+ */
+export function cleanSignatureCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Status do domínio na forma limpa, ou `null` fora do domínio/só-invisível. */
+export function normalizeSignatureStatus(value: unknown): SignatureStatus | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = cleanSignatureCopyText(value).toLowerCase();
+  return SIGNATURE_STATUSES.has(cleaned as SignatureStatus) ? (cleaned as SignatureStatus) : null;
+}
+
 /** Transições permitidas do fluxo real de assinatura eletrônica — nunca a partir de um estado terminal. */
 const ALLOWED_TRANSITIONS: Record<SignatureStatus, SignatureStatus[]> = {
   created: ['sent', 'cancelled'],
@@ -43,8 +73,11 @@ export function isValidSignatureTransition(
   current: SignatureStatus,
   next: SignatureStatus,
 ): boolean {
-  if (TERMINAL_STATUSES.has(current)) return false;
-  return ALLOWED_TRANSITIONS[current].includes(next);
+  const cleanCurrent = normalizeSignatureStatus(current);
+  const cleanNext = normalizeSignatureStatus(next);
+  if (!cleanCurrent || !cleanNext) return false;
+  if (TERMINAL_STATUSES.has(cleanCurrent)) return false;
+  return ALLOWED_TRANSITIONS[cleanCurrent].includes(cleanNext);
 }
 
 export interface SignatureRequestDraft {
@@ -69,12 +102,14 @@ export function buildSignatureRequestDraft(input: {
   signerName?: string | null;
   requestedBy?: string | null;
 }): SignatureRequestDraft {
+  const signerName = input.signerName ? cleanSignatureCopyText(input.signerName) : '';
+  const requestedBy = input.requestedBy ? cleanSignatureCopyText(input.requestedBy) : '';
   return {
-    organizationId: input.organizationId,
-    documentId: input.documentId,
-    provider: input.provider,
-    signerEmail: input.signerEmail,
-    signerName: input.signerName ?? null,
-    requestedBy: input.requestedBy ?? null,
+    organizationId: cleanSignatureCopyText(input.organizationId),
+    documentId: cleanSignatureCopyText(input.documentId),
+    provider: cleanSignatureCopyText(input.provider),
+    signerEmail: cleanSignatureCopyText(input.signerEmail).toLowerCase(),
+    signerName: signerName || null,
+    requestedBy: requestedBy || null,
   };
 }

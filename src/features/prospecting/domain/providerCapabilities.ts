@@ -164,7 +164,17 @@ export function isProviderAvailable(
   id: ProviderId,
   providerMode: ProspectingProviderMode,
 ): boolean {
+  // Provider desconhecido (dado persistido/config antiga) falha fechado, sem crash.
   const capability = PROVIDER_CAPABILITIES[id];
+  if (!capability) return false;
   if (!capability.requiresPaidKey) return true;
   return providerMode === 'hybrid';
 }
+
+// Perfis são fatos declarados do domínio: congelar evita um chamador mutar dataKinds/custo
+// e alterar o scoring do QueryPlanner para todas as buscas seguintes do processo.
+for (const profile of Object.values(PROVIDER_CAPABILITIES)) {
+  Object.freeze(profile.dataKinds);
+  Object.freeze(profile);
+}
+Object.freeze(PROVIDER_CAPABILITIES);

@@ -48,6 +48,7 @@ export const LandingHero: React.FC<LandingHeroProps> = ({
           onSecondaryCtaClick={onSecondaryCtaClick}
           onGoToLogin={onGoToLogin}
           onOpenRoiSimulator={onOpenRoiSimulator}
+          onOpenCommandSandbox={onOpenCommandSandbox}
         />
 
         <HeroCommandCenter

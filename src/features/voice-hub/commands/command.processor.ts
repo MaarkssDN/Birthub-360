@@ -19,6 +19,7 @@ export interface VoiceCommandPayload {
   type: VoiceCommandType;
   organizationId: string;
   userId: string;
+  actorRole?: 'viewer' | 'agent' | 'manager' | 'admin';
   parameters: Record<string, unknown>;
 }
 
@@ -30,11 +31,11 @@ export interface VoiceCommandExecutionResult {
   confirmed: boolean;
   /** true quando o executor é uma simulação — NUNCA confirmado como execução real (B-07) */
   simulated?: boolean;
+  /** Timeout: desfecho desconhecido — mutação pode concluir depois. */
+  timedOut?: boolean;
   committedAt?: string;
   data?: unknown;
   error?: string;
-  /** true quando o executor é uma simulação — NUNCA confirmado como execução real */
-  simulated?: boolean;
 }
 
 export class VoiceCommandCommitError extends Error {
@@ -67,7 +68,9 @@ export interface DatabaseMutationRunner {
 export async function executeVoiceCommandWithCommit(
   command: VoiceCommandPayload,
   dbRunner: DatabaseMutationRunner,
+  options?: { timeoutMs?: number },
 ): Promise<VoiceCommandExecutionResult> {
+  const timeoutMs = options?.timeoutMs ?? 15_000;
   const commandId = command.commandId ?? randomUUID();
 
   if (dbRunner.simulation === true) {
@@ -99,7 +102,16 @@ export async function executeVoiceCommandWithCommit(
 
   try {
     // Executa a mutação persistente no banco de dados
-    const mutationResult = await dbRunner.mutate(command.organizationId, command);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const mutationResult = await Promise.race([
+      dbRunner.mutate(command.organizationId, command),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`EXECUTION_TIMEOUT_UNKNOWN após ${timeoutMs}ms`)),
+          timeoutMs,
+        );
+      }),
+    ]).finally(() => clearTimeout(timer));
 
     const committedAt = new Date().toISOString();
 
@@ -131,6 +143,7 @@ export async function executeVoiceCommandWithCommit(
       organizationId: command.organizationId,
       success: false,
       confirmed: false,
+      timedOut: errorMessage.startsWith('EXECUTION_TIMEOUT_UNKNOWN'),
       error: errorMessage,
     };
   }

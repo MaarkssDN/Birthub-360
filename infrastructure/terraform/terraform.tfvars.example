@@ -1,0 +1,109 @@
+# terraform.tfvars.example — modelo versionado das variáveis do módulo
+# (FIX-IAC-AWS-17). Copie para `terraform.tfvars` (ignorado pelo git) e
+# ajuste localmente:  cp terraform.tfvars.example terraform.tfvars
+#
+# TODOS os valores abaixo são EXEMPLO e repetem os defaults seguros de
+# variables.tf: opt-ins desligados/vazios, nenhum segredo, nenhum valor
+# real. Copiar sem editar equivale a não passar variável nenhuma.
+#
+# DEC-004 (pendente, decisão de Marcelo): região, topologia e orçamento
+# NÃO estão decididos. `aws_region`/`instance_type` abaixo são só o
+# default do rascunho (sa-east-1, EC2 single-node pago), que não descreve
+# a conta real us-east-2 gratuita/manual. Não rode plan/apply sem a
+# decisão — ver "Verdade de estado" no README.md deste diretório.
+
+# --- Fundação -------------------------------------------------------------
+
+# Região AWS. Só o formato é validado; a escolha é DEC-004.
+aws_region = "sa-east-1"
+
+# Ambiente lógico (entra em nomes de recursos e no caminho SSM).
+environment = "prod"
+
+# Prefixo de nomes de recursos AWS.
+project_name = "birthhub-360"
+
+# --- Compute --------------------------------------------------------------
+
+# Tipo da EC2 single-node (topologia do rascunho, DEC-004 pendente).
+instance_type = "t3.small"
+
+# Volume raiz EBS gp3 criptografado (GB, 20-500).
+root_volume_size_gb = 60
+
+# Par de chaves EC2 para SSH direto. Vazio = sem chave, acesso via SSM
+# Session Manager (preferido).
+key_name = ""
+
+# CIDR único de ingress SSH. Vazio = nenhuma regra SSH. 0.0.0.0/0 e
+# ::/0 são rejeitados pela validation.
+allowed_ssh_cidr = ""
+
+# Proteção contra término acidental da EC2. Opt-in: ligar só em produção
+# real decidida; desligar antes de destroy planejado.
+ec2_termination_protection = false
+
+# Monitoramento detalhado CloudWatch (1 min). Opt-in com custo.
+ec2_detailed_monitoring = false
+
+# Restringe egress a DNS/HTTP/HTTPS/NTP/SMTP. Opt-in: validar
+# integrações de saída antes de ligar.
+restrict_egress = false
+
+# --- Rede -----------------------------------------------------------------
+
+# Subnet privada 10.42.2.0/24 sem rota para IGW. Opt-in; NAT Gateway
+# não é criado (custo/decisão de arquitetura à parte).
+private_subnet_enabled = false
+
+# VPC Flow Logs (ALL) para CloudWatch Logs. Opt-in com custo de
+# ingestão/armazenamento.
+vpc_flow_logs_enabled = false
+
+# Retenção do log group dos Flow Logs (dias, valores do CloudWatch).
+vpc_flow_logs_retention_days = 30
+
+# --- Backup e armazenamento -----------------------------------------------
+
+# Retenção dos backups diários AWS Backup (dias, 1-365).
+backup_retention_days = 30
+
+# Expiração de objetos no bucket de backups S3 (dias, 1-730).
+s3_backup_retention_days = 90
+
+# SSE-KMS no bucket de backups. Opt-in com custo por requisição;
+# desligado mantém AES256.
+s3_kms_enabled = false
+
+# ARN de chave KMS do cofre AWS Backup. Vazio = padrão do serviço.
+backup_kms_key_arn = ""
+
+# --- Alarmes e orçamento (opt-in, DEC-004) --------------------------------
+
+# E-mail do SNS de alarmes e das notificações de orçamento. Vazio =
+# SNS sem assinatura (alarmes mudos) e orçamento não criado. Preencher
+# só com e-mail real do operador, no tfvars local — nunca neste example.
+alarm_email = ""
+
+# Limite mensal do AWS Budgets em USD (ex.: "10"). Vazio = orçamento
+# NÃO criado por este IaC (o manual da DEC-004 não é importado nem
+# substituído). Só cria alertas 10/50/90% junto com alarm_email, e o
+# valor é decisão de orçamento de Marcelo — não inventar aqui.
+budget_limit_amount = ""
+
+# --- Métricas de aplicação (opt-in, PEND-184) -----------------------------
+
+# Coleta /metrics do app/worker via CloudWatch Agent. Só ligar com
+# EXPOSE_METRICS=true, PLATFORM_OPERATOR_TOKEN configurado e o
+# SecureString '<project>-<environment>/app-metrics/operator-token'
+# criado FORA do Terraform pelo operador (o valor nunca entra aqui).
+app_metrics_enabled = false
+
+# Porta HTTP do app no nó (env.PORT). Deve casar com o deploy.
+app_metrics_app_port = "3005"
+
+# Porta do health/metrics do worker (WORKER_HEALTH_PORT), != app.
+app_metrics_worker_port = "3006"
+
+# Intervalo de scrape do CW Agent (segundos, 60-300).
+app_metrics_scrape_interval_seconds = 60

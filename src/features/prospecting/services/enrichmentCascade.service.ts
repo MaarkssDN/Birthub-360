@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { logger } from '../../../lib/logger.js';
+import { redactEnrichmentRawData } from '../../../lib/enrichment/redactRawData.js';
 import { prisma } from '../../../lib/prisma.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { filterNewContacts } from '../utils/contactDedupe.js';
@@ -67,9 +68,23 @@ export async function runEnrichmentCascade(
   companyId: string,
   options: CascadeEnrichmentOptions = {},
 ): Promise<CascadeEnrichmentResult> {
+  if (!organizationId?.trim() || !companyId?.trim()) {
+    throw new AppError('organizationId e companyId são obrigatórios.', 400);
+  }
+  organizationId = organizationId.trim();
+  companyId = companyId.trim();
+  // Escrita sempre escopada ao tenant: update por id puro gravaria em company de outro tenant
+  // se o id divergisse entre a leitura inicial e a escrita. 0 linhas = não aplicado.
+  const updateCompanyInTenant = async (data: Record<string, unknown>): Promise<boolean> => {
+    const updated = await prisma.company.updateMany({
+      where: { id: companyId, organizationId, deletedAt: null },
+      data: data as never,
+    });
+    return updated.count === 1;
+  };
   const startedAt = Date.now();
   logger.info(
-    { organizationId, companyId, options },
+    { organizationId, companyId },
     'Iniciando enriquecimento em cascata (Apollo -> Hunter -> Google Places)',
   );
 
@@ -117,11 +132,14 @@ export async function runEnrichmentCascade(
           const guessed = await guessDomainAndEmails(
             cnpjData.data.tradeName || cnpjData.data.legalName,
           );
-          domain = guessed.domain || undefined;
+          // Só domínio VERIFICADO alimenta Apollo/Hunter — domínio adivinhado sem
+          // verificação pode ser de outra empresa e inserir contatos dela no tenant
+          // (mesmo guard do caminho principal em enrichment.service.ts).
+          domain = guessed.verified ? guessed.domain || undefined : undefined;
         }
       }
     } catch (err: any) {
-      logger.warn({ err, cnpj }, 'Aviso ao buscar dados cadastrais de CNPJ na cascata');
+      logger.warn({ err, companyId }, 'Aviso ao buscar dados cadastrais de CNPJ na cascata');
     }
   }
 
@@ -140,17 +158,18 @@ export async function runEnrichmentCascade(
           }
 
           // Atualiza campos firmográficos Apollo
-          await prisma.company.update({
-            where: { id: companyId },
-            data: {
-              website: website || company.website,
-              logoUrl: org.logo_url || company.logoUrl,
-              technologies: org.technology_names || company.technologies,
-              keywords: org.keywords || company.keywords,
-              apolloOrgId: org.id || company.apolloOrgId,
-              enrichmentStatus: 'Enriquecendo',
-            },
+          const apolloApplied = await updateCompanyInTenant({
+            website: website || company.website,
+            logoUrl: org.logo_url || company.logoUrl,
+            technologies: org.technology_names || company.technologies,
+            keywords: org.keywords || company.keywords,
+            apolloOrgId: org.id || company.apolloOrgId,
+            enrichmentStatus: 'Enriquecendo',
           });
+          if (!apolloApplied) {
+            apolloEnriched = false;
+            apolloError = apolloError || 'Empresa fora do tenant ao gravar dados Apollo.';
+          }
         } else if (orgRes.error) {
           // Organização não veio, mas não foi por "esse domínio não existe" — a Apollo
           // respondeu com erro real (chave inválida, upstream fora do ar, plano sem
@@ -251,24 +270,26 @@ export async function runEnrichmentCascade(
         placePhone = place.nationalPhoneNumber || undefined;
         placeRating = place.rating || undefined;
 
-        await prisma.company.update({
-          where: { id: companyId },
-          data: {
-            googleRating: place.rating ?? company.googleRating,
-            googleReviewsCount: place.userRatingCount ?? company.googleReviewsCount,
-            businessHours:
-              place.businessHours != null
-                ? (place.businessHours as Prisma.InputJsonValue)
-                : company.businessHours != null
-                  ? (company.businessHours as Prisma.InputJsonValue)
-                  : undefined,
-            address: company.address || place.formattedAddress || undefined,
-            phones:
-              placePhone && !company.phones.includes(placePhone)
-                ? [...company.phones, placePhone]
-                : company.phones,
-          },
+        const placesApplied = await updateCompanyInTenant({
+          googleRating: place.rating ?? company.googleRating,
+          googleReviewsCount: place.userRatingCount ?? company.googleReviewsCount,
+          businessHours:
+            place.businessHours != null
+              ? (place.businessHours as Prisma.InputJsonValue)
+              : company.businessHours != null
+                ? (company.businessHours as Prisma.InputJsonValue)
+                : undefined,
+          address: company.address || place.formattedAddress || undefined,
+          phones:
+            placePhone && !company.phones.includes(placePhone)
+              ? [...company.phones, placePhone]
+              : company.phones,
         });
+        if (!placesApplied) {
+          googlePlacesEnriched = false;
+          googlePlacesError =
+            googlePlacesError || 'Empresa fora do tenant ao gravar dados Google Places.';
+        }
       } else if (placesFetchError) {
         googlePlacesError = placesFetchError;
       }
@@ -305,7 +326,8 @@ export async function runEnrichmentCascade(
           email: nc.email,
           emailStatus: await resolveEmailStatus(nc.email ?? null),
           phone: nc.phone,
-          whatsapp: nc.phone,
+          // Telefone comercial não é WhatsApp comprovado — não fabricar o canal.
+          whatsapp: null,
           linkedin: nc.linkedinUrl,
           source: nc.source,
           seniority: nc.seniority,
@@ -336,23 +358,23 @@ export async function runEnrichmentCascade(
       : 'no_new_data';
 
   // Finaliza status da Company e grava log de auditoria
-  await prisma.company.update({
-    where: { id: companyId },
-    data: {
-      // 'Falhou' só quando NENHUM passo trouxe dado novo E pelo menos um provider quebrou de
-      // verdade — um "no_new_data" limpo (todos os providers responderam, sem novidade) ainda
-      // conta como um ciclo de enriquecimento completo, mesmo padrão de `enrichment.service.ts`.
-      enrichmentStatus: status === 'failed' ? 'Falhou' : 'Enriquecido',
-      enrichmentSource: 'Cascade:Apollo->Hunter->GooglePlaces',
-      enrichedAt: new Date(),
-    },
-  });
+  await updateCompanyInTenant(
+    status === 'no_new_data'
+      ? // Sem dado novo não há enriquecimento a carimbar: status/enrichedAt anteriores
+        // permanecem (carimbar 'Enriquecido' agora suprimiria nova tentativa pelo cache
+        // de 24h sem nenhum dado ter entrado).
+        {}
+      : {
+          enrichmentStatus: status === 'failed' ? 'Falhou' : 'Enriquecido',
+          enrichmentSource: 'Cascade:Apollo->Hunter->GooglePlaces',
+          enrichedAt: new Date(),
+        },
+  );
 
   if (status !== 'failed') {
-    const fetchCompanyFn = prisma.company.findUnique || prisma.company.findFirst;
-    const freshCompany = fetchCompanyFn
-      ? await fetchCompanyFn({ where: { id: companyId } as any })
-      : null;
+    const freshCompany = await prisma.company.findFirst({
+      where: { id: companyId, organizationId, deletedAt: null },
+    });
     if (freshCompany && prisma.lead?.updateMany) {
       const fit = computeFitScore({
         situacaoCadastral: freshCompany.situacaoCadastral,
@@ -369,6 +391,8 @@ export async function runEnrichmentCascade(
           companyId,
           organizationId,
           deletedAt: null,
+          // Score de lead fechado/desqualificado é histórico: não reescrever com fit atual.
+          status: { notIn: ['Negocios_Ganhos', 'Negocios_Perdidos', 'Lead_Desqualificado'] },
         },
         data: {
           score: fit.score,
@@ -399,7 +423,7 @@ export async function runEnrichmentCascade(
       // encontraram nada (ver AGENTS.md → LGPD → "05: rotulagem de dado inferido vs. confirmado").
       dataOrigin: anyEnriched ? 'confirmado' : null,
       appliedToCompany: anyEnriched,
-      rawData: {
+      rawData: redactEnrichmentRawData({
         apolloEnriched,
         hunterEnriched,
         googlePlacesEnriched,
@@ -409,7 +433,7 @@ export async function runEnrichmentCascade(
         // usado nos outros `rawData` deste domínio (enrichment.service.ts).
         errors: JSON.parse(JSON.stringify(errors)),
         durationMs: Date.now() - startedAt,
-      },
+      }),
     },
   });
 

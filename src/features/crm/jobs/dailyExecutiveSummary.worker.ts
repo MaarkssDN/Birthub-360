@@ -17,6 +17,67 @@ export interface ExecutiveSummaryOrgResult {
   summary: string;
 }
 
+/** FIX-LEADS-58: cópia traz fullwidth/zero-width — variante casa a forma limpa, só-invisível vale ausente. */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanScore(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const text = cleanCopyText(value);
+  const n = Number(text);
+  return text !== '' && Number.isFinite(n) ? n : null;
+}
+
+export interface ExecutiveSummaryLeadSnapshot {
+  id: unknown;
+  status: unknown;
+  score?: unknown;
+}
+
+/**
+ * Métricas/amostra do resumo a partir do snapshot do dia: status legado em variante conta na
+ * forma limpa (antes zerava ganhos/perdidos/novos e ia cru ao prompt), o mesmo lead nas duas
+ * grafias conta uma vez só e status só-invisível não inventa etapa. Fora do domínio segue fora.
+ */
+export function buildExecutiveSummaryMetrics(leads: ExecutiveSummaryLeadSnapshot[]): {
+  total: number;
+  ganhos: number;
+  perdidos: number;
+  novos: number;
+  reportData: string;
+} {
+  const seen = new Set<string>();
+  const normalized: Array<{ status: string; score: number | null }> = [];
+  for (const lead of leads) {
+    const id = cleanCopyText(lead.id);
+    if (id) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+    }
+    normalized.push({ status: cleanCopyText(lead.status), score: cleanScore(lead.score) });
+  }
+  const ganhos = normalized.filter((l) => l.status === 'Convertido_em_Oportunidade').length;
+  const perdidos = normalized.filter((l) => l.status === 'Lead_Desqualificado').length;
+  const novos = normalized.filter((l) => l.status === 'Lead_Recebido').length;
+  const reportData = `Total de leads atualizados: ${normalized.length}
+Convertidos em Oportunidade: ${ganhos}
+Desqualificados/Perdidos: ${perdidos}
+Novos Leads Recebidos: ${novos}
+
+Lista parcial (amostra):
+${normalized
+  .slice(0, 50)
+  .map((l) => `- Status: ${l.status || 'Sem status'}, Score: ${l.score ?? 'N/A'}`)
+  .join('\n')}`;
+  return { total: normalized.length, ganhos, perdidos, novos, reportData };
+}
+
 /**
  * Uma execução completa do job — um resumo executivo SEPARADO por organização (nunca leads de
  * organizações diferentes no mesmo prompt de IA). Extraído do processor do `Worker` (mesmo padrão
@@ -68,20 +129,8 @@ export async function runDailyExecutiveSummaryJob(): Promise<ExecutiveSummaryOrg
         return;
       }
 
-      const ganhos = leadsToday.filter((l) => l.status === 'Convertido_em_Oportunidade').length;
-      const perdidos = leadsToday.filter((l) => l.status === 'Lead_Desqualificado').length;
-      const novos = leadsToday.filter((l) => l.status === 'Lead_Recebido').length;
-
-      const reportData = `Total de leads atualizados: ${leadsToday.length}
-Convertidos em Oportunidade: ${ganhos}
-Desqualificados/Perdidos: ${perdidos}
-Novos Leads Recebidos: ${novos}
-
-Lista parcial (amostra):
-${leadsToday
-  .slice(0, 50)
-  .map((l) => `- Status: ${l.status}, Score: ${l.score || 'N/A'}`)
-  .join('\n')}`;
+      const { total, ganhos, perdidos, novos, reportData } =
+        buildExecutiveSummaryMetrics(leadsToday);
 
       try {
         const model = getAiModel('local-llama3-fast', 0.5, 'exec-summary');
@@ -110,7 +159,7 @@ ${leadsToday
             source: 'DAILY_AUTO',
             content: summaryText,
             metrics: {
-              totalLeadsAtualizados: leadsToday.length,
+              totalLeadsAtualizados: total,
               ganhos,
               perdidos,
               novos,

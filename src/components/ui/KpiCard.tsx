@@ -20,8 +20,8 @@ const KPI_TONES = {
     glow: 'color-mix(in srgb, var(--ok) 22%, transparent)',
   },
   gold: {
-    chip: 'border-[color:var(--gold)]/40 text-[color:var(--gold)] bg-[color:var(--gold)]/10',
-    trend: 'text-[color:var(--gold)]',
+    chip: 'border-[color:var(--gold)]/40 text-warn-active dark:text-[color:var(--gold)] bg-[color:var(--gold)]/10',
+    trend: 'text-warn-active dark:text-[color:var(--gold)]',
     glow: 'color-mix(in srgb, var(--gold) 22%, transparent)',
   },
   critical: {
@@ -45,8 +45,8 @@ const KPI_TONES = {
     glow: 'color-mix(in srgb, var(--pulse) 22%, transparent)',
   },
   orange: {
-    chip: 'border-warning/40 text-warning bg-warning/10',
-    trend: 'text-warning',
+    chip: 'border-warning/40 text-warning-active dark:text-warning bg-warning/10',
+    trend: 'text-warning-active dark:text-warning',
     glow: 'color-mix(in srgb, var(--warning, #f97316) 22%, transparent)',
   },
 } as const;
@@ -126,9 +126,9 @@ export function KpiCard({
   };
 
   const sharedClassName = cn(
-    'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-[#0f172a]/85 backdrop-blur-md p-5 text-left text-ink shadow-card transition-all duration-200 border-t border-t-white/20 dark:border-t-white/10',
+    'bh-platform-card group relative w-full overflow-hidden rounded-card border border-line bg-surface/90 dark:bg-[#0f172a]/85 backdrop-blur-md p-5 text-left text-ink shadow-card motion-safe:transition-all motion-safe:duration-200 border-t border-t-white/20 dark:border-t-white/10',
     onSelect &&
-      'cursor-pointer active:scale-[0.98] hover:-translate-y-1 hover:border-line-strong hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
+      'cursor-pointer motion-safe:active:scale-[0.98] motion-safe:hover:-translate-y-1 hover:border-line-strong hover:shadow-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
     active &&
       'border-brand/60 bg-surface-elevated shadow-[0_0_0_2px_color-mix(in_srgb,var(--brand)_25%,transparent)]',
     className,
@@ -150,7 +150,7 @@ export function KpiCard({
         <div className="flex items-start justify-between">
           <span
             className={cn(
-              'flex h-[38px] w-[38px] items-center justify-center rounded-xl border transition-all duration-300 group-hover:scale-110 group-hover:rotate-3',
+              'flex h-[38px] w-[38px] items-center justify-center rounded-xl border motion-safe:transition-all motion-safe:duration-300 motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-3',
               t.chip,
             )}
           >
@@ -163,23 +163,23 @@ export function KpiCard({
               aria-hidden="true"
               title="Card ativo"
             >
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-brand opacity-75" />
+              <span className="absolute inline-flex h-full w-full motion-safe:animate-ping rounded-full bg-brand opacity-75" />
               <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-brand" />
             </span>
           )}
         </div>
 
         <div>
-          <h3 className="mb-1.5 font-mono text-[26px] font-bold leading-none tracking-tight text-ink">
+          <h3 className="mb-1.5 font-mono text-[26px] font-bold leading-none tracking-tight tabular-nums text-ink">
             {value}
           </h3>
           <p className="text-[13px] font-medium text-ink-2">{displayLabel}</p>
         </div>
 
         {(trend || displaySubtitle) && (
-          <div className="mt-2 flex items-center gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {trend && (
-              <span className={cn('text-xs leading-relaxed font-semibold', t.trend)}>
+              <span className={cn('text-xs leading-relaxed font-semibold tabular-nums', t.trend)}>
                 {trend.isPositive !== false ? '+' : '-'}
                 {trend.value}
                 {trend.text ? ` ${trend.text}` : ''}

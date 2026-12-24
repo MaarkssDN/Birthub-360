@@ -89,9 +89,14 @@ export const prismaCalendarSchedulerPort: CalendarSchedulerPort = {
         end: draft.end,
         attendees: draft.attendeeEmails,
       });
-      googleEventId = result.googleEventId;
-      meetUrl = result.meetUrl;
-      iCalUID = result.iCalUID;
+      // FIX-CADENCIAS-28: identificador/link do provedor só-espaços é truthy —
+      // sem aparar, ele era gravado como evento real do Google, liberava o
+      // convite ICS com UID em branco (evento fantasma) e a reunião voltava
+      // como agendada com prova falsa. Só-espaços vale como ausente (null
+      // honesto, mesmo contrato do ONDA-021 P0-03); com bordas, apara.
+      googleEventId = result.googleEventId?.trim() || null;
+      meetUrl = result.meetUrl?.trim() || null;
+      iCalUID = result.iCalUID?.trim() || null;
       logger.info(
         { organizationId: draft.organizationId, leadId: draft.leadId, googleEventId, meetUrl },
         '[CYC-004] Evento criado no Google Calendar com sucesso.',

@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Download, FileText, Clock, MessageSquare, Search, Music } from 'lucide-react';
+import { Clock, Download, FileText, MessageSquare, Music, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface CallLogEntry {
   id: string;
@@ -39,7 +39,7 @@ export default function ResultsPage() {
             id: log.id,
             agentName: log.agent || 'Desconhecido',
             caller: log.contactName || 'Anônimo',
-            dateTime: new Date(log.timestamp).toLocaleString(),
+            dateTime: new Date(log.timestamp).toLocaleString('pt-BR'),
             duration: log.duration,
             sentiment: log.status === 'Concluído' ? 'Positivo' : 'Neutro',
             summary: log.summary || 'Resumo não disponível',
@@ -162,6 +162,7 @@ export default function ResultsPage() {
               <input
                 type="text"
                 placeholder="Buscar por ID, agente, resumo ou telefone..."
+                aria-label="Buscar resultados por ID, agente, resumo ou telefone"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full pl-9 pr-4 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-brand font-sans"

@@ -3,12 +3,17 @@ import { type NextFunction, type Request, type Response, Router } from 'express'
 import { BRAND } from '../../../config/brand.js';
 import { requestContext } from '../../../lib/async-context.js';
 import { auth } from '../../../lib/auth.js';
+import { Cooldown } from '../../../lib/auth/cooldown.js';
 import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 
 const router = Router();
+
+// FIX-AUTH-9-20261216 (Nera 96): no máximo 1 e-mail de boas-vindas por usuário a cada 24h
+// por processo — sem isto, qualquer autenticado disparava e-mails em loop.
+const welcomeEmailCooldown = new Cooldown(24 * 60 * 60 * 1000);
 
 // Disparado pelo próprio usuário (ChangePasswordGate.tsx) logo após trocar com sucesso a senha
 // temporária/padrão — não requer ADMIN, qualquer usuário autenticado pode chamar para si mesmo.
@@ -20,6 +25,10 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const user = (req as AuthRequest).user;
+      if (!welcomeEmailCooldown.tryAcquire(user.id)) {
+        res.json({ success: true, skipped: 'cooldown' });
+        return;
+      }
       try {
         await sendEmail({
           to: user.email,
@@ -131,9 +140,17 @@ router.post('/sessions/revoke-others', async (req: Request, res: Response, next:
   try {
     const user = (req as AuthRequest).user;
     const currentId = await currentSessionId(req);
+    // FIX-AUTH-9-20261216 (Nera 96): sem identificar a sessão atual, NÃO apagar nada —
+    // antes, currentId null removia o filtro e revogava TODAS as sessões, inclusive a atual.
+    if (!currentId) {
+      res
+        .status(409)
+        .json({ success: false, error: 'Não foi possível identificar a sessão atual.' });
+      return;
+    }
     const deleted = await requestContext.run({ bypassRls: true }, () =>
       prisma.session.deleteMany({
-        where: { userId: user.id, ...(currentId ? { id: { not: currentId } } : {}) },
+        where: { userId: user.id, id: { not: currentId } },
       }),
     );
     res.json({ success: true, revoked: deleted.count });

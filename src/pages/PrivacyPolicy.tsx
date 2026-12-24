@@ -1,6 +1,15 @@
+import { useEffect } from 'react';
 import { DsrRequestForm } from '../features/lgpd/pages/DsrRequestForm.js';
 
 export default function PrivacyPolicy() {
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = 'Política de Privacidade | Birth Hub 360°';
+    return () => {
+      document.title = previousTitle;
+    };
+  }, []);
+
   return (
     <div className="min-h-screen bg-bg py-12 px-4 sm:px-6 lg:px-8 font-sans text-ink">
       <div className="max-w-3xl mx-auto vancouver-card p-8 md:p-10 shadow-vancouver">
@@ -16,9 +25,9 @@ export default function PrivacyPolicy() {
             1. Categorias de Dados e Finalidade
           </h2>
           <p className="text-sm text-ink-2 leading-relaxed">
-            O Birth Hub 360 processa dados pessoais de leads, contatos e clientes, que podem incluir
+            O Birth Hub 360° processa dados pessoais de leads, contatos e clientes, que podem incluir
             nome, e-mail, telefone, cargo e dados corporativos, com a finalidade exclusiva de gestão
-            comercial, prospecção e relacionamento (CRM) para Birthub 360º.
+            comercial, prospecção e relacionamento (CRM) para o Birth Hub 360°.
           </p>
         </section>
 

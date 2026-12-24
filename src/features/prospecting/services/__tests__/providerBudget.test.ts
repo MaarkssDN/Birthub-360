@@ -316,3 +316,24 @@ describe('providerBudget — teto por organização de prospecção (DEC-09)', (
     });
   });
 });
+
+describe('providerBudget — limites (FIX-PROSPECCAO-13)', () => {
+  beforeEach(() => {
+    __resetProspectingBudgetForTests();
+    findUniqueMock.mockReset();
+    redisConfiguredValue = false;
+  });
+
+  it('teto negativo no banco bloqueia (não vira ilimitado)', async () => {
+    mockOrgBudget({ 'org-negativa': -5 });
+    await expect(
+      runAs('org-negativa', () => consumeProspectingProviderCredit('apollo')),
+    ).rejects.toBeInstanceOf(ProspectingBudgetExceededError);
+  });
+
+  it('tenant só-espaços não debita', async () => {
+    mockOrgBudget({ '   ': 10 });
+    await consumeProspectingProviderCredit('apollo', '   ');
+    expect(findUniqueMock).not.toHaveBeenCalled();
+  });
+});

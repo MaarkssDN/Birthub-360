@@ -84,12 +84,25 @@ export function sendForbidden(
   requiredRoles: readonly string[],
   userRole: string | undefined,
 ): void {
+  // FIX-AUTH-85: resíduo declarado da FIX-AUTH-83 (que saneou o envelope
+  // do enforceRole). Aqui a lista do middleware é validada no boot, mas o
+  // userRole vem do contexto de autenticação: papel fora da forma string
+  // (objeto com toString que lança, ['ADMIN'], número — contexto parcial/
+  // malformado, mesma classe das FIX-AUTH-70/71) era interpolado direto e
+  // virava 500 em vez do 403 fail-closed, ou exibia ADMIN sem ser papel.
+  // Só string não-vazia entra no envelope; sendForbidden é export público,
+  // então a lista também só entra como array de strings. Válido segue igual.
+  const safeRequiredRoles: readonly string[] = Array.isArray(requiredRoles)
+    ? requiredRoles.filter((role): role is string => typeof role === 'string')
+    : [];
+  const safeUserRole =
+    typeof userRole === 'string' && userRole.length > 0 ? userRole : undefined;
   const payload: RoleAuthorizationErrorResponse = {
     success: false,
     code: 'FORBIDDEN',
-    error: `Insufficient permissions. Required: ${requiredRoles.join(' or ')}. Your role: ${userRole ?? 'UNKNOWN'}.`,
-    requiredRoles,
-    userRole,
+    error: `Insufficient permissions. Required: ${safeRequiredRoles.join(' or ')}. Your role: ${safeUserRole ?? 'UNKNOWN'}.`,
+    requiredRoles: safeRequiredRoles,
+    userRole: safeUserRole,
   };
   res.status(403).json(payload);
 }
@@ -108,7 +121,10 @@ export function requireRole(allowedRoles: readonly string[]) {
 
     // Defesa em profundidade herdada do `enforceRole` (B-01/B-02): um `req.user` sem tenant
     // (mount sem o middleware canônico, contexto de autenticação parcial) nunca passa.
-    if (!authReq.user.organizationId) {
+    // FIX-AUTH-70: só espaços ou não-string também é tenant ausente — o
+    // valor truthy passava na checagem e a rota rodava sem vínculo real.
+    const organizationId: unknown = authReq.user.organizationId;
+    if (typeof organizationId !== 'string' || organizationId.trim().length === 0) {
       sendForbidden(res, requiredRoles, authReq.user.role);
       return;
     }

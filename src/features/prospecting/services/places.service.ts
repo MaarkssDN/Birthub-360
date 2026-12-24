@@ -75,25 +75,33 @@ export async function searchGooglePlacesCandidates(
     }
 
     const data = (await res.json()) as GooglePlacesTextSearchResponse;
-    const places = data.places || [];
+    const places = (Array.isArray(data?.places) ? data.places : []).filter(
+      (p) => !!p && typeof p === 'object',
+    );
+    const asString = (value: unknown): string | undefined =>
+      typeof value === 'string' && value ? value : undefined;
+    const asNumber = (value: unknown): number | undefined =>
+      typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
     return places.map((p) => {
-      const components = p.addressComponents || [];
-      const city = components.find((c) =>
-        c.types?.includes('administrative_area_level_2'),
-      )?.longText;
-      const state = components.find((c) =>
-        c.types?.includes('administrative_area_level_1'),
-      )?.shortText;
+      const components = (Array.isArray(p.addressComponents) ? p.addressComponents : []).filter(
+        (c) => !!c && typeof c === 'object' && Array.isArray(c.types),
+      );
+      const city = asString(
+        components.find((c) => c.types?.includes('administrative_area_level_2'))?.longText,
+      );
+      const state = asString(
+        components.find((c) => c.types?.includes('administrative_area_level_1'))?.shortText,
+      );
       return {
-        tradeName: p.displayName?.text || 'Empresa sem nome',
-        address: p.formattedAddress,
+        tradeName: asString(p.displayName?.text) || 'Empresa sem nome',
+        address: asString(p.formattedAddress),
         city,
         state,
-        rating: p.rating,
-        userRatingCount: p.userRatingCount,
-        phone: p.nationalPhoneNumber,
-        website: p.websiteUri,
+        rating: asNumber(p.rating),
+        userRatingCount: asNumber(p.userRatingCount),
+        phone: asString(p.nationalPhoneNumber),
+        website: asString(p.websiteUri),
       } satisfies PlaceCandidate;
     });
   } catch {
@@ -168,24 +176,30 @@ export async function searchGooglePlaceDetailed(
     }
 
     const data = await res.json();
-    const places = data.places || [];
+    const places = (Array.isArray(data?.places) ? data.places : []).filter(
+      (p: unknown) => !!p && typeof p === 'object',
+    );
 
     if (places.length === 0) {
       return { place: null };
     }
 
-    // Retorna o primeiro resultado (maior relevância)
+    // Retorna o primeiro resultado válido (maior relevância)
     const p = places[0];
+    const asString = (value: unknown): string | undefined =>
+      typeof value === 'string' && value ? value : undefined;
+    const asNumber = (value: unknown): number | undefined =>
+      typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
     return {
       place: {
-        id: p.id,
-        displayName: p.displayName?.text || companyName,
-        formattedAddress: p.formattedAddress,
-        rating: p.rating,
-        userRatingCount: p.userRatingCount,
-        nationalPhoneNumber: p.nationalPhoneNumber,
-        websiteUri: p.websiteUri,
+        id: asString(p.id) || '',
+        displayName: asString(p.displayName?.text) || companyName,
+        formattedAddress: asString(p.formattedAddress),
+        rating: asNumber(p.rating),
+        userRatingCount: asNumber(p.userRatingCount),
+        nationalPhoneNumber: asString(p.nationalPhoneNumber),
+        websiteUri: asString(p.websiteUri),
         businessHours: p.regularOpeningHours,
       },
     };

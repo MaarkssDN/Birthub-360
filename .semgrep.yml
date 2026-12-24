@@ -37,7 +37,8 @@ rules:
 
   - id: birthub.no-bypass-rls-outside-allowlist
     languages: [typescript]
-    # WARNING: inventário de 42 ocorrências (41 em src/ + scripts/tmp-verify-user.ts) em 2026-12-11, padrão AST,
+    # WARNING: inventário de 41 ocorrências em src/ (recontagem 2026-12-13, semgrep 1.189.0, padrão AST,
+    # escopo do workflow: src server.ts worker.ts scripts; eram 42 com scripts/tmp-verify-user.ts, removido no item F),
     # maioria legítima (auth pré-tenant, workers cross-tenant, webhooks resolvendo tenant).
     # Promoção exige allowlist definitiva por categoria — decisão do Marcelo pendente.
     severity: WARNING
