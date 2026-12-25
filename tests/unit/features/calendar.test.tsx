@@ -35,7 +35,7 @@ function atividadeNesteMes(overrides: Record<string, unknown> = {}) {
     type: 'Reunião',
     owner: 'Marcelo',
     date: data.toISOString(),
-    time: null,
+    time: '14:30',
     status: 'Pendente',
     observations: 'Levar proposta de GR.',
     leadId: 'lead-1',
