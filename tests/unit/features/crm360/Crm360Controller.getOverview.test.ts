@@ -61,12 +61,12 @@ describe('Crm360Controller — getOverview (fallback observável, TAREFA-SANEAME
 
     await controller.getOverview(req, res, next);
 
-    expect(jsonMock).toHaveBeenCalledWith({ success: true, data: ZEROED_PAYLOAD });
-    expect(next).not.toHaveBeenCalled();
+    expect(jsonMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(failure);
     // O ponto da mudança: antes `catch {}` não deixava rastro nenhum da falha real.
     expect(logger.error).toHaveBeenCalledWith(
-      { err: failure },
-      'crm360.getOverview falhou — respondendo KPIs zerados',
+      { err: failure, organizationId: 'org-test' },
+      'crm360.getOverview falhou',
     );
   });
 

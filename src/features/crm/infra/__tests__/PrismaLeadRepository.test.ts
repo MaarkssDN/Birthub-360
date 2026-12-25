@@ -1147,7 +1147,7 @@ describe('PrismaLeadRepository — validação de tenant das FKs (handoff 01A→
     } as never);
 
     const call = prismaMock.lead.update.mock.calls[0][0];
-    expect(call.where).toEqual({ id: 'lead-1', organizationId: 'org-1' });
+    expect(call.where).toEqual({ id: 'lead-1', organizationId: 'org-1', deletedAt: null });
     expect(call.data.organizationId).toBeUndefined();
     expect(call.data.id).toBeUndefined();
     expect(call.data.deletedAt).toBeUndefined();

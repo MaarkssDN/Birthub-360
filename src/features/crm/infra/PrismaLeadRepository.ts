@@ -73,8 +73,16 @@ function cleanTags(value: string[] | undefined): string[] | undefined {
 }
 
 function cleanLeadWriteData<T extends Record<string, unknown>>(data: T): T {
+  const {
+    id: _id,
+    organizationId: _organizationId,
+    deletedAt: _deletedAt,
+    deletedBy: _deletedBy,
+    deleteReason: _deleteReason,
+    ...safeData
+  } = data;
   return {
-    ...data,
+    ...safeData,
     ...('companyId' in data ? { companyId: cleanRef(data.companyId as string | null) } : {}),
     ...('contactId' in data ? { contactId: cleanRef(data.contactId as string | null) } : {}),
     ...('pipelineId' in data ? { pipelineId: cleanRef(data.pipelineId as string | null) } : {}),
@@ -814,6 +822,7 @@ export class PrismaLeadRepository implements LeadRepository {
         data: {
           ...data,
           id: undefined,
+          organizationId: undefined,
           deletedAt: undefined,
           deletedBy: undefined,
           deleteReason: undefined,
