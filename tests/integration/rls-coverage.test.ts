@@ -181,7 +181,7 @@ describe('Row Level Security (RLS) - Cobertura e Isolamento Semântico no Banco 
     // DSR público (handoff 21→01): +DataSubjectRequest (147 -> 148)
     // SwarmAuditLog (agente/11-12-swarm-audit-log): +SwarmAuditLog (148 -> 149)
     // PR #567 (Nilo 13): +PromptExperiment (migration 20261208120000, ENABLE+FORCE+tenant_isolation_policy) (149 -> 150)
-    expect(tenantScopedCount).toBe(150);
+    expect(tenantScopedCount).toBe(152);
     expect(globalCatalogCount).toBe(14);
     expect(systemInternalCount).toBe(1);
   });

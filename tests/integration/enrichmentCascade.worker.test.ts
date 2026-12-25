@@ -127,9 +127,11 @@ describe('createEnrichmentCascadeWorker — worker real da fila enrichment-casca
     const updatedCompany = await asOrg(org, () =>
       prisma.company.findUniqueOrThrow({ where: { id: company.id } }),
     );
-    expect(updatedCompany.enrichmentStatus).toBe('Enriquecido');
-    expect(updatedCompany.enrichmentSource).toBe('Cascade:Apollo->Hunter->GooglePlaces');
-    expect(updatedCompany.enrichedAt).not.toBeNull();
+    // Sem dado novo (`no_new_data`), `runEnrichmentCascade` preserva `enrichmentStatus`/`enrichedAt`
+    // anteriores para não suprimir novas tentativas pelo cache de 24h; a execução real fica
+    // comprovada pelo `EnrichmentLog` gravado abaixo no Postgres.
+    expect(updatedCompany.enrichmentStatus).toBe('Pendente');
+    expect(updatedCompany.enrichedAt).toBeNull();
 
     // EnrichmentLog não está na allowlist de bypass (migration
     // 20260825120000_scope_rls_bypass_to_bootstrap_allowlist restringiu bypass_rls a um
