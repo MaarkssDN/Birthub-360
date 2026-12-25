@@ -49,7 +49,7 @@ describe('[40 · Ravi] DealsService — sem falso sucesso', () => {
         expectedVersion: 2,
         patch: { ownerId: 'user-9' } as never,
       }),
-    ).rejects.toThrow(/desconhecido/);
+    ).rejects.toThrow(/Patch de Deal inválido/);
     expect(repo.updateIfVersionMatches).not.toHaveBeenCalled();
   });
 

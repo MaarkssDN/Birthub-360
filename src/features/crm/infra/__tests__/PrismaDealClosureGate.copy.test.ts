@@ -38,7 +38,7 @@ describe('PrismaDealClosureGate — cópia fullwidth/invisível (FIX-CRM-RECEITA
 
     expect(result).toEqual({ id: 'note-1' });
     expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1' } }),
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null } }),
     );
     expect(prismaMock.note.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -83,7 +83,7 @@ describe('PrismaDealClosureGate — cópia fullwidth/invisível (FIX-CRM-RECEITA
     await prismaDealClosureGate.saveDealClosureEvent(event);
 
     expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1' } }),
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null } }),
     );
     expect(prismaMock.dealClosureEvent.create).toHaveBeenCalledWith({
       data: {

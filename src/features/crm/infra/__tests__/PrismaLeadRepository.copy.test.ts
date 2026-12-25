@@ -65,7 +65,7 @@ describe('PrismaLeadRepository — cópia invisível/fullwidth na fronteira (FIX
 
     await repo.findById('org-1\ufeff', 'ｌｅａｄ-１');
     expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1' } }),
+      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null } }),
     );
 
     await expect(repo.findById('\u200b\ufeff', 'lead-1')).rejects.toMatchObject({
