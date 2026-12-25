@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { env } from '../../src/config/env';
 import { prisma } from '../../src/lib/prisma';
 import { requestContext } from '../../src/lib/async-context';
 import { prismaOptOutRepository } from '../../src/features/cadence/infra/PrismaOptOutRepository';
@@ -44,14 +45,19 @@ const withRlsBypass = <T>(fn: () => Promise<T>): Promise<T> =>
 const asOrg = <T>(organizationId: string, fn: () => Promise<T>): Promise<T> =>
   requestContext.run({ tenantId: organizationId }, fn);
 
-beforeAll(async () =>
-  withRlsBypass(async () => {
+const originalSmtpFrom = env.SMTP_FROM;
+
+beforeAll(async () => {
+  if (!env.SMTP_FROM && !env.SMTP_USER) {
+    env.SMTP_FROM = 'no-reply@birthhub.test';
+  }
+  await withRlsBypass(async () => {
     await prisma.organization.createMany({
       data: [{ id: ORG_ID, name: 'Test Org (cold-email opt-out)' }],
       skipDuplicates: true,
     });
-  }),
-);
+  });
+});
 
 afterEach(async () =>
   withRlsBypass(async () => {
@@ -63,12 +69,13 @@ afterEach(async () =>
   }),
 );
 
-afterAll(async () =>
-  withRlsBypass(async () => {
+afterAll(async () => {
+  env.SMTP_FROM = originalSmtpFrom;
+  await withRlsBypass(async () => {
     await prisma.optOutRecord.deleteMany({ where: { organizationId: ORG_ID } });
     await prisma.organization.deleteMany({ where: { id: ORG_ID } });
-  }),
-);
+  });
+});
 
 const baseCampaign = (organizationId: string, overrides: Record<string, unknown> = {}) => ({
   id: 'campaign-1',
