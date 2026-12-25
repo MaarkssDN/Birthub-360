@@ -87,7 +87,8 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
     const def = (node as unknown as { def?: Record<string, unknown> }).def;
     entries.push([node, 'def', def]);
     if (!def || typeof def !== 'object') return;
-    void def.shape; entries.push([def, KEYS, Object.keys(def).join('\0')]);
+    void def.shape;
+    entries.push([def, KEYS, Object.keys(def).join('\0')]);
     // Materializa o getter preguiçoso de `shape` antes de registrar.
     const shape = def.shape as Record<string, unknown> | undefined;
     entries.push([def, 'shape', shape]);
@@ -119,7 +120,10 @@ const assertIntegrity = (entries: IntegrityEntry[]): void => {
     } catch {
       actual = undefined;
     }
-    if (actual !== expected && !(key === 'defaultValue' && JSON.stringify(actual) === JSON.stringify(expected))) {
+    if (
+      actual !== expected &&
+      !(key === 'defaultValue' && JSON.stringify(actual) === JSON.stringify(expected))
+    ) {
       throw new TypeError(
         `validateRequest: schema alterado após a construção; validação recusada. key=${String(key)} expected=${typeof expected}:${String(expected).slice(0, 120)} actual=${typeof actual}:${String(actual).slice(0, 120)}`,
       );
@@ -307,7 +311,13 @@ const captureParser = (schema: ZodTypeAny): SegmentParser => {
     );
   }
   const parser = parseAsync as SegmentParser;
-  try { schema.safeParse(undefined); schema.safeParse({}); } catch { /* warmup sincrono de getters preguicosos do Zod antes do snapshot */ } const integrity = collectIntegrity(schema);
+  try {
+    schema.safeParse(undefined);
+    schema.safeParse({});
+  } catch {
+    /* warmup sincrono de getters preguicosos do Zod antes do snapshot */
+  }
+  const integrity = collectIntegrity(schema);
   return (data: unknown) => {
     assertIntegrity(integrity);
     return parser.call(schema, data);
