@@ -185,7 +185,8 @@ describe('Row Level Security (RLS) - Cobertura e Isolamento Semântico no Banco 
     // DSR público (handoff 21→01): +DataSubjectRequest (147 -> 148)
     // Onda 1 (handoff 14→01): +SwarmAuditLog (148 -> 149)
     // PR #567 (Nilo 13): +PromptExperiment (migration 20261208120000, ENABLE+FORCE+tenant_isolation_policy) (149 -> 150)
-    expect(tenantScopedCount).toBe(150);
+    // Merge 5eb4cc91 (feat/hyperion-infra-mobile-voice): +2 models TENANT_SCOPED já cobertos por ENABLE/FORCE RLS + CREATE POLICY (150 -> 152)
+    expect(tenantScopedCount).toBe(152);
     expect(globalCatalogCount).toBe(14);
     expect(systemInternalCount).toBe(1);
   });

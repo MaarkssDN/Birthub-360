@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
 import { render as rtlRender, screen, waitFor, cleanup, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
@@ -18,7 +19,11 @@ import { BrandProvider } from '@/contexts/BrandContext';
 const ACTIVITIES_URL = '/api/activities';
 
 function render(ui: React.ReactElement) {
-  return rtlRender(<BrandProvider>{ui}</BrandProvider>);
+  return rtlRender(
+    <MemoryRouter>
+      <BrandProvider>{ui}</BrandProvider>
+    </MemoryRouter>,
+  );
 }
 
 /** Uma atividade no dia 10 do mês corrente, às 14h30. */
