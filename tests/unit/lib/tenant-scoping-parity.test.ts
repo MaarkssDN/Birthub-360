@@ -176,6 +176,10 @@ const KNOWN_RLS_ONLY_MODELS = [
   // passa organizationId explícito em toda escrita e leitura (create/findMany/count) e a tabela é
   // protegida por RLS FORCE tenant_isolation; RLS sozinha basta, sem injeção automática.
   'SwarmAuditLog',
+  // FIX-PUSH-MOBILE-20261215 (Agente 84 — Pia): pushDevice.service.ts e pushDispatchLog.service.ts
+  // sempre passam organizationId explícito da sessão autenticada e ambas as tabelas têm RLS FORCE tenant_isolation.
+  'PushDeviceToken',
+  'PushDispatchLog',
 ].sort();
 
 describe('paridade de tenant-scoping entre os dois pontos de acesso Prisma (TENANT-007)', () => {
