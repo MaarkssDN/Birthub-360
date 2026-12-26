@@ -16,6 +16,7 @@ vi.mock('@/lib/prisma', () => {
     findUnique: vi.fn().mockResolvedValue(null),
     findMany: vi.fn().mockResolvedValue([]),
     update: vi.fn(),
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     delete: vi.fn(),
   });
   return {
