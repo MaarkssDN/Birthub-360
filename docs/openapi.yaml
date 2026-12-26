@@ -192,6 +192,50 @@ security:
   - sessionCookie: []
 
 paths:
+  /activities/reminders:
+    get:
+      tags: [Activities]
+      summary: List due activity reminders
+      parameters: [{name: withinHours, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 720, default: 24}}]
+      responses:
+        '200': {description: Due reminders, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: array, items: {type: object, additionalProperties: true, properties: {id: {type: string}, title: {type: string}, dueAt: {type: string, format: date-time}}}}}}}}}
+        '400': {description: Invalid withinHours}
+        '401': {description: Unauthorized}
+  /notifications/push-devices:
+    post:
+      tags: [Notifications]
+      summary: Register a push device
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token, platform], properties: {token: {type: string, minLength: 10, maxLength: 4096}, platform: {type: string, enum: [web, android, ios]}, deviceName: {type: string, maxLength: 120}, appVersion: {type: string, maxLength: 64}, locale: {type: string, maxLength: 32}, timezone: {type: string, maxLength: 64}, enabled: {type: boolean, default: true}}}}}}
+      responses:
+        '201': {description: Registered push device, content: {application/json: {schema: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/PushDevice'}}}}}}
+        '400': {description: Validation error}
+        '401': {description: Unauthorized}
+    get:
+      tags: [Notifications]
+      summary: List push devices for the current user
+      responses:
+        '200': {description: Push devices, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: array, items: {$ref: '#/components/schemas/PushDevice'}}}}}}}
+        '401': {description: Unauthorized}
+    delete:
+      tags: [Notifications]
+      summary: Remove a push device by token
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string, minLength: 10, maxLength: 4096}}}}}}
+      responses:
+        '200': {description: Removed push device, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: object, required: [id, removed], properties: {id: {type: string}, removed: {type: boolean, enum: [true]}}}}}}}}}
+        '400': {description: Validation error}
+        '401': {description: Unauthorized}
+        '404': {description: Push device not found}
+  /notifications/push-devices/{deviceId}:
+    patch:
+      tags: [Notifications]
+      summary: Update a push device
+      parameters: [{name: deviceId, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, minProperties: 1, properties: {deviceName: {type: string, maxLength: 120}, appVersion: {type: string, maxLength: 64}, locale: {type: string, maxLength: 32}, timezone: {type: string, maxLength: 64}, enabled: {type: boolean}}}}}}
+      responses:
+        '200': {description: Updated push device, content: {application/json: {schema: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/PushDevice'}}}}}}
+        '400': {description: Validation error}
+        '401': {description: Unauthorized}
+        '404': {description: Push device not found}
   /organization-modules:
     get:
       tags: [Módulos da Organização]
@@ -15461,6 +15505,14 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    PushDevice:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string}
+        token: {type: string}
+        platform: {type: string, enum: [web, android, ios]}
+        enabled: {type: boolean}
     AccountIntelligenceRefreshEnvelope:
       type: object
       properties:
