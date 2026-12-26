@@ -16,11 +16,12 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => useAuthMock() }));
 import { Notifications } from '@/features/notifications/components/Notifications';
 import { relativeTime } from '@/features/notifications/notifications.api';
 import { BrandProvider } from '@/contexts/BrandContext';
+import { MemoryRouter } from 'react-router-dom';
 
 const LIST_URL = '/api/notifications';
 
 function render(ui: React.ReactElement) {
-  return rtlRender(<BrandProvider>{ui}</BrandProvider>);
+  return rtlRender(<MemoryRouter><BrandProvider>{ui}</BrandProvider></MemoryRouter>);
 }
 
 const naoLida = {
