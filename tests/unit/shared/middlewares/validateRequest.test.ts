@@ -361,6 +361,7 @@ describe('validateRequest Middleware', () => {
     const schema = z.object({
       cnpj: z.string().transform((v) => v.replace(/\D/g, '')).pipe(z.string().min(14)),
       email: z.string().transform((v) => v.trim().toLowerCase()).pipe(z.string().email()),
+      status: z.string().default('ativo'),
     });
     const mw = validateRequest({ body: schema });
     void schema.partial();
@@ -369,7 +370,7 @@ describe('validateRequest Middleware', () => {
       const next = vi.fn() as NextFunction;
       await mw(req as Request, {} as Response, next);
       expect(next).toHaveBeenCalledWith();
-      expect(req.body).toEqual({ cnpj: '12345678000190', email: 'a@b.com' });
+      expect(req.body).toEqual({ cnpj: '12345678000190', email: 'a@b.com', status: 'ativo' });
     }
   });
 

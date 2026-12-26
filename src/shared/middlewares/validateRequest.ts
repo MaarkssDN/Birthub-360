@@ -100,7 +100,9 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
       }
     }
     for (const [key, value] of Object.entries(def)) {
-      if (key === 'shape') continue;
+      // 'defaultValue' é getter preguiçoso do Zod (.default): identidade
+      // muda a cada leitura, como 'shape' acima; não registrar.
+      if (key === 'shape' || key === 'defaultValue') continue;
       entries.push([def, key, value]);
       visitValue(value);
     }
