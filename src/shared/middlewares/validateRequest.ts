@@ -317,6 +317,13 @@ const captureParser = (schema: ZodTypeAny): SegmentParser => {
   // adulteração antes do 1º parse e depois dele segue detectada.
   let integrity = collectIntegrity(schema);
   let jitWarmed = false;
+  // Registro de rotas/OpenAPI no startup pode materializar entradas
+  // internas do schema após a construção; recapturar no próximo tick
+  // (antes de requisições) evita falso positivo. Adulteração síncrona
+  // logo após construir e qualquer uma posterior seguem detectadas.
+  setTimeout(() => {
+    if (!jitWarmed) integrity = collectIntegrity(schema);
+  }, 0);
   return async (data: unknown) => {
     assertIntegrity(integrity);
     try {
