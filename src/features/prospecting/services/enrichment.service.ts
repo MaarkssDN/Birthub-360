@@ -385,7 +385,7 @@ async function saveDecisionMakersAsContacts(
     .filter((c) => c.name && c.name.trim().length >= 2 && c.name !== 'Sem Nome')
     .map((c) => ({
       ...c,
-      email: c.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim()) ? c.email.trim() : null,
+      email: c.email && /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(c.email.trim()) ? c.email.trim() : null,
     }))
     .slice(0, 25);
   if (validCandidates.length === 0) return 0;
@@ -563,7 +563,7 @@ async function runEnrichment(
           new Set(
             [...(company.emails || []), ...lookup.data.emails]
               .map((email) => email.trim().toLowerCase())
-              .filter((email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)),
+              .filter((email) => /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(email)),
           ),
         ).slice(0, 10),
         qsa: lookup.data.qsa,

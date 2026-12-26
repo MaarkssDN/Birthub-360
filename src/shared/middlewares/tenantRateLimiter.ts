@@ -47,7 +47,7 @@ interface WindowBucket {
 function canonicalNumericIpv4(ip: string): string | null {
   let value: number;
   if (/^0x[0-9a-f]{1,8}$/.test(ip)) {
-    value = parseInt(ip, 16);
+    value = Number.parseInt(ip, 16);
   } else {
     const parts = ip.split('.');
     if (
@@ -62,7 +62,7 @@ function canonicalNumericIpv4(ip: string): string | null {
       return null;
     }
     const numbers = parts.map((part) =>
-      part.startsWith('0x') ? parseInt(part, 16) : isOctal(part) ? parseInt(part, 8) : Number(part),
+      part.startsWith('0x') ? Number.parseInt(part, 16) : isOctal(part) ? Number.parseInt(part, 8) : Number(part),
     );
     const head = numbers.slice(0, -1);
     const last = numbers[numbers.length - 1];
@@ -201,7 +201,7 @@ function canonicalIpKey(rawIp: string): string {
     ...tail,
   ];
   if (!groups.every((group) => /^[0-9a-f]{1,4}$/.test(group))) return ip;
-  const values = groups.map((group) => parseInt(group, 16));
+  const values = groups.map((group) => Number.parseInt(group, 16));
   // ::ffff:XXXX:XXXX é o mesmo IPv4 mapeado na forma hex.
   if (values.slice(0, 5).every((value) => value === 0) && values[5] === 0xffff) {
     return [values[6] >> 8, values[6] & 0xff, values[7] >> 8, values[7] & 0xff].join('.');
@@ -220,11 +220,11 @@ function canonicalIpKey(rawIp: string): string {
 // lado estrito (compartilhar bucket barra mais cedo, nunca libera).
 function canonicalRouteKey(raw: string): string {
   const decoded = raw.replace(/%([0-9a-fA-F]{2})/g, (match, hex: string) => {
-    const char = String.fromCharCode(parseInt(hex, 16));
+    const char = String.fromCharCode(Number.parseInt(hex, 16));
     return /[A-Za-z0-9\-._~]/.test(char) ? char : match;
   });
   const lowered = decoded.toLowerCase();
-  return lowered.length > 1 ? lowered.replace(/\/+$/, '') : lowered;
+  return lowered.length > 1 ? lowered.replace(/([^/])\/+$/, '$1') : lowered;
 }
 
 export class TenantRateLimiter {

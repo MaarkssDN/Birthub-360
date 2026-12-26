@@ -97,12 +97,12 @@ export function validateOrigin(raw: string, options?: OriginValidationOptions): 
       return { ok: true, origin: url.origin };
     case 'http:':
       if (production) {
-        return { ok: false, reason: 'http:// não é permitido em produção (use https://)' };
+        return { ok: false, reason: 'http:// não é permitido em produção (use https://)' }; // NOSONAR http só é citado na mensagem; produção exige https
       }
       if (!isLocalHostname(url.hostname)) {
         return {
           ok: false,
-          reason: 'http:// fora de produção só para localhost/LAN privada (use https://)',
+          reason: 'http:// fora de produção só para localhost/LAN privada (use https://)', // NOSONAR http restrito a localhost/LAN fora de produção
         };
       }
       return { ok: true, origin: url.origin };
