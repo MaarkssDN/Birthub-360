@@ -822,7 +822,6 @@ export class PrismaLeadRepository implements LeadRepository {
         data: {
           ...data,
           id: undefined,
-          organizationId: undefined,
           deletedAt: undefined,
           deletedBy: undefined,
           deleteReason: undefined,
