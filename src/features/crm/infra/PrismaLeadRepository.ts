@@ -67,7 +67,7 @@ function cleanTags(value: string[] | undefined): string[] | undefined {
 
 function cleanLeadWriteData<T extends Record<string, unknown>>(data: T): T {
   return {
-    ...data,
+    ...data, funnel: data.funnel as LeadFunnel | undefined,
     ...('companyId' in data ? { companyId: cleanRef(data.companyId as string | null) } : {}),
     ...('contactId' in data ? { contactId: cleanRef(data.contactId as string | null) } : {}),
     ...('pipelineId' in data ? { pipelineId: cleanRef(data.pipelineId as string | null) } : {}),
@@ -462,11 +462,11 @@ export class PrismaLeadRepository implements LeadRepository {
 
   async create(organizationId: string, data: Partial<Lead> & { status: string }): Promise<Lead> {
     organizationId = cleanOrganizationId(organizationId);
-    data = cleanLeadWriteData({ ...data, status: cleanStatusLabel(data.status) });
+    data = cleanLeadWriteData({ ...data, funnel: data.funnel as LeadFunnel | undefined, status: cleanStatusLabel(data.status) });
     // Sem funnel no payload, o default do schema é Lead — é esse o funil que os
     // refs explícitos de pipeline precisam respeitar (FIX-PIPELINES-20).
     const { stagePipelineId, stageIsClosing, stageProbability, explicitStage } =
-      await assertLeadRelationsInTenant(organizationId, data, data.funnel ?? 'Lead');
+      await assertLeadRelationsInTenant(organizationId, data, (data.funnel ?? 'Lead') as LeadFunnel);
     // FIX-PIPELINES-28: create com pipelineId explícito (customizado) e sem
     // pipelineStageId não resolvia a etapa correspondente ao status — nascia
     // "Sem estágio" nesse pipeline, sem probability da etapa nem
@@ -479,7 +479,7 @@ export class PrismaLeadRepository implements LeadRepository {
             organizationId,
             toPrismaLeadStatus(data.status as LeadStatus) as PrismaLeadStatus,
             data.pipelineId,
-            data.funnel ?? 'Lead',
+            (data.funnel ?? 'Lead') as LeadFunnel,
           )
         : null;
     const resolvedStage =
@@ -504,7 +504,7 @@ export class PrismaLeadRepository implements LeadRepository {
       resolvedStage?.isLost === true;
     const lead = await prisma.lead.create({
       data: {
-        ...data,
+        ...data, funnel: data.funnel as LeadFunnel | undefined,
         // FIX-LEADS-TENANT-2: id/soft-delete nunca vêm do payload.
         id: undefined,
         deletedAt: undefined,
@@ -572,7 +572,7 @@ export class PrismaLeadRepository implements LeadRepository {
     organizationId = cleanOrganizationId(organizationId);
     id = cleanLeadId(id);
     data = cleanLeadWriteData({
-      ...data,
+      ...data, funnel: data.funnel as LeadFunnel | undefined,
       ...(data.status !== undefined ? { status: cleanStatusLabel(data.status) } : {}),
     });
     // FKs referenciadas pelo cliente validadas contra o tenant antes de qualquer escrita
@@ -655,7 +655,7 @@ export class PrismaLeadRepository implements LeadRepository {
       await assertLeadRelationsInTenant(
         organizationId,
         {
-          ...data,
+          ...data, funnel: data.funnel as LeadFunnel | undefined,
           companyId: effectiveCompanyId,
           contactId: effectiveContactId,
         },
@@ -802,7 +802,7 @@ export class PrismaLeadRepository implements LeadRepository {
             : {}),
         },
         data: {
-          ...data,
+          ...data, funnel: data.funnel as LeadFunnel | undefined,
           id: undefined,
           deletedAt: undefined,
           deletedBy: undefined,
