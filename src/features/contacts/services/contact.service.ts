@@ -63,13 +63,17 @@ export class ContactService {
   }
 
   async update(organizationId: string, id: string, data: Partial<z.infer<typeof contactSchema>>) {
-    const { companyId, birthDate, ...rest } = data;
+    const {
+      companyId,
+      birthDate,
+      organizationId: _organizationId,
+      ...rest
+    } = data as typeof data & { organizationId?: string };
     const updateData: Prisma.ContactUpdateInput = {
       ...rest,
       ...(companyId !== undefined ? { company: { connect: { id: companyId } } } : {}),
       // FIX-LEADS-TENANT-8: sem transferência de tenant/soft-delete via payload.
       id: undefined,
-      organizationId: undefined,
       deletedAt: undefined,
       deletedBy: undefined,
       deleteReason: undefined,

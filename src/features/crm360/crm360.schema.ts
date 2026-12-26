@@ -22,7 +22,7 @@ function optionalCopyText(max: number) {
     .transform((value) =>
       value === null ? null : value === '' ? '' : cleanCopyText(value) || null,
     )
-    .pipe(z.union([z.string().max(max), z.undefined(), z.null()]))
+    .pipe(z.union([z.string().max(max), z.null()]))
     .optional();
 }
 

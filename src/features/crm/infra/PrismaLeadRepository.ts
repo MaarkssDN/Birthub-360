@@ -92,7 +92,7 @@ function cleanLeadWriteData<T extends Record<string, unknown>>(data: T): T {
     ...('owner' in data ? { owner: cleanRef(data.owner as string | null) } : {}),
     ...('funnel' in data ? { funnel: cleanLeadFunnel(data.funnel) } : {}),
     ...('tags' in data ? { tags: cleanTags(data.tags as string[] | undefined) } : {}),
-  };
+  } as T;
 }
 
 /**
