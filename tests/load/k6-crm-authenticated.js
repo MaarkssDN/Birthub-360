@@ -197,7 +197,6 @@ export function setup() {
     .map((res) => res.json('data.id'));
 
   if (companyIds.length === 0) {
-    console.log(`DIAG companies status=${companyResponses[0]?.status} body=${String(companyResponses[0]?.body || '').slice(0, 500).replace(/token|cookie|password/gi, '[redacted]')}`);
     throw new Error('Seed de empresas falhou completamente — nenhuma empresa criada em setup().');
   }
 
