@@ -197,7 +197,7 @@ export function setup() {
     .map((res) => res.json('data.id'));
 
   if (companyIds.length === 0) {
-    throw new Error('Seed de empresas falhou completamente — nenhuma empresa criada em setup().');
+    const first = companyResponses[0]; const safeBody = String((first && first.body) || '').replace(/"(token|password|cookie|secret|authorization)"\s*:\s*"[^"]*"/gi, '"$1":"[redacted]"').slice(0, 500); console.error(`[k6-diag] seed empresa status=${first && first.status} body=${safeBody}`); throw new Error('Seed de empresas falhou completamente — nenhuma empresa criada em setup().');
   }
 
   // Seed de leads em lotes de LEAD_SEED_BATCH_SIZE (paralelo dentro do lote, sequencial entre
