@@ -51,7 +51,7 @@ describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
     legacy.destroy();
   });
 
-  it('409 vira conflito preservado (não failed, não descartado) e resolveConflict reenvia', async () => {
+  it('409 vira conflito preservado e só reenvia com versão/ETag (precondição)', async () => {
     const s = svc('orgA:user1');
     await s.ready;
     s.setOnlineState(true);
@@ -61,9 +61,124 @@ describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
     expect(r.failed).toBe(1);
     expect(s.getConflictItems().map((i) => i.id)).toEqual([item.id]);
     expect(s.getStats().conflict).toBe(1);
-    const r2 = await s.resolveConflict(item.id);
+    // Sem versão/ETag: preserva o conflito e não reenvia.
+    const callsBefore = api.request.mock.calls.length;
+    const rSemVersao = await s.resolveConflict(item.id);
+    expect(rSemVersao.succeeded).toBe(0);
+    expect(api.request.mock.calls.length).toBe(callsBefore);
+    expect(s.getConflictItems().map((i) => i.id)).toEqual([item.id]);
+    // Com versão decidida: reenvia com precondição e mesma idempotencyKey.
+    const r2 = await s.resolveConflict(item.id, { version: '7', etag: '"v7"' });
     expect(r2.succeeded).toBe(1);
     expect(s.getQueue()).toEqual([]);
+    const lastCall = api.request.mock.calls.at(-1)?.[0] as {
+      headers: Record<string, string>;
+    };
+    expect(lastCall.headers['If-Match']).toBe('"v7"');
+    expect(lastCall.headers['X-Entity-Version']).toBe('7');
+    expect(lastCall.headers['X-Idempotency-Key']).toBe(item.idempotencyKey);
+    s.destroy();
+  });
+
+  it('sessão suspensa (sem organização) não enfileira nem sincroniza; retoma ao ligar escopo', async () => {
+    const s = svc('orgA:user1');
+    await s.ready;
+    await s.enqueueCreateLead({ name: 'Antes' });
+    await s.setTenantScope(null);
+    expect(s.isSyncSuspended()).toBe(true);
+    await expect(s.enqueueCreateLead({ name: 'Sem dono' })).rejects.toThrow(/suspensa/);
+    s.setOnlineState(true);
+    const r = await s.syncQueue();
+    expect(r.succeeded).toBe(0);
+    expect(api.request).not.toHaveBeenCalled();
+    await s.setTenantScope('orgA:user1');
+    expect(s.isSyncSuspended()).toBe(false);
+    expect(s.getPendingCount()).toBe(1);
+    const r2 = await s.syncQueue();
+    expect(r2.succeeded).toBe(1);
+    s.destroy();
+  });
+
+  it('falha ao persistir confirmação mantém item pending com a mesma chave (sem sucesso falso)', async () => {
+    const backing = new Map<string, string>();
+    const flaky: StorageAdapter = {
+      getItem: (k) => backing.get(k) ?? null,
+      setItem: (k, v) => {
+        backing.set(k, v);
+      },
+      removeItem: (k) => {
+        backing.delete(k);
+      },
+    };
+    const s = new OfflineSyncService({
+      storage: flaky,
+      apiClient: api,
+      autoSync: false,
+      tenantId: 'orgA:u1',
+    });
+    await s.ready;
+    s.setOnlineState(true);
+    const item = await s.enqueueCreateLead({ name: 'Replay' });
+    // Servidor responde, mas a confirmação local não persiste.
+    const original = flaky.setItem.bind(flaky);
+    let writes = 0;
+    flaky.setItem = (k, v) => {
+      writes++;
+      // escrita 1 = persistência pré-envio (ok); escrita 2 = confirmação (falha)
+      if (writes > 1) throw new Error('QuotaExceededError');
+      original(k, v);
+    };
+    const r = await s.syncQueue();
+    expect(r.succeeded).toBe(0);
+    expect(s.getPendingCount()).toBe(1);
+    expect(s.getQueue()[0].idempotencyKey).toBe(item.idempotencyKey);
+    // Recarga/recuperação: replay com a MESMA chave.
+    flaky.setItem = original;
+    const r2 = await s.syncQueue();
+    expect(r2.succeeded).toBe(1);
+    const keys = api.request.mock.calls.map(
+      (c) => (c[0] as { headers: Record<string, string> }).headers['X-Idempotency-Key'],
+    );
+    expect(keys).toEqual([item.idempotencyKey, item.idempotencyKey]);
+    s.destroy();
+  });
+
+  it('troca de escopo durante requisição em voo não polui o novo escopo', async () => {
+    const s = svc('orgA:user1');
+    await s.ready;
+    s.setOnlineState(true);
+    await s.enqueueCreateLead({ name: 'Em voo' });
+    let resolveApi!: (v: unknown) => void;
+    api.request.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveApi = resolve;
+      }),
+    );
+    const syncing = s.syncQueue();
+    await vi.waitFor(() => expect(api.request).toHaveBeenCalledTimes(1));
+    await s.setTenantScope('orgB:user2');
+    resolveApi({ id: 'real-a' });
+    const r = await syncing;
+    expect(r.succeeded).toBe(0);
+    expect(s.getQueue()).toEqual([]);
+    // Volta ao escopo A: item preservado e sincroniza com a mesma chave.
+    await s.setTenantScope('orgA:user1');
+    expect(s.getPendingCount()).toBe(1);
+    const r2 = await s.syncQueue();
+    expect(r2.succeeded).toBe(1);
+    s.destroy();
+  });
+
+  it('setTenantScope concorrente é serializado e a última chamada vence', async () => {
+    const s = svc('orgA:user1');
+    await s.ready;
+    await Promise.all([
+      s.setTenantScope('orgB:user2'),
+      s.setTenantScope('orgC:user3'),
+      s.setTenantScope('orgA:user1'),
+    ]);
+    expect(s.getTenantScope()).toBe('orgA:user1');
+    expect(s.isSyncSuspended()).toBe(false);
     s.destroy();
   });
 

@@ -48,8 +48,10 @@ export class LocalStorageAdapter implements StorageAdapter {
         window.localStorage.removeItem(key);
         return;
       }
-    } catch {
-      // Ignora
+    } catch (err) {
+      // Expurgo que falha não pode fingir sucesso (resíduo de fila/PII de
+      // outra conta sobreviveria ao logout sem ninguém saber): propaga.
+      if (typeof window !== 'undefined' && window.localStorage) throw err;
     }
     this.inMemoryFallback.delete(key);
   }
