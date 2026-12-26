@@ -290,8 +290,8 @@ function installParsed(
 const captureParser = (schema: ZodTypeAny): SegmentParser => {
   let proto: object | null = Object.getPrototypeOf(schema);
   let descriptor: PropertyDescriptor | undefined;
-  while (proto && !(descriptor = Object.getOwnPropertyDescriptor(proto, 'parseAsync'))) {
-    proto = Object.getPrototypeOf(proto);
+  descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'parseAsync') : undefined; while (proto && !descriptor) {
+    proto = Object.getPrototypeOf(proto); descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'parseAsync') : undefined;
   }
   let parseAsync: unknown;
   try {
