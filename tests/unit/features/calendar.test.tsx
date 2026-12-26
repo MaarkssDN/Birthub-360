@@ -25,7 +25,7 @@ function render(ui: React.ReactElement) {
 /** Uma atividade no dia 10 do mês corrente, às 14h30. */
 function atividadeNesteMes(overrides: Record<string, unknown> = {}) {
   const hoje = new Date();
-  const data = new Date(hoje.getFullYear(), hoje.getMonth(), 10, 14, 30);
+  const data = new Date(new Date().getFullYear(), new Date().getMonth(), 10, 14, 30);
   return {
     id: 'act-1',
     type: 'Reunião',
@@ -96,7 +96,7 @@ describe('Calendário', () => {
     render(<Calendar />);
 
     expect(await screen.findByText('Transportes Vale')).toBeTruthy();
-    expect(screen.getByText(new Date(hoje.getFullYear(), hoje.getMonth(), 10, 14, 30).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))).toBeTruthy();
+    expect(screen.getByText(new Date(new Date().getFullYear(), new Date().getMonth(), 10, 14, 30).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))).toBeTruthy();
     expect(screen.getByText('Reunião')).toBeTruthy();
   });
 
