@@ -78,7 +78,7 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
   }
 
   const signatureHeader = req.header('stripe-signature');
-  if (!isValidStripeSignature({ rawBody, signatureHeader, secret: connection.webhookSecret })) {
+  if (!isValidStripeSignature({ rawBody, signatureHeader, secret: connection.webhookSecret ?? '' })) {
     logger.warn(
       { connectionId },
       '[stripe] Webhook de entrada com assinatura inválida ou timestamp fora da janela — descartado',

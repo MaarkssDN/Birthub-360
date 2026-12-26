@@ -153,10 +153,10 @@ export async function promoteToCrm(input: PromoteInput) {
   // Enriquecimento nunca pode trocar a empresa do lead: se devolver outra company
   // (bug/cross-tenant), ignora o resultado e usa a company resolvida neste tenant.
   const enrichmentMatches =
-    enrichmentResult?.company?.id === company.id &&
+    enrichmentResult !== null && enrichmentResult.company?.id === company.id &&
     (!('organizationId' in enrichmentResult.company) ||
       enrichmentResult.company.organizationId === input.organizationId);
-  const finalCompany = enrichmentMatches ? enrichmentResult.company : company;
+  const finalCompany = enrichmentMatches && enrichmentResult ? enrichmentResult.company : company;
   const rawFit = enrichmentMatches ? enrichmentResult?.fit : undefined;
   const fit =
     rawFit && Number.isFinite(rawFit.score) && rawFit.score >= 0 && rawFit.score <= 100
