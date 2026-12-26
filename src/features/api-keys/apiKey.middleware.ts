@@ -186,6 +186,7 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
     }
 
     // 2. Chave existente, não revogada, não expirada.
+    // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- categoria=auth-pre-tenant model=APIKey motivo=resolver-tenant-a-partir-da-chave dono=99/13
     const verification = await requestContext.run({ bypassRls: true }, () => deps.verify(rawKey));
     const key = verification.key;
     if (!key) {
