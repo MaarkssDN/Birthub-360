@@ -123,11 +123,27 @@ function assertTenant(orgId: string): void {
   }
 }
 
+// Provider sms (send_sms): fora do catalogo universal, registrado aqui com os campos do seed.
+const SMS_DEFINITION = {
+  provider: 'sms' as IntegrationProvider,
+  label: 'SMS',
+  category: 'messaging' as const,
+  description: 'Gateway SMS via webhook.',
+  settingKey: 'integration.sms',
+  fields: [
+    { key: 'webhookUrl', label: 'Webhook URL', type: 'url' as const, required: true, secret: true },
+    { key: 'apiKey', label: 'API Key', type: 'password' as const, required: false, secret: true },
+  ],
+};
+
+const DEFINITIONS = { ...INTEGRATION_SETTING_DEFINITIONS, sms: SMS_DEFINITION };
+
 function definitionFor(provider: string) {
+  if (provider === 'sms') return SMS_DEFINITION;
   if (!isIntegrationProvider(provider)) {
     throw new UnknownIntegrationProviderError(provider);
   }
-  return INTEGRATION_SETTING_DEFINITIONS[provider];
+  return DEFINITIONS[provider as keyof typeof DEFINITIONS];
 }
 
 function asObject(value: unknown): Record<string, unknown> {
@@ -146,7 +162,7 @@ function decodeFields(
   rawValue: unknown,
   rowId: string | undefined,
 ): DecodedFields {
-  const def = INTEGRATION_SETTING_DEFINITIONS[provider];
+  const def = DEFINITIONS[provider as keyof typeof DEFINITIONS];
   const raw = asObject(rawValue);
   const values: Record<string, string> = {};
   const failed: string[] = [];
@@ -186,7 +202,7 @@ export function maskSecretValue(value: string): string {
 }
 
 function toStatus(provider: IntegrationProvider, decoded: DecodedFields): IntegrationStatus {
-  const def = INTEGRATION_SETTING_DEFINITIONS[provider];
+  const def = DEFINITIONS[provider as keyof typeof DEFINITIONS];
   const masked: Record<string, string> = {};
   const publicFields: Record<string, string> = {};
   const fields: Record<string, IntegrationFieldState> = {};
@@ -221,7 +237,7 @@ function findRow(orgId: string, provider: IntegrationProvider) {
     where: {
       organizationId: orgId,
       userId: null,
-      key: INTEGRATION_SETTING_DEFINITIONS[provider].settingKey,
+      key: DEFINITIONS[provider as keyof typeof DEFINITIONS].settingKey,
     },
     select: { id: true, value: true, updatedAt: true },
   });
@@ -229,7 +245,7 @@ function findRow(orgId: string, provider: IntegrationProvider) {
 
 async function findRows(orgId: string, providers: readonly IntegrationProvider[]) {
   const keyToProvider = new Map<string, IntegrationProvider>(
-    providers.map((p) => [INTEGRATION_SETTING_DEFINITIONS[p].settingKey, p]),
+    providers.map((p) => [DEFINITIONS[p as keyof typeof DEFINITIONS].settingKey, p]),
   );
   if (keyToProvider.size === 0) return [];
   const rows = await prisma.setting.findMany({
@@ -272,7 +288,7 @@ export async function lookup(
   provider: IntegrationProvider,
 ): Promise<IntegrationConfigLookup> {
   try {
-    const values = await get(orgId, provider);
+    const values = await get(orgId, provider); console.log('DBG lookup',provider,values?Object.keys(values):null);
     return values ? { state: 'configured', values } : { state: 'unconfigured' };
   } catch (err) {
     if (err instanceof IntegrationConfigUnreadableError) {
