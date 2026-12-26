@@ -4415,3 +4415,6 @@ html.light .b360-adaptive-landing .b360-bento-grid .b360-pillar-tag,
   position: relative;
   z-index: 1;
 }
+
+/* Secoes escuras fixas no tema claro: texto secundario legivel sobre #0a162b. */
+[data-theme=light] .b360-footer p, [data-theme=light] .b360-footer span, [data-theme=light] .b360-footer div, [data-theme=light] .b360-footer a, [data-theme=light] .b360-footer button, [data-theme=light] .b360-dark-card p, [data-theme=light] .b360-dark-card span, [data-theme=light] .b360-dark-card div { color: #a8bdd6; }
