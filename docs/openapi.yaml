@@ -221,7 +221,20 @@ paths:
       summary: Remove a push device by token
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string, minLength: 10, maxLength: 4096}}}}}}
       responses:
-        '200': {description: Removed push device, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: object, required: [id, removed], properties: {id: {type: string}, removed: {type: boolean, enum: [true]}}}}}}}}}
+        '200':
+          description: Removed push device
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, removed]
+                    properties:
+                      id: {type: string}
+                      removed: {type: boolean, enum: [true]}
         '400': {description: Validation error}
         '401': {description: Unauthorized}
         '404': {description: Push device not found}
