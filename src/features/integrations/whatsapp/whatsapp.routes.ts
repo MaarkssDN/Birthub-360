@@ -186,6 +186,7 @@ router.post(
         .status(202)
         .json({ success: true, message: 'Mensagem enfileirada para envio.', data: command });
     } catch (error: any) {
+      if (error.message?.includes('Broker')) return next(new AppError('WhatsApp indisponivel', 409));
       next(error);
     }
   },
