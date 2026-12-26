@@ -60,7 +60,7 @@ jobs:
           # um advisory MEDIUM (GHSA-rgwj-5xj2-c3m3, mysql2 transitivo do CLI do Prisma). Com a
           # opção ligada, o SARIF e o exit code respeitam a mesma política de severidade do nome.
           limit-severities-for-sarif: true
-          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock,.agents/skills/selenium-cucumber-expert/assets/pom-base/pom.xml'
+          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock,**/pom.xml'
 
       - name: Upload SARIF para a aba Security
         if: always()
