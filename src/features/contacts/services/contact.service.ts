@@ -44,7 +44,7 @@ export class ContactService {
 
   async findById(organizationId: string, id: string) {
     return prisma.contact.findFirst({
-      where: { id, organizationId },
+      where: { id, organizationId, deletedAt: null },
       include: { company: true, leads: true },
     });
   }
@@ -69,6 +69,7 @@ export class ContactService {
       ...(companyId !== undefined ? { company: { connect: { id: companyId } } } : {}),
       // FIX-LEADS-TENANT-8: sem transferência de tenant/soft-delete via payload.
       id: undefined,
+      organizationId: undefined,
       deletedAt: undefined,
       deletedBy: undefined,
       deleteReason: undefined,
@@ -87,7 +88,7 @@ export class ContactService {
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
     return prisma.contact.update({
-      where: { id, organizationId },
+      where: { id, organizationId, deletedAt: null },
       data: updateData,
     });
   }

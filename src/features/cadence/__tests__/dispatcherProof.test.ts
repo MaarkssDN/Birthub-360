@@ -19,6 +19,7 @@ vi.mock('../../../lib/logger.js', () => ({
 }));
 vi.mock('../../../lib/email/mailer.js', () => ({
   sendEmail: (...args: unknown[]) => sendEmail(...args),
+  effectiveFromEmail: () => 'remetente@birthub.test',
   MailerNotConfiguredError: class MailerNotConfiguredError extends Error {},
 }));
 vi.mock('../../integrations/whatsapp/whatsapp.service.js', () => ({

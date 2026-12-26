@@ -32,7 +32,7 @@ describe('ContactService.update — tenant', () => {
       where: { id: 'contact-1', organizationId: 'org-1', deletedAt: null },
     });
     const call = prismaMock.contact.update.mock.calls[0][0];
-    expect(call.where).toEqual({ id: 'contact-1', organizationId: 'org-1' });
+    expect(call.where).toEqual({ id: 'contact-1', organizationId: 'org-1', deletedAt: null });
     expect(call.data.organizationId).toBeUndefined();
     expect(call.data.deletedAt).toBeUndefined();
     expect(call.data.id).toBeUndefined();
