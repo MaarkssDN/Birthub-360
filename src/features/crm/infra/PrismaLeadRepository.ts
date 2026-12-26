@@ -659,7 +659,7 @@ export class PrismaLeadRepository implements LeadRepository {
           companyId: effectiveCompanyId,
           contactId: effectiveContactId,
         },
-        funnelForPipelineRefs,
+        funnelForPipelineRefs as LeadFunnel | null | undefined,
       );
     // Não fazemos findFirst prévio: se o lead não existir (ou não pertencer ao org),
     // o Prisma lança P2025 que o errorHandler mapeia para 404 — sem N+1 queries.
