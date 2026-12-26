@@ -458,7 +458,7 @@ describe('Crm360Controller pipelines/board/mover/converter — 401/400, não 500
         type: 'Servico',
         category: 'Saúde',
         unit: 'un',
-        currency: 'brl',
+        currency: 'BRL',
         price: 10,
       }),
     );
@@ -509,7 +509,7 @@ describe('Crm360Controller pipelines/board/mover/converter — 401/400, não 500
         type: 'Proposta',
         status: 'Rascunho',
         title: 'Proposta Comercial',
-        currency: 'brl',
+        currency: 'BRL',
         leadId: 'lead-1',
         companyId: 'company-1',
         contactId: null,
@@ -552,7 +552,7 @@ describe('Crm360Controller pipelines/board/mover/converter — 401/400, não 500
       type: 'Proposta',
       status: 'Rascunho',
       title: 'Proposta',
-      currency: 'brl',
+      currency: 'BRL',
       leadId: 'lead-1',
       contactId: null,
       lineItems: [expect.objectContaining({ name: 'Plano', sku: 'SKU-1' })],
@@ -621,7 +621,7 @@ describe('Crm360Controller pipelines/board/mover/converter — 401/400, não 500
       'doc-1',
       expect.objectContaining({
         title: 'Proposta Revisada',
-        currency: 'brl',
+        currency: 'BRL',
         validUntil: '2027-01-31T00:00:00.000Z',
         dueDate: null,
         changeReason: 'Ajuste comercial',
@@ -689,7 +689,7 @@ describe('Crm360Controller pipelines/board/mover/converter — 401/400, não 500
       type: 'Servico',
       category: 'Saúde',
       unit: 'un',
-      currency: 'brl',
+      currency: 'BRL',
     });
     expect(
       crmDealItemSchema.parse({
@@ -710,7 +710,7 @@ describe('Crm360Controller pipelines/board/mover/converter — 401/400, não 500
       }),
     ).toMatchObject({
       title: 'Proposta',
-      currency: 'brl',
+      currency: 'BRL',
       validUntil: '2027-01-31T00:00:00.000Z',
       dueDate: null,
       changeReason: null,

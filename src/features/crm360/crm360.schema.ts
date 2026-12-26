@@ -19,7 +19,9 @@ function copyText(max: number) {
 function optionalCopyText(max: number) {
   return z
     .union([z.string(), z.null()])
-    .transform((value) => (value === null ? null : cleanCopyText(value) || null))
+    .transform((value) =>
+      value === null ? null : value === '' ? '' : cleanCopyText(value) || null,
+    )
     .pipe(z.union([z.string().max(max), z.undefined(), z.null()]))
     .optional();
 }
@@ -28,7 +30,9 @@ function optionalCopyId(max: number) {
   // Presente vazio/só-invisível é ausente (null); ausente/null segue.
   return z
     .union([z.string(), z.null()])
-    .transform((value) => (value === null ? null : cleanCopyText(value) || null))
+    .transform((value) =>
+      value === null ? null : value === '' ? '' : cleanCopyText(value) || null,
+    )
     .pipe(z.union([z.string().min(1).max(max), z.null()]))
     .optional();
 }
@@ -78,7 +82,7 @@ function copyEnumOrDefault<T extends readonly [string, ...string[]]>(
 
 const copyCurrency = z
   .string()
-  .transform((value) => cleanCopyText(value))
+  .transform((value) => cleanCopyText(value).toUpperCase())
   .pipe(z.string().length(3));
 
 const copyDatetime = z.preprocess(
