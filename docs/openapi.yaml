@@ -15557,6 +15557,22 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /voice-commands:
+    post:
+      summary: Executar comando de voz
+      responses:
+        '200': { description: OK }
+        '400': { description: Bad Request }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
+  /voice-commands/confirm:
+    post:
+      summary: Confirmar comando de voz
+      responses:
+        '200': { description: OK }
+        '400': { description: Bad Request }
+        '401': { description: Unauthorized }
+        '403': { description: Forbidden }
 components:
   securitySchemes:
     apiKeyAuth:
