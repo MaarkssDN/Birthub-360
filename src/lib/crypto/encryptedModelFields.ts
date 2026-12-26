@@ -67,4 +67,5 @@ export const ENCRYPTED_MODEL_FIELDS: Readonly<Record<string, readonly string[]>>
   // (`universalEmailTool.ts`, contains em subject/body/fromEmail) foi convertida para filtro em
   // memória sobre janela limitada, ver comentário lá.
   EmailMessage: ['fromEmail', 'toEmail', 'subject', 'body'],
+  PushDeviceToken: ['tokenEncrypted'],
 };
