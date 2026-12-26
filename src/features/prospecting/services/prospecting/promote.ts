@@ -152,11 +152,16 @@ export async function promoteToCrm(input: PromoteInput) {
 
   // Enriquecimento nunca pode trocar a empresa do lead: se devolver outra company
   // (bug/cross-tenant), ignora o resultado e usa a company resolvida neste tenant.
+  // Enriquecimento sem resultado/company (undefined, null ou objeto parcial) é tratado
+  // como ausência de enriquecimento: o lead segue com a company resolvida neste tenant,
+  // sem fit automático — nunca quebra a promoção nem troca a empresa do lead.
+  const enrichmentCompany = enrichmentResult?.company ?? null;
   const enrichmentMatches =
-    enrichmentResult !== null && enrichmentResult.company?.id === company.id &&
-    (!('organizationId' in enrichmentResult.company) ||
-      enrichmentResult.company.organizationId === input.organizationId);
-  const finalCompany = enrichmentMatches && enrichmentResult ? enrichmentResult.company : company;
+    enrichmentCompany !== null &&
+    enrichmentCompany.id === company.id &&
+    (!('organizationId' in enrichmentCompany) ||
+      enrichmentCompany.organizationId === input.organizationId);
+  const finalCompany = enrichmentMatches && enrichmentCompany ? enrichmentCompany : company;
   const rawFit = enrichmentMatches ? enrichmentResult?.fit : undefined;
   const fit =
     rawFit && Number.isFinite(rawFit.score) && rawFit.score >= 0 && rawFit.score <= 100
