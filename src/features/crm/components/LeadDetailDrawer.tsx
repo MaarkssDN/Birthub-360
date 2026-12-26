@@ -104,7 +104,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
       setLoadError(null);
       const data = await api.get<Lead>(`/api/leads/${leadId}`);
       setLead(data);
-      setQualDraft(normalizeBantQualification((data.qualification as LeadQualification) || {}));
+      setQualDraft(normalizeBantQualification((data.qualification as unknown as Record<string, unknown>) || {}));
       setActiveRecord({
         type: 'lead',
         id: data.id,
@@ -288,7 +288,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
     setSavingQual(true);
     try {
       const updated = await api.put<Lead>(`/api/leads/${lead.id}`, {
-        qualification: normalizeBantQualification(qualDraft),
+        qualification: normalizeBantQualification(qualDraft as unknown as Record<string, unknown>),
         score: liveScore.score,
         temperature: liveScore.temperature,
       });

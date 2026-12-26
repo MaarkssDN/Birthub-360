@@ -29,7 +29,7 @@ export function Timeline({ leadId }: TimelineProps) {
         const res = await fetch(`/api/leads/${encodeURIComponent(cleanLeadId)}`);
         if (res.ok) {
           const data = await res.json();
-          setEvents(normalizeTimelineEvents(Array.isArray(data.timeline) ? data.timeline : []));
+          setEvents(normalizeTimelineEvents(Array.isArray(data.timeline) ? data.timeline : []).map((event) => ({ ...event, leadId: cleanLeadId })));
         }
       } catch (error: any) {
         clientLogger.error({ err: error }, 'Error fetching timeline');

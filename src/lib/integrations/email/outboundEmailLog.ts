@@ -49,7 +49,7 @@ export async function recordOutboundEmailMessage(
   return requestContext.run({ tenantId: organizationId }, async () => {
     const existing = await prisma.emailMessage.findUnique({
       where: {
-        organizationId_providerMessageId: { organizationId }, // sem providerMessageId: chave de dedupe do cold email carrega o e-mail do titular (PII)
+        organizationId_providerMessageId: { organizationId, providerMessageId }, // sem providerMessageId: chave de dedupe do cold email carrega o e-mail do titular (PII)
       },
       select: { id: true },
     });

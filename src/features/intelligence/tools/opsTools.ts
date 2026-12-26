@@ -83,7 +83,7 @@ export const createFollowUpTaskTool = tool(
         owner: resolvedOwner,
         observations: observations ?? null,
       });
-      return `Tarefa "${activity.type}" agendada com sucesso para o lead ${leadId} em ${activity.date.toISOString()}, atribuída a ${resolvedOwner}.`;
+      return `Tarefa "${activity?.type ?? type ?? 'Follow-up'}" agendada com sucesso para o lead ${leadId} em ${date}, atribuída a ${resolvedOwner}.`;
     } catch (error: any) {
       return `Erro ao agendar tarefa: ${error instanceof Error ? error.message : String(error)}`;
     }

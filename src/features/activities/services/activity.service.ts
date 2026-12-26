@@ -283,7 +283,7 @@ export class ActivityService {
     if (validated.owner !== undefined) updateData.owner = validated.owner;
     if (validated.time !== undefined) updateData.time = validated.time;
     if (validated.observations !== undefined) updateData.observations = validated.observations;
-    if (validated.leadId !== undefined) updateData.leadId = validated.leadId;
+    if (validated.leadId !== undefined) updateData.lead = { connect: { id: validated.leadId } };
     if (validated.date) updateData.date = parseActivityDate(validated.date);
     if (validated.type)
       updateData.type = toPrismaActivityType(

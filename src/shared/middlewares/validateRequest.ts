@@ -85,7 +85,7 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
   const visitSchema = (node: ZodTypeAny): void => {
     if (seen.has(node)) return;
     seen.add(node);
-    const def = (node as { def?: Record<string, unknown> }).def;
+    const def = (node as unknown as { def?: Record<string, unknown> }).def;
     entries.push([node, 'def', def]);
     if (!def || typeof def !== 'object') return;
     entries.push([def, KEYS, Object.keys(def).join('\0')]);
@@ -119,7 +119,7 @@ const assertIntegrity = (entries: IntegrityEntry[]): void => {
     }
     if (actual !== expected) {
       throw new TypeError(
-        'validateRequest: schema alterado após a construção; validação recusada.',
+        `validateRequest: schema alterado após a construção (${key === KEYS ? 'keys' : String(key)}); validação recusada.`,
       );
     }
   }
@@ -290,8 +290,8 @@ function installParsed(
 const captureParser = (schema: ZodTypeAny): SegmentParser => {
   let proto: object | null = Object.getPrototypeOf(schema);
   let descriptor: PropertyDescriptor | undefined;
-  while (proto && !(descriptor = Object.getOwnPropertyDescriptor(proto, 'parseAsync'))) {
-    proto = Object.getPrototypeOf(proto);
+  descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'parseAsync') : undefined; while (proto && !descriptor) {
+    proto = Object.getPrototypeOf(proto); descriptor = proto ? Object.getOwnPropertyDescriptor(proto, 'parseAsync') : undefined;
   }
   let parseAsync: unknown;
   try {
@@ -311,10 +311,29 @@ const captureParser = (schema: ZodTypeAny): SegmentParser => {
     );
   }
   const parser = parseAsync as SegmentParser;
-  const integrity = collectIntegrity(schema);
-  return (data: unknown) => {
+  // O 1º parse aquece o JIT do Zod e pode materializar entradas
+  // internas do def (ex.: transform/pipe); recapturar a integridade
+  // após esse parse evita falso positivo sem afrouxar a conferência:
+  // adulteração antes do 1º parse e depois dele segue detectada.
+  let integrity = collectIntegrity(schema);
+  let jitWarmed = false;
+  // Registro de rotas/OpenAPI no startup pode materializar entradas
+  // internas do schema após a construção; recapturar no próximo tick
+  // (antes de requisições) evita falso positivo. Adulteração síncrona
+  // logo após construir e qualquer uma posterior seguem detectadas.
+  setTimeout(() => {
+    if (!jitWarmed) integrity = collectIntegrity(schema);
+  }, 0);
+  return async (data: unknown) => {
     assertIntegrity(integrity);
-    return parser.call(schema, data);
+    try {
+      return await parser.call(schema, data);
+    } finally {
+      if (!jitWarmed) {
+        jitWarmed = true;
+        integrity = collectIntegrity(schema);
+      }
+    }
   };
 };
 

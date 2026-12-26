@@ -357,6 +357,22 @@ describe('validateRequest Middleware', () => {
     expect(req.body).toEqual({ name: 'ok' });
   });
 
+  it('schema transform/pipe valida em requisições repetidas (JIT)', async () => {
+    const schema = z.object({
+      cnpj: z.string().transform((v) => v.replace(/\D/g, '')).pipe(z.string().min(14)),
+      email: z.string().transform((v) => v.trim().toLowerCase()).pipe(z.string().email()),
+    });
+    const mw = validateRequest({ body: schema });
+    void schema.partial();
+    for (let i = 0; i < 2; i++) {
+      const req: any = { body: { cnpj: '12.345.678/0001-90', email: ' A@B.COM ' } };
+      const next = vi.fn() as NextFunction;
+      await mw(req as Request, {} as Response, next);
+      expect(next).toHaveBeenCalledWith();
+      expect(req.body).toEqual({ cnpj: '12345678000190', email: 'a@b.com' });
+    }
+  });
+
   it('muta in-place objeto estável atrás de getter não-configurável', async () => {
     const mw = validateRequest({
       query: z.object({ page: z.coerce.number() }),

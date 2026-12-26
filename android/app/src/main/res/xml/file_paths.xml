@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <!-- Escopo mínimo do FileProvider: único uso demonstrado é compartilhar
+         exports gravados em Directory.Cache/exports (src/lib/nativeDownload.ts).
+         shared_images/shared do #1326 entram só com uso demonstrado + teste de
+         isolamento/limpeza. Nunca raiz externa/cache inteira. -->
+    <cache-path name="exports" path="exports/" />
 </paths>
