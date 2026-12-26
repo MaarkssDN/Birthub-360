@@ -125,6 +125,8 @@ const KNOWN_RLS_ONLY_MODELS = [
   'ProspectRejection',
   'ProspectingSearchExecution',
   'PublicBookingLink',
+  'PushDeviceToken',
+  'PushDispatchLog',
   'QualificationMatrixItem',
   'Report',
   'RoleMemoryRecord',
