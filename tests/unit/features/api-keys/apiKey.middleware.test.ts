@@ -19,6 +19,7 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn().mockResolvedValue({}),
       updateMany: vi.fn(),
     },
+    featureFlag: { findUnique: vi.fn().mockResolvedValue({ enabled: true }) },
   },
 }));
 
@@ -48,8 +49,8 @@ function reqWith(headers: Record<string, string>): Request {
 
 describe('apiKeyAuth', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(prisma.aPIKey.update).mockResolvedValue({} as never);
+    vi.clearAllMocks(); vi.stubEnv('API_KEY_ACCESS_ENABLED', 'true');
+    vi.mocked(prisma.aPIKey.update).mockResolvedValue({} as never); vi.mocked(prisma.featureFlag.findUnique).mockResolvedValue({ enabled: true, organizationOverrides: [] } as never);
   });
 
   it('sem credencial → 401 "API key ausente" e next nunca chamado', async () => {
@@ -57,8 +58,8 @@ describe('apiKeyAuth', () => {
     const next = vi.fn() as unknown as NextFunction;
     await apiKeyAuth()(reqWith({}), res, next);
     expect((next as any).mock.calls[0][0].statusCode).toBe(401);
-    expect((res.body as { error: string }).error).toMatch(/ausente/);
-    expect(next).not.toHaveBeenCalled();
+    expect((next as any).mock.calls[0][0].message).toMatch(/ausente/);
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('Bearer de sessão JWT (não bhk_) é IGNORADO → 401, nunca autentica', async () => {
@@ -70,7 +71,7 @@ describe('apiKeyAuth', () => {
       next,
     );
     expect((next as any).mock.calls[0][0].statusCode).toBe(401);
-    expect(next).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
     expect(vi.mocked(prisma.aPIKey.findUnique)).not.toHaveBeenCalled();
   });
 
@@ -84,8 +85,8 @@ describe('apiKeyAuth', () => {
       next,
     );
     expect((next as any).mock.calls[0][0].statusCode).toBe(401);
-    expect((res.body as { error: string }).error).toMatch(/inválida, revogada ou expirada/);
-    expect(next).not.toHaveBeenCalled();
+    expect((next as any).mock.calls[0][0].message).toMatch(/inválida, revogada ou expirada/);
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('escopo insuficiente → 403 (distingue de 401, mas nunca revela por quê além do escopo)', async () => {
@@ -106,7 +107,7 @@ describe('apiKeyAuth', () => {
     const next = vi.fn() as unknown as NextFunction;
     await apiKeyAuth('crm:write')(reqWith({ 'x-api-key': raw }), res, next);
     expect((next as any).mock.calls[0][0].statusCode).toBe(403);
-    expect(next).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('sucesso: popula req.user com principal sintético role=API do tenant da chave', async () => {
