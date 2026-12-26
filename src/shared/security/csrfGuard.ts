@@ -73,8 +73,7 @@ export function csrfGuard(req: Request, res: Response, next: NextFunction): void
   // válida era coagido por new URL e passava). Só string conta como
   // caminho/cabeçalho; cookie presente em qualquer forma conta como
   // cookie (Bearer não dispensa). Válido segue exatamente como antes.
-  const path =
-    typeof req.originalUrl === 'string' ? (req.originalUrl.split('?')[0] ?? '') : '';
+  const path = typeof req.originalUrl === 'string' ? (req.originalUrl.split('?')[0] ?? '') : '';
   if (WEBHOOK_PATHS.some((pattern) => pattern.test(path))) {
     next();
     return;

@@ -589,7 +589,10 @@ export function idempotencyKeyMiddleware(req: Request, res: Response, next: Next
     };
     const toBuffer = (chunk: unknown, encoding: unknown): Buffer | undefined => {
       if (typeof chunk === 'string') {
-        return Buffer.from(chunk, typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8');
+        return Buffer.from(
+          chunk,
+          typeof encoding === 'string' ? (encoding as BufferEncoding) : 'utf8',
+        );
       }
       if (Buffer.isBuffer(chunk)) return Buffer.from(chunk);
       if (chunk instanceof Uint8Array) return Buffer.from(chunk);

@@ -54,6 +54,13 @@ function cleanStatusLabel(value: unknown): LeadStatus {
   throw new AppError('status deve ser um status de lead válido.', 400);
 }
 
+function cleanLeadFunnel(value: unknown): LeadFunnel | undefined {
+  if (value === undefined || value === null) return undefined;
+  const cleaned = typeof value === 'string' ? cleanCopyIdentifier(value) : '';
+  if (cleaned === 'Lead' || cleaned === 'Negocio') return cleaned;
+  throw new AppError('funnel deve ser um funil válido.', 400);
+}
+
 function cleanRef<T extends string | null | undefined>(value: T): T {
   if (value === undefined || value === null) return value;
   const cleaned = typeof value === 'string' ? cleanCopyIdentifier(value) : '';
@@ -66,8 +73,16 @@ function cleanTags(value: string[] | undefined): string[] | undefined {
 }
 
 function cleanLeadWriteData<T extends Record<string, unknown>>(data: T): T {
+  const {
+    id: _id,
+    organizationId: _organizationId,
+    deletedAt: _deletedAt,
+    deletedBy: _deletedBy,
+    deleteReason: _deleteReason,
+    ...safeData
+  } = data;
   return {
-    ...data,
+    ...safeData,
     ...('companyId' in data ? { companyId: cleanRef(data.companyId as string | null) } : {}),
     ...('contactId' in data ? { contactId: cleanRef(data.contactId as string | null) } : {}),
     ...('pipelineId' in data ? { pipelineId: cleanRef(data.pipelineId as string | null) } : {}),
@@ -75,8 +90,9 @@ function cleanLeadWriteData<T extends Record<string, unknown>>(data: T): T {
       ? { pipelineStageId: cleanRef(data.pipelineStageId as string | null) }
       : {}),
     ...('owner' in data ? { owner: cleanRef(data.owner as string | null) } : {}),
+    ...('funnel' in data ? { funnel: cleanLeadFunnel(data.funnel) } : {}),
     ...('tags' in data ? { tags: cleanTags(data.tags as string[] | undefined) } : {}),
-  };
+  } as T;
 }
 
 /**
@@ -448,7 +464,7 @@ export class PrismaLeadRepository implements LeadRepository {
     organizationId = cleanOrganizationId(organizationId);
     id = cleanLeadId(id);
     const lead = await prisma.lead.findFirst({
-      where: { id, organizationId },
+      where: { id, organizationId, deletedAt: null },
       include: {
         company: true,
         contact: true,
@@ -466,7 +482,11 @@ export class PrismaLeadRepository implements LeadRepository {
     // Sem funnel no payload, o default do schema é Lead — é esse o funil que os
     // refs explícitos de pipeline precisam respeitar (FIX-PIPELINES-20).
     const { stagePipelineId, stageIsClosing, stageProbability, explicitStage } =
-      await assertLeadRelationsInTenant(organizationId, data, data.funnel ?? 'Lead');
+      await assertLeadRelationsInTenant(
+        organizationId,
+        data,
+        cleanLeadFunnel(data.funnel) ?? 'Lead',
+      );
     // FIX-PIPELINES-28: create com pipelineId explícito (customizado) e sem
     // pipelineStageId não resolvia a etapa correspondente ao status — nascia
     // "Sem estágio" nesse pipeline, sem probability da etapa nem
@@ -479,7 +499,7 @@ export class PrismaLeadRepository implements LeadRepository {
             organizationId,
             toPrismaLeadStatus(data.status as LeadStatus) as PrismaLeadStatus,
             data.pipelineId,
-            data.funnel ?? 'Lead',
+            cleanLeadFunnel(data.funnel) ?? 'Lead',
           )
         : null;
     const resolvedStage =
@@ -589,7 +609,7 @@ export class PrismaLeadRepository implements LeadRepository {
       data.pipelineId !== undefined ||
       data.pipelineStageId !== undefined;
 
-    let funnelForPipelineRefs = data.funnel;
+    let funnelForPipelineRefs: LeadFunnel | undefined = cleanLeadFunnel(data.funnel);
     let currentPipelineRefs: {
       funnel: LeadFunnel;
       pipelineId: string | null;
@@ -601,9 +621,7 @@ export class PrismaLeadRepository implements LeadRepository {
         where: { id, organizationId, deletedAt: null },
         select: {
           ...(needsCompanyContactLookup ? { companyId: true, contactId: true } : {}),
-          ...(needsPipelineLookup
-            ? { funnel: true, pipelineId: true, pipelineStageId: true }
-            : {}),
+          ...(needsPipelineLookup ? { funnel: true, pipelineId: true, pipelineStageId: true } : {}),
         },
       });
       if (needsCompanyContactLookup) {

@@ -30,7 +30,13 @@ function Probe() {
   const { pendingClosing, markResolved } = useDailyClosingGate();
   return (
     <div>
-      <p>{pendingClosing === undefined ? 'indefinido' : pendingClosing.pending ? 'pendente' : 'livre'}</p>
+      <p>
+        {pendingClosing === undefined
+          ? 'indefinido'
+          : pendingClosing.pending
+            ? 'pendente'
+            : 'livre'}
+      </p>
       {pendingClosing?.referenceDate ? <p>{pendingClosing.referenceDate}</p> : null}
       <button type="button" onClick={markResolved}>
         resolver

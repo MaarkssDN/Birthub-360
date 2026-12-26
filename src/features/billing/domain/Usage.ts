@@ -31,6 +31,7 @@ export interface UsageSummary {
   totalCost: number;
   totalCalls: number;
   avgLatencyMs: number;
+  unattributedCalls: number;
   /** Custo do mês corrente, para comparação com o período todo. */
   costThisMonth: number;
   byModel: UsageByModel[];
@@ -74,4 +75,5 @@ export interface UsageRepository {
   groupByModel(organizationId: string, since: Date): Promise<UsageByModelRow[]>;
   groupByPrompt(organizationId: string, since: Date): Promise<UsageByPromptRow[]>;
   sumCostSince(organizationId: string, since: Date): Promise<number>;
+  countUnattributed(since: Date): Promise<number>;
 }

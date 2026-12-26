@@ -159,7 +159,7 @@
     "@xyflow/react": "^12.12.1",
     "ai": "^7.0.111",
     "bcrypt": "^6.0.0",
-    "better-auth": "^1.7.14",
+    "better-auth": "^1.7.16",
     "binary": "^0.3.0",
     "bluebird": "^3.7.2",
     "bullmq": "^6.3.2",
@@ -186,7 +186,7 @@
     "ioredis": "^6.0.0",
     "langfuse": "^3.38.20",
     "lucide-react": "^1.38.0",
-    "mammoth": "^1.12.0",
+    "mammoth": "^1.12.3",
     "meilisearch": "^0.60.0",
     "million": "^3.1.11",
     "motion": "^14.14.0",
@@ -268,7 +268,7 @@
     "openai": {
       "zod": "$zod"
     },
-    "mysql2": "^3.22.0",
+    "mysql2": "^3.25.0",
     "qs": "^6.16.1",
     "deepmerge": "4.1.2",
     "systeminformation": "^5.33.19",
@@ -315,7 +315,12 @@
     "cross-spawn": "^7.1.2",
     "engine.io": "^6.6.13",
     "ws": "^8.23.1",
-    "terser": "^5.51.4"
+    "terser": "^5.51.4",
+    "plist": "^5.0.1",
+    "cron-parser": "^5.10.1",
+    "jsdom": {
+      "parse5": "^8.1.1"
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

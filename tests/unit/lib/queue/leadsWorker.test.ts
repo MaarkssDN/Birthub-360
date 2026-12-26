@@ -103,7 +103,7 @@ describe('createLeadsWorker — processador de qualify-lead', () => {
 
     expect(tenantIdDuranteUpdate).toBe('org-1');
     expect(leadUpdateMock).toHaveBeenCalledTimes(1);
-    expect(leadUpdateMock.mock.calls[0][0].where).toEqual({ id: 'lead-1' });
+    expect(leadUpdateMock.mock.calls[0][0].where).toEqual({ id: 'lead-1', organizationId: 'org-1' });
   });
 
   it('deriva a temperatura a partir do score real retornado pela qualificação', async () => {

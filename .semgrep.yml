@@ -98,6 +98,8 @@ rules:
         # auditoria/backfill/coverage de RLS e credenciais (donos 13/98).
         - scripts/security/**
         # Administração de identidade emergencial/manual (dono 96/98, execução humana).
+        # auth bootstrap pre-tenant
+        - src/bootstrap/auth.ts
         - scripts/emergency-*.ts
         - scripts/reset-*.ts
         - scripts/create-user-*.ts

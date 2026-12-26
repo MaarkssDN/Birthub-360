@@ -238,7 +238,8 @@ export class Crm360Controller {
               .status(400)
               .json({ success: false, error: `${field} é obrigatório e deve ser uma string.` });
           }
-          body[field] = cleaned || null;
+          body[field] =
+            (field as string) === 'currency' && cleaned ? cleaned.toUpperCase() : cleaned || null;
         }
       }
       const data = await this.crm360UseCases.createProduct(orgId, body as never);
@@ -284,7 +285,8 @@ export class Crm360Controller {
               .status(400)
               .json({ success: false, error: 'name é obrigatório e deve ser uma string.' });
           }
-          body[field] = cleaned || null;
+          body[field] =
+            (field as string) === 'currency' && cleaned ? cleaned.toUpperCase() : cleaned || null;
         }
       }
       const data = await this.crm360UseCases.addDealItem(orgId, leadId, body as never, actorUserId);
@@ -340,7 +342,8 @@ export class Crm360Controller {
               .status(400)
               .json({ success: false, error: `${field} é obrigatório e deve ser uma string.` });
           }
-          body[field] = cleaned || undefined;
+          body[field] =
+            field === 'currency' && cleaned ? cleaned.toUpperCase() : cleaned || undefined;
         }
       }
       for (const field of ['leadId', 'companyId', 'contactId'] as const) {
@@ -394,7 +397,8 @@ export class Crm360Controller {
               .status(400)
               .json({ success: false, error: 'title é obrigatório e deve ser uma string.' });
           }
-          body[field] = cleaned || undefined;
+          body[field] =
+            field === 'currency' && cleaned ? cleaned.toUpperCase() : cleaned || undefined;
         }
       }
       for (const field of ['validUntil', 'dueDate', 'changeReason'] as const) {

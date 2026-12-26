@@ -26,7 +26,6 @@ export interface TimelineEventSnapshotLike {
   type: string;
   description: string;
   createdAt: string;
-  [key: string]: unknown;
 }
 
 export function normalizeTimelineEvents<T extends TimelineEventSnapshotLike>(events: T[]): T[] {

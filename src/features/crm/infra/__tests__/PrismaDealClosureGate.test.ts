@@ -38,7 +38,8 @@ describe('PrismaDealClosureGate — validação de tenant do leadId', () => {
 
     expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'lead-de-outro-tenant', organizationId: 'org-1' },
+        where: { id: 'lead-de-outro-tenant', organizationId: 'org-1', deletedAt: null },
+        select: { id: true },
       }),
     );
     expect(prismaMock.note.create).not.toHaveBeenCalled();

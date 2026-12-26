@@ -50,9 +50,9 @@ describe('Crm360Controller — query de negócios em /api/crm/deals', () => {
 
     await controller.getDeals(req, res, next);
 
-    expect(statusMock).toHaveBeenCalledWith(200);
-    expect(jsonMock).toHaveBeenCalledWith([]);
-    expect(next).not.toHaveBeenCalled();
+    expect(statusMock).not.toHaveBeenCalled();
+    expect(jsonMock).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ message: 'Prisma query failed / table empty' }));
   });
 
   it('retorna array vazio sem chamar o caso de uso quando a request não tem organizationId (TAREFA-SANEAMENTO-018)', async () => {
@@ -77,8 +77,11 @@ describe('Crm360Controller — query de negócios em /api/crm/deals', () => {
 
     await controller.getDeals(req, res, next);
 
-    expect(statusMock).toHaveBeenCalledWith(200);
-    expect(jsonMock).toHaveBeenCalledWith([]);
+    expect(statusMock).toHaveBeenCalledWith(401);
+    expect(jsonMock).toHaveBeenCalledWith({
+      success: false,
+      error: 'Organização não identificada na sessão.',
+    });
     expect(getDeals).not.toHaveBeenCalled();
     expect(next).not.toHaveBeenCalled();
   });

@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 const prismaMock: any = {
   activity: {
     findFirst: vi.fn(),
+    findFirstOrThrow: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
@@ -56,7 +58,8 @@ describe('Agente 11 (Pietro) & Agente 12 (Vera) - Soft Delete e onDelete: Restri
       type: 'Ligacao',
       status: 'Pendente',
     });
-    prismaMock.activity.update.mockResolvedValue({
+    prismaMock.activity.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.activity.findFirstOrThrow.mockResolvedValue({
       id: 'act-1',
       organizationId: 'org-1',
       type: 'Ligacao',
@@ -67,8 +70,8 @@ describe('Agente 11 (Pietro) & Agente 12 (Vera) - Soft Delete e onDelete: Restri
     const repo = new PrismaActivityRepository();
     await repo.delete('org-1', 'act-1');
 
-    expect(prismaMock.activity.update).toHaveBeenCalledWith({
-      where: { id: 'act-1' },
+    expect(prismaMock.activity.updateMany).toHaveBeenCalledWith({
+      where: { id: 'act-1', organizationId: 'org-1', deletedAt: null },
       data: { deletedAt: expect.any(Date) },
     });
     expect(prismaMock.activity.delete).not.toHaveBeenCalled();

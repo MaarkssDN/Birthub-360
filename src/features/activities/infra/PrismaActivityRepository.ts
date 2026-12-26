@@ -21,11 +21,7 @@ import type {
   ActivityPage,
   ActivityRepository,
 } from '../domain/Activity.js';
-import {
-  civilDateInZone,
-  civilDayRangeUtc,
-  parseActivityDate,
-} from '../domain/activityDate.js';
+import { civilDateInZone, civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import {
   cleanActivityId,
   cleanActivityListFilter,
@@ -290,9 +286,7 @@ export class PrismaActivityRepository implements ActivityRepository {
         // organizationId/deletedAt/id fora do contrato.
         data: {
           type: toPrismaActivityType(type) as unknown as Prisma.ActivityCreateInput['type'],
-          status: toPrismaActivityStatus(
-            status,
-          ) as unknown as Prisma.ActivityCreateInput['status'],
+          status: toPrismaActivityStatus(status) as unknown as Prisma.ActivityCreateInput['status'],
           owner: cleanOwner(data.owner),
           time: cleanTime(data.time),
           observations: cleanObservations(data.observations),
@@ -336,7 +330,9 @@ export class PrismaActivityRepository implements ActivityRepository {
     // PUT aceita leadId via activitySchema.partial() — mesma validação de tenant do create.
     if (leadId) await assertActivityLeadInTenant(organizationId, leadId);
 
-    const updateData: Prisma.ActivityUpdateInput = {};
+    // updateMany não aceita relação (lead: { connect }); o input unchecked
+    // de updateMany é quem carrega o escalar leadId já validado no tenant.
+    const updateData: Prisma.ActivityUncheckedUpdateManyInput = {};
     if (data.owner !== undefined) updateData.owner = cleanOwner(data.owner);
     if (data.time !== undefined) updateData.time = cleanTime(data.time);
     if (data.observations !== undefined)
@@ -346,11 +342,11 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (type)
       updateData.type = toPrismaActivityType(
         type,
-      ) as unknown as Prisma.ActivityUpdateInput['type'];
+      ) as unknown as Prisma.ActivityUncheckedUpdateManyInput['type'];
     if (status)
       updateData.status = toPrismaActivityStatus(
         status,
-      ) as unknown as Prisma.ActivityUpdateInput['status'];
+      ) as unknown as Prisma.ActivityUncheckedUpdateManyInput['status'];
 
     // Escrita escopada por tenant+soft-delete (não só o pré-check): updateMany com
     // count fecha a janela TOCTOU entre checar e gravar.

@@ -21,6 +21,20 @@ vi.mock('../../../lib/prisma.js', () => ({
 vi.mock('../../../lib/audit/audit.service.js', () => ({
   AuditService: { log: vi.fn(async () => undefined) },
 }));
+vi.mock('../apiKey.activation.js', () => ({
+  API_KEY_ACCESS_FLAG_KEY: 'API_KEY_ACCESS_ENABLED',
+  isApiKeyAccessGloballyEnabled: (env: NodeJS.ProcessEnv = process.env) =>
+    env.API_KEY_ACCESS_ENABLED === 'true',
+  isApiKeyAccessEnabledForOrganization: async (organizationId: string) => {
+    const row = await findUnique({
+      where: { key: 'API_KEY_ACCESS_ENABLED' },
+      include: { organizationOverrides: { where: { organizationId } } },
+    });
+    if (!row) return false;
+    const override = row.organizationOverrides?.[0];
+    return override ? override.enabled : row.enabled;
+  },
+}));
 
 import { errorHandler } from '../../../shared/middlewares/errorHandler.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';

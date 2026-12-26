@@ -57,8 +57,9 @@ describe('README de auth — mapa de políticas (FIX-AUTH-21)', () => {
       }
       total += cases;
       expect(readme, `${name} deveria estar no mapa de testes`).toContain(name);
-      expect(readme, `${name} deveria declarar ${cases} casos`).toContain(
-        `| \`${name}\` | ${cases} |`,
+      const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      expect(readme, `${name} deveria declarar ${cases} casos`).toMatch(
+        new RegExp(`\\|\\s*\`${escapedName}\`\\s*\\|\\s*${cases}\\s*\\|`),
       );
     }
     expect(readme).toContain(`${testFiles.length} arquivos, ${total} casos executados`);

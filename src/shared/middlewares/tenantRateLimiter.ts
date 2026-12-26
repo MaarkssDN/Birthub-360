@@ -47,7 +47,7 @@ interface WindowBucket {
 function canonicalNumericIpv4(ip: string): string | null {
   let value: number;
   if (/^0x[0-9a-f]{1,8}$/.test(ip)) {
-    value = parseInt(ip, 16);
+    value = Number.parseInt(ip, 16);
   } else {
     const parts = ip.split('.');
     if (
@@ -58,17 +58,14 @@ function canonicalNumericIpv4(ip: string): string | null {
     }
     const isOctal = (part: string) => /^0[0-7]+$/.test(part);
     if (parts.some((part) => /^0\d+$/.test(part) && !isOctal(part))) return null;
-    if (
-      parts.length === 4 &&
-      !parts.some((part) => part.startsWith('0x') || isOctal(part))
-    ) {
+    if (parts.length === 4 && !parts.some((part) => part.startsWith('0x') || isOctal(part))) {
       return null;
     }
     const numbers = parts.map((part) =>
       part.startsWith('0x')
-        ? parseInt(part, 16)
+        ? Number.parseInt(part, 16)
         : isOctal(part)
-          ? parseInt(part, 8)
+          ? Number.parseInt(part, 8)
           : Number(part),
     );
     const head = numbers.slice(0, -1);
@@ -84,7 +81,9 @@ function canonicalNumericIpv4(ip: string): string | null {
 function canonicalIpKey(rawIp: string): string {
   // Caminho quente: IPv4 já canônico (sem zeros à esquerda) é a própria
   // chave — canonicalizar a cada requisição não pode custar no limiter.
-  if (/^(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/.test(rawIp)) {
+  if (
+    /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]\d|\d)){3}$/.test(rawIp)
+  ) {
     return rawIp;
   }
   const ip = rawIp.trim().toLowerCase();
@@ -144,8 +143,9 @@ function canonicalIpKey(rawIp: string): string {
     if (Number(ipv4WithPort[2]) > 65535) return ip;
     return canonicalIpKey(ipv4WithPort[1]);
   }
-  const numericWithPort =
-    /^((?:\d+|0x[0-9a-f]+)(?:\.(?:\d+|0x[0-9a-f]+)){0,3})\.?:(\d{1,5})$/.exec(ip);
+  const numericWithPort = /^((?:\d+|0x[0-9a-f]+)(?:\.(?:\d+|0x[0-9a-f]+)){0,3})\.?:(\d{1,5})$/.exec(
+    ip,
+  );
   if (numericWithPort) {
     const canonical = canonicalNumericIpv4(numericWithPort[1]);
     if (!canonical || Number(numericWithPort[2]) > 65535) return ip;
@@ -205,7 +205,7 @@ function canonicalIpKey(rawIp: string): string {
     ...tail,
   ];
   if (!groups.every((group) => /^[0-9a-f]{1,4}$/.test(group))) return ip;
-  const values = groups.map((group) => parseInt(group, 16));
+  const values = groups.map((group) => Number.parseInt(group, 16));
   // ::ffff:XXXX:XXXX é o mesmo IPv4 mapeado na forma hex.
   if (values.slice(0, 5).every((value) => value === 0) && values[5] === 0xffff) {
     return [values[6] >> 8, values[6] & 0xff, values[7] >> 8, values[7] & 0xff].join('.');
@@ -224,11 +224,11 @@ function canonicalIpKey(rawIp: string): string {
 // lado estrito (compartilhar bucket barra mais cedo, nunca libera).
 function canonicalRouteKey(raw: string): string {
   const decoded = raw.replace(/%([0-9a-fA-F]{2})/g, (match, hex: string) => {
-    const char = String.fromCharCode(parseInt(hex, 16));
+    const char = String.fromCharCode(Number.parseInt(hex, 16));
     return /[A-Za-z0-9\-._~]/.test(char) ? char : match;
   });
   const lowered = decoded.toLowerCase();
-  return lowered.length > 1 ? lowered.replace(/\/+$/, '') : lowered;
+  return lowered.length > 1 ? lowered.replace(/([^/])\/+$/, '$1') : lowered;
 }
 
 export class TenantRateLimiter {
@@ -292,10 +292,7 @@ export class TenantRateLimiter {
     ) {
       throw new Error('TenantRateLimiter: statusCode deve ser um inteiro entre 400 e 599.');
     }
-    if (
-      message !== undefined &&
-      (typeof message !== 'string' || message.trim().length === 0)
-    ) {
+    if (message !== undefined && (typeof message !== 'string' || message.trim().length === 0)) {
       throw new Error('TenantRateLimiter: message deve ser uma string não vazia.');
     }
     this.options = {

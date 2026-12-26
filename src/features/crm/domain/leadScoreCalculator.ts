@@ -59,9 +59,7 @@ export function cleanBantCopyText(value: unknown): string | undefined {
   return cleaned === '' ? undefined : cleaned;
 }
 
-export function normalizeBantQualification<T extends Record<string, unknown>>(
-  draft: T | null | undefined,
-): T {
+export function normalizeBantQualification<T extends object>(draft: T | null | undefined): T {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(draft ?? {})) {
     const cleanKey = cleanBantCopyText(key);

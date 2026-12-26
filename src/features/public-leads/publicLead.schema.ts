@@ -78,10 +78,13 @@ export const publicLeadSchema = z.object({
     .refine(isValidBrWhatsapp, 'invalid')
     .transform(normalizeBrWhatsapp)
     .optional()),
-  equipe: z.preprocess((value) => {
-    const cleaned = cleanCopyValue(value);
-    return cleaned === '50+' ? '51+' : cleaned;
-  }, z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' })),
+  equipe: z.preprocess(
+    (value) => {
+      const cleaned = cleanCopyValue(value);
+      return cleaned === '50+' ? '51+' : cleaned;
+    },
+    z.enum(LANDING_LEAD_EQUIPE_VALUES, { error: 'invalid' }),
+  ),
   consent: z.literal(true, { error: 'required' }),
   consentTextVersion: z.preprocess(
     cleanCopyValue,

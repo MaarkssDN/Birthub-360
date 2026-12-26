@@ -119,7 +119,9 @@ export function Sidebar() {
     if (path.length > 200 || (path !== '/dashboard' && !path.startsWith('/dashboard/'))) return;
     const previous = favorites;
     const removing = favorites.includes(path);
-    const updated = removing ? favorites.filter((p) => p !== path) : [...favorites, path].slice(0, 50);
+    const updated = removing
+      ? favorites.filter((p) => p !== path)
+      : [...favorites, path].slice(0, 50);
     setFavorites(updated);
 
     try {

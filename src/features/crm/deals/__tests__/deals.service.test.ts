@@ -49,7 +49,7 @@ describe('[40 · Ravi] DealsService — sem falso sucesso', () => {
         expectedVersion: 2,
         patch: { ownerId: 'user-9' } as never,
       }),
-    ).rejects.toThrow(/desconhecido/);
+    ).rejects.toThrow(/Patch de Deal inválido/);
     expect(repo.updateIfVersionMatches).not.toHaveBeenCalled();
   });
 
@@ -124,9 +124,9 @@ describe('[40 · Ravi] DealsService — sem falso sucesso', () => {
       dealId: 'deal-1',
       expectedVersion: 2,
       patch: {
-        'ｔｉｔｌｅ': 'Novo título',
+        ｔｉｔｌｅ: 'Novo título',
         'stageId\u200b': 'ｐｒｏｐｏｓａｌ',
-        'ｖａｌｕｅＣｅｎｔｓ': 150_000,
+        ｖａｌｕｅＣｅｎｔｓ: 150_000,
       } as never,
     });
     expect(repo.updateIfVersionMatches).toHaveBeenCalledWith({
@@ -142,7 +142,7 @@ describe('[40 · Ravi] DealsService — sem falso sucesso', () => {
         tenantId: 'tenant-1',
         dealId: 'deal-1',
         expectedVersion: 2,
-        patch: { title: 'A', 'ｔｉｔｌｅ': 'B' } as never,
+        patch: { title: 'A', ｔｉｔｌｅ: 'B' } as never,
       }),
     ).rejects.toThrow(/duplicado/);
     expect(dup.repo.updateIfVersionMatches).not.toHaveBeenCalled();

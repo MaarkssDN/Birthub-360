@@ -36,7 +36,8 @@ export class VoiceCommandExecutorService {
   constructor(timeoutMs = 15_000) {
     // Timeout inválido (NaN/negativo/fracionário) viraria desfecho imediato
     // ou imprevisível: cai no padrão honesto.
-    this.timeoutMs = Number.isInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 60_000 ? timeoutMs : 15_000;
+    this.timeoutMs =
+      Number.isInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 60_000 ? timeoutMs : 15_000;
   }
 
   /** Timeout honesto: desfecho desconhecido, nunca sucesso presumido. */
@@ -119,7 +120,27 @@ export class VoiceCommandExecutorService {
     );
 
     try {
-      if (!command.id?.trim() || command.id.length > 200 || !command.type?.trim() || command.type.length > 100 || !command.organizationId?.trim() || command.organizationId.length > 200 || (command.leadId !== undefined && command.leadId !== null && (!String(command.leadId).trim() || String(command.leadId).length > 200)) || !command.parameters || typeof command.parameters !== 'object' || Object.keys(command.parameters).length > 50 || Object.keys(command.parameters).some((k) => k.length > 200) || Object.values(command.parameters).some((v) => typeof v === 'number' && !Number.isFinite(v)) || (command.sessionId !== undefined && command.sessionId !== null && (!String(command.sessionId).trim() || String(command.sessionId).length > 200))) {
+      if (
+        !command.id?.trim() ||
+        command.id.length > 200 ||
+        !command.type?.trim() ||
+        command.type.length > 100 ||
+        !command.organizationId?.trim() ||
+        command.organizationId.length > 200 ||
+        (command.leadId !== undefined &&
+          command.leadId !== null &&
+          (!String(command.leadId).trim() || String(command.leadId).length > 200)) ||
+        !command.parameters ||
+        typeof command.parameters !== 'object' ||
+        Object.keys(command.parameters).length > 50 ||
+        Object.keys(command.parameters).some((k) => k.length > 200) ||
+        Object.values(command.parameters).some(
+          (v) => typeof v === 'number' && !Number.isFinite(v),
+        ) ||
+        (command.sessionId !== undefined &&
+          command.sessionId !== null &&
+          (!String(command.sessionId).trim() || String(command.sessionId).length > 200))
+      ) {
         return this.fail(command, 'ID de comando inválido.', 'INVALID_COMMAND_ID');
       }
       if (CONFIRMATION_REQUIRED.has(command.type) && command.parameters.confirmed !== true) {
@@ -238,7 +259,11 @@ export class VoiceCommandExecutorService {
       };
     }
     const title = boundedText(parameters.title, 'Reunião Agendada via SDR de Voz', 200);
-    const notes = boundedText(parameters.notes, 'Reunião agendada durante chamada autônoma de voz.', 1000);
+    const notes = boundedText(
+      parameters.notes,
+      'Reunião agendada durante chamada autônoma de voz.',
+      1000,
+    );
 
     const activity = await prisma.activity.create({
       data: {
@@ -410,7 +435,11 @@ export class VoiceCommandExecutorService {
     const phone = [parameters.phone, parameters.phoneNumber].find(
       (value): value is string => typeof value === 'string' && value.trim().length > 0,
     );
-    const reason = boundedText(parameters.reason, 'Solicitado pelo contato durante ligação de voz', 1000);
+    const reason = boundedText(
+      parameters.reason,
+      'Solicitado pelo contato durante ligação de voz',
+      1000,
+    );
 
     if (!phone && !leadId) {
       return {
@@ -512,7 +541,11 @@ export class VoiceCommandExecutorService {
         data: { activityId: prior.id, duplicate: true },
       };
     }
-    const proposalTitle = boundedText(parameters.title, 'Proposta Comercial - Apresentação de Soluções', 200);
+    const proposalTitle = boundedText(
+      parameters.title,
+      'Proposta Comercial - Apresentação de Soluções',
+      200,
+    );
     const activity = await prisma.activity.create({
       data: {
         organizationId,

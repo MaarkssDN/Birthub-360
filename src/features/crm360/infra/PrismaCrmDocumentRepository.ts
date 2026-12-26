@@ -164,11 +164,13 @@ export class PrismaCrmDocumentRepository {
   ): Promise<CrmCommercialDocument> {
     organizationId = requireCopyId(organizationId, 'organizationId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
+    const documentType = cleanCopyDocumentType(input.type);
+    const documentStatus = cleanCopyDocumentStatus(input.status ?? 'Rascunho');
     input = {
       ...input,
       number: input.number ? requireCopyId(input.number, 'number') : undefined,
-      type: cleanCopyDocumentType(input.type) as CrmDocumentInput['type'],
-      status: cleanCopyDocumentStatus(input.status ?? 'Rascunho') as CrmDocumentInput['status'],
+      type: documentType as CrmDocumentInput['type'],
+      status: documentStatus as CrmDocumentInput['status'],
       title: requireCopyId(input.title, 'title'),
       currency: cleanCopyCurrency(input.currency ?? 'BRL'),
       notes: cleanCopyFreeText(input.notes),
@@ -245,6 +247,8 @@ export class PrismaCrmDocumentRepository {
             deletedAt: undefined,
             deletedBy: undefined,
             deleteReason: undefined,
+            type: documentType,
+            status: documentStatus,
             number: input.number ?? `DOC-${Date.now()}`,
             subtotal,
             discount,

@@ -235,6 +235,11 @@ export function mountFeatureRoutes(app: Express): void {
   // (rede interna), sem sessão de usuário — autenticação própria por segredo em header +
   // validação de tenant no handler. Montado ANTES do mount autenticado abaixo; só expõe
   // POST /api/whatsapp/evolution/webhook.
+  app.all('/api/whatsapp/evolution/webhook', (req, res, next) => {
+    if (req.method === 'POST') return next();
+    res.setHeader('Allow', 'POST');
+    return res.status(405).json({ success: false, error: 'Método não permitido' });
+  });
   app.use('/api/whatsapp', evolutionWebhookRoutes);
   app.use('/api/whatsapp', authenticateToken, requireTenant, whatsappRoutes);
   app.use('/api/integrations/birth-voice', authenticateToken, requireTenant, birthVoiceRoutes);

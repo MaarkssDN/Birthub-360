@@ -165,10 +165,7 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sair' }));
 
     await waitFor(() => expect(hrefSet).toContain('/login'));
-    expect(errorSpy).toHaveBeenCalledWith(
-      'Erro ao encerrar sessão:',
-      expect.any(Error),
-    );
+    expect(errorSpy).toHaveBeenCalledWith('Erro ao encerrar sessão:', expect.any(Error));
     expect(scrubMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
@@ -197,9 +194,7 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
       expect(deleteMock).toHaveBeenCalledTimes(2);
       expect(deleteMock).toHaveBeenCalledWith('app-v1');
       expect(deleteMock).toHaveBeenCalledWith('api-v2');
-      expect(eventOrder.indexOf('cache:api-v2')).toBeLessThan(
-        eventOrder.indexOf('redirect'),
-      );
+      expect(eventOrder.indexOf('cache:api-v2')).toBeLessThan(eventOrder.indexOf('redirect'));
     } finally {
       Object.defineProperty(window, 'caches', { configurable: true, value: undefined });
     }

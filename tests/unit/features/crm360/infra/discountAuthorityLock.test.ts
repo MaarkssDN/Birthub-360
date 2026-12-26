@@ -88,6 +88,9 @@ const h = vi.hoisted(() => {
       crmCommercialDocument: {
         async create(args: { data: Record<string, unknown> }) {
           const now = new Date();
+          const data = Object.fromEntries(
+            Object.entries(args.data).filter(([, value]) => value !== undefined),
+          );
           const doc = {
             id: `doc-${++state.seq}`,
             publicToken: `token-${state.seq}`,
@@ -101,7 +104,7 @@ const h = vi.hoisted(() => {
             lead: null,
             company: null,
             contact: null,
-            ...args.data,
+            ...data,
           };
           state.docs.push(doc);
           return doc;

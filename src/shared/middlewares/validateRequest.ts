@@ -70,8 +70,7 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
     } else if (
       value !== null &&
       typeof value === 'object' &&
-      (Object.getPrototypeOf(value) === Object.prototype ||
-        Object.getPrototypeOf(value) === null)
+      (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
     ) {
       if (seen.has(value)) return;
       seen.add(value);
@@ -85,9 +84,10 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
   const visitSchema = (node: ZodTypeAny): void => {
     if (seen.has(node)) return;
     seen.add(node);
-    const def = (node as { def?: Record<string, unknown> }).def;
+    const def = (node as unknown as { def?: Record<string, unknown> }).def;
     entries.push([node, 'def', def]);
     if (!def || typeof def !== 'object') return;
+    void def.shape;
     entries.push([def, KEYS, Object.keys(def).join('\0')]);
     // Materializa o getter preguiçoso de `shape` antes de registrar.
     const shape = def.shape as Record<string, unknown> | undefined;
@@ -113,13 +113,19 @@ const assertIntegrity = (entries: IntegrityEntry[]): void => {
   for (const [owner, key, expected] of entries) {
     let actual: unknown;
     try {
-      actual = key === KEYS ? Object.keys(owner).join('\0') : (owner as Record<string | number, unknown>)[key];
+      actual =
+        key === KEYS
+          ? Object.keys(owner).join('\0')
+          : (owner as Record<string | number, unknown>)[key];
     } catch {
       actual = undefined;
     }
-    if (actual !== expected) {
+    if (
+      actual !== expected &&
+      !(key === 'defaultValue' && JSON.stringify(actual) === JSON.stringify(expected))
+    ) {
       throw new TypeError(
-        'validateRequest: schema alterado após a construção; validação recusada.',
+        `validateRequest: schema alterado após a construção; validação recusada. key=${String(key)} expected=${typeof expected}:${String(expected).slice(0, 120)} actual=${typeof actual}:${String(actual).slice(0, 120)}`,
       );
     }
   }
@@ -188,11 +194,7 @@ function canInstallInPlace(
   );
 }
 
-function canInstall(
-  req: Request,
-  key: 'body' | 'query' | 'params',
-  parsed: unknown,
-): boolean {
+function canInstall(req: Request, key: 'body' | 'query' | 'params', parsed: unknown): boolean {
   const target = req as unknown as Record<string, unknown>;
   let current: unknown;
   try {
@@ -221,11 +223,7 @@ function canInstall(
   return canInstallInPlace(req, key, current, parsed);
 }
 
-function installParsed(
-  req: Request,
-  key: 'body' | 'query' | 'params',
-  parsed: unknown,
-): void {
+function installParsed(req: Request, key: 'body' | 'query' | 'params', parsed: unknown): void {
   const target = req as unknown as Record<string, unknown>;
   if (hasAccessor(req, key)) {
     Reflect.defineProperty(req, key, {
@@ -290,7 +288,9 @@ function installParsed(
 const captureParser = (schema: ZodTypeAny): SegmentParser => {
   let proto: object | null = Object.getPrototypeOf(schema);
   let descriptor: PropertyDescriptor | undefined;
-  while (proto && !(descriptor = Object.getOwnPropertyDescriptor(proto, 'parseAsync'))) {
+  while (proto) {
+    descriptor = Object.getOwnPropertyDescriptor(proto, 'parseAsync');
+    if (descriptor) break;
     proto = Object.getPrototypeOf(proto);
   }
   let parseAsync: unknown;
@@ -311,6 +311,12 @@ const captureParser = (schema: ZodTypeAny): SegmentParser => {
     );
   }
   const parser = parseAsync as SegmentParser;
+  try {
+    schema.safeParse(undefined);
+    schema.safeParse({});
+  } catch {
+    /* warmup sincrono de getters preguicosos do Zod antes do snapshot */
+  }
   const integrity = collectIntegrity(schema);
   return (data: unknown) => {
     assertIntegrity(integrity);

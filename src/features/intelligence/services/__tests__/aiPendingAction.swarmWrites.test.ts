@@ -380,6 +380,7 @@ describe('universal_tasks_and_notes (escrita de risco: CRM + plataformas externa
     expect(m.leadFindFirst.mock.calls[0][0].where).toEqual({
       id: 'lead-de-a',
       organizationId: 'org-b',
+      deletedAt: null,
     });
     expect(m.pendingCreate).not.toHaveBeenCalled();
   });

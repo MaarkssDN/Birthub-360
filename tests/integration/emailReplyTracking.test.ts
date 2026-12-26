@@ -150,8 +150,9 @@ afterAll(async () => {
 
 describe('CYC-003 — webhook de e-mail de entrada (stub de transporte) contra Postgres real', () => {
   it('réplica genuína: persiste EmailMessage, grava ConversationSignal (channel email) e o lead passa a "ter respondido"', async () => {
+    const since = new Date(Date.now() - 60_000);
     const lead = await createLeadWithContact(ORG, 'lead-reply@empresa.com');
-    await expect(asOrg(ORG, () => hasLeadReplied(ORG, lead.id))).resolves.toBe(false);
+    await expect(asOrg(ORG, () => hasLeadReplied(ORG, lead.id, since))).resolves.toBe(false);
 
     const res = await postSigned({
       organizationId: ORG,
@@ -191,7 +192,7 @@ describe('CYC-003 — webhook de e-mail de entrada (stub de transporte) contra P
       'Sinal de conversa (IA, e-mail): Cliente confirmou fechamento por e-mail.',
     ]);
 
-    await expect(asOrg(ORG, () => hasLeadReplied(ORG, lead.id))).resolves.toBe(true);
+    await expect(asOrg(ORG, () => hasLeadReplied(ORG, lead.id, since))).resolves.toBe(true);
   });
 
   it('auto-resposta/bounce nunca vira EmailMessage nem ConversationSignal — hasLeadReplied continua false', async () => {
@@ -214,7 +215,9 @@ describe('CYC-003 — webhook de e-mail de entrada (stub de transporte) contra P
     );
     expect(persisted).toHaveLength(0);
     expect(classify).not.toHaveBeenCalled();
-    await expect(asOrg(ORG, () => hasLeadReplied(ORG, lead.id))).resolves.toBe(false);
+    await expect(
+      asOrg(ORG, () => hasLeadReplied(ORG, lead.id, new Date(Date.now() - 60_000))),
+    ).resolves.toBe(false);
   });
 
   it('é idempotente: reentrega do mesmo providerMessageId não duplica a mensagem nem reclassifica', async () => {
@@ -268,7 +271,9 @@ describe('CYC-003 — webhook de e-mail de entrada (stub de transporte) contra P
       prisma.emailMessage.findMany({ where: { organizationId: ORG_B } }),
     );
     expect(persistedB).toHaveLength(0);
-    await expect(asOrg(ORG_B, () => hasLeadReplied(ORG_B, leadOrgB.id))).resolves.toBe(false);
+    await expect(
+      asOrg(ORG_B, () => hasLeadReplied(ORG_B, leadOrgB.id, new Date(Date.now() - 60_000))),
+    ).resolves.toBe(false);
   });
 
   it('sem lead correspondente: persiste a mensagem para auditoria (leadId nulo), sem classificar nem gravar sinal', async () => {

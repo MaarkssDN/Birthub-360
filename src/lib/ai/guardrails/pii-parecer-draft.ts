@@ -47,7 +47,9 @@ export function renderParecerDraft(input: ParecerDraftInput): string {
     `- Perda vs. legado (pior dia): ${pct(worst((e) => e.report.legacyLossRate, 1))} — critério 0,00%`,
     `- Latência p95 (pior dia registrado): ${
       input.entries.some((e) => e.report.latencyMsP95 !== undefined)
-        ? `${worst((e) => e.report.latencyMsP95 ?? 0, 0).toFixed(2).replace('.', ',')} ms`
+        ? `${worst((e) => e.report.latencyMsP95 ?? 0, 0)
+            .toFixed(2)
+            .replace('.', ',')} ms`
         : 'NÃO REGISTRADO'
     } — critério ≤ 100 ms`,
     '',

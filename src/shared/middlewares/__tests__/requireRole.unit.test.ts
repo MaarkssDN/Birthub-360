@@ -163,17 +163,13 @@ describe('requireRole — envelope único e defesa de tenant (DEM-20261211-009 b
     // é validada no boot) também não lança no join nem entra no envelope.
     for (const requiredRoles of [null, 'ADMIN', ['ADMIN', 123, throwing]] as unknown[]) {
       const res = makeRes();
-      expect(() =>
-        sendForbidden(res, requiredRoles as readonly string[], 'SDR'),
-      ).not.toThrow();
+      expect(() => sendForbidden(res, requiredRoles as readonly string[], 'SDR')).not.toThrow();
       expect(res.status).toHaveBeenCalledWith(403);
       const payload = (res.json as ReturnType<typeof vi.fn>).mock.calls[0]?.[0] as {
         requiredRoles: unknown;
         userRole: unknown;
       };
-      expect(payload.requiredRoles).toEqual(
-        Array.isArray(requiredRoles) ? ['ADMIN'] : [],
-      );
+      expect(payload.requiredRoles).toEqual(Array.isArray(requiredRoles) ? ['ADMIN'] : []);
       expect(payload.userRole).toBe('SDR');
     }
     // Papel string válido segue exatamente como antes.

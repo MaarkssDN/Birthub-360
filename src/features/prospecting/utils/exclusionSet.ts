@@ -1,4 +1,15 @@
 import { normalizeCompanyDomain } from './domain.js';
+function fallbackHostname(website?: string | null): string | null {
+  if (website == null || website === '') return null;
+  try {
+    const host = new URL(website.includes('://') ? website : 'https://' + website).hostname
+      .toLowerCase()
+      .replace(/^www\./, '');
+    return host.includes('.') ? host : null;
+  } catch {
+    return null;
+  }
+}
 
 // Nome sem acento/caixa/espaçamento/pontuação: "São Paulo  Logística" (CRM) e
 // "sao paulo logistica" (provider) são a mesma empresa — só trim/lowercase
@@ -57,7 +68,7 @@ export class ExclusionSet {
   private readonly namesWithoutDomain = new Set<string>();
 
   has(name: string, website?: string | null): boolean {
-    const domain = normalizeCompanyDomain(website) || null;
+    const domain = normalizeCompanyDomain(website) || fallbackHostname(website);
     if (domain && this.domains.has(domain)) return true;
     return domain
       ? this.namesWithoutDomain.has(normalizeName(name))
@@ -65,7 +76,7 @@ export class ExclusionSet {
   }
 
   add(name: string, website?: string | null): void {
-    const domain = normalizeCompanyDomain(website) || null;
+    const domain = normalizeCompanyDomain(website) || fallbackHostname(website);
     if (domain) this.domains.add(domain);
     else this.namesWithoutDomain.add(normalizeName(name));
     this.names.add(normalizeName(name));

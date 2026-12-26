@@ -88,3 +88,13 @@ db20c1f3e5cd53f3c0be462502548bfafa850587:test-gemini-quota.ts:generic-api-key:2
 # Fingerprints equivalentes para varredura de arvore (gitleaks dir), restritos as mesmas linhas/regras:
 .agents/reviews/restaura-integrations-gitleaks-pr153-97be4018-24.md:generic-api-key:15
 .agents/skills/task-observer/scripts/validate-skill-bundle.py:generic-api-key:2017
+
+# Falso-positivo #9 (Onda 01, 2026-12-24): exemplos curl em docs/api/GUIA-API-V1.md
+# usavam um placeholder de documentação no header x-api-key (texto "sua chave" em
+# maiúsculas, sem dígitos — não é credencial emitida). Introduzido em 55e7988c;
+# o guia foi corrigido para $BIRTHUB_API_KEY, mas o commit histórico continua na
+# cadeia varrida pelo gitleaks-action. Fingerprint exata (commit+arquivo+regra+
+# linha) — não esconde vazamento novo no mesmo arquivo.
+55e7988cb2a18423b04db36a894866ebe47cedc2:docs/api/GUIA-API-V1.md:curl-auth-header:148
+55e7988cb2a18423b04db36a894866ebe47cedc2:docs/api/GUIA-API-V1.md:curl-auth-header:169
+55e7988cb2a18423b04db36a894866ebe47cedc2:docs/api/GUIA-API-V1.md:curl-auth-header:177

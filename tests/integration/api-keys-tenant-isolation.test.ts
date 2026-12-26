@@ -86,7 +86,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_A,
         createdByUserId: userAId,
         name: 'key-a',
-        scopes: ['crm:read'],
+        scopes: ['leads:read'],
       }),
     );
     const b = await requestContext.run({ tenantId: ORG_B }, () =>
@@ -94,7 +94,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_B,
         createdByUserId: userBId,
         name: 'key-b',
-        scopes: ['crm:write'],
+        scopes: ['leads:write'],
       }),
     );
 
@@ -117,7 +117,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_B,
         createdByUserId: userBId,
         name: 'key-b-revoke-target',
-        scopes: [],
+        scopes: ['leads:read'],
       }),
     );
 
@@ -149,7 +149,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_B,
         createdByUserId: userBId,
         name: 'key-b-rls',
-        scopes: [],
+        scopes: ['leads:read'],
       }),
     );
 
@@ -172,7 +172,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_A,
         createdByUserId: userAId,
         name: 'key-a-verify',
-        scopes: ['export'],
+        scopes: ['reports:read'],
       }),
     );
 
@@ -181,7 +181,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
     );
     expect(verified).not.toBeNull();
     expect(verified!.organizationId).toBe(ORG_A);
-    expect(verified!.scopes).toEqual(['export']);
+    expect(verified!.scopes).toEqual(['reports:read']);
 
     // Chave de B verificada "no contexto de A" continua devolvendo org B —
     // o tenant efetivo vem do banco, nunca do caller.
@@ -190,7 +190,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_B,
         createdByUserId: userBId,
         name: 'key-b-verify',
-        scopes: [],
+        scopes: ['leads:read'],
       }),
     );
     const verifiedB = await requestContext.run({ bypassRls: true }, () =>
@@ -205,7 +205,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_A,
         createdByUserId: userAId,
         name: 'key-expirada',
-        scopes: [],
+        scopes: ['leads:read'],
         expiresInDays: -1, // forçado direto no banco abaixo
       }),
     );
@@ -228,7 +228,7 @@ describe('api-keys — isolamento cross-tenant e integridade (persistência real
         organizationId: ORG_A,
         createdByUserId: userAId,
         name: 'key-unique',
-        scopes: [],
+        scopes: ['leads:read'],
       }),
     );
     const row = await requestContext.run({ tenantId: ORG_A }, () =>

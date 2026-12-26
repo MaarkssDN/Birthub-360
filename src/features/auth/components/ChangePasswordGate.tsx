@@ -57,9 +57,7 @@ export function ChangePasswordGate() {
     );
 
     // Garante invalidação do cookie cache da sessão antes do redirect, evitando loop 403.
-    await authClient
-      .getSession({ query: { disableCookieCache: true } })
-      .catch(() => undefined);
+    await authClient.getSession({ query: { disableCookieCache: true } }).catch(() => undefined);
 
     window.location.href = '/app';
   };

@@ -35,8 +35,7 @@ interface ReplayDoc {
 
 function replayCorpus(seed: number): ReplayDoc[] {
   const rand = rng(seed);
-  const digits = (n: number) =>
-    Array.from({ length: n }, () => Math.floor(rand() * 10)).join('');
+  const digits = (n: number) => Array.from({ length: n }, () => Math.floor(rand() * 10)).join('');
   const docs: ReplayDoc[] = [];
   for (let i = 0; i < 60; i += 1) {
     docs.push({

@@ -50,8 +50,7 @@ export function sendForbiddenResponse(
   const safeRequiredRoles: readonly string[] = Array.isArray(requiredRoles)
     ? requiredRoles.filter((role): role is string => typeof role === 'string')
     : [];
-  const safeUserRole =
-    typeof userRole === 'string' && userRole.length > 0 ? userRole : undefined;
+  const safeUserRole = typeof userRole === 'string' && userRole.length > 0 ? userRole : undefined;
   const payload: ForbiddenErrorResponse = {
     success: false,
     code: 'FORBIDDEN',

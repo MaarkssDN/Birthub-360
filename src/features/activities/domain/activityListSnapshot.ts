@@ -47,7 +47,6 @@ export interface ActivityListSnapshotLike {
   owner: string;
   observations?: string | null;
   leadId: string;
-  [key: string]: unknown;
 }
 
 export function normalizeActivityListSnapshot<T extends ActivityListSnapshotLike>(activity: T): T {
@@ -136,7 +135,6 @@ export interface LeadSearchSnapshotLike {
   id: string;
   title?: string | null;
   company?: { tradeName?: string | null; legalName?: string | null } | null;
-  [key: string]: unknown;
 }
 
 export function normalizeLeadSearchResults<T extends LeadSearchSnapshotLike>(leads: T[]): T[] {

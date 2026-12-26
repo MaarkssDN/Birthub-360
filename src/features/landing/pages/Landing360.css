@@ -1532,7 +1532,9 @@ html:not(.dark) .b360-topnav-btn,
   font-weight: 700;
   white-space: nowrap;
   text-decoration: none;
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .b360-top-cta-primary:hover {
@@ -1573,7 +1575,9 @@ html:not(.dark) .b360-theme-btn,
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
 }
 
 html:not(.dark) .b360-login-btn,
@@ -1984,7 +1988,9 @@ html:not(.dark) .b360-modules-toggle-pill,
   border: 1px solid rgba(0, 212, 255, 0.18);
   background: rgba(13, 13, 13, 0.72);
   cursor: pointer;
-  transition: border-color 0.18s ease, transform 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s ease;
 }
 
 html:not(.dark) .b360-module-card-btn,
@@ -2199,7 +2205,11 @@ html:not(.dark) .bh-n1-deal-channel,
 /* AAA contrast fix for Copilot band in dark mode */
 html.dark .bh-n1-hero .bh-n1-band-copilot,
 [data-theme="dark"] .bh-n1-hero .bh-n1-band-copilot {
-  background: linear-gradient(145deg, rgba(139, 125, 255, 0.22) 0%, rgba(16, 20, 34, 0.96) 72%) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(139, 125, 255, 0.22) 0%,
+    rgba(16, 20, 34, 0.96) 72%
+  ) !important;
   border: 1px solid rgba(139, 125, 255, 0.5) !important;
 }
 
@@ -2414,7 +2424,10 @@ html:not(.dark) .b360-compare-text,
   font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+  transition:
+    border-color 0.18s ease,
+    color 0.18s ease,
+    background-color 0.18s ease;
 }
 
 html:not(.dark) .b360-filter-pill,
@@ -2812,13 +2825,17 @@ html:not(.dark) .b360-copilot-apply-btn.is-applied,
 
 .b360-module-card-btn.is-selected {
   border-color: #00d4ff;
-  box-shadow: 0 0 0 1px rgba(0, 212, 255, 0.38), 0 12px 24px -16px rgba(0, 212, 255, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(0, 212, 255, 0.38),
+    0 12px 24px -16px rgba(0, 212, 255, 0.45);
 }
 
 html:not(.dark) .b360-module-card-btn.is-selected,
 [data-theme="light"] .b360-module-card-btn.is-selected {
   border-color: #0e7490;
-  box-shadow: 0 0 0 1px rgba(14, 116, 144, 0.35), 0 12px 24px -16px rgba(14, 116, 144, 0.25);
+  box-shadow:
+    0 0 0 1px rgba(14, 116, 144, 0.35),
+    0 12px 24px -16px rgba(14, 116, 144, 0.25);
 }
 
 .b360-module-preview {
@@ -3195,7 +3212,10 @@ html.light body .b360-adaptive-landing[data-theme="light"] .b360-copilot-card li
 }
 
 /* 9.1 Cantos orgânicos e generosos — nada quadrado (especificidade superior a LandingRegenerationV4.css) */
-html body .b360-adaptive-landing[data-theme] :is(
+html
+  body
+  .b360-adaptive-landing[data-theme]
+  :is(
     .b360-platform-card,
     .b360-copilot-card,
     .b360-integration-card,
@@ -3207,16 +3227,19 @@ html body .b360-adaptive-landing[data-theme] :is(
   border-radius: 30px !important;
 }
 
-html body .b360-adaptive-landing[data-theme] :is(
-    .b360-module-card-btn,
-    .b360-security-card,
-    .b360-module,
-    .b360-modules-disclosure
-  ):not(#__b360_specificity_boost) {
+html
+  body
+  .b360-adaptive-landing[data-theme]
+  :is(.b360-module-card-btn, .b360-security-card, .b360-module, .b360-modules-disclosure):not(
+    #__b360_specificity_boost
+  ) {
   border-radius: 26px !important;
 }
 
-html body .b360-adaptive-landing[data-theme] :is(
+html
+  body
+  .b360-adaptive-landing[data-theme]
+  :is(
     .bh-n1-card,
     .bh-n1-suggestion,
     .bh-n1-event-feed,
@@ -3230,7 +3253,10 @@ html body .b360-adaptive-landing[data-theme] :is(
   border-radius: 22px !important;
 }
 
-html body .b360-adaptive-landing[data-theme] :is(
+html
+  body
+  .b360-adaptive-landing[data-theme]
+  :is(
     .bh-n1-btn-primary,
     .bh-n1-btn-secondary,
     .b360-copilot-apply-btn,
@@ -3245,7 +3271,10 @@ html body .b360-adaptive-landing[data-theme] :is(
   border-radius: 9999px !important;
 }
 
-html body .b360-adaptive-landing[data-theme] :is(
+html
+  body
+  .b360-adaptive-landing[data-theme]
+  :is(
     .b360-lead-card input,
     .b360-lead-card textarea,
     .b360-lead-card select,
@@ -3436,12 +3465,7 @@ body .b360-adaptive-landing .b360-security-card {
 /* 9.5 Centralização de TODOS os títulos e cabeçalhos de seção */
 body
   .b360-adaptive-landing
-  :is(
-    .b360-section-head,
-    .b360-scenario-copy,
-    .b360-modules-summary-copy,
-    .b360-lead-copy
-  ) {
+  :is(.b360-section-head, .b360-scenario-copy, .b360-modules-summary-copy, .b360-lead-copy) {
   text-align: center !important;
   margin-inline: auto !important;
 }
@@ -3765,7 +3789,9 @@ body .b360-adaptive-landing .b360-demo-back-btn {
   font-weight: 600;
   font-size: 0.9rem;
   cursor: pointer;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 html.dark body .b360-adaptive-landing[data-theme="dark"] .b360-demo-back-btn {
@@ -4064,7 +4090,9 @@ body .b360-adaptive-landing .b360-demo-apply-btn {
   font-weight: 700;
   font-size: 0.94rem;
   cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
 }
 
 html.dark body .b360-adaptive-landing[data-theme="dark"] .b360-demo-apply-btn {

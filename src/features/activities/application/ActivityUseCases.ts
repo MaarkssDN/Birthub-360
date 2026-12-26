@@ -143,10 +143,7 @@ export class ActivityUseCases {
     // Antes do parse: recorrência malformada também é esse 400, não erro
     // de schema do campo que nem deveria vir no update.
     if (data.recurrence) {
-      throw new AppError(
-        'Recorrência só pode ser definida na criação da atividade.',
-        400,
-      );
+      throw new AppError('Recorrência só pode ser definida na criação da atividade.', 400);
     }
     const validated = activityUpdateSchema.parse(data);
     if (validated.owner) assertRealOwner(validated.owner);
@@ -249,7 +246,10 @@ export class ActivityUseCases {
     const activities = await this.activityRepository.findRange(organizationId, from, to);
     const horizon = now.getTime() + withinHours * 60 * 60 * 1000;
     return activities
-      .filter((a) => ownerKey(a.owner) === ownerKey(owner) && cleanActivityStatus(a.status) === 'Pendente')
+      .filter(
+        (a) =>
+          ownerKey(a.owner) === ownerKey(owner) && cleanActivityStatus(a.status) === 'Pendente',
+      )
       .map((a) => {
         const civilDay = civilDateInZone(new Date(a.date), ACTIVITY_DEFAULT_TIME_ZONE);
         const dueAt = new Date(

@@ -48,9 +48,13 @@ export async function queueCompanyEnrichment(
     // semântica do refresh forçado — um job `force` nunca é engolido por um `auto` pendente.
     // `removeOnComplete` (24h) limita a janela de dedup: re-enfileirar depois disso cria job novo.
     const force = options?.force === true;
-    await enrichmentQueue.add('enrich-company', { ...data, force }, {
-      jobId: `enrich-company:${data.organizationId}:${data.companyId}:${force ? 'force' : 'auto'}`,
-    });
+    await enrichmentQueue.add(
+      'enrich-company',
+      { ...data, force },
+      {
+        jobId: `enrich-company:${data.organizationId}:${data.companyId}:${force ? 'force' : 'auto'}`,
+      },
+    );
     return { enqueued: true };
   }
 

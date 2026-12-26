@@ -273,7 +273,7 @@ describe('POST /api/integrations/birth-voice/webhook', () => {
     expect(activityCreate).toHaveBeenCalledTimes(1);
     expect(timelineCreate).toHaveBeenCalledTimes(1);
     expect(leadUpdate).toHaveBeenCalledWith({
-      where: { id: 'lead-1' },
+      where: { id: 'lead-1', organizationId: 'org-1' },
       data: { lastInteraction: expect.any(Date) },
     });
   });

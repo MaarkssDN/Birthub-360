@@ -10,20 +10,11 @@ import {
   describeSavedView,
   normalizeSavedViewFilters,
   normalizeSavedViews,
+  type SavedViewFilters,
+  type SavedViewItem,
 } from './savedViewsPanelCopy.js';
 
-export interface SavedViewFilters {
-  owner?: string;
-  q?: string;
-}
-
-export interface SavedViewItem {
-  id: string;
-  name: string;
-  funnel: 'Lead' | 'Negocio';
-  filters: SavedViewFilters;
-  createdAt: string;
-}
+export type { SavedViewFilters, SavedViewItem } from './savedViewsPanelCopy.js';
 
 interface SavedViewsPanelProps {
   isOpen: boolean;

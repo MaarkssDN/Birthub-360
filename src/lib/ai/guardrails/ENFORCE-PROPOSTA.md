@@ -7,14 +7,14 @@ e prazo na mesa com os números coletados.
 
 ## Números coletados (sintético, com limite declarado)
 
-| Fonte | Medida | Resultado |
-|---|---|---|
-| Fase 1 Íris (`415a3438`, seed 20261213) | Recall Tier 1, 1.000 ocorrências/entidade | 1,000 nas 5; Wilson inferior 0,996 |
-| Fase 1 | Vazamento Tier 1 / anti-encoding / FP | 0 / 250-250 / 0 por 100 negativos |
-| Fase 1 | Review CEP/placa sem contexto | 400/400 na banda, 0 ação automática |
-| Fase 1 | Latência doc. curto / 10.000 caracteres | p95 0,040 ms / p95 0,77 ms |
-| FP Gaia (`cc93ae09`, seed 20261213) | 300 negativos duros | **0 FP acionável** fora da política pendente |
-| Shadow Gaia (`ba868ae6`, 3×150 docs) | Divergência vs. legado | 122 agree / 28 p4Only / 0 legacyOnly por rodada |
+| Fonte                                   | Medida                                    | Resultado                                       |
+| --------------------------------------- | ----------------------------------------- | ----------------------------------------------- |
+| Fase 1 Íris (`415a3438`, seed 20261213) | Recall Tier 1, 1.000 ocorrências/entidade | 1,000 nas 5; Wilson inferior 0,996              |
+| Fase 1                                  | Vazamento Tier 1 / anti-encoding / FP     | 0 / 250-250 / 0 por 100 negativos               |
+| Fase 1                                  | Review CEP/placa sem contexto             | 400/400 na banda, 0 ação automática             |
+| Fase 1                                  | Latência doc. curto / 10.000 caracteres   | p95 0,040 ms / p95 0,77 ms                      |
+| FP Gaia (`cc93ae09`, seed 20261213)     | 300 negativos duros                       | **0 FP acionável** fora da política pendente    |
+| Shadow Gaia (`ba868ae6`, 3×150 docs)    | Divergência vs. legado                    | 122 agree / 28 p4Only / 0 legacyOnly por rodada |
 
 Limite: dataset por templates superestima PERSON/ADDRESS por regra; nome
 sem gatilho/caixa e dado sensível seguem sem detecção confiável. Número
@@ -52,15 +52,15 @@ Todos, no SHA exato que for ao piloto, com G4 do Silas e CI verde:
 
 ## Preservação proposta (decisão do Marcelo)
 
-| Caso | Proposta | Motivo |
-|---|---|---|
-| Organização e cidade genérica | Preservar | Não é dado pessoal; redigir quebra contexto comercial |
-| E-mail genérico (`contato@`, placeholder) | Preservar | Sem pessoa identificável; hoje cai na banda de ação |
-| E-mail de pessoa nomeada | Redigir | Dado pessoal direto |
+| Caso                                           | Proposta                                                                                                              | Motivo                                                     |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Organização e cidade genérica                  | Preservar                                                                                                             | Não é dado pessoal; redigir quebra contexto comercial      |
+| E-mail genérico (`contato@`, placeholder)      | Preservar                                                                                                             | Sem pessoa identificável; hoje cai na banda de ação        |
+| E-mail de pessoa nomeada                       | Redigir                                                                                                               | Dado pessoal direto                                        |
 | Empresa após gatilho `cliente` (vira `PERSON`) | Corrigir detector antes do enforce: sufixos societários (`Ltda`, `Gerenciadora`, `Transportes` etc.) fora de `PERSON` | FP medido no corpus; correção é pré-condição, não política |
-| Endereço comercial/filial com contexto público | Preservar | Endereço de negócio; residencial segue redigindo |
-| Dado sensível (saúde/biometria) | `block` no externo, `review` só interno | Sem detecção confiável hoje; política, não detector |
-| CEP/placa sem contexto | Banda de revisão, sem ação | Já decidido e medido: 0 ação automática |
+| Endereço comercial/filial com contexto público | Preservar                                                                                                             | Endereço de negócio; residencial segue redigindo           |
+| Dado sensível (saúde/biometria)                | `block` no externo, `review` só interno                                                                               | Sem detecção confiável hoje; política, não detector        |
+| CEP/placa sem contexto                         | Banda de revisão, sem ação                                                                                            | Já decidido e medido: 0 ação automática                    |
 
 ## O que falta antes do piloto (ordem)
 

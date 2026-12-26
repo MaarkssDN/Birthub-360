@@ -291,7 +291,10 @@ export function Landing360({
       publicReturnFocusRef.current = activeEl;
       if (activeEl?.id) {
         publicReturnSelectorRef.current = `#${CSS.escape(activeEl.id)}`;
-      } else if (activeEl?.closest('#inicio') && activeEl.classList.contains('bh-n1-btn-secondary')) {
+      } else if (
+        activeEl?.closest('#inicio') &&
+        activeEl.classList.contains('bh-n1-btn-secondary')
+      ) {
         publicReturnSelectorRef.current = '#inicio .bh-n1-btn-secondary';
       } else if (activeEl?.closest('.b360-topbar')) {
         publicReturnSelectorRef.current = '.b360-topbar .b360-topnav-btn[aria-pressed]';

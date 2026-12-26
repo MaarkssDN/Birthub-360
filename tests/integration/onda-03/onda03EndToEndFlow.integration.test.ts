@@ -1,6 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { autonomousSdrService } from '../../../src/features/ai-voice/server/autonomousSdr.service.js';
-import { adaptiveMultichannelCadenceService } from '../../../src/features/cadence/services/adaptiveMultichannelCadence.service.js';
+import {
+  AdaptiveMultichannelCadenceService,
+  adaptiveMultichannelCadenceService,
+} from '../../../src/features/cadence/services/adaptiveMultichannelCadence.service.js';
 import { proposalAutomationService } from '../../../src/features/proposals/services/proposalAutomation.service.js';
 import { autonomyGovernorService } from '../../../src/features/intelligence/services/autonomyGovernor.service.js';
 import { prisma } from '../../../src/lib/prisma.js';
@@ -56,8 +59,16 @@ describe('Onda 03 — Teste de Homologação E2E da Jornada de Autonomia Comerci
     expect(sdrCall.meetingScheduled?.googleMeetLink).toBeUndefined();
 
     // 2. Matrícula na Cadência Multicanal Adaptativa (store durável — roda no contexto do tenant)
+    // FIX-CADENCIAS-2: singleton sem dispatcher é fail-closed; injetamos dispatcher de teste
+    // mantendo os stores duráveis reais (Postgres + RLS + PrismaOptOutRepository).
+    const cadenceService = new AdaptiveMultichannelCadenceService(
+      undefined,
+      undefined,
+      undefined,
+      async ({ step }) => ({ messageId: `e2e-provider-${step.stepNumber}` }),
+    );
     const enrollment = await asTenant(tenantA, async () => {
-      const enrolled = await adaptiveMultichannelCadenceService.enrollLead({
+      const enrolled = await cadenceService.enrollLead({
         organizationId: tenantA,
         cadenceId: 'default-b2b-cadence',
         leadId: 'lead-corp-100',
@@ -66,7 +77,7 @@ describe('Onda 03 — Teste de Homologação E2E da Jornada de Autonomia Comerci
       });
 
       expect(enrolled.status).toBe('active');
-      const step1Result = await adaptiveMultichannelCadenceService.executeNextStep(
+      const step1Result = await cadenceService.executeNextStep(
         enrolled.enrollmentId,
         tenantA,
       );
