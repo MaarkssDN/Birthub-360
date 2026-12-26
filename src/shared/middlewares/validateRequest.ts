@@ -85,7 +85,7 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
   const visitSchema = (node: ZodTypeAny): void => {
     if (seen.has(node)) return;
     seen.add(node);
-    const def = (node as { def?: Record<string, unknown> }).def;
+    const def = (node as unknown as { def?: Record<string, unknown> }).def;
     entries.push([node, 'def', def]);
     if (!def || typeof def !== 'object') return;
     entries.push([def, KEYS, Object.keys(def).join('\0')]);
