@@ -181,6 +181,11 @@ describe('unsupportedMethodGuard — 405 antes do gate de auth', () => {
     const hook = express.Router();
     hook.post('/', (_req, res) => void res.json({ ok: true }));
     app.use('/api/integrations/stripe/webhook', hook);
+    const leads = express.Router();
+    leads.get('/', (_req, res) => void res.json({ ok: true }));
+    leads.post('/', (_req, res) => void res.json({ ok: true }));
+    leads.put('/', (_req, res) => void res.json({ ok: true }));
+    app.use('/api/v1/leads', leads);
     app.use(
       '/api',
       (_req, res) => void res.status(401).json({ error: 'Autenticação necessária.' }),
@@ -200,5 +205,26 @@ describe('unsupportedMethodGuard — 405 antes do gate de auth', () => {
 
   it('método padrão (POST) passa intocado pelo guard', async () => {
     expect((await call(buildApp(), 'POST', '/api/integrations/stripe/webhook')).status).toBe(200);
+  });
+
+  it('PUT padrão não declarado em webhook só-POST → 405 + Allow antes do gate (ST204)', async () => {
+    const r = await call(buildApp(), 'PUT', '/api/integrations/stripe/webhook');
+    expect(r.status).toBe(405);
+    expect(r.allow).toBe('POST, OPTIONS');
+  });
+
+  it('PATCH padrão não declarado em /v1/leads (GET/POST/PUT) → 405 + Allow (ST204)', async () => {
+    const r = await call(buildApp(), 'PATCH', '/api/v1/leads');
+    expect(r.status).toBe(405);
+    expect(r.allow).toBe('GET, HEAD, POST, PUT, OPTIONS');
+  });
+
+  it('método padrão declarado e HEAD acompanhando GET passam intocados', async () => {
+    expect((await call(buildApp(), 'PUT', '/api/v1/leads')).status).toBe(200);
+    expect((await call(buildApp(), 'HEAD', '/api/v1/leads')).status).toBe(200);
+  });
+
+  it('PUT padrão em caminho inexistente segue ao gate (401) — não mascara', async () => {
+    expect((await call(buildApp(), 'PUT', '/api/nada')).status).toBe(401);
   });
 });
