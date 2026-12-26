@@ -119,7 +119,7 @@ const assertIntegrity = (entries: IntegrityEntry[]): void => {
     }
     if (actual !== expected) {
       throw new TypeError(
-        'validateRequest: schema alterado após a construção; validação recusada.',
+        `validateRequest: schema alterado após a construção (${key === KEYS ? 'keys' : String(key)}); validação recusada.`,
       );
     }
   }
