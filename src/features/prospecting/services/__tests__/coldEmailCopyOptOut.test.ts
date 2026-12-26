@@ -14,7 +14,7 @@ vi.mock('../../../../lib/logger', () => ({
 
 const sendEmailMock = vi.fn();
 vi.mock('../../../../lib/email/mailer.js', () => ({
-  sendEmail: (...args: unknown[]) => sendEmailMock(...args),
+  effectiveFromEmail: () => 'remetente@birthub.test', sendEmail: (...args: unknown[]) => sendEmailMock(...args),
   MailerNotConfiguredError: class MailerNotConfiguredError extends Error {},
 }));
 
