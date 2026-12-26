@@ -655,7 +655,7 @@ export class PrismaLeadRepository implements LeadRepository {
       await assertLeadRelationsInTenant(
         organizationId,
         {
-          ...data, funnel: (data.funnel ?? undefined) as LeadFunnel | undefined,
+          ...data,
           companyId: effectiveCompanyId,
           contactId: effectiveContactId,
         },
