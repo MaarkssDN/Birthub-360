@@ -23,6 +23,15 @@ import { AppError } from '../../shared/middlewares/errorHandler.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { idempotencyKeyMiddleware } from '../../shared/middlewares/idempotencyKey.js';
 import { validateRequest } from '../../shared/middlewares/validateRequest.js';
+
+// ST204: metodo nao suportado na colecao responde 405 com Allow, antes da auth por metodo.
+export function apiKeyV1MethodNotAllowed(allow: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (allow.includes(req.method)) { next(); return; }
+    res.setHeader('Allow', allow.join(', '));
+    res.status(405).json({ error: 'Method Not Allowed', allow });
+  };
+}
 import { crmDealItemSchema, moveCrmRecordSchema } from '../crm360/crm360.schema.js';
 import type { AnalyticsController } from '../analytics/presentation/AnalyticsController.js';
 import type { ContactController } from '../contacts/presentation/ContactController.js';

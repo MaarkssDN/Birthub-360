@@ -8,6 +8,7 @@ import {
   apiKeyV1ContactRoutes,
   apiKeyV1DealRoutes,
   apiKeyV1LeadRoutes,
+  apiKeyV1MethodNotAllowed,
   apiKeyV1ReportRoutes,
 } from '../features/api-keys/apiKeyV1.routes.js';
 import { attachmentRoutes } from '../features/attachments/routes/attachment.routes.js';
@@ -296,6 +297,7 @@ export function mountFeatureRoutes(app: Express): void {
   // (apiKey.activation.ts) — montar não ativa.
   app.use(
     '/api/v1/leads',
+    apiKeyV1MethodNotAllowed(['GET', 'POST', 'PUT']),
     apiKeyAuthByMethod({ GET: 'leads:read', POST: 'leads:write', PUT: 'leads:write' }),
     requireTenant,
     apiKeyV1LeadRoutes,
@@ -303,6 +305,7 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/v1/contacts', apiKeyAuth('contacts:read'), requireTenant, apiKeyV1ContactRoutes);
   app.use(
     '/api/v1/deals',
+    apiKeyV1MethodNotAllowed(['GET', 'POST', 'PUT']),
     apiKeyAuthByMethod({ GET: 'deals:read', POST: 'deals:write', PUT: 'deals:write' }),
     requireTenant,
     apiKeyV1DealRoutes,
