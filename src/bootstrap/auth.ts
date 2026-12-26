@@ -218,7 +218,17 @@ export function mountAuthHandler(app: Express): void {
           'MOUNT_AUTH_HANDLER_CAUGHT_ERROR',
         );
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Erro interno no servidor' });
+          const status =
+            (err as { statusCode?: number; status?: number })?.statusCode ??
+            (err as { status?: number })?.status;
+          if (status && status >= 400 && status < 500) {
+            res.status(status).json({
+              success: false,
+              error: err instanceof Error ? err.message : 'Requisição inválida',
+            });
+          } else {
+            res.status(500).json({ success: false, error: 'Erro interno no servidor' });
+          }
         }
       }
     });

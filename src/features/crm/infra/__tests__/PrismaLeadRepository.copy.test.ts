@@ -65,7 +65,9 @@ describe('PrismaLeadRepository — cópia invisível/fullwidth na fronteira (FIX
 
     await repo.findById('org-1\ufeff', 'ｌｅａｄ-１');
     expect(prismaMock.lead.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null } }),
+      expect.objectContaining({
+        where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null },
+      }),
     );
 
     await expect(repo.findById('\u200b\ufeff', 'lead-1')).rejects.toMatchObject({
@@ -118,7 +120,12 @@ describe('PrismaLeadRepository — cópia invisível/fullwidth na fronteira (FIX
       tags: ['ｅｖｅｎｔｏ', 'evento'],
     });
     const statusCall = prismaMock.lead.update.mock.calls.at(-1)[0];
-    expect(statusCall.where).toEqual({ id: 'lead-1', organizationId: 'org-1' });
+    expect(statusCall.where).toEqual({
+      id: 'lead-1',
+      organizationId: 'org-1',
+      status: 'Lead_Recebido',
+      deletedAt: null,
+    });
     expect(statusCall.data).toMatchObject({
       status: 'Proposta_Enviada',
       owner: null,

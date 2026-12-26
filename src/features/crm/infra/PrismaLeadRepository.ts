@@ -464,7 +464,7 @@ export class PrismaLeadRepository implements LeadRepository {
     organizationId = cleanOrganizationId(organizationId);
     id = cleanLeadId(id);
     const lead = await prisma.lead.findFirst({
-      where: { id, organizationId },
+      where: { id, organizationId, deletedAt: null },
       include: {
         company: true,
         contact: true,

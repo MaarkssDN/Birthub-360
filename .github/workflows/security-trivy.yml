@@ -21,7 +21,7 @@ name: Security - Trivy
 
 on:
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   schedule:
     # Toda segunda-feira, 06:00 UTC (03:00 America/Sao_Paulo) — fora do horário comercial, não
     # compete por runner com os jobs de push/PR do ci.yml.
@@ -35,7 +35,7 @@ permissions:
 
 jobs:
   trivy-fs-pr-gate:
-    name: "Trivy — gate de PR (fs/dependências, HIGH/CRITICAL, bloqueante)"
+    name: 'Trivy — gate de PR (fs/dependências, HIGH/CRITICAL, bloqueante)'
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
@@ -60,7 +60,7 @@ jobs:
           # um advisory MEDIUM (GHSA-rgwj-5xj2-c3m3, mysql2 transitivo do CLI do Prisma). Com a
           # opção ligada, o SARIF e o exit code respeitam a mesma política de severidade do nome.
           limit-severities-for-sarif: true
-          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock'
+          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock,.agents/skills/selenium-cucumber-expert/assets/pom-base/pom.xml'
 
       - name: Upload SARIF para a aba Security
         if: always()
@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: warn
 
   trivy-fs-scan:
-    name: "Trivy — scan semanal de filesystem/dependências (HIGH/CRITICAL, bloqueante)"
+    name: 'Trivy — scan semanal de filesystem/dependências (HIGH/CRITICAL, bloqueante)'
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:

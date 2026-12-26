@@ -153,6 +153,7 @@ describe('auth.options.advanced — fiação real do Better Auth', () => {
     delete process.env.PUBLIC_BASE_URL;
     delete process.env.PRODUCTION_DOMAIN;
     delete process.env.DOMAIN;
+    delete process.env.ALLOWED_ORIGINS;
     process.env.SECURE_COOKIES = 'false';
     // src/lib/search/index.ts é fail-closed em produção (importado transitivamente por auth.ts).
     process.env.MEILI_MASTER_KEY = 'test-only-meili-key-not-a-secret';

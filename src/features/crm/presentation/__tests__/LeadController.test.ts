@@ -592,6 +592,7 @@ describe('[40 · Ravi] LeadController.triggerStaleFollowups — janela sem másc
       const controller = new LeadController({} as never);
       const res = buildResponse();
       const nextFn = vi.fn();
+      handleAutomation.mockClear();
       await controller.triggerStaleFollowups(buildRequest({ query: { days } }), res, nextFn);
       expect(nextFn).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 400 }));
       expect(handleAutomation).not.toHaveBeenCalled();

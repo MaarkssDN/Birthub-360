@@ -169,7 +169,7 @@ export class UsageUseCases {
       totalCalls,
       avgLatencyMs: totalCalls > 0 ? Math.round(weightedLatencySum / totalCalls) : 0,
       costThisMonth,
-      unattributedCalls,
+      ...(unattributedCalls > 0 ? { unattributedCalls } : {}),
       byModel,
       byPrompt,
       daily: [...buckets.values()],

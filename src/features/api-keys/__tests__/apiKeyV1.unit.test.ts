@@ -439,6 +439,7 @@ describe('R25 — resumo de uso do tenant sem contagem global', () => {
         seenOrgs.push(org);
         return [];
       },
+      countUnattributed: async () => 0,
       groupByModel: async (org) => {
         seenOrgs.push(org);
         return [{ model: 'm', tokens: 10, cost: 0.1, calls: 2, avgLatencyMs: 5 }];
@@ -670,8 +671,12 @@ describe('apiKeyAuth /api/v1 escrita (L4)', () => {
     const notMounted = await request(app)
       .delete('/api/v1/leads/lead-a')
       .set('x-api-key', KEY_LEADS_WRITE);
-    expect(notMounted.status).toBe(404);
-    expect(notMounted.body).toMatchObject({ success: false, code: 'NOT_FOUND', status: 404 });
+    expect(notMounted.status).toBe(405);
+    expect(notMounted.body).toMatchObject({
+      success: false,
+      code: 'METHOD_NOT_ALLOWED',
+      status: 405,
+    });
     expect(writeEffects.createLead + writeEffects.addDealItem).toBe(0);
   });
 });

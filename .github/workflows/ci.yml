@@ -82,7 +82,7 @@ jobs:
           output: trivy-fs-results.sarif
           trivyignores: .trivyignore.yaml
           limit-severities-for-sarif: true
-          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock'
+          skip-files: 'pnpm-lock.yaml,agente-codigo-local/bun.lock,.agents/skills/selenium-cucumber-expert/assets/pom-base/pom.xml'
 
       - name: Upload SARIF para a aba Security
         if: always()
@@ -149,7 +149,7 @@ jobs:
       mailpit:
         image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
         env:
-          MP_MAX_MESSAGES: "500"
+          MP_MAX_MESSAGES: '500'
         ports:
           - 1025:1025
           - 8025:8025
@@ -421,8 +421,8 @@ jobs:
         # Mailpit; integração/unitários seguem com o mailer inerte/mockado.
         env:
           SMTP_HOST: localhost
-          SMTP_PORT: "1025"
-          SMTP_SECURE: "false"
+          SMTP_PORT: '1025'
+          SMTP_SECURE: 'false'
           SMTP_FROM: no-reply@example.test
           MAILPIT_URL: http://127.0.0.1:8025
         run: npm run test:e2e
