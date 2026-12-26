@@ -25,13 +25,13 @@ function render(ui: React.ReactElement) {
 /** Uma atividade no dia 10 do mês corrente, às 14h30. */
 function atividadeNesteMes(overrides: Record<string, unknown> = {}) {
   const hoje = new Date();
-  const hoje = new Date(); const data = new Date(hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-10T14:30:00-03:00');
+  const data = new Date(hoje.getFullYear() + '-' + String(hoje.getMonth() + 1).padStart(2, '0') + '-' + String(hoje.getDate()).padStart(2, '0') + 'T14:30:00-03:00');
   return {
     id: 'act-1',
     type: 'Reunião',
     owner: 'Marcelo',
     date: data.toISOString(),
-    time: null,
+    time: '14:30',
     status: 'Pendente',
     observations: 'Levar proposta de GR.',
     leadId: 'lead-1',
