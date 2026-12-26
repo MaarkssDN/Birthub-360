@@ -288,7 +288,7 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
     setSavingQual(true);
     try {
       const updated = await api.put<Lead>(`/api/leads/${lead.id}`, {
-        qualification: normalizeBantQualification(qualDraft),
+        qualification: normalizeBantQualification(qualDraft as unknown as Record<string, unknown>),
         score: liveScore.score,
         temperature: liveScore.temperature,
       });
