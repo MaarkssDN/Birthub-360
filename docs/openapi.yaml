@@ -192,11 +192,75 @@ security:
   - sessionCookie: []
 
 paths:
+  /activities/reminders:
+    get:
+      tags: [Activities]
+      summary: List due activity reminders
+      parameters: [{name: withinHours, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 168, default: 24}}]
+      responses:
+        '200': {description: Due reminders, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: array, items: {type: object, additionalProperties: true, properties: {id: {type: string}, title: {type: string}, dueAt: {type: string, format: date-time}}}}}}}}}
+        '400': {description: Invalid withinHours}
+        '401': {description: Unauthorized}
+        '403': {description: Forbidden}
+  /notifications/push-devices:
+    post:
+      tags: [Notifications]
+      summary: Register a push device
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token, platform], properties: {token: {type: string, minLength: 10, maxLength: 4096}, platform: {type: string, enum: [web, android, ios]}, deviceName: {type: string, maxLength: 120}, appVersion: {type: string, maxLength: 64}, locale: {type: string, maxLength: 32}, timezone: {type: string, maxLength: 64}, enabled: {type: boolean, default: true}}}}}}
+      responses:
+        '201': {description: Registered push device, content: {application/json: {schema: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/PushDevice'}}}}}}
+        '400': {description: Validation error}
+        '401': {description: Unauthorized}
+        '403': {description: Forbidden}
+    get:
+      tags: [Notifications]
+      summary: List push devices for the current user
+      responses:
+        '400': {description: Bad Request}
+        '200': {description: Push devices, content: {application/json: {schema: {type: object, required: [data], properties: {data: {type: array, items: {$ref: '#/components/schemas/PushDevice'}}}}}}}
+        '401': {description: Unauthorized}
+        '403': {description: Forbidden}
+    delete:
+      tags: [Notifications]
+      summary: Remove a push device by token
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token], properties: {token: {type: string, minLength: 10, maxLength: 4096}}}}}}
+      responses:
+        '200':
+          description: Removed push device
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [id, removed]
+                    properties:
+                      id: {type: string}
+                      removed: {type: boolean, enum: [true]}
+        '400': {description: Validation error}
+        '401': {description: Unauthorized}
+        '403': {description: Forbidden}
+        '404': {description: Push device not found}
+  /notifications/push-devices/{deviceId}:
+    patch:
+      tags: [Notifications]
+      summary: Update a push device
+      parameters: [{name: deviceId, in: path, required: true, schema: {type: string}}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, minProperties: 1, properties: {deviceName: {type: string, maxLength: 120}, appVersion: {type: string, maxLength: 64}, locale: {type: string, maxLength: 32}, timezone: {type: string, maxLength: 64}, enabled: {type: boolean}}}}}}
+      responses:
+        '200': {description: Updated push device, content: {application/json: {schema: {type: object, required: [data], properties: {data: {$ref: '#/components/schemas/PushDevice'}}}}}}
+        '400': {description: Validation error}
+        '401': {description: Unauthorized}
+        '403': {description: Forbidden}
+        '404': {description: Push device not found}
   /organization-modules:
     get:
       tags: [Módulos da Organização]
       summary: Consulta o estado dos módulos de produto habilitados e onboarding da organização
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Estado atual dos módulos
           content:
@@ -347,6 +411,7 @@ paths:
         (linhas 27–31 e 55–59).
       security: [{ sessionCookie: [] }]
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Configurações do pilar (defaults mesclados com o persistido)
           content:
@@ -427,6 +492,7 @@ paths:
       tags: [Sales Orchestration]
       summary: Visão geral e métricas de orquestração de vendas
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -437,6 +503,7 @@ paths:
       tags: [Commercial Agent]
       summary: Workspace do Agente Comercial
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -452,6 +519,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Trace de execução da missão
           content:
@@ -536,6 +604,7 @@ paths:
       summary: Lista os agentes comerciais V3.1
       security: [{ sessionCookie: [] }]
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista dos 19 agentes comerciais da suíte V3.1
           content:
@@ -710,6 +779,7 @@ paths:
       summary: Retorna a política de execução operacional do agente comercial V3.1
       security: [{ sessionCookie: [] }]
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Política de execução, limites e salvaguardas
           content:
@@ -905,6 +975,7 @@ paths:
         `available: boolean` e `reason` quando a população subjacente está vazia — nenhum campo
         numérico é fabricado quando o dado não existe.
       responses:
+        '400': {description: Bad Request}
         '200': { description: Relatório de qualidade de dados agregado do tenant autenticado }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
@@ -1141,6 +1212,7 @@ paths:
       tags: [Mesa de Tratamento]
       summary: Retorna a fila de leads atribuídos para tratamento com ranqueamento por prioridade
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Fila de leads recuperada com sucesso
           content:
@@ -1344,6 +1416,7 @@ paths:
           required: false
           schema: { type: string, enum: [today, '7d', '30d', all] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Dashboard agregado com sucesso
           content:
@@ -1435,6 +1508,7 @@ paths:
         - {}
         - sessionCookie: []
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Sessão ativa ou `null`
           content:
@@ -1467,6 +1541,7 @@ paths:
       summary: Lista provedores SSO corporativos e status real de configuração
       security: []
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Provedores SSO e disponibilidade de credenciais
           content:
@@ -1581,6 +1656,7 @@ paths:
         Retorna os dispositivos/sessões do próprio usuário (nunca o token).
         Cada item carrega `current: true` quando é a sessão da requisição atual.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -1674,6 +1750,7 @@ paths:
         com escopos explícitos. `legacySummary` resume total e inertes da
         organização. Requer role ADMIN.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -1815,6 +1892,7 @@ paths:
         é o instante ISO em que o status foi gerado, do mesmo relógio que
         alimenta as janelas dos resumos. Requer role ADMIN.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2140,6 +2218,7 @@ paths:
       security:
         - apiKeyAuth: []
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2227,6 +2306,7 @@ paths:
       security:
         - apiKeyAuth: []
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2284,6 +2364,7 @@ paths:
       security:
         - apiKeyAuth: []
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2472,6 +2553,7 @@ paths:
       tags: [Companies]
       summary: Lista empresas do tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2508,6 +2590,7 @@ paths:
       tags: [Companies]
       summary: Busca empresa por id
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2708,6 +2791,7 @@ paths:
           schema: { type: string, enum: [asc, desc] }
           description: Direção da ordenação (obrigatório junto de sort)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2745,6 +2829,7 @@ paths:
       tags: [Contacts]
       summary: Busca contato por id
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2817,6 +2902,7 @@ paths:
       tags: [Leads]
       summary: Lista leads do tenant (paginado/filtrável — filtros aplicados no controller)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -2853,6 +2939,7 @@ paths:
         Exporta os leads do tenant em CSV, incluindo dados pessoais dos contatos vinculados
         (somente ADMIN/GESTOR — exportação bulk de dado pessoal, minimização de acesso por LGPD)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Arquivo CSV
           content:
@@ -2927,6 +3014,7 @@ paths:
       tags: [Leads]
       summary: Busca lead por id
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3009,6 +3097,7 @@ paths:
       tags: [Notes]
       summary: Lista as notas de um lead
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3064,6 +3153,7 @@ paths:
       tags: [Company Dedup]
       summary: Lista os grupos de empresas duplicadas (mesmo CNPJ ou nome fantasia) do tenant, somente leitura
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3130,6 +3220,7 @@ paths:
       tags: [Lead Dedup]
       summary: Lista os grupos de leads duplicados (mesmo contato) do tenant, somente leitura
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3165,6 +3256,7 @@ paths:
       tags: [Attachments]
       summary: Lista os anexos de um lead
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3234,6 +3326,7 @@ paths:
       tags: [Attachments]
       summary: Gera uma URL assinada para download do arquivo
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3366,6 +3459,7 @@ paths:
         Lista os modelos de follow-up pré-definidos (Agente 18, achado de auditoria: endpoint
         real, sem entrada aqui).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -3388,6 +3482,7 @@ paths:
           description: 'Nome do responsável a filtrar (padrão: usuário autenticado)'
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Arquivo iCalendar
           content:
@@ -3429,6 +3524,7 @@ paths:
       tags: [Activities]
       summary: Lista todos os links de agendamento público da organização
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista de links de agendamento
           content:
@@ -3521,6 +3617,7 @@ paths:
         Rota pública — montada em `/api/calendar/book` sem `authenticateToken`/`requireTenant`
         (`publicBookingRouter`), protegida apenas por rate limit dedicado.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Detalhes do link de agendamento
         '404': { $ref: '#/components/responses/NotFound' }
@@ -3986,6 +4083,7 @@ paths:
       tags: [Prospecting]
       summary: Consulta a saúde e disponibilidade dos provedores de prospecção turbo
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Status de saúde dos provedores de prospecção
           content:
@@ -4204,6 +4302,7 @@ paths:
         Lista as buscas salvas de prospecção da organização autenticada (Agente 18, achado de
         auditoria: endpoint real, sem entrada aqui).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -4298,6 +4397,7 @@ paths:
         Search-ID — critério usado, providers chamados (em ordem, com resultado e custo de cada
         um), total de resultados, status e timestamps. Sempre escopado ao tenant autenticado.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Execução de busca encontrada
           content:
@@ -4371,6 +4471,7 @@ paths:
       tags: [Prospecting]
       summary: Status de configuração das ferramentas standalone de prospecção (Google Places, Apollo, Hunter, GitHub, Notícias, YouTube) — só booleano, nunca a chave
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Status de configuração por provedor
           content:
@@ -4619,6 +4720,7 @@ paths:
         elas podem aparecer nos contadores e em recentCalls para diferentes organizações e não
         representam uso real do tenant.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Snapshot da telemetria da Groq
           content:
@@ -4909,6 +5011,7 @@ paths:
       tags: [Intelligence]
       summary: Lista ações de IA pendentes de aprovação humana (AIPendingAction)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: 'Lista de ações pendentes (array puro, sem envelope)'
           content:
@@ -4962,6 +5065,7 @@ paths:
         da sessão (nunca de parâmetro do cliente).
       security: [{ sessionCookie: [] }]
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Ações aprovadas com execução falha (lista vazia quando não há nenhuma)
           content:
@@ -5046,6 +5150,7 @@ paths:
         Lista ações de IA já executadas (aprovadas) que ainda não têm resultado de negócio
         registrado — fila do Closed-Loop Intelligence (item 103 da constituição de produto).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -5107,6 +5212,7 @@ paths:
       tags: [Intelligence]
       summary: Lista a configuração de provider/modelo/temperatura por ferramenta de IA
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -5266,6 +5372,7 @@ paths:
       tags: [Intelligence]
       summary: Lista as ferramentas personalizadas de IA cadastradas na organização
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista de ferramentas customizadas
           content:
@@ -5341,6 +5448,7 @@ paths:
       tags: [Intelligence]
       summary: Retorna métricas de observabilidade e consumo de tokens por agente/célula
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista de agentes com status e volume de tokens
           content:
@@ -5361,6 +5469,7 @@ paths:
       tags: [Intelligence]
       summary: Retorna os logs recentes de execução e inferência do enxame de agentes
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Logs recentes de inferência
           content:
@@ -5386,6 +5495,7 @@ paths:
       tags: [Intelligence]
       summary: Inventário das 20 capacidades de IA do AI Suite
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -5789,6 +5899,7 @@ paths:
         para `degraded`.
       security: [{ sessionCookie: [] }]
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista de personagens e estado do enxame para a organização autenticada
           content:
@@ -5818,6 +5929,7 @@ paths:
             `characterRuntime.routes.ts` (GET `/activity`).
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Logs e total no escopo da organização autenticada
           content:
@@ -5840,6 +5952,7 @@ paths:
         campo agregado `organizations`).
       security: [{ sessionCookie: [] }]
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Estado do gate para a organização autenticada
           content:
@@ -5869,6 +5982,7 @@ paths:
           description: ID técnico estável do personagem no catálogo (ex. `axiom`, `ledger`).
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Personagem encontrado
           content:
@@ -5987,6 +6101,7 @@ paths:
         qual está ativa) do (tenant, usuário) autenticado — GOV-13, onda 39. Ver
         `.agents/handoffs/onda-39/13-para-07-rota-rollback-learning-profile.md`.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6201,6 +6316,7 @@ paths:
         Estado do circuit breaker de autonomia do enxame para a organização do usuário autenticado
         (observabilidade). `data` é `null` quando não há estado registrado.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6218,6 +6334,7 @@ paths:
         Heatmap dos padrões aprendidos pelo LearningAgent, escopado por (organização, usuário
         autenticado): o handler passa `organizationId` e o `id` do usuário autenticado.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6235,6 +6352,7 @@ paths:
       description: >-
         Endpoint indisponível: falha sempre com 500 (PrismaClientValidationError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6313,6 +6431,7 @@ paths:
       description: >-
         Endpoint indisponível: falha sempre com 500 (PrismaClientValidationError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6348,6 +6467,7 @@ paths:
       description: >-
         Endpoint indisponível: falha sempre com 500 (TypeError). A resposta 501 é o comportamento planejado (padrão de voice-hub/routes/ai.routes.ts:21-31) até a reimplementação pelo Agente 07.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6384,6 +6504,7 @@ paths:
         Status em tempo real do enxame de agentes da organização do usuário autenticado.
         Status: falha sempre com 500 (PrismaClientValidationError); correção pendente do Agente 07.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6420,6 +6541,7 @@ paths:
           in: query
           schema: { type: string, enum: [success, error] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6507,6 +6629,7 @@ paths:
         (Agente 18, achado de auditoria: endpoint real, sem entrada aqui). Não usa o envelope
         `{success,data}` padrão.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6533,6 +6656,7 @@ paths:
         Catálogo estático da Célula Comercial de Agentes de IA (onda 43) — metadado de produto
         (status, risco, capacidades, handoffs), não dado de tenant.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6835,6 +6959,7 @@ paths:
         Lista o status real dos conectores universais da organização (CRMs, e-mail, mensageria,
         tarefas, reuniões, wearables). `maskedConfig` só é incluído para ADMIN/GESTOR.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -6912,6 +7037,7 @@ paths:
         Retorna o catálogo completo de ferramentas universais reutilizáveis pelo Swarm e por
         agentes standalone.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7035,6 +7161,7 @@ paths:
       tags: [Agent]
       summary: Lista as receitas/playbooks multi-plataforma automatizados ponta a ponta.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7139,6 +7266,7 @@ paths:
       tags: [Prompts]
       summary: Lista os prompts (overrides) do tenant autenticado
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7212,6 +7340,7 @@ paths:
         dentro de `data`. Retorna HTTP 200 com listas e total vazios quando a consulta falha ou
         não há métricas.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Métricas agregadas; em estado vazio, metrics é [] e total é 0
           content:
@@ -7246,6 +7375,7 @@ paths:
       tags: [Analytics]
       summary: Visão geral usada pelo LiveStatsWidget (home) e pelo relatório executivo por IA
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7264,6 +7394,7 @@ paths:
           in: query
           schema: { type: integer, minimum: 3, maximum: 24, default: 6 }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7278,6 +7409,7 @@ paths:
       tags: [Analytics]
       summary: Resumo agregado de vendas e desempenho comercial
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Métricas agregadas de vendas
           content:
@@ -7299,6 +7431,7 @@ paths:
         ("Fake data just for the prototype"); ver
         `.agents/runs/roadmap-v2-onda-2.md`.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7335,6 +7468,7 @@ paths:
         `commercial-intelligence` (sem biblioteca de geração de PDF disponível no projeto). Ver
         `.agents/runs/roadmap-v2-onda-2.md`.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Arquivo CSV (`text/csv`) com o mesmo conteúdo de `/analytics/cohort`
           content:
@@ -7353,6 +7487,7 @@ paths:
           description: Janela de análise em dias retroativos (padrão 30 dias)
           schema: { type: integer, minimum: 1, maximum: 90, default: 30 }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Slots do mapa de calor de produtividade
           content:
@@ -7384,6 +7519,7 @@ paths:
       tags: [Analytics]
       summary: Cockpit executivo em tempo real com métricas do dia e detecção estatística de anomalias
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Métricas operacionais em tempo real e status de anomalia
           content:
@@ -7501,6 +7637,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Arquivo CSV formatado com BOM UTF-8 e delimitador ponto-e-vírgula
           content:
@@ -7515,6 +7652,7 @@ paths:
       tags: [Knowledge]
       summary: Lista os documentos da base de conhecimento do tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7556,6 +7694,7 @@ paths:
       tags: [Knowledge]
       summary: Retorna um documento completo, com conteúdo
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7746,6 +7885,7 @@ paths:
           in: query
           schema: { type: string, enum: ['1', 'true'] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7821,6 +7961,7 @@ paths:
       summary: Lista os flags resolvidos (default global + override da própria organização já aplicado)
       description: Qualquer papel autenticado pode ler.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7947,6 +8088,7 @@ paths:
           in: query
           schema: { type: string, enum: [OPEN, TRIAGED, RESOLVED] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -7994,6 +8136,7 @@ paths:
       tags: [Automations]
       summary: Lista os gatilhos e ações disponíveis, para montar os selects da tela
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8015,6 +8158,7 @@ paths:
       tags: [Automations]
       summary: Lista as automações do tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8089,6 +8233,7 @@ paths:
         até o estado seguinte), mais recente primeiro. Restrito a ADMIN/GESTOR — revela histórico
         de configuração comercial da automação.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: >-
             OK. `data` é `{ automationId, current: { name, enabled, trigger, conditions, action,
@@ -8159,6 +8304,7 @@ paths:
           in: query
           schema: { type: integer, minimum: 7, maximum: 90, default: 30 }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8173,6 +8319,7 @@ paths:
       tags: [Gamification]
       summary: Retorna o ranking da equipe comercial e pontuação de gamificação
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Leaderboard dos vendedores da organização
           content:
@@ -8194,6 +8341,7 @@ paths:
       tags: [Gamification]
       summary: Retorna o perfil de gamificação (nível, XP, badges) do usuário autenticado
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Perfil de gamificação do usuário
           content:
@@ -8211,6 +8359,7 @@ paths:
       tags: [Gamification]
       summary: Retorna as recomendações atuais de coaching do vendedor autenticado
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Recomendações de coaching
           content:
@@ -8423,6 +8572,7 @@ paths:
       tags: [Cadence]
       summary: Lista os registros de opt-out (por canal ou global) da organização autenticada
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8463,6 +8613,7 @@ paths:
         endpoint real, sem entrada aqui — `CADENCE_JOURNEY_TEMPLATES`, catálogo estático no
         código, não por tenant).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8539,6 +8690,7 @@ paths:
         Lista as sequências de cadência ativas da organização autenticada (Agente 18, achado de
         auditoria: endpoint real, sem entrada aqui).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8572,7 +8724,7 @@ paths:
                     properties:
                       order: { type: integer, minimum: 1 }
                       channel: { type: string, enum: [email, whatsapp, voice] }
-                      delayHoursFromPrevious: { type: integer, minimum: 0, maximum: 720 }
+                      delayHoursFromPrevious: { type: integer, minimum: 0, maximum: 168 }
                       maxAttempts: { type: integer, minimum: 1, maximum: 5 }
                       templateRef: { type: string, maxLength: 4000 }
       responses:
@@ -8796,6 +8948,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -8842,6 +8995,7 @@ paths:
       tags: [WhatsApp]
       summary: Status da sessão do WhatsApp do tenant (conectado/desconectado/QR Code)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9060,6 +9214,7 @@ paths:
       tags: [Google]
       summary: Gera a URL de autenticação OAuth do Google
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9094,6 +9249,7 @@ paths:
           required: true
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '302':
           description: >-
             Redireciona para `/app?google=connected` (sucesso) ou `/app?google=error&message=...`
@@ -9106,6 +9262,7 @@ paths:
       tags: [Google]
       summary: Status da integração Google
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9121,6 +9278,7 @@ paths:
       tags: [Birth Voice]
       summary: Status da campanha de prospecção fria (discagem automática) para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9162,6 +9320,7 @@ paths:
       tags: [Birth Voice]
       summary: Lista os números em bloqueio (opt-out) de discagem para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9209,6 +9368,7 @@ paths:
       tags: [Birth Voice]
       summary: Lista as conexões com o Birth Voices Hub configuradas para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -9286,6 +9446,7 @@ paths:
           description: 'Filtra por provider (ex.: hubspot, rdstation, monday)'
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9511,6 +9672,7 @@ paths:
           required: false
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -9531,6 +9693,7 @@ paths:
           required: false
           schema: { type: integer, minimum: 1, maximum: 90, default: 30 }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -9549,6 +9712,7 @@ paths:
       tags: [Birth Voice]
       summary: Detalhe de uma chamada de voz IA (transcrição completa incluída)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -9594,6 +9758,7 @@ paths:
       tags: [CRM 360]
       summary: Resumo do cockpit CRM (contadores por etapa, valor em pipeline)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9607,6 +9772,7 @@ paths:
       tags: [CRM 360]
       summary: Lista os pipelines/etapas configurados do funil de negócio
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9620,6 +9786,7 @@ paths:
       tags: [CRM 360]
       summary: Leads agrupados por etapa, para o quadro Kanban do cockpit
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9633,6 +9800,7 @@ paths:
       tags: [Saved Views]
       summary: Lista as views salvas do usuário autenticado (pessoais, não compartilhadas)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9737,6 +9905,7 @@ paths:
       tags: [CRM 360]
       summary: Lista os produtos/serviços cadastrados para composição de negócio
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9773,6 +9942,7 @@ paths:
         A resposta é um array JSON cru, sem envelope `success`/`data`. O handler retorna `[]`
         com HTTP 200 se a consulta falhar.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista de negócios; vazia quando não há dados ou a consulta falha
           content:
@@ -9796,6 +9966,7 @@ paths:
       tags: [CRM 360]
       summary: Lista os itens (produtos/serviços) compostos num negócio
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -9861,6 +10032,7 @@ paths:
       tags: [CRM 360]
       summary: Lista os documentos (propostas, contratos) vinculados a negócios
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -10003,6 +10175,7 @@ paths:
       tags: [CRM 360]
       summary: Lista o histórico de versões de um documento comercial (CYC-005), mais recente primeiro
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -10060,6 +10233,7 @@ paths:
         `Enviado` para `Visualizado` na primeira abertura do link — nunca regride um status já mais
         avançado (ex.: Aceito).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -10074,6 +10248,7 @@ paths:
       tags: [Roleplay]
       summary: Lista as personas disponíveis para simulação
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Personas disponíveis
           content:
@@ -10203,6 +10378,7 @@ paths:
       tags: [Roleplay]
       summary: Lista as últimas 20 sessões do usuário autenticado
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Histórico de sessões da organização e usuário autenticados
           content:
@@ -10233,6 +10409,7 @@ paths:
           in: query
           schema: { type: string, enum: [Birth Hub 360] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -10327,6 +10504,7 @@ paths:
           in: query
           schema: { type: string, enum: [Birth Hub 360] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -10530,6 +10708,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Visão executiva geral (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10543,6 +10722,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Criação de pipeline no período (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10556,6 +10736,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Métricas de performance comparativa (funil, ticket médio, ciclo de venda) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10569,6 +10750,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Relatório de aging (tempo parado por etapa) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10582,6 +10764,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Análise de perdas por motivo (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10595,6 +10778,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Indicadores antecedentes (leading indicators) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10608,6 +10792,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Alertas executivos ativos (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10621,6 +10806,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Índice de qualidade de dados do CRM (campos obrigatórios ausentes, falhas de sync) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10637,6 +10823,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Saúde da sincronização Bitrix24 (vínculo, falhas e atividade dos últimos 30 dias sobre negócios abertos) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10654,6 +10841,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Cockpit do Revenue Oracle (forecast a partir dos deals ganhos do tenant) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10667,6 +10855,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Métricas de backtest do forecast (null/insufficient_data abaixo do mínimo de histórico) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10731,6 +10920,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Lista de negócios para drill-down executivo (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10749,6 +10939,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Explicação do forecast de um negócio específico (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10765,6 +10956,7 @@ paths:
         Dicionário de métricas (definição de cada indicador exibido) — para que dashboard,
         relatório exportado e API não divirjam silenciosamente. Somente ADMIN/GESTOR.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10780,6 +10972,7 @@ paths:
         Opções válidas para os filtros da tela (vendedores/produtos/origens/ICPs conhecidos)
         (Agente 18, achado de auditoria: endpoint real, sem entrada aqui). Somente ADMIN/GESTOR.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10812,6 +11005,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10839,6 +11033,7 @@ paths:
           in: query
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Arquivo de exportação
           content:
@@ -10852,6 +11047,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Health Score composto (6 pilares explicáveis; Confiabilidade de Forecast lê snapshots reais) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10865,6 +11061,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Erro histórico do Forecast (snapshot mais antigo de cada mês encerrado vs. realizado) — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10879,6 +11076,7 @@ paths:
       summary: >-
         Forecast auto-calibrado pelo erro histórico real dos snapshots mensais (somente ADMIN/GESTOR).
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10893,6 +11091,7 @@ paths:
       summary: >-
         Gargalo de funil por etapa — duração média vs. baseline normal e negócios parados agora (somente ADMIN/GESTOR).
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10907,6 +11106,7 @@ paths:
       summary: >-
         Benchmark de vendedores — win rate, ciclo e sugestões a partir do top performer, respeitando o mínimo de negócios para ranking (somente ADMIN/GESTOR).
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10927,6 +11127,7 @@ paths:
           description: Quantidade de vendedores adicionais a simular
           schema: { type: integer, minimum: 1 }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10941,6 +11142,7 @@ paths:
       summary: >-
         Atribuição de receita por canal/origem, toque único (somente ADMIN/GESTOR).
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10954,6 +11156,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: CLOSEDATE Intelligence — adiamentos/antecipações da data prevista por negócio, vendedor, produto e etapa — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10967,6 +11170,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Jornada — handoffs, reentradas (recuperados/reativados), clientes sem interação e mapa de transições — somente ADMIN/GESTOR
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -10980,6 +11184,7 @@ paths:
       tags: [Comercial Inteligente]
       summary: Metas comerciais do período (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -11135,6 +11340,7 @@ paths:
         Portabilidade de dados do titular (LGPD Art. 18 V) — exporta todos os dados pessoais
         vinculados ao contato. Base legal: exercício de direito do titular.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Dados do titular (formato definido em `lgpdService.exportContactData`)
           content:
@@ -11183,6 +11389,7 @@ paths:
           description: Máximo de registros (padrão 50, teto 100)
           schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11213,6 +11420,7 @@ paths:
           in: query
           schema: { type: string, default: global }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Status de opt-out retornado com sucesso
           content:
@@ -11266,6 +11474,7 @@ paths:
         Nome/id dos membros da organização, para reatribuir lead/atividade — qualquer usuário
         autenticado (não exige ADMIN; sem e-mail nem papel no retorno, por design)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11286,6 +11495,7 @@ paths:
       tags: [Equipe]
       summary: Lista os membros da organização com papel e e-mail (somente ADMIN)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11479,6 +11689,7 @@ paths:
         Módulos do Hub Executivo concedidos ao usuário logado (qualquer usuário autenticado, não
         exige ADMIN)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11501,6 +11712,7 @@ paths:
         Matriz usuário × módulo da organização (usuários reais + catálogo de módulos), para o
         painel de administração — somente ADMIN
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11561,6 +11773,7 @@ paths:
           description: 'Quando "false", inclui também cargos desativados. Default: true.'
           schema: { type: string, enum: ['true', 'false'] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11579,6 +11792,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Detalhe de um cargo profissional
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11599,6 +11813,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Agentes concedidos (RoleAgentGrant ativo) a este cargo, com o nível de acesso de cada um
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11614,6 +11829,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Matriz usuário × cargo da organização, para o painel de administração — somente ADMIN
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11693,6 +11909,7 @@ paths:
           description: Filtra pelo cargo principal do agente
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11711,6 +11928,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Detalhe de um agente do catálogo, com versões e cargos aos quais está concedido
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11731,6 +11949,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Capabilities que este agente foi desenhado para fazer (AgentCapabilityGrant ativo)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11751,6 +11970,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Capabilities que este cargo pode permitir (RoleCapabilityGrant ativo), com nível de acesso
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11772,6 +11992,7 @@ paths:
           description: 'Quando "false", inclui também capabilities desativadas. Default: true.'
           schema: { type: string, enum: ['true', 'false'] }
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11865,6 +12086,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Detalhe de uma capability do catálogo (nomenclatura resource.action)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -11926,6 +12148,7 @@ paths:
         `NO_JOB_ROLE` (ator sem cargo primário ativo) ou `NO_WORKSPACE_DEFINITION` (não deveria
         ocorrer em uso normal — os 12 cargos do catálogo sempre têm definição).
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Workspace do ator autenticado — ver `data.workspace`
           content:
@@ -11977,6 +12200,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Lista os AccessRequest abertos pelo próprio ator autenticado (qualquer status), mais recentes primeiro
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Lista de AccessRequest do ator — ver `data.accessRequests`
           content:
@@ -11993,6 +12217,7 @@ paths:
         autenticado atende (piso de UserRole + JobRole elegível da política, ver
         `access-request-policy.ts`) — nunca inclui os próprios pedidos do ator.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Fila de aprovação do ator — ver `data.accessRequests`
           content:
@@ -12219,6 +12444,7 @@ paths:
         Fila de handoffs `QUEUED` cujo `toRole` é o cargo principal ativo do ator autenticado (ou
         todos, para ADMIN) — ordenada por prioridade e, dentro da mesma prioridade, FIFO.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Fila de handoffs pendentes do ator — ver `data.handoffs`
           content:
@@ -12237,6 +12463,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Detalha um handoff pelo id (`data.handoff.effectiveStatus` computa `EXPIRED` na leitura quando aplicável)
       responses:
+        '400': {description: Bad Request}
         '200':
           description: OK
           content:
@@ -12482,6 +12709,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Detalha um LearningCandidate pelo id
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -12570,6 +12798,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Memória ATIVA (status APPROVED) de um agente — nunca inclui PROPOSED/UNDER_REVIEW/REJECTED/SUPERSEDED/ROLLED_BACK
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -12589,6 +12818,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Memória ATIVA (status APPROVED) de um cargo
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -12603,6 +12833,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Memória ATIVA (status APPROVED) compartilhada pela organização inteira
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -12730,6 +12961,7 @@ paths:
       tags: [Cargos e Agentes]
       summary: Detalha uma proposta do Agent Builder pelo id (spec completo + gapAnalysis + riskReview)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -12809,6 +13041,7 @@ paths:
       tags: [Bitrix24]
       summary: Lista as conexões Bitrix24 configuradas para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13064,6 +13297,7 @@ paths:
           required: false
           schema: { type: string }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13221,6 +13455,7 @@ paths:
         anterior com atividades locais e sem `DailyPlanClosing` registrado) — usado pelo
         DailyClosingGate para decidir se bloqueia o app.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13496,6 +13731,7 @@ paths:
           in: query
           schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13511,6 +13747,7 @@ paths:
         Lista as extrações históricas do Bitrix24 (somente ADMIN/GESTOR — uma extração pode trazer
         todo o dado histórico da conta)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13544,6 +13781,7 @@ paths:
       tags: [Bitrix24]
       summary: Status/detalhe de uma extração (somente ADMIN/GESTOR)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13634,6 +13872,7 @@ paths:
       tags: [3CX]
       summary: Lista as conexões 3CX configuradas para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13768,6 +14007,7 @@ paths:
         - { name: companyId, in: query, schema: { type: string } }
         - { name: contactId, in: query, schema: { type: string } }
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -13784,6 +14024,7 @@ paths:
       tags: [Copiloto IA]
       summary: Detalhe de uma conversa
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14040,6 +14281,7 @@ paths:
       tags: [Copiloto IA]
       summary: Lista os insights extraídos desta conversa
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14170,6 +14412,7 @@ paths:
       tags: [Copiloto IA]
       summary: Histórico de snapshots de Deal Health Score do lead
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14213,6 +14456,7 @@ paths:
         Avaliação de coaching da conversa (rubrica + score geral), quando já calculada —
         `data` vem `null` se ainda não houver avaliação registrada
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14234,6 +14478,7 @@ paths:
         já foi extraído, sem chamada de IA nova. `isComplete`/`missingParts` sinalizam handoff
         incompleto de forma objetiva.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14250,6 +14495,7 @@ paths:
       tags: [Copiloto IA]
       summary: Lista o mapeamento semantic_field → campo Bitrix configurado para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14326,6 +14572,7 @@ paths:
         SLA/tempo de resposta no WhatsApp do lead (Onda 7) — primeira resposta, média e mediana
         por rajada de mensagens inbound consecutivas (ver computeWhatsAppResponseTimeStats)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14348,6 +14595,7 @@ paths:
         Próxima Melhor Ação (Next Best Action) prescritiva calculada em tempo real com base no
         Deal Health Score, tempo de resposta WhatsApp e sinais da conversa.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14417,6 +14665,7 @@ paths:
       tags: [Slack]
       summary: Lista as conexões Slack configuradas para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14516,6 +14765,7 @@ paths:
       tags: [Stripe]
       summary: Lista as conexões Stripe configuradas para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -14673,6 +14923,7 @@ paths:
       tags: [Omie]
       summary: Lista as conexões Omie configuradas para o tenant
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -15082,6 +15333,7 @@ paths:
         na execução do agente, `error` presente). Antes, `failed` não existia — qualquer falha
         anterior à persistência do resultado deixava a sessão presa em `pending` para sempre.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Execução concluída (com sucesso ou com falha) — ver `status` no corpo.
           content:
@@ -15113,6 +15365,7 @@ paths:
       tags: [Intelligence]
       summary: Último relatório executivo gerado sob demanda (ReportsHub) para o tenant — nunca inclui o resumo automático diário (ver ReportSource)
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -15130,6 +15383,7 @@ paths:
         (dailyExecutiveSummary.worker.ts, ReportSource=DAILY_AUTO) — somente leitura, exibido no
         ReportsHub separado do relatório sob demanda.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -15181,6 +15435,7 @@ paths:
         OU manual via POST acima, o que for mais recente) — antes desta correção a varredura
         automática nunca aparecia em lugar nenhum da UI. Mesmo padrão de /intelligence/report/latest.
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -15198,6 +15453,7 @@ paths:
         inline (não um router dedicado) — não segue o envelope `{success,data}` padrão, é um
         stream contínuo `text/event-stream`.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Stream de eventos SSE, uma conexão por sessão de usuário
           content:
@@ -15214,6 +15470,7 @@ paths:
         (ADMIN, GESTOR, CLOSER, SDR) — não segue o envelope `{success,data}` padrão, é um stream
         contínuo `text/event-stream` filtrado por `organizationId`.
       responses:
+        '400': {description: Bad Request}
         '200':
           description: Stream de eventos SSE, uma conexão por sessão de usuário
           content:
@@ -15243,6 +15500,7 @@ paths:
       tags: [WhatsApp]
       summary: Lista as conversas de WhatsApp do tenant com sinais de intenção detectados
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -15288,6 +15546,7 @@ paths:
       tags: [Google]
       summary: Próximos eventos do Google Calendar conectado
       responses:
+        '400': {description: Bad Request}
         '200':
           {
             description: OK,
@@ -15461,6 +15720,14 @@ components:
             $ref: '#/components/schemas/ErrorResponse'
 
   schemas:
+    PushDevice:
+      type: object
+      additionalProperties: true
+      properties:
+        id: {type: string}
+        token: {type: string}
+        platform: {type: string, enum: [web, android, ios]}
+        enabled: {type: boolean}
     AccountIntelligenceRefreshEnvelope:
       type: object
       properties:

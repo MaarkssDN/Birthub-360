@@ -13,6 +13,8 @@ describe('AdaptiveMultichannelCadenceService — Evolução 10 (Cadência Multic
     service = new AdaptiveMultichannelCadenceService(
       createInMemoryCadenceEnrollmentStore(),
       new InMemoryOptOutRepository(),
+      async () => false,
+      async () => ({ messageId: 'test-message-id' }),
     );
   });
 

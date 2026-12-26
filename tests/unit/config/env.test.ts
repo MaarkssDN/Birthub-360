@@ -19,7 +19,7 @@ vi.mock('../../../src/lib/logger.js', () => ({
 const ORIGINAL_ENV = { ...process.env };
 
 function setEnv(overrides: Record<string, string | undefined>) {
-  process.env = { ...ORIGINAL_ENV };
+  process.env = { ...ORIGINAL_ENV }; for (const k of ['PRODUCTION_DOMAIN','DOMAIN','PUBLIC_BASE_URL','BETTER_AUTH_URL','ALLOWED_ORIGINS','PLATFORM_OPERATOR_TOKEN','BIRTHHUB360_WEBHOOK_SECRET','BIRTH_VOICES_WEBHOOK_SECRET','THREECX_WEBHOOK_SECRET','CHATWOOT_WEBHOOK_SECRET','EMAIL_INBOUND_WEBHOOK_SECRET','SIGNATURE_INBOUND_WEBHOOK_SECRET','SECURE_COOKIES']) if (!(k in overrides)) delete process.env[k];
   for (const [key, value] of Object.entries(overrides)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
