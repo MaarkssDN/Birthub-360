@@ -62,7 +62,11 @@ function canonicalNumericIpv4(ip: string): string | null {
       return null;
     }
     const numbers = parts.map((part) =>
-      part.startsWith('0x') ? Number.parseInt(part, 16) : isOctal(part) ? Number.parseInt(part, 8) : Number(part),
+      part.startsWith('0x')
+        ? Number.parseInt(part, 16)
+        : isOctal(part)
+          ? Number.parseInt(part, 8)
+          : Number(part),
     );
     const head = numbers.slice(0, -1);
     const last = numbers[numbers.length - 1];
