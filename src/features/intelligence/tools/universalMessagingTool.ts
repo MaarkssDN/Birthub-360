@@ -150,7 +150,7 @@ export const universalMessagingTool = tool(
             2,
           );
         }
-        const res = await sendSlackMessage(organizationId, conn.id, message, recipientOrChannel);
+        const res = await sendSlackMessage(organizationId, conn.id, message, recipientOrChannel ?? undefined);
         return JSON.stringify({ platform: 'slack', ...res }, null, 2);
       }
 

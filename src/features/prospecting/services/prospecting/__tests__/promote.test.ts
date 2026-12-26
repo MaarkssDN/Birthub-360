@@ -74,6 +74,24 @@ describe('promoteToCrm — limites (FIX-PROSPECCAO-7)', () => {
     expect(result.fit).toBeUndefined();
   });
 
+  it('promove sem enriquecimento quando enrichCompany resolve sem company', async () => {
+    vi.mocked(enrichCompany).mockResolvedValue(undefined as never);
+
+    const result = await promoteToCrm({
+      organizationId: 'org-1',
+      tradeName: 'Exemplo',
+      source: 'Apollo',
+    });
+
+    expect(prisma.lead.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ companyId: 'comp-1', score: null, temperature: 'Morno' }),
+      }),
+    );
+    expect(result.enrichment).toBeNull();
+    expect(result.fit).toBeUndefined();
+  });
+
   it('busca lead aberto determinístico e sem deletados', async () => {
     await promoteToCrm({ organizationId: 'org-1', tradeName: 'Exemplo', source: 'Apollo' });
     expect(prisma.lead.findFirst).toHaveBeenCalledWith(

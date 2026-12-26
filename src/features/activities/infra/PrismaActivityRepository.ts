@@ -341,7 +341,7 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (data.time !== undefined) updateData.time = cleanTime(data.time);
     if (data.observations !== undefined)
       updateData.observations = cleanObservations(data.observations);
-    if (leadId !== undefined) updateData.leadId = leadId;
+    if (leadId !== undefined) updateData.lead = { connect: { id: leadId } };
     if (data.date) updateData.date = parseActivityDate(data.date);
     if (type)
       updateData.type = toPrismaActivityType(

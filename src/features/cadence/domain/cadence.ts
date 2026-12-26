@@ -207,12 +207,12 @@ export function validateSequence(sequence: CadenceSequenceDefinition): string[] 
     const visited = new Set<number>([touch.order]);
     let cursor: CadenceTouch | undefined = touch;
     while (cursor?.fallbackTouchOrder != null) {
-      const nextOrder = cursor.fallbackTouchOrder;
-      if (visited.has(nextOrder)) {
+      const nextOrder: number | null | undefined = cursor.fallbackTouchOrder;
+      if (nextOrder !== undefined && visited.has(nextOrder)) {
         errors.push(`Toque ${touch.order}: ciclo de fallbackTouchOrder detectado.`);
         break;
       }
-      visited.add(nextOrder);
+      if (nextOrder != null) visited.add(nextOrder);
       cursor = sequence.touches.find((t) => t.order === nextOrder);
     }
     if ((touch.channel === 'email' || touch.channel === 'whatsapp') && !touch.templateRef?.trim()) {

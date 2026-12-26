@@ -5,7 +5,7 @@
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>pt-BR</string>
 	<key>CFBundleDisplayName</key>
         <string>Birth Hub 360</string>
 	<key>CFBundleExecutable</key>
@@ -57,6 +57,24 @@
 	<string>O Birth Hub 360 usa a câmera para capturar documentos e imagens em OCR de prospecção, com pré-visualização ao vivo antes da captura.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Birth Hub 360 usa o microfone para gravar reuniões de campo com consentimento prévio dos participantes (LGPD), com sincronização posterior dos áudios.</string>
+	<!-- FIX-CAPACITOR-2-20261215: descrição exigida pelo iOS para reconhecimento
+	     de fala. O plugin @capacitor-community/speech-recognition ainda NÃO está
+	     registrado no projeto iOS (pacote só CocoaPods, sem Package.swift para o
+	     SPM usado aqui — ver ios/App/CapApp-SPM/Package.swift), então o comando de
+	     voz nativo segue indisponível no iOS e createSpeechRecognition retorna
+	     null. A descrição fica declarada para que, quando o plugin for incluído,
+	     a primeira chamada não encerre o app por falta de usage description. -->
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>O Birth Hub 360 usa o reconhecimento de fala para transcrever comandos de voz e reuniões de campo com consentimento prévio dos participantes (LGPD).</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsArbitraryLoads</key>
+		<false/>
+		<key>NSAllowsArbitraryLoadsInWebContent</key>
+		<false/>
+	</dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
@@ -84,7 +102,7 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

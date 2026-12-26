@@ -611,7 +611,7 @@ export function groupDuplicateCompanies(rawCompanies: CompanyRecord[]): CompanyG
     const hasCnpj = cnpjs.size === 1;
     const allHaveCnpj = group.every((c) => normalizeCnpjKey(c.cnpj));
     groups.push({
-      key: hasCnpj ? [...cnpjs][0] : (tradeNameKey(group[0]) as string),
+      key: hasCnpj ? ([...cnpjs][0] ?? '') : (tradeNameKey(group[0]) ?? ''),
       matchedBy: !hasCnpj ? 'tradeName' : allHaveCnpj ? 'cnpj' : 'mixed',
       companies: group,
     });

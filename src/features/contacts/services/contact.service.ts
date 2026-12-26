@@ -64,8 +64,8 @@ export class ContactService {
     const updateData: Prisma.ContactUpdateInput = {
       ...data,
       // FIX-LEADS-TENANT-8: sem transferência de tenant/soft-delete via payload.
-      id: undefined,
-      organizationId: undefined,
+      
+      
       deletedAt: undefined,
       deletedBy: undefined,
       deleteReason: undefined,

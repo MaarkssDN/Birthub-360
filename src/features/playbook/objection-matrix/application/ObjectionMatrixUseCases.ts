@@ -11,11 +11,11 @@ import type {
 const COPY_FIELDS = ['brand', 'segment', 'persona'] as const;
 
 function cleanCopyFields<T extends Record<string, unknown>>(data: T): T {
-  const cleaned = { ...data };
+  const cleaned: Record<string, unknown> = { ...data };
   for (const field of COPY_FIELDS) {
-    if (field in cleaned) cleaned[field] = cleanMatrixCopyText(cleaned[field]) as never;
+    if (field in cleaned) cleaned[field] = cleanMatrixCopyText(cleaned[field]);
   }
-  return cleaned;
+  return cleaned as T;
 }
 
 export class ObjectionMatrixUseCases extends BaseUseCases<

@@ -241,7 +241,7 @@ export class PrismaCrmDocumentRepository {
         const doc = await tx.crmCommercialDocument.create({
           data: {
             ...input,
-            id: undefined,
+            type: input.type as CrmDocumentType, status: input.status as CrmDocumentStatus | undefined, id: undefined,
             deletedAt: undefined,
             deletedBy: undefined,
             deleteReason: undefined,
