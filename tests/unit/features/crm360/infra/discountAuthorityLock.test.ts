@@ -101,7 +101,7 @@ const h = vi.hoisted(() => {
             lead: null,
             company: null,
             contact: null,
-            ...args.data,
+            ...Object.fromEntries(Object.entries(args.data).filter(([, v]) => v !== undefined)),
           };
           state.docs.push(doc);
           return doc;
