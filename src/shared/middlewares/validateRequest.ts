@@ -311,10 +311,22 @@ const captureParser = (schema: ZodTypeAny): SegmentParser => {
     );
   }
   const parser = parseAsync as SegmentParser;
-  const integrity = collectIntegrity(schema);
-  return (data: unknown) => {
+  // O 1º parse aquece o JIT do Zod e pode materializar entradas
+  // internas do def (ex.: transform/pipe); recapturar a integridade
+  // após esse parse evita falso positivo sem afrouxar a conferência:
+  // adulteração antes do 1º parse e depois dele segue detectada.
+  let integrity = collectIntegrity(schema);
+  let jitWarmed = false;
+  return async (data: unknown) => {
     assertIntegrity(integrity);
-    return parser.call(schema, data);
+    try {
+      return await parser.call(schema, data);
+    } finally {
+      if (!jitWarmed) {
+        jitWarmed = true;
+        integrity = collectIntegrity(schema);
+      }
+    }
   };
 };
 
