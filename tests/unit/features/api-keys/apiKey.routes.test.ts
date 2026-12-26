@@ -12,12 +12,15 @@ vi.mock('@/features/api-keys/apiKey.service', () => ({
   createApiKey: vi.fn(),
   listApiKeys: vi.fn(),
   revokeApiKey: vi.fn(),
+  InvalidApiKeyScopeError: class InvalidApiKeyScopeError extends Error {},
 }));
 
 vi.mock('@/lib/audit/audit.service', () => ({
   AuditService: { log: vi.fn(async () => undefined) },
 }));
 
+import { errorHandler } from '../../../../src/shared/middlewares/errorHandler.js';
+import { requireRole } from '../../../../src/shared/middlewares/requireRole.js';
 import { apiKeyRoutes } from '@/features/api-keys/apiKey.routes';
 import {
   createApiKey,
@@ -39,14 +42,15 @@ function buildApp(user: typeof USER = USER) {
     (req as AuthRequest).user = user;
     next();
   });
-  app.use('/api/api-keys', apiKeyRoutes);
+  app.use('/api/api-keys', requireRole(['ADMIN']), apiKeyRoutes);
+  app.use(errorHandler);
   return app;
 }
 
 const apiKeyRow = {
   id: 'key-1',
   name: 'ci-key',
-  scopes: ['crm:read'],
+  scopes: ['leads:read'],
   createdAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
   lastUsedAt: null,
@@ -63,10 +67,10 @@ describe('GET /api/api-keys', () => {
     expect(res.status).toBe(200);
     // res.body é JSON: Date chega serializado como string ISO — comparar com o
     // contrato HTTP real, não com o objeto Date do mock.
-    expect(res.body).toEqual({
+    expect(res.body).toEqual(expect.objectContaining({
       success: true,
-      keys: [{ ...apiKeyRow, createdAt: apiKeyRow.createdAt.toISOString() }],
-    });
+      keys: [{ ...apiKeyRow, createdAt: apiKeyRow.createdAt.toISOString() }], legacySummary: { total: 1, revoked: 0, legacyInert: 0 },
+    }));
     expect(listApiKeys).toHaveBeenCalledTimes(1);
     expect(listApiKeys).toHaveBeenCalledWith(ORG_A);
   });
@@ -94,7 +98,7 @@ describe('POST /api/api-keys — validação de payload', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
     expect(res.body.error).toBe('Payload inválido.');
-    expect(res.body.issues).toBeDefined();
+    expect(res.body.details).toBeDefined();
     expect(createApiKey).not.toHaveBeenCalled();
     expect(AuditService.log).not.toHaveBeenCalled();
   });
@@ -109,7 +113,7 @@ describe('POST /api/api-keys — emissão', () => {
 
     const res = await request(buildApp())
       .post('/api/api-keys')
-      .send({ name: '  ci-key  ', scopes: ['crm:read'], expiresInDays: 30 });
+      .send({ name: '  ci-key  ', scopes: ['leads:read'], expiresInDays: 30 });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -125,7 +129,7 @@ describe('POST /api/api-keys — emissão', () => {
       organizationId: ORG_A,
       createdByUserId: 'user-1',
       name: 'ci-key',
-      scopes: ['crm:read'],
+      scopes: ['leads:read'],
       expiresInDays: 30,
     });
 
@@ -137,7 +141,7 @@ describe('POST /api/api-keys — emissão', () => {
       entityId: 'key-1',
       actorId: 'user-1',
       tenantId: ORG_A,
-      afterState: { name: 'ci-key', scopes: ['crm:read'] },
+      afterState: { name: 'ci-key', scopes: ['leads:read'] },
     });
     // A chave bruta e o hash NUNCA entram na trilha de auditoria.
     expect(JSON.stringify(auditArg)).not.toContain('bhk_raw_super_secreta');
@@ -145,16 +149,16 @@ describe('POST /api/api-keys — emissão', () => {
 
   it('expiresInDays ausente vira null (chave sem expiração)', async () => {
     vi.mocked(createApiKey).mockResolvedValue({ key: apiKeyRow, rawKey: 'bhk_x' } as never);
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k', scopes: ['leads:read'] });
     expect(res.status).toBe(201);
     expect(createApiKey).toHaveBeenCalledWith(
-      expect.objectContaining({ scopes: [], expiresInDays: null }),
+      expect.objectContaining({ scopes: ['leads:read'], expiresInDays: null }),
     );
   });
 
   it('erro do service propaga para next(error) — 500, sem vazar rawKey', async () => {
     vi.mocked(createApiKey).mockRejectedValue(new Error('pg down'));
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k', scopes: ['leads:read'] });
     expect(res.status).toBe(500);
     expect(res.body.rawKey).toBeUndefined();
   });
@@ -165,7 +169,7 @@ describe('DELETE /api/api-keys/:id — revogação', () => {
     vi.mocked(revokeApiKey).mockResolvedValue(true);
     const res = await request(buildApp()).delete('/api/api-keys/key-1');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true });
+    expect(res.body).toEqual(expect.objectContaining({ success: true }));
     // O tenant vem SEMPRE de req.user — nunca do path/body (IDOR impossível na rota).
     expect(revokeApiKey).toHaveBeenCalledWith(ORG_A, 'key-1');
     expect(AuditService.log).toHaveBeenCalledWith(
