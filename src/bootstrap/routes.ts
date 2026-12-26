@@ -206,7 +206,7 @@ export function mountFeatureRoutes(app: Express): void {
     copilotoIaRoutes,
   );
   app.use('/api/roleplay', authenticateToken, requireTenant, roleplayRoutes);
-  app.use('/api/knowledge', requireTenant, knowledgeRoutes);
+  app.use('/api/knowledge', authenticateToken, requireTenant, knowledgeRoutes);
   app.use('/api/lgpd', authenticateToken, requireTenant, lgpdRouter);
   app.use('/api/feature-flags', authenticateToken, requireTenant, featureFlagsRouter);
   // authenticateToken + bugReportLimiter já rodaram pra esta rota (ver rateLimiters.ts) — só
