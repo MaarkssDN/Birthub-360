@@ -8724,7 +8724,7 @@ paths:
                     properties:
                       order: { type: integer, minimum: 1 }
                       channel: { type: string, enum: [email, whatsapp, voice] }
-                      delayHoursFromPrevious: { type: integer, minimum: 0, maximum: 168 }
+                      delayHoursFromPrevious: { type: integer, minimum: 0, maximum: 720 }
                       maxAttempts: { type: integer, minimum: 1, maximum: 5 }
                       templateRef: { type: string, maxLength: 4000 }
       responses:
