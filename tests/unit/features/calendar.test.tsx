@@ -14,11 +14,12 @@ vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => useAuthMock() }));
 
 import { Calendar } from '@/features/calendar/components/Calendar';
 import { BrandProvider } from '@/contexts/BrandContext';
+import { MemoryRouter } from 'react-router-dom';
 
 const ACTIVITIES_URL = '/api/activities';
 
 function render(ui: React.ReactElement) {
-  return rtlRender(<BrandProvider>{ui}</BrandProvider>);
+  return rtlRender(<MemoryRouter><BrandProvider>{ui}</BrandProvider></MemoryRouter>);
 }
 
 /** Uma atividade no dia 10 do mês corrente, às 14h30. */
