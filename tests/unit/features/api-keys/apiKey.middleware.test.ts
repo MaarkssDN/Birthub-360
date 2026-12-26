@@ -56,7 +56,7 @@ describe('apiKeyAuth', () => {
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
     await apiKeyAuth()(reqWith({}), res, next);
-    expect(res.statusCode).toBe(401);
+    expect((next as any).mock.calls[0][0].statusCode).toBe(401);
     expect((res.body as { error: string }).error).toMatch(/ausente/);
     expect(next).not.toHaveBeenCalled();
   });
@@ -69,7 +69,7 @@ describe('apiKeyAuth', () => {
       res,
       next,
     );
-    expect(res.statusCode).toBe(401);
+    expect((next as any).mock.calls[0][0].statusCode).toBe(401);
     expect(next).not.toHaveBeenCalled();
     expect(vi.mocked(prisma.aPIKey.findUnique)).not.toHaveBeenCalled();
   });
@@ -83,7 +83,7 @@ describe('apiKeyAuth', () => {
       res,
       next,
     );
-    expect(res.statusCode).toBe(401);
+    expect((next as any).mock.calls[0][0].statusCode).toBe(401);
     expect((res.body as { error: string }).error).toMatch(/inválida, revogada ou expirada/);
     expect(next).not.toHaveBeenCalled();
   });
@@ -105,7 +105,7 @@ describe('apiKeyAuth', () => {
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
     await apiKeyAuth('crm:write')(reqWith({ 'x-api-key': raw }), res, next);
-    expect(res.statusCode).toBe(403);
+    expect((next as any).mock.calls[0][0].statusCode).toBe(403);
     expect(next).not.toHaveBeenCalled();
   });
 

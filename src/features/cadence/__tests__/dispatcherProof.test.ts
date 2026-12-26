@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startCadenceRun } from '../domain/cadence.js';
 
-const sendEmail = vi.fn();
+const sendEmail = vi.fn(async () => ({ messageId: 'msg-1' }));
 const sendWhatsAppMessage = vi.fn(async () => true);
 let leadRow: Record<string, unknown> | null;
 
@@ -47,7 +47,7 @@ const run = startCadenceRun({
 
 describe('Dispatchers de cadência — prova de envio', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.clearAllMocks(); sendEmail.mockResolvedValue({ messageId: 'msg-1' });
     leadRow = { contactId: null, contact: { email: 'lead@empresa.com' } };
   });
 

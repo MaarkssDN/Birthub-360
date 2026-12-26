@@ -13,7 +13,7 @@ import { startCadenceRun } from '../domain/cadence.js';
  * caminho de envio — variante casa a forma limpa, só-invisível não envia.
  */
 
-const sendEmail = vi.fn();
+const sendEmail = vi.fn(async () => ({ messageId: 'msg-1' }));
 const sendWhatsAppMessage = vi.fn(async () => true);
 const checkOptOutStatus = vi.fn(async () => ({ blocked: false }));
 const leadFindFirst = vi.fn();
@@ -69,7 +69,7 @@ function makeRun(organizationId: string, leadId: string) {
 
 describe('FIX-CADENCIAS-39 — dispatchers reais com artefato de cópia', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.clearAllMocks(); sendEmail.mockResolvedValue({ messageId: 'msg-1' });
     checkOptOutStatus.mockResolvedValue({ blocked: false });
     leadRow = {
       contactId: 'contact-1',
