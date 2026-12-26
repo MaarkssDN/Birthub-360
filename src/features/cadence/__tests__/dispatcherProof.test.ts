@@ -12,6 +12,7 @@ vi.mock('../../../lib/prisma.js', () => ({
     publicBookingLink: { findFirst: vi.fn(async () => null) },
     activity: { create: vi.fn(async () => ({})) },
     timelineEvent: { create: vi.fn(async () => ({})) },
+    emailMessage: { create: vi.fn(async () => ({})) },
   },
 }));
 vi.mock('../../../lib/logger.js', () => ({
@@ -20,6 +21,7 @@ vi.mock('../../../lib/logger.js', () => ({
 vi.mock('../../../lib/email/mailer.js', () => ({
   sendEmail: (...args: unknown[]) => sendEmail(...args),
   MailerNotConfiguredError: class MailerNotConfiguredError extends Error {},
+  effectiveFromEmail: () => 'remetente@exemplo.com',
 }));
 vi.mock('../../integrations/whatsapp/whatsapp.service.js', () => ({
   sendWhatsAppMessage: (...args: unknown[]) => sendWhatsAppMessage(...(args as [])),
