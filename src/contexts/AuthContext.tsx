@@ -209,13 +209,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setTimeout(() => resolve('timeout'), 3000),
         );
         const outcome = await Promise.race([purge, timeout]);
-        // Desliga o escopo após o expurgo: próxima sessão só sincroniza
-        // depois de ligar o próprio escopo (tenant:usuário) confirmado.
-        await offlineSyncService.setTenantScope(null).catch(() => undefined);
         if (outcome === 'timeout') {
           console.warn(
             '[Auth] Expurgo da fila offline excedeu 3s no logout; seguindo para /login.',
           );
+        }
+        // Desliga o escopo após o expurgo: próxima sessão só sincroniza
+        // depois de ligar o próprio escopo (tenant:usuário) confirmado.
+        // Best-effort isolado (com teto próprio): falha ou trava aqui nunca
+        // suprime o aviso do timeout acima nem segura o redirect — a
+        // sincronização já foi suspensa no início do logout.
+        try {
+          await Promise.race([
+            offlineSyncService.setTenantScope(null),
+            new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+          ]);
+        } catch {
+          // Escopo segue suspenso pelo suspendSync; próximo login religa.
         }
       } catch (err) {
         console.error('Erro ao expurgar fila offline no logout:', err);
