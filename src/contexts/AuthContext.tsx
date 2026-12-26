@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -18,6 +18,7 @@ export interface UserSession {
   permissions: string[];
   avatarBg: string;
   mustChangePassword: boolean;
+  organizationId?: string | null;
   /** Avatar do usuário (User.image no schema) — já gravado no backend, opcional. Consumidores
    *  devem sempre ter um fallback (iniciais) para quando for null/undefined. */
   image?: string | null;
@@ -87,6 +88,7 @@ interface SessionUser {
   name?: string | null;
   email: string;
   role?: string;
+  organizationId?: string | null;
   mustChangePassword?: boolean;
   image?: string | null;
 }
@@ -110,12 +112,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           permissions,
           avatarBg: 'bg-gradient-to-r from-blue-500 to-indigo-500',
           mustChangePassword: !!sessionUser.mustChangePassword,
+          organizationId: sessionUser.organizationId ?? null,
           image: sessionUser.image ?? null,
         };
       })()
     : null;
 
+  // Contrato de sessão (sessionUser.organizationId, campo adicional do
+  // better-auth configurado em src/lib/auth.ts e espelhado do middleware
+  // authenticateToken.ts): estados explícitos para a fila offline.
+  // - 'pending': sessão ainda não confirmada pelo servidor → suspensa;
+  // - 'no-organization': autenticado sem organizationId (ausente/null) →
+  //   suspensa, sem enfileirar sem dono (quarentena permanente) e sem
+  //   sincronizar sob escopo errado; ao ganhar organização, liga o escopo;
+  // - 'signed-out': sem sessão → suspensa;
+  // - 'enabled': organizationId + id confirmados → fila namespacada
+  //   tenant:usuário (sem isso o singleton usaria a fila global e poderia
+  //   reenviar mutações de outra conta sob esta sessão).
+  const sessionState = isPending
+    ? 'pending'
+    : !currentUser
+      ? 'signed-out'
+      : currentUser.organizationId && currentUser.id
+        ? 'enabled'
+        : 'no-organization';
+  const offlineScope =
+    sessionState === 'enabled' && currentUser
+      ? `${currentUser.organizationId}:${currentUser.id}`
+      : null;
+  useEffect(() => {
+    let cancelled = false;
+    void import('../features/mobile/offlineSync.service.js')
+      .then(async ({ offlineSyncService }) => {
+        if (!cancelled) await offlineSyncService.setTenantScope(offlineScope);
+      })
+      .catch(() => {
+        // Falha operacional de ligação do escopo não é engolida em silêncio
+        // (sem dados de sessão no log): a fila permanece no estado anterior
+        // e o próximo ciclo de sessão tenta de novo.
+        console.error('[Auth] Falha ao ligar escopo offline da sessão.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [offlineScope, sessionState]);
+
   const logout = async () => {
+    // Suspende a sincronização ANTES de encerrar a sessão: nenhum envio sai
+    // sob uma sessão em encerramento e retornos tardios não mutam a fila.
+    try {
+      const { offlineSyncService } = await import('../features/mobile/offlineSync.service.js');
+      offlineSyncService.suspendSync();
+    } catch {
+      // Módulo offline indisponível: segue o logout (expurgo abaixo tenta de novo).
+    }
     try {
       await authClient.signOut();
     } catch (err: any) {
@@ -159,6 +209,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setTimeout(() => resolve('timeout'), 3000),
         );
         const outcome = await Promise.race([purge, timeout]);
+        // Desliga o escopo após o expurgo: próxima sessão só sincroniza
+        // depois de ligar o próprio escopo (tenant:usuário) confirmado.
+        await offlineSyncService.setTenantScope(null).catch(() => undefined);
         if (outcome === 'timeout') {
           console.warn(
             '[Auth] Expurgo da fila offline excedeu 3s no logout; seguindo para /login.',

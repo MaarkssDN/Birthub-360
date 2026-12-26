@@ -34,7 +34,7 @@ export interface FieldMeetingAudioPayload {
   meetingNotes?: string;
 }
 
-export type OfflineOperationStatus = 'pending' | 'syncing' | 'synced' | 'failed';
+export type OfflineOperationStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict';
 
 export interface OfflineQueueItem<TPayload = unknown> {
   id: string;
@@ -57,7 +57,24 @@ export interface OfflineQueueItem<TPayload = unknown> {
   lastError?: string;
   temporaryId?: string;
   dependsOnTempId?: string;
+  /** Escopo (tenant:usuário) que enfileirou; item de outro escopo nunca é enviado. */
+  tenantScope?: string;
   meta?: Record<string, unknown>;
+}
+
+/**
+ * Resolução explícita de um item em conflito (409). O reenvio só é permitido
+ * com versão/ETag da entidade no servidor (precondição If-Match /
+ * X-Entity-Version): sem isso o item permanece em `conflict`, visível e
+ * preservado — nunca reenviado automaticamente nem descartado.
+ */
+export interface ConflictResolution {
+  /** Versão atual da entidade no servidor, enviada como X-Entity-Version. */
+  version?: string;
+  /** ETag atual da entidade no servidor, enviado como If-Match. */
+  etag?: string;
+  /** Payload mesclado decidido explicitamente (merge manual), se houver. */
+  payload?: unknown;
 }
 
 export interface SyncResult {
@@ -73,6 +90,7 @@ export interface OfflineSyncStats {
   pending: number;
   syncing: number;
   failed: number;
+  conflict: number;
   isOnline: boolean;
 }
 
@@ -250,8 +268,28 @@ export function extractEntityId(response: unknown): string | undefined {
 /**
  * Verifica se um erro retornado é transitório de rede ou permanente de validação/cliente.
  */
+export function extractHttpStatus(error: unknown): number | undefined {
+  if (!error || typeof error !== 'object') return undefined;
+  const e = error as Record<string, unknown>;
+  for (const v of [
+    e.status,
+    e.statusCode,
+    (e.response as Record<string, unknown> | undefined)?.status,
+  ]) {
+    if (typeof v === 'number') return v;
+  }
+  const m = String(e.message ?? '').match(/status\s+(\d{3})/i);
+  return m ? Number(m[1]) : undefined;
+}
+
+export function isConflictError(error: unknown): boolean {
+  return extractHttpStatus(error) === 409;
+}
+
 export function isTransientNetworkError(error: unknown): boolean {
   if (!error) return false;
+  const status = extractHttpStatus(error);
+  if (status !== undefined) return status === 408 || status === 429 || status >= 500;
   const message = error instanceof Error ? error.message : String(error);
   const transientPatterns = [
     /não foi possível conectar ao servidor/i,
@@ -347,6 +385,24 @@ export class OfflineSyncService {
   private maxRetries: number;
   private storageKey: string;
   private idMapKey: string;
+  private tenantScope: string | undefined;
+  private readonly explicitKeys: boolean;
+  private persistChain: Promise<void> = Promise.resolve();
+  /**
+   * Geração do escopo: incrementada a cada troca/suspensão. Operações em voo
+   * capturam a geração ao começar e, se ela mudar, não mutam fila/idMap do
+   * novo escopo (retorno tardio nunca atinge o armazenamento de outra conta).
+   */
+  private scopeGeneration = 0;
+  /** Serializa chamadas concorrentes de setTenantScope (última chamada vence). */
+  private scopeChain: Promise<void> = Promise.resolve();
+  /**
+   * Suspenso = sessão pendente/sem organização/deslogada (setTenantScope(null)
+   * ou suspendSync no logout): não enfileira nem sincroniza. Distinto de
+   * "não ligado" (construção sem tenant, fila legada global em quarentena
+   * assim que um escopo é ligado).
+   */
+  private suspended = false;
 
   private queue: OfflineQueueItem[] = [];
   private idMap = new Map<string, string>();
@@ -359,7 +415,7 @@ export class OfflineSyncService {
    * do storage (possivelmente de forma assíncrona/criptografada). Todos os
    * métodos públicos que leem ou mutam a fila devem aguardar `ready`.
    */
-  public readonly ready: Promise<void>;
+  public ready: Promise<void>;
 
   constructor(options: OfflineSyncServiceOptions = {}) {
     this.storage = options.storage || createDefaultOfflineStorage();
@@ -369,6 +425,8 @@ export class OfflineSyncService {
     // Isolamento multi-tenant: com tenantId e sem chaves explícitas, o storage da
     // fila é namespacado por tenant — mutações pendentes de uma conta nunca são
     // reenviadas sob a sessão de outra conta no mesmo dispositivo.
+    this.tenantScope = options.tenantId;
+    this.explicitKeys = Boolean(options.storageKey || options.idMapKey);
     const tenantSuffix = options.tenantId ? `:${options.tenantId}` : '';
     this.storageKey = options.storageKey || `${DEFAULT_STORAGE_KEY}${tenantSuffix}`;
     this.idMapKey = options.idMapKey || `${DEFAULT_ID_MAP_KEY}${tenantSuffix}`;
@@ -392,22 +450,32 @@ export class OfflineSyncService {
   /**
    * Carrega fila e mapeamentos de IDs a partir do armazenamento local seguro.
    */
-  private async loadFromStorage(): Promise<void> {
+  private async loadFromStorage(
+    storageKey: string = this.storageKey,
+    idMapKey: string = this.idMapKey,
+    generation: number = this.scopeGeneration,
+  ): Promise<void> {
+    // Chaves e geração capturadas na chamada: se o escopo trocar durante a
+    // leitura assíncrona, o resultado obsoleto é descartado em vez de
+    // sobrescrever a fila do novo escopo.
+    let loadedQueue: OfflineQueueItem[] = [];
+    let backfilled = false;
     try {
-      const rawQueue = await this.storage.getItem(this.storageKey);
+      const rawQueue = await this.storage.getItem(storageKey);
       if (rawQueue && typeof rawQueue === 'string') {
         const parsed = JSON.parse(rawQueue);
         if (Array.isArray(parsed)) {
           // Backfill: itens enfileirados antes do versionamento de idempotencyKey
-          // recebem uma chave estável agora (persistida abaixo), para que retries
-          // de filas legadas também sejam deduplicados no servidor.
+          // recebem uma chave estável agora, para que retries de filas legadas
+          // também sejam deduplicados no servidor. A chave só é usada após
+          // persistência confirmada (gate no syncQueue, antes do envio).
           for (const legacy of parsed) {
             if (legacy && typeof legacy === 'object' && !legacy.idempotencyKey) {
               legacy.idempotencyKey = generateIdempotencyKey();
+              backfilled = true;
             }
           }
-          this.queue = parsed;
-          void this.persistQueue();
+          loadedQueue = parsed;
         }
       }
     } catch (err) {
@@ -415,44 +483,126 @@ export class OfflineSyncService {
         '[OfflineSync] Falha ao recuperar fila do storage local, reinicializando vazia:',
         err,
       );
-      this.queue = [];
+      loadedQueue = [];
     }
 
+    let loadedMap = new Map<string, string>();
     try {
-      const rawMap = await this.storage.getItem(this.idMapKey);
+      const rawMap = await this.storage.getItem(idMapKey);
       if (rawMap && typeof rawMap === 'string') {
         const parsed = JSON.parse(rawMap);
         if (parsed && typeof parsed === 'object') {
-          this.idMap = new Map(Object.entries(parsed));
+          loadedMap = new Map(Object.entries(parsed));
         }
       }
     } catch {
-      this.idMap = new Map();
+      loadedMap = new Map();
+    }
+
+    if (generation !== this.scopeGeneration) return;
+    this.queue = loadedQueue;
+    this.idMap = loadedMap;
+    if (backfilled) {
+      // Persiste o backfill na chave capturada; se falhar, o gate de
+      // persistência antes do envio impede o uso de chave não durável.
+      await this.persistQueue(storageKey, JSON.stringify(loadedQueue)).catch((err) => {
+        console.warn('[OfflineSync] Falha ao persistir backfill de idempotencyKey:', err);
+      });
     }
   }
 
   /**
-   * Persiste fila de operações no armazenamento local.
+   * Persiste fila de operações no armazenamento local. Chave e snapshot são
+   * capturados na chamada: uma escrita enfileirada antes de uma troca de
+   * escopo nunca grava a fila nova na chave antiga (nem vice-versa).
    */
-  private async persistQueue(): Promise<void> {
-    try {
-      const serialized = JSON.stringify(this.queue);
-      await this.storage.setItem(this.storageKey, serialized);
-    } catch (err) {
-      console.error('[OfflineSync] Falha ao persistir fila localmente:', err);
+  private persistQueue(
+    storageKey: string = this.storageKey,
+    snapshot: string = JSON.stringify(this.queue),
+  ): Promise<void> {
+    // Serializa escritas (sem sobrescrita fora de ordem) e PROPAGA falha:
+    // quem enfileira só recebe sucesso se o item estiver persistido de verdade.
+    const run = this.persistChain.then(async () => {
+      await this.storage.setItem(storageKey, snapshot);
+    });
+    this.persistChain = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Liga a fila ao escopo da sessão atual (tenant:usuário). Trocar de escopo
+   * recarrega a fila namespacada daquele escopo; a fila legada global e as de
+   * outros escopos ficam em quarentena no aparelho, nunca reenviadas sob
+   * outra conta. Sem escopo (null), o sync fica bloqueado para itens com dono.
+   */
+  public async setTenantScope(scope: string | null): Promise<void> {
+    // Serializado: trocas concorrentes (login/logout/troca de tenant em
+    // sequência rápida) aplicam uma de cada vez, na ordem das chamadas; a
+    // última é a vigente e nenhuma escrita antiga atinge o novo escopo.
+    const run = this.scopeChain.then(() => this.applyTenantScope(scope));
+    this.scopeChain = run.catch(() => undefined);
+    return run;
+  }
+
+  private async applyTenantScope(scope: string | null): Promise<void> {
+    const next = scope ?? undefined;
+    if (next === this.tenantScope) {
+      // Mesmo escopo: só atualiza o estado de suspensão (null suspende,
+      // escopo válido retoma) sem recarregar nem perder a fila em memória.
+      this.suspended = next === undefined;
+      if (this.suspended) this.scopeGeneration++;
+      await this.ready;
+      return;
     }
+    await this.ready;
+    await this.persistChain;
+    this.scopeGeneration++;
+    const generation = this.scopeGeneration;
+    this.tenantScope = next;
+    this.suspended = next === undefined;
+    if (!this.explicitKeys) {
+      const suffix = next ? `:${next}` : '';
+      this.storageKey = `${DEFAULT_STORAGE_KEY}${suffix}`;
+      this.idMapKey = `${DEFAULT_ID_MAP_KEY}${suffix}`;
+    }
+    this.queue = [];
+    this.idMap = new Map();
+    this.ready = this.loadFromStorage(this.storageKey, this.idMapKey, generation);
+    await this.ready;
+    this.emit({ type: 'queue_loaded', pendingCount: this.getPendingCount() });
+  }
+
+  public getTenantScope(): string | undefined {
+    return this.tenantScope;
+  }
+
+  /**
+   * Suspende imediatamente enfileiramento e sincronização (início do logout),
+   * invalidando operações em voo: um retorno tardio não muta fila/idMap.
+   * Retomada só via setTenantScope com escopo válido da nova sessão.
+   */
+  public suspendSync(): void {
+    this.suspended = true;
+    this.scopeGeneration++;
+  }
+
+  public isSyncSuspended(): boolean {
+    return this.suspended;
   }
 
   /**
    * Persiste mapeamento de IDs temporários no armazenamento local.
+   * Chave e snapshot capturados na chamada (ver persistQueue).
    */
-  private async persistIdMap(): Promise<void> {
-    try {
-      const obj = Object.fromEntries(this.idMap.entries());
-      await this.storage.setItem(this.idMapKey, JSON.stringify(obj));
-    } catch (err) {
-      console.error('[OfflineSync] Falha ao persistir mapeamentos de IDs:', err);
-    }
+  private persistIdMap(
+    idMapKey: string = this.idMapKey,
+    snapshot: string = JSON.stringify(Object.fromEntries(this.idMap.entries())),
+  ): Promise<void> {
+    const run = this.persistChain.then(async () => {
+      await this.storage.setItem(idMapKey, snapshot);
+    });
+    this.persistChain = run.catch(() => undefined);
+    return run;
   }
 
   /**
@@ -495,6 +645,13 @@ export class OfflineSyncService {
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
     await this.ready;
+    if (this.suspended) {
+      // Sessão pendente/sem organização/deslogada: não enfileirar sem dono
+      // (item sem escopo cairia em quarentena permanente ao ligar uma conta).
+      throw new Error(
+        'Fila offline suspensa: sessão sem organização confirmada. Operação não enfileirada.',
+      );
+    }
     const item: OfflineQueueItem<T> = {
       id: generateTemporaryId('op'),
       // Chave estável gerada UMA vez no enqueue: persiste com o item e é reenviada
@@ -510,11 +667,18 @@ export class OfflineSyncService {
       maxRetries: this.maxRetries,
       temporaryId: params.temporaryId,
       dependsOnTempId: params.dependsOnTempId,
+      tenantScope: this.tenantScope,
       meta: params.meta,
     };
 
     this.queue.push(item as OfflineQueueItem);
-    void this.persistQueue();
+    try {
+      await this.persistQueue();
+    } catch (err) {
+      // Verdade de sync: sem persistência confirmada, nada foi enfileirado.
+      this.queue = this.queue.filter((q) => q.id !== item.id);
+      throw err;
+    }
     this.emit({ type: 'enqueued', item: item as OfflineQueueItem });
 
     // Se estiver online e autoSync ativo, dispara sincronização imediatamente
@@ -682,6 +846,18 @@ export class OfflineSyncService {
    */
   public async syncQueue(): Promise<SyncResult> {
     await this.ready;
+    if (this.suspended) {
+      // Sessão pendente/sem organização/deslogada: transporte fechado.
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [
+          { id: 'sync', error: 'Sincronização suspensa: sessão sem organização confirmada.' },
+        ],
+      };
+    }
     if (!this.isOnline()) {
       const pendingCount = this.getPendingCount();
       return {
@@ -708,6 +884,12 @@ export class OfflineSyncService {
     let succeeded = 0;
     let failed = 0;
     const errors: Array<{ id: string; error: string }> = [];
+    // Escopo/geração/chaves capturados: troca de tenant ou logout durante o
+    // lote invalida a geração e o retorno tardio não muta o novo escopo.
+    const generation = this.scopeGeneration;
+    const storageKey = this.storageKey;
+    const idMapKey = this.idMapKey;
+    const scopeChanged = () => generation !== this.scopeGeneration || this.suspended;
 
     const pendingItems = this.queue.filter(
       (item) => item.status === 'pending' || item.status === 'syncing',
@@ -717,9 +899,16 @@ export class OfflineSyncService {
 
     try {
       for (const item of pendingItems) {
-        // Verifica se a conexão caiu no meio do processo
-        if (!this.isOnline()) {
+        // Verifica se a conexão caiu ou o escopo mudou no meio do processo
+        if (!this.isOnline() || scopeChanged()) {
           break;
+        }
+
+        if (item.tenantScope !== this.tenantScope) {
+          // Item de outro tenant/usuário (ou legado sem dono sob sessão com
+          // escopo): quarentena — nunca enviar sob a sessão atual.
+          errors.push({ id: item.id, error: 'Item em quarentena: escopo de tenant divergente.' });
+          continue;
         }
 
         const { resolvedEndpoint, resolvedPayload, blocked, blockReason } =
@@ -736,38 +925,102 @@ export class OfflineSyncService {
           continue;
         }
 
+        // Garante chave estável mesmo para itens legados que escaparam do
+        // backfill e PERSISTE fila+chave antes do primeiro envio: replay
+        // após falha/recarga reusa a mesma idempotencyKey (deduplicação no
+        // servidor por organização da sessão + header). Sem persistência
+        // confirmada, nada é enviado.
+        if (!item.idempotencyKey) {
+          item.idempotencyKey = generateIdempotencyKey();
+        }
         item.status = 'syncing';
         processed++;
+        try {
+          await this.persistQueue(storageKey);
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error(String(err));
+          item.status = 'pending';
+          item.lastError = `Persistência pré-envio falhou: ${error.message}`;
+          failed++;
+          errors.push({ id: item.id, error: item.lastError });
+          this.emit({ type: 'item_failed', item, error });
+          break;
+        }
+        if (scopeChanged()) break;
 
         try {
-          // Garante chave estável mesmo para itens legados que escaparam do backfill
-          // (ex.: fila injetada em testes/memória antes do load).
-          if (!item.idempotencyKey) {
-            item.idempotencyKey = generateIdempotencyKey();
+          const headers: Record<string, string> = {
+            [IDEMPOTENCY_HEADER_NAME]: item.idempotencyKey,
+          };
+          // Precondições de resolução de conflito, quando decididas.
+          const ifMatch = item.meta?.ifMatch;
+          const entityVersion = item.meta?.entityVersion;
+          if (typeof ifMatch === 'string' && ifMatch) headers['If-Match'] = ifMatch;
+          if (typeof entityVersion === 'string' && entityVersion) {
+            headers['X-Entity-Version'] = entityVersion;
           }
           const response = await this.apiClient.request({
             endpoint: resolvedEndpoint,
             method: item.method,
             body: resolvedPayload,
-            headers: { [IDEMPOTENCY_HEADER_NAME]: item.idempotencyKey },
+            headers,
           });
+
+          if (scopeChanged()) {
+            // Logout/troca de tenant durante a requisição: o item segue
+            // persistido como 'syncing' no escopo anterior e será
+            // reenviado com a mesma idempotencyKey ao voltar a ele.
+            errors.push({
+              id: item.id,
+              error: 'Escopo alterado durante a sincronização; item preservado no escopo anterior.',
+            });
+            break;
+          }
+
+          // Confirmação local vinculada e durável ANTES de anunciar sucesso:
+          // persiste idMap e depois a remoção da fila. Se qualquer escrita
+          // falhar, o item volta a 'pending' com a mesma chave (replay
+          // deduplicável), o lote para e nenhum sucesso falso é emitido.
+          const realId = extractEntityId(response);
+          const previousMappedId =
+            item.temporaryId && realId ? this.idMap.get(item.temporaryId) : undefined;
+          try {
+            if (item.temporaryId && realId) {
+              this.idMap.set(item.temporaryId, realId);
+              await this.persistIdMap(idMapKey);
+            }
+            this.queue = this.queue.filter((q) => q.id !== item.id);
+            await this.persistQueue(storageKey);
+          } catch (err) {
+            const error = err instanceof Error ? err : new Error(String(err));
+            if (item.temporaryId && realId) {
+              if (previousMappedId === undefined) this.idMap.delete(item.temporaryId);
+              else this.idMap.set(item.temporaryId, previousMappedId);
+            }
+            item.status = 'pending';
+            item.lastError = `Confirmação local não persistida: ${error.message}`;
+            if (!this.queue.some((q) => q.id === item.id)) this.queue.push(item);
+            failed++;
+            errors.push({ id: item.id, error: item.lastError });
+            this.emit({ type: 'item_failed', item, error });
+            break;
+          }
 
           item.status = 'synced';
           succeeded++;
-
-          // Extrai o ID retornado caso tenha sido gerado no backend
-          const realId = extractEntityId(response);
-          if (item.temporaryId && realId) {
-            this.idMap.set(item.temporaryId, realId);
-            void this.persistIdMap();
-          }
-
           this.emit({ type: 'item_synced', item, response });
         } catch (err) {
           const error = err instanceof Error ? err : new Error(String(err));
           item.lastError = error.message;
 
-          if (isTransientNetworkError(error)) {
+          if (isConflictError(error)) {
+            // 409: edição concorrente no servidor. Preserva o item como
+            // conflito visível/resolvível — não descarta nem sobrescreve.
+            item.status = 'conflict';
+            failed++;
+            errors.push({ id: item.id, error: error.message });
+            this.emit({ type: 'item_failed', item, error });
+          } else if (isTransientNetworkError(error)) {
             item.retryCount++;
             if (item.retryCount >= item.maxRetries) {
               item.status = 'failed';
@@ -788,10 +1041,18 @@ export class OfflineSyncService {
           }
         }
       }
+
+      // Persiste transições de status do lote (failed/conflict/pending) na
+      // chave capturada, aguardando e reportando falha — nunca engolida.
+      if (!scopeChanged()) {
+        try {
+          await this.persistQueue(storageKey);
+        } catch (err) {
+          const error = err instanceof Error ? err : new Error(String(err));
+          errors.push({ id: 'sync', error: `Persistência final da fila falhou: ${error.message}` });
+        }
+      }
     } finally {
-      // Remove operações sincronizadas com sucesso da fila ativa
-      this.queue = this.queue.filter((item) => item.status !== 'synced');
-      void this.persistQueue();
       this.syncLock = false;
     }
 
@@ -827,7 +1088,7 @@ export class OfflineSyncService {
         item.lastError = undefined;
       }
     }
-    void this.persistQueue();
+    await this.persistQueue();
     return this.syncQueue();
   }
 
@@ -836,10 +1097,16 @@ export class OfflineSyncService {
    */
   public async clearQueue(): Promise<void> {
     await this.ready;
+    // Invalida operações em voo e captura as chaves do escopo atual: o
+    // expurgo nunca remove chaves de outro escopo ligado depois.
+    this.scopeGeneration++;
+    const storageKey = this.storageKey;
+    const idMapKey = this.idMapKey;
     this.queue = [];
     this.idMap.clear();
-    void this.storage.removeItem(this.storageKey);
-    void this.storage.removeItem(this.idMapKey);
+    await this.persistChain;
+    await this.storage.removeItem(storageKey);
+    await this.storage.removeItem(idMapKey);
     this.emit({ type: 'queue_cleared' });
   }
 
@@ -864,6 +1131,59 @@ export class OfflineSyncService {
     return this.queue.filter((item) => item.status === 'failed');
   }
 
+  public getConflictItems(): OfflineQueueItem[] {
+    return this.queue.filter((item) => item.status === 'conflict');
+  }
+
+  /**
+   * Reenfileira um item em conflito somente após resolução explícita com
+   * versão/ETag da entidade no servidor (precondição enviada no reenvio).
+   * Sem versão/ETag, o conflito é preservado e nada é reenviado — sem
+   * sobrescrever update concorrente nem duplicar create.
+   */
+  public async resolveConflict(id: string, resolution?: ConflictResolution): Promise<SyncResult> {
+    await this.ready;
+    const item = this.queue.find((q) => q.id === id && q.status === 'conflict');
+    if (!item) {
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [],
+      };
+    }
+    if (!resolution?.version && !resolution?.etag) {
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 1,
+        remaining: this.getPendingCount(),
+        errors: [
+          {
+            id: item.id,
+            error:
+              'Conflito preservado: resolução exige versão/ETag atual da entidade no servidor.',
+          },
+        ],
+      };
+    }
+    if (resolution.payload !== undefined) {
+      item.payload = sanitizePayload(resolution.payload);
+    }
+    item.meta = {
+      ...item.meta,
+      ...(resolution.etag ? { ifMatch: resolution.etag } : {}),
+      ...(resolution.version ? { entityVersion: resolution.version } : {}),
+      conflictResolvedAt: Date.now(),
+    };
+    item.status = 'pending';
+    item.retryCount = 0;
+    item.lastError = undefined;
+    await this.persistQueue();
+    return this.syncQueue();
+  }
+
   /**
    * Retorna quantidade de itens pendentes de envio.
    */
@@ -881,6 +1201,7 @@ export class OfflineSyncService {
       pending: this.queue.filter((i) => i.status === 'pending').length,
       syncing: this.queue.filter((i) => i.status === 'syncing').length,
       failed: this.queue.filter((i) => i.status === 'failed').length,
+      conflict: this.queue.filter((i) => i.status === 'conflict').length,
       isOnline: this.isOnline(),
     };
   }
