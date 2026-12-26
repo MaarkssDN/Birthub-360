@@ -12,6 +12,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const clearQueueMock = vi.fn().mockResolvedValue(undefined);
+const suspendSyncMock = vi.fn();
+const setTenantScopeMock = vi.fn().mockResolvedValue(undefined);
 const signOutMock = vi.fn().mockResolvedValue({});
 const scrubMock = vi.fn();
 
@@ -35,6 +37,8 @@ vi.mock('../../lib/auth-client.js', () => ({
 vi.mock('../../features/mobile/offlineSync.service.js', () => ({
   offlineSyncService: {
     clearQueue: (...args: unknown[]) => clearQueueMock(...args),
+    suspendSync: (...args: unknown[]) => suspendSyncMock(...args),
+    setTenantScope: (...args: unknown[]) => setTenantScopeMock(...args),
   },
 }));
 
@@ -60,6 +64,9 @@ beforeEach(() => {
   // teste não podem vazar para o próximo.
   clearQueueMock.mockReset();
   clearQueueMock.mockResolvedValue(undefined);
+  suspendSyncMock.mockReset();
+  setTenantScopeMock.mockReset();
+  setTenantScopeMock.mockResolvedValue(undefined);
   signOutMock.mockReset();
   signOutMock.mockResolvedValue({});
   scrubMock.mockReset();
@@ -104,6 +111,10 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
 
     expect(signOutMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
+    // Sincronização suspensa no início do logout e escopo desligado após o
+    // expurgo (o mount sem organização já chama setTenantScope(null)).
+    expect(suspendSyncMock).toHaveBeenCalledTimes(1);
+    expect(setTenantScopeMock).toHaveBeenCalledWith(null);
     // Expurgo deve ocorrer ANTES do redirect — senão a navegação pode abortar a limpeza.
     expect(eventOrder.indexOf('clearQueue')).toBeLessThan(eventOrder.indexOf('redirect'));
   });
