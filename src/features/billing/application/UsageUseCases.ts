@@ -100,7 +100,7 @@ export class UsageUseCases {
 
     const hasSqlGroupByDay = typeof this.usageRepository.groupByDay === 'function';
 
-    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth, _unattributedCalls] =
+    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth, unattributedCalls] =
       await Promise.all([
         hasSqlGroupByDay
           ? this.usageRepository.groupByDay!(organizationId, since)
@@ -169,6 +169,7 @@ export class UsageUseCases {
       totalCalls,
       avgLatencyMs: totalCalls > 0 ? Math.round(weightedLatencySum / totalCalls) : 0,
       costThisMonth,
+      ...(unattributedCalls ? { unattributedCalls } : {}),
       byModel,
       byPrompt,
       daily: [...buckets.values()],
