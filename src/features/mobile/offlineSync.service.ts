@@ -256,7 +256,11 @@ export function extractEntityId(response: unknown): string | undefined {
 export function extractHttpStatus(error: unknown): number | undefined {
   if (!error || typeof error !== 'object') return undefined;
   const e = error as Record<string, unknown>;
-  for (const v of [e.status, e.statusCode, (e.response as Record<string, unknown> | undefined)?.status]) {
+  for (const v of [
+    e.status,
+    e.statusCode,
+    (e.response as Record<string, unknown> | undefined)?.status,
+  ]) {
     if (typeof v === 'number') return v;
   }
   const m = String(e.message ?? '').match(/status\s+(\d{3})/i);
@@ -476,7 +480,10 @@ export class OfflineSyncService {
    */
   public async setTenantScope(scope: string | null): Promise<void> {
     const next = scope ?? undefined;
-    if (next === this.tenantScope) { await this.ready; return; }
+    if (next === this.tenantScope) {
+      await this.ready;
+      return;
+    }
     await this.ready;
     await this.persistChain;
     this.tenantScope = next;
@@ -501,7 +508,10 @@ export class OfflineSyncService {
    */
   private persistIdMap(): Promise<void> {
     const run = this.persistChain.then(async () => {
-      await this.storage.setItem(this.idMapKey, JSON.stringify(Object.fromEntries(this.idMap.entries())));
+      await this.storage.setItem(
+        this.idMapKey,
+        JSON.stringify(Object.fromEntries(this.idMap.entries())),
+      );
     });
     this.persistChain = run.catch(() => undefined);
     return run;

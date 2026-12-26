@@ -134,7 +134,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) await offlineSyncService.setTenantScope(offlineScope);
       })
       .catch(() => undefined);
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [offlineScope, isPending]);
 
   const logout = async () => {

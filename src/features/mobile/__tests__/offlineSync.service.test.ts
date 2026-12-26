@@ -449,7 +449,9 @@ describe('OfflineSyncService (Mobile / Capacitor / PWA)', () => {
         throw new Error('SecurityError');
       });
 
-      expect(() => failingAdapter.setItem('chave_memoria', 'valor_seguro')).toThrow('QuotaExceededError');
+      expect(() => failingAdapter.setItem('chave_memoria', 'valor_seguro')).toThrow(
+        'QuotaExceededError',
+      );
       expect(failingAdapter.getItem('chave_memoria')).toBeNull();
 
       setSpy.mockRestore();

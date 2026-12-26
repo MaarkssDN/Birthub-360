@@ -78,10 +78,17 @@ describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
   it('enqueue só tem sucesso com persistência confirmada; falha faz rollback e lança', async () => {
     const failing: StorageAdapter = {
       getItem: () => null,
-      setItem: () => { throw new Error('QuotaExceededError'); },
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
       removeItem: () => undefined,
     };
-    const s = new OfflineSyncService({ storage: failing, apiClient: api, autoSync: false, tenantId: 'orgA:u1' });
+    const s = new OfflineSyncService({
+      storage: failing,
+      apiClient: api,
+      autoSync: false,
+      tenantId: 'orgA:u1',
+    });
     await s.ready;
     await expect(s.enqueueCreateLead({ name: 'Sem espaço' })).rejects.toThrow('QuotaExceededError');
     expect(s.getQueue()).toEqual([]);
@@ -89,7 +96,9 @@ describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
   });
 
   it('LocalStorageAdapter propaga QuotaExceededError em vez de fingir sucesso em memória', () => {
-    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('QuotaExceededError'); });
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
     expect(() => storage.setItem('k', 'v')).toThrow('QuotaExceededError');
     spy.mockRestore();
   });
