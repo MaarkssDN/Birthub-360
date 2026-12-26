@@ -130,18 +130,13 @@ export function apiNotFoundOrMethodNotAllowed(app: Application) {
 }
 
 /**
- * Guard ANTES dos gates de autenticação: métodos que nenhum handler da API atende (TRACE, CONNECT
- * e não padrão como QUERY/PROPFIND) em caminho existente → 405 + Allow, em vez de cair no gate de
- * auth (401) ou no 404. Métodos padrão (GET/POST/...) não são tocados aqui — a checagem deles
- * continua no fallback final de `/api`, que só roda depois de todos os handlers.
+ * Guard ANTES dos gates de autenticação: qualquer método (padrão ou não, ex.: PUT/PATCH/TRACE)
+ * em caminho que existe para outros métodos mas não para ele → 405 + Allow, em vez de cair no
+ * gate de auth/api-key/role (401/403/503) ou no 404 (ST204). Método permitido, caminho
+ * inexistente e OPTIONS seguem o fluxo normal (`respondIfMethodNotAllowed`); HEAD acompanha GET.
  */
 export function unsupportedMethodGuard(app: Application) {
-  const handled = new Set<string>(STANDARD_METHODS);
   return (req: Request, res: Response, next: NextFunction): void => {
-    if (handled.has(req.method)) {
-      next();
-      return;
-    }
     if (respondIfMethodNotAllowed(req, res, expressAllowedMethods(app, fullPath(req)))) return;
     next();
   };
