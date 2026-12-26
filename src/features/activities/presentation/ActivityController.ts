@@ -196,7 +196,10 @@ export class ActivityController {
         cleanActivityListFilter((user as unknown as { name?: string }).name) ||
         cleanActivityListFilter(user.email);
       if (!owner) throw new AppError('Usuário sem nome/e-mail para lembretes.', 400);
-      const raw = (req.query as Record<string, string | undefined>).withinHours;
+      const raw = (req.query as Record<string, unknown>).withinHours;
+      if (raw !== undefined && typeof raw !== 'string') {
+        throw new AppError('Parâmetro withinHours deve ter um único valor. ', 400);
+      }
       // withinHours copiado em largura total/com invisível não casava
       // com o número real e virava 400 falso (FIX-AGENDA-36).
       const withinHours =
