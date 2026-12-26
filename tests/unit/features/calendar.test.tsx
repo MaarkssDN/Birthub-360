@@ -96,7 +96,7 @@ describe('Calendário', () => {
     render(<Calendar />);
 
     expect(await screen.findByText('Transportes Vale')).toBeTruthy();
-    expect(screen.getByText('14:30')).toBeTruthy();
+    expect(screen.getByText(new Date(hoje.getFullYear(), hoje.getMonth(), 10, 14, 30).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))).toBeTruthy();
     expect(screen.getByText('Reunião')).toBeTruthy();
   });
 
