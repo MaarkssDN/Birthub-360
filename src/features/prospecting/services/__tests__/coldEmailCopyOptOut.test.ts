@@ -13,8 +13,12 @@ vi.mock('../../../../lib/logger', () => ({
 }));
 
 const sendEmailMock = vi.fn();
+vi.mock('../../../../config/env.js', () => ({
+  env: { SMTP_FROM: 'remetente@birthub.com.br', SMTP_USER: '' },
+}));
 vi.mock('../../../../lib/email/mailer.js', () => ({
-  effectiveFromEmail: () => 'remetente@birthub.test', sendEmail: (...args: unknown[]) => sendEmailMock(...args),
+  effectiveFromEmail: () => 'remetente@birthub.test',
+  sendEmail: (...args: unknown[]) => sendEmailMock(...args),
   MailerNotConfiguredError: class MailerNotConfiguredError extends Error {},
 }));
 
@@ -36,6 +40,7 @@ const emailMessageFindUniqueMock = vi.fn();
 const emailMessageCreateMock = vi.fn();
 const activityCreateMock = vi.fn();
 const timelineEventCreateMock = vi.fn();
+const leadFindFirstMock = vi.fn();
 vi.mock('../../../../lib/prisma.js', () => ({
   prisma: {
     emailMessage: {
@@ -43,6 +48,7 @@ vi.mock('../../../../lib/prisma.js', () => ({
       create: (...args: unknown[]) => emailMessageCreateMock(...args),
     },
     activity: { create: (...args: unknown[]) => activityCreateMock(...args) },
+    lead: { findFirst: (...args: unknown[]) => leadFindFirstMock(...args) },
     timelineEvent: { create: (...args: unknown[]) => timelineEventCreateMock(...args) },
   },
 }));
@@ -54,6 +60,7 @@ beforeEach(() => {
   emailMessageCreateMock.mockResolvedValue({ id: 'em-1' });
   activityCreateMock.mockResolvedValue({ id: 'act-1' });
   timelineEventCreateMock.mockResolvedValue({ id: 'tl-1' });
+  leadFindFirstMock.mockResolvedValue({ id: 'lead-1' });
   isOptedOutMock.mockResolvedValue(false);
   resolveEmailStatusMock.mockResolvedValue('verified');
   sendEmailMock.mockResolvedValue({ messageId: '<smtp-1@mailer>' });
