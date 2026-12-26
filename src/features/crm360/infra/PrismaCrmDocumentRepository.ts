@@ -165,7 +165,7 @@ export class PrismaCrmDocumentRepository {
     organizationId = requireCopyId(organizationId, 'organizationId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     input = {
-      ...input, type: input.type as CrmDocumentType, status: input.status as CrmDocumentStatus | undefined,
+      ...input,
       number: input.number ? requireCopyId(input.number, 'number') : undefined,
       type: cleanCopyDocumentType(input.type) as CrmDocumentInput['type'],
       status: cleanCopyDocumentStatus(input.status ?? 'Rascunho') as CrmDocumentInput['status'],
@@ -240,8 +240,8 @@ export class PrismaCrmDocumentRepository {
 
         const doc = await tx.crmCommercialDocument.create({
           data: {
-            ...input, type: input.type as CrmDocumentType, status: input.status as CrmDocumentStatus | undefined,
-            id: undefined,
+            ...input,
+            type: input.type as CrmDocumentType, status: input.status as CrmDocumentStatus | undefined, id: undefined,
             deletedAt: undefined,
             deletedBy: undefined,
             deleteReason: undefined,
@@ -306,7 +306,7 @@ export class PrismaCrmDocumentRepository {
     documentId = requireCopyId(documentId, 'documentId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     input = {
-      ...input, type: input.type as CrmDocumentType, status: input.status as CrmDocumentStatus | undefined,
+      ...input,
       title: requireCopyId(input.title, 'title'),
       currency: cleanCopyCurrency(input.currency ?? 'BRL'),
       notes: cleanCopyFreeText(input.notes),

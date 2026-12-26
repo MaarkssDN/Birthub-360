@@ -67,7 +67,7 @@ function cleanTags(value: string[] | undefined): string[] | undefined {
 
 function cleanLeadWriteData<T extends Record<string, unknown>>(data: T): T {
   return {
-    ...data, funnel: data.funnel as LeadFunnel | null | undefined,
+    ...data, funnel: (data.funnel ?? undefined) as LeadFunnel | undefined,
     ...('companyId' in data ? { companyId: cleanRef(data.companyId as string | null) } : {}),
     ...('contactId' in data ? { contactId: cleanRef(data.contactId as string | null) } : {}),
     ...('pipelineId' in data ? { pipelineId: cleanRef(data.pipelineId as string | null) } : {}),
@@ -504,7 +504,7 @@ export class PrismaLeadRepository implements LeadRepository {
       resolvedStage?.isLost === true;
     const lead = await prisma.lead.create({
       data: {
-        ...data, funnel: data.funnel as LeadFunnel | null | undefined,
+        ...data, funnel: (data.funnel ?? undefined) as LeadFunnel | undefined,
         // FIX-LEADS-TENANT-2: id/soft-delete nunca vêm do payload.
         id: undefined,
         deletedAt: undefined,
@@ -572,7 +572,7 @@ export class PrismaLeadRepository implements LeadRepository {
     organizationId = cleanOrganizationId(organizationId);
     id = cleanLeadId(id);
     data = cleanLeadWriteData({
-      ...data, funnel: data.funnel as LeadFunnel | null | undefined,
+      ...data, funnel: (data.funnel ?? undefined) as LeadFunnel | undefined,
       ...(data.status !== undefined ? { status: cleanStatusLabel(data.status) } : {}),
     });
     // FKs referenciadas pelo cliente validadas contra o tenant antes de qualquer escrita
@@ -655,7 +655,7 @@ export class PrismaLeadRepository implements LeadRepository {
       await assertLeadRelationsInTenant(
         organizationId,
         {
-          ...data, funnel: data.funnel as LeadFunnel | null | undefined,
+          ...data, funnel: (data.funnel ?? undefined) as LeadFunnel | undefined,
           companyId: effectiveCompanyId,
           contactId: effectiveContactId,
         },
@@ -752,7 +752,7 @@ export class PrismaLeadRepository implements LeadRepository {
             organizationId,
             (prismaStatus ?? previousLead?.status) as unknown as PrismaLeadStatus | undefined,
             data.pipelineId,
-            previousLead?.funnel ?? funnelForPipelineRefs,
+            (previousLead?.funnel ?? funnelForPipelineRefs) as LeadFunnel | null | undefined,
           )
         : null;
     const resolvedPipelineStage =
@@ -802,7 +802,7 @@ export class PrismaLeadRepository implements LeadRepository {
             : {}),
         },
         data: {
-          ...data, funnel: data.funnel as LeadFunnel | null | undefined,
+          ...data, funnel: (data.funnel ?? undefined) as LeadFunnel | undefined,
           id: undefined,
           deletedAt: undefined,
           deletedBy: undefined,
