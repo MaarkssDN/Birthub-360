@@ -288,7 +288,7 @@ export async function lookup(
   provider: IntegrationProvider,
 ): Promise<IntegrationConfigLookup> {
   try {
-    const values = await get(orgId, provider); console.log('DBG lookup',provider,values?Object.keys(values):null);
+    const values = await get(orgId, provider);
     return values ? { state: 'configured', values } : { state: 'unconfigured' };
   } catch (err) {
     if (err instanceof IntegrationConfigUnreadableError) {

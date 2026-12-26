@@ -103,6 +103,7 @@ beforeEach(() => {
   mockReset(prismaMock);
   fetchWithTimeoutMock.mockReset();
   safeFetchMock.mockReset();
+    prismaMock.optOutRecord.findMany.mockResolvedValue([]);
   fetchMock = vi.fn().mockResolvedValue(okResponse());
   vi.stubGlobal('fetch', fetchMock);
 });
