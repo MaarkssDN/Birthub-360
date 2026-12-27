@@ -100,7 +100,7 @@ const collectIntegrity = (schema: ZodTypeAny): IntegrityEntry[] => {
       }
     }
     for (const [key, value] of Object.entries(def)) {
-      if (key === 'shape') continue;
+      if (key === 'shape' || key === 'defaultValue') continue;
       entries.push([def, key, value]);
       visitValue(value);
     }
