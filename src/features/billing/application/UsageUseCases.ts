@@ -100,7 +100,7 @@ export class UsageUseCases {
 
     const hasSqlGroupByDay = typeof this.usageRepository.groupByDay === 'function';
 
-    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth, unattributedCalls] =
+    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth] =
       await Promise.all([
         hasSqlGroupByDay
           ? this.usageRepository.groupByDay!(organizationId, since)
@@ -111,7 +111,6 @@ export class UsageUseCases {
         this.usageRepository.groupByModel(organizationId, since),
         this.usageRepository.groupByPrompt(organizationId, since),
         this.usageRepository.sumCostSince(organizationId, monthStart),
-        this.usageRepository.countUnattributed(since),
       ]);
 
     // Pré-popula os dias para o gráfico não ter buracos onde não houve chamada.
@@ -169,7 +168,6 @@ export class UsageUseCases {
       totalCalls,
       avgLatencyMs: totalCalls > 0 ? Math.round(weightedLatencySum / totalCalls) : 0,
       costThisMonth,
-      ...(unattributedCalls ? { unattributedCalls } : {}),
       byModel,
       byPrompt,
       daily: [...buckets.values()],
