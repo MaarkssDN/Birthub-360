@@ -586,6 +586,7 @@ describe('LeadController', () => {
 });
 
 describe('[40 · Ravi] LeadController.triggerStaleFollowups — janela sem máscara', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
   it.each(['0', '-1', '366', 'abc', '1.5', '3x'])('days=%s → 400 via next, sem disparar', async (days) => {
     const controller = new LeadController({} as never);
     const res = buildResponse();
