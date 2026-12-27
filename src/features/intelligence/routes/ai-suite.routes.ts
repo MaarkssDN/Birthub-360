@@ -79,7 +79,7 @@ const contactInputSchema = z.object({
 
 // #6 Mapeamento de Comitê de Decisores — um dos 4 do ACH-07-01.
 const decisionCommitteeSchema = z.object({
-  contacts: z.array(contactInputSchema).max(100).default([]),
+  contacts: z.array(contactInputSchema).max(100).optional(),
   companyContext: z.string().trim().max(2000).optional(),
 });
 
@@ -122,14 +122,14 @@ const roleplayHistoryEntrySchema = z.object({
 // #9 Roleplay Turno
 const roleplayTurnSchema = z.object({
   persona: roleplayPersonaSchema,
-  history: z.array(roleplayHistoryEntrySchema).max(500).default([]),
+  history: z.array(roleplayHistoryEntrySchema).max(500).optional(),
   userMessage: z.string().trim().min(1).max(2000),
 });
 
 // #9 Roleplay Avaliação
 const roleplayEvaluateSchema = z.object({
   persona: roleplayPersonaSchema,
-  history: z.array(roleplayHistoryEntrySchema).max(500).default([]),
+  history: z.array(roleplayHistoryEntrySchema).max(500).optional(),
 });
 
 // #10 Geração de Proposta Comercial
@@ -182,7 +182,7 @@ const repProfileSchema = z.object({
 // #14 Smart Lead Router
 const leadRouterMatchSchema = z.object({
   lead: incomingLeadInfoSchema,
-  reps: z.array(repProfileSchema).max(500).default([]),
+  reps: z.array(repProfileSchema).max(500).optional(),
 });
 
 // #16 Meeting Synthesis — transcrição de reunião real, limite maior que os campos de texto curto.
