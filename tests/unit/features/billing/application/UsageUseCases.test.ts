@@ -2,7 +2,7 @@
  * Cobre a agregação de consumo de IA — a segunda ressalva: a tela só mostraria dados depois que
  * houvesse chamadas gravadas com a coluna de tenant, então nada disso tinha sido exercitado.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsageUseCases } from '@/features/billing/application/UsageUseCases';
 import type {
   UsageRepository,
@@ -17,7 +17,6 @@ function buildFakeRepository(overrides: Partial<UsageRepository> = {}): UsageRep
     groupByModel: vi.fn().mockResolvedValue([] as UsageByModelRow[]),
     groupByPrompt: vi.fn().mockResolvedValue([] as UsageByPromptRow[]),
     sumCostSince: vi.fn().mockResolvedValue(0),
-    countUnattributed: vi.fn().mockResolvedValue(0),
   };
   return { ...base, ...overrides };
 }
@@ -32,8 +31,16 @@ let repo: UsageRepository;
 let useCases: UsageUseCases;
 
 beforeEach(() => {
+  // Fixa relógio ao meio-dia UTC para evitar flakiness de virada de dia entre 00:00 e 01:59 UTC
+  // quando horasAtras(2) cairia no dia anterior ao bucket "hoje" (daily.at(-1)).
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-15T15:00:00.000Z'));
   repo = buildFakeRepository();
   useCases = new UsageUseCases(repo);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('UsageUseCases.summary', () => {
@@ -116,13 +123,10 @@ describe('UsageUseCases.summary', () => {
     expect(r.byModel[0].calls).toBe(3);
   });
 
-  it('reporta à parte as chamadas sem organização atribuída', async () => {
-    repo = buildFakeRepository({ countUnattributed: vi.fn().mockResolvedValue(7) });
-    useCases = new UsageUseCases(repo);
-
+  it('não expõe contagem global de chamadas sem organização atribuída no resumo do tenant (R25)', async () => {
     const r = await useCases.summary(ORG, 30);
 
-    expect(r.unattributedCalls).toBe(7);
+    expect(r).not.toHaveProperty('unattributedCalls');
   });
 
   it('escopa todas as consultas na organização pedida', async () => {

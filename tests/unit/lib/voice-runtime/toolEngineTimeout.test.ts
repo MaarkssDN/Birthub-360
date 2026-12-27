@@ -30,29 +30,35 @@ describe('ToolEngine Runtime Timeout & B-08 Compliance', () => {
   });
 
   it('aborts with ToolTimeoutError when tool execution exceeds timeout limit', async () => {
-    const engine = new ToolExecutionEngine();
-    const stalledTool: ToolDefinition = {
-      name: 'stalledTool',
-      description: 'Hangs indefinitely simulating an unresponsive external service',
-      parameters: {},
-      execute: () => new Promise((resolve) => setTimeout(resolve, 500)),
-    };
-
-    engine.registerTool(stalledTool);
-
-    // Call with a small timeout (50ms) to verify prompt abort
-    await expect(
-      engine.executeTool('session-2', 'stalledTool', {}, defaultCtx, 50),
-    ).rejects.toThrow(ToolTimeoutError);
-
+    vi.useFakeTimers();
     try {
-      await engine.executeTool('session-2', 'stalledTool', {}, defaultCtx, 50);
-    } catch (error) {
+      const engine = new ToolExecutionEngine();
+      const stalledTool: ToolDefinition = {
+        name: 'stalledTool',
+        description: 'Hangs indefinitely simulating an unresponsive external service',
+        parameters: {},
+        execute: () => new Promise((resolve) => setTimeout(resolve, 500)),
+      };
+
+      engine.registerTool(stalledTool);
+
+      // Call with a small timeout (50ms) to verify prompt abort deterministically
+      const firstCall = engine.executeTool('session-2', 'stalledTool', {}, defaultCtx, 50);
+      const firstAssertion = expect(firstCall).rejects.toThrow(ToolTimeoutError);
+      await vi.advanceTimersByTimeAsync(50);
+      await firstAssertion;
+
+      const secondCall = engine.executeTool('session-2', 'stalledTool', {}, defaultCtx, 50);
+      const caughtPromise = secondCall.catch((error) => error);
+      await vi.advanceTimersByTimeAsync(50);
+      const error = await caughtPromise;
       expect(error).toBeInstanceOf(ToolTimeoutError);
       const timeoutErr = error as ToolTimeoutError;
       expect(timeoutErr.toolName).toBe('stalledTool');
       expect(timeoutErr.timeoutMs).toBe(50);
       expect(timeoutErr.message).toContain("Tool 'stalledTool' execution timed out after 50ms");
+    } finally {
+      vi.useRealTimers();
     }
   });
 

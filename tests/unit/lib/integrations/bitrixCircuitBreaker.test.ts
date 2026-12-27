@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BitrixCircuitBreaker,
   BitrixCircuitBreakerError,
@@ -8,11 +8,16 @@ describe('Bitrix24 Circuit Breaker Fail-Fast Protection (B-11 Atlas)', () => {
   let breaker: BitrixCircuitBreaker;
 
   beforeEach(() => {
+    vi.useFakeTimers();
     breaker = new BitrixCircuitBreaker({
       failureThreshold: 3, // 3 failures to trip in test
       resetTimeoutMs: 100, // 100ms reset
       retryAfterSeconds: 5,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('allows requests through when circuit is CLOSED and tracks success', async () => {
@@ -61,8 +66,8 @@ describe('Bitrix24 Circuit Breaker Fail-Fast Protection (B-11 Atlas)', () => {
     }
     expect(breaker.getState()).toBe('OPEN');
 
-    // Wait for reset timeout
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    // Advance past reset timeout deterministically
+    vi.advanceTimersByTime(101);
     expect(breaker.getState()).toBe('HALF_OPEN');
 
     // Successful probe
