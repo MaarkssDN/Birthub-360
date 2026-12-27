@@ -33,9 +33,21 @@ async function injectFromState(page: Page, from: Record<string, string | null>) 
     window.history.replaceState({ ...current, usr: { from: payload } }, '');
     window.dispatchEvent(new PopStateEvent('popstate'));
   }, from);
-  // O re-render do Landing360 com o novo location.state é assíncrono; sem uma pequena
-  // espera o submit do login poderia ler o postLoginTarget ainda congelado no mount.
-  await page.waitForTimeout(300);
+  // Aguarda o history.state refletir o payload e o React commitar o re-render de location.state.
+  await page.waitForFunction(
+    (expectedPathname) => {
+      const state = window.history.state as { usr?: { from?: { pathname?: string | null } } } | null;
+      return state?.usr?.from?.pathname === expectedPathname;
+    },
+    from.pathname ?? null,
+    { timeout: 5_000 },
+  );
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
 }
 
 test.describe('Deep link pós-login (state.from do ProtectedRoute)', () => {

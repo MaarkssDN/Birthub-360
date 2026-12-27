@@ -61,6 +61,30 @@ async function setTheme(page: import('@playwright/test').Page, theme: 'light' | 
   }, theme);
 }
 
+/** Aguarda fontes, animações Web Animations API (best-effort) e 2 frames antes do snapshot. */
+async function waitForVisualStability(page: import('@playwright/test').Page) {
+  await page
+    .evaluate(async () => {
+      if ('fonts' in document) {
+        await document.fonts.ready;
+      }
+    })
+    .catch(() => {});
+  await page
+    .waitForFunction(
+      () => document.getAnimations().every((a) => a.playState !== 'running'),
+      undefined,
+      { timeout: 2_000 },
+    )
+    .catch(() => {});
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
 // Baselines *-chromium-linux.png geradas dentro do CI (job `visual-baselines`,
 // workflow_dispatch em ci.yml, run 32521483569) e commitadas ao lado das *-chromium-win32.png já
 // existentes — ver .agents/handoffs/onda-6/14-para-08-baselines-visuais-linux.md.
@@ -70,7 +94,7 @@ test.describe('Regressão visual', () => {
       await setTheme(page, theme);
       await signUp(page, { email: uniqueTestEmail(`visual-dash-${theme}`) });
       await waitForAppReady(page);
-      await page.waitForTimeout(1000);
+      await waitForVisualStability(page);
       await expect(page).toHaveScreenshot(`dashboard-${theme}.png`, {
         ...DASHBOARD_SCREENSHOT_OPTIONS,
         mask: [
@@ -98,7 +122,7 @@ test.describe('Regressão visual', () => {
       await expect(page.getByRole('heading', { name: 'Lead Recebido' }).first()).toBeVisible({
         timeout: 30_000,
       });
-      await page.waitForTimeout(1000);
+      await waitForVisualStability(page);
       await expect(page).toHaveScreenshot(`crm-board-${theme}.png`, SCREENSHOT_OPTIONS);
     });
   }
