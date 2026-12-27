@@ -72,6 +72,16 @@ async function waitForKeyboardSensorReady(page: Page) {
   );
 }
 
+/** Aguarda 2 ciclos de animation frame para o dnd-kit concluir `measureDroppableContainers`. */
+async function waitForLayoutFrame(page: Page) {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
+  );
+}
+
 test.describe('Kanban do CRM — drag e drop', () => {
   test.beforeEach(async ({ page }) => {
     await signUp(page, { email: uniqueTestEmail('kanban') });
@@ -250,14 +260,14 @@ test.describe('Kanban do CRM — drag e drop', () => {
     await expect(page.getByText(/sobre a coluna Cadência Iniciada/)).toBeVisible({
       timeout: 10_000,
     });
-    // O listener do dnd-kit já está ativo; a pausa curta aguarda o measureDroppableContainers
-    // assíncrono entre movimentos sequenciais.
-    await page.waitForTimeout(200);
+    // O listener do dnd-kit já está ativo; aguarda 2 frames para measureDroppableContainers
+    // concluir de forma determinística entre movimentos sequenciais.
+    await waitForLayoutFrame(page);
     await page.keyboard.press('ArrowRight'); // Cadência Iniciada -> Qualificação (SDR)
     await expect(page.getByText(/sobre a coluna Qualificação \(SDR\)/)).toBeVisible({
       timeout: 10_000,
     });
-    await page.waitForTimeout(200);
+    await waitForLayoutFrame(page);
     await page.keyboard.press('ArrowLeft'); // Qualificação (SDR) -> Cadência Iniciada
     await expect(page.getByText(/sobre a coluna Cadência Iniciada/)).toBeVisible({
       timeout: 10_000,

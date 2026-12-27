@@ -74,18 +74,32 @@ async function assertNoBlockingViolations(
   testInfo: import('@playwright/test').TestInfo,
 ) {
   await waitForAnimationsToSettle(page);
-  // Achado real (LoginScreen): mesmo depois de waitForAnimationsToSettle(), o axe-core ainda pegava
-  // o relógio/calendário da tela de login (delay 0.15s + duration 0.4s; título/subtítulo usam
-  // `fadeInUp`, duration 0.45s, ver src/lib/motion.ts) a meio caminho do fade — cor diferente a
-  // cada execução em CI (#cd947f numa tentativa, #e3c8bf na seguinte, nenhuma correspondendo a um
-  // token real), provando captura em instante aleatório da transição, não um bug estático de
-  // contraste. Causa: assim como o Chatbook (comentário acima), `document.getAnimations()` só
-  // enxerga animações da Web Animations API nativa — quando o Framer Motion anima `opacity` via
-  // spring/tween simples, ele usa requestAnimationFrame e escreve o estilo diretamente, sem passar
-  // por `Element.animate()`, daí o wait anterior resolver instantaneamente sem a animação ter de
-  // fato terminado. Buffer fixo cobre a maior entrada de tela conhecida no app (relógio da
-  // LoginScreen, 0.55s) com folga adicional pra variação de performance do runner de CI.
-  await page.waitForTimeout(1000);
+  // Aguarda animações Framer Motion (baseadas em requestAnimationFrame, invisíveis a
+  // `document.getAnimations()`) estabilizarem `opacity` e `filter` nos elementos visíveis de #root
+  // em vez de usar um sleep fixo (que falhava em runners lentos e desperdiçava tempo nos rápidos).
+  await page
+    .waitForFunction(
+      () => {
+        const root = document.getElementById('root') ?? document.body;
+        const animated = Array.from(root.querySelectorAll<HTMLElement>('[style*="opacity"], [style*="transform"]'));
+        return animated.every((el) => {
+          const style = getComputedStyle(el);
+          const opacity = Number(style.opacity);
+          return opacity === 0 || opacity === 1;
+        });
+      },
+      undefined,
+      { timeout: 3_000 },
+    )
+    .catch(() => {});
+  await page
+    .evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    )
+    .catch(() => {});
   const results = await new AxeBuilder({ page }).analyze();
 
   await testInfo.attach('axe-results', {
