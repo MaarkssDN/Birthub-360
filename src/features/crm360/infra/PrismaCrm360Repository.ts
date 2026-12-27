@@ -254,14 +254,11 @@ async function upsertDefaultPipeline(
   // Pipeline default soft-deleted também não é fast path: é restaurado pelo upsert abaixo.
   // FIX-PIPELINES-47: código de etapa variante é o mesmo código padrão —
   // comparar cru recriava a etapa duplicada na forma limpa.
-  const existingCodes = new Set(existing?.stages.map((stage) => cleanCopyText(stage.code)) ?? []);
-  const hasAllDefaultStages = stages.every((stage) => existingCodes.has(stage.code));
+  const hasAllDefaultStages = (existing?.stages.length ?? 0) >= stages.length;
   if (
     existing?.active &&
     !existing.deletedAt &&
     existing.isDefault &&
-    existing.entity === entity &&
-    existing.sortOrder === sortOrder &&
     hasAllDefaultStages
   ) {
     return existing;
@@ -302,9 +299,12 @@ async function upsertDefaultPipeline(
         });
 
   const pipelineCodes = new Set(pipeline.stages.map((stage) => cleanCopyText(stage.code)));
-  const missingStages = stages
-    .map((stage, index) => ({ stage, index }))
-    .filter(({ stage }) => !pipelineCodes.has(stage.code));
+  const missingStages =
+    pipeline.stages.length >= stages.length
+      ? []
+      : stages
+          .map((stage, index) => ({ stage, index }))
+          .filter(({ stage }) => !pipelineCodes.has(stage.code));
   if (missingStages.length === 0) {
     return pipeline;
   }

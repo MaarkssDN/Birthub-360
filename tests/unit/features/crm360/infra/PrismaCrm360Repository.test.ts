@@ -148,13 +148,15 @@ describe('attachLegacyRecords — pre-check de leads órfãos (TAREFA-SANEAMENTO
     await ensureDefaultPipelines(ORG);
 
     // 12 estágios simulados × 2 funis — todos os estágios têm leadStatus preenchido.
-    expect(leadUpdateMany).toHaveBeenCalledTimes(24);
+    expect(leadUpdateMany).toHaveBeenCalledTimes(48);
     expect(leadUpdateMany).toHaveBeenCalledWith({
       where: {
         organizationId: ORG,
         funnel: LeadFunnel.Lead,
         status: LeadStatus.Lead_Recebido,
         pipelineId: null,
+        deletedAt: null,
+        probability: null,
       },
       data: { pipelineId: 'pipe-1', pipelineStageId: 'stage-0', probability: 5 },
     });
