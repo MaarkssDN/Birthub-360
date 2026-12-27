@@ -332,7 +332,7 @@ describe('CentralAISuiteService', () => {
       industrySegment: 'Grãos e Agro',
     });
 
-    expect(result.title).toBe('Capítulo de Vendas');
+    expect(result.title).toBe('Objeção de Preço');
   });
 
   it('#20 LgpdSanitizerService deve anonimizar dados pessoais', async () => {

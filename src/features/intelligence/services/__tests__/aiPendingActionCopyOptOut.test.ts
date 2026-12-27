@@ -12,6 +12,7 @@ const { FakeMailerNotConfiguredError } = vi.hoisted(() => ({
 }));
 vi.mock('../../../../lib/email/mailer.js', () => ({
   sendEmail: (...a: unknown[]) => sendEmailMock(...a),
+  effectiveFromEmail: () => 'noreply@test.local',
   MailerNotConfiguredError: FakeMailerNotConfiguredError,
 }));
 

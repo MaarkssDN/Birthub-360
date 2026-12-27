@@ -135,6 +135,7 @@ describe('attachLegacyRecords — pre-check de leads órfãos (TAREFA-SANEAMENTO
         organizationId: ORG,
         funnel: LeadFunnel.Lead,
         pipelineId: null,
+        deletedAt: null,
         status: { in: expect.arrayContaining([LeadStatus.Lead_Recebido]) },
       },
     });
