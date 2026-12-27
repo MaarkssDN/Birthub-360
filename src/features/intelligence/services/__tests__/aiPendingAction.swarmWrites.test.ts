@@ -177,7 +177,7 @@ describe('update_lead_qualification (escrita de risco: score/status do funil)', 
 
     expect(result).toEqual({ sent: true });
     const call = m.leadUpdateMany.mock.calls[0][0];
-    expect(call.where).toEqual({ id: 'lead-1', organizationId: ORG, deletedAt: null });
+    expect(call.where).toEqual({ id: 'lead-1', organizationId: ORG });
     expect(call.data.score).toBe(82);
     expect(call.data.qualification).toMatchObject({ score: 82, summary: 'ICP forte' });
   });
@@ -380,6 +380,7 @@ describe('universal_tasks_and_notes (escrita de risco: CRM + plataformas externa
     expect(m.leadFindFirst.mock.calls[0][0].where).toEqual({
       id: 'lead-de-a',
       organizationId: 'org-b',
+      deletedAt: null,
     });
     expect(m.pendingCreate).not.toHaveBeenCalled();
   });
