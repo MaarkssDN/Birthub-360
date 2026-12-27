@@ -1,7 +1,7 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import request from 'supertest';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/lib/prisma';
 import { requestContext } from '../../src/lib/async-context';
 import {
@@ -47,9 +47,19 @@ function buildApp(max = 20) {
 }
 
 describe('POST /api/public/demo-leads (integração)', () => {
+  const prevLandingOrgId = process.env.LANDING_LEAD_ORGANIZATION_ID;
+  const prevIpHashSecret = process.env.PUBLIC_LEAD_IP_HASH_SECRET;
+
   beforeAll(() => {
     process.env.LANDING_LEAD_ORGANIZATION_ID = 'test-org-id';
     process.env.PUBLIC_LEAD_IP_HASH_SECRET ??= 'integration-test-ip-hash-secret';
+  });
+
+  afterAll(() => {
+    if (prevLandingOrgId === undefined) delete process.env.LANDING_LEAD_ORGANIZATION_ID;
+    else process.env.LANDING_LEAD_ORGANIZATION_ID = prevLandingOrgId;
+    if (prevIpHashSecret === undefined) delete process.env.PUBLIC_LEAD_IP_HASH_SECRET;
+    else process.env.PUBLIC_LEAD_IP_HASH_SECRET = prevIpHashSecret;
   });
 
   it('persiste lead + contato + prova de consentimento e responde 202 genérico', async () => {

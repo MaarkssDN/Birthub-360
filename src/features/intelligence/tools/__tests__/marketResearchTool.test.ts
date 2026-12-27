@@ -1,13 +1,23 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { requestContext } from '../../../../lib/async-context.js';
 import { semanticCache } from '../../../../lib/ai/gateway.js';
 import { marketResearchTool } from '../marketResearchTool.js';
 
 describe('marketResearchTool', () => {
+  const prevTavilyKey = process.env.TAVILY_API_KEY;
+  const prevSerperKey = process.env.SERPER_API_KEY;
+
   beforeEach(() => {
     vi.restoreAllMocks();
     delete process.env.TAVILY_API_KEY;
     delete process.env.SERPER_API_KEY;
+  });
+
+  afterEach(() => {
+    if (prevTavilyKey === undefined) delete process.env.TAVILY_API_KEY;
+    else process.env.TAVILY_API_KEY = prevTavilyKey;
+    if (prevSerperKey === undefined) delete process.env.SERPER_API_KEY;
+    else process.env.SERPER_API_KEY = prevSerperKey;
   });
 
   it('retorna aviso quando termo de busca é vazio', async () => {

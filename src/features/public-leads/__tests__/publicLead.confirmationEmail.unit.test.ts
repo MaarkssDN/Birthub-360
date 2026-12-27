@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { sendEmailMock, MailerNotConfiguredError, logger } = vi.hoisted(() => {
   class MailerNotConfiguredError extends Error {}
@@ -26,6 +26,9 @@ vi.mock('../../../lib/logger.js', () => ({ logger }));
 import { sendLandingLeadConfirmationEmail } from '../publicLead.confirmationEmail.js';
 
 describe('sendLandingLeadConfirmationEmail', () => {
+  const prevConfirmEnabled = process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED;
+  const prevPublicBaseUrl = process.env.PUBLIC_BASE_URL;
+
   beforeEach(() => {
     sendEmailMock.mockReset();
     logger.info.mockReset();
@@ -33,6 +36,13 @@ describe('sendLandingLeadConfirmationEmail', () => {
     logger.error.mockReset();
     delete process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED;
     delete process.env.PUBLIC_BASE_URL;
+  });
+
+  afterEach(() => {
+    if (prevConfirmEnabled === undefined) delete process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED;
+    else process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED = prevConfirmEnabled;
+    if (prevPublicBaseUrl === undefined) delete process.env.PUBLIC_BASE_URL;
+    else process.env.PUBLIC_BASE_URL = prevPublicBaseUrl;
   });
 
   it('não envia quando a flag está desligada', async () => {
