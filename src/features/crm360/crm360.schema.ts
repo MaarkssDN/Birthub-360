@@ -139,11 +139,11 @@ export const commercialLineItemSchema = z.object({
   productId: optionalCopyText(128),
   name: copyText(180),
   sku: optionalCopyText(80),
-  quantity: copyNumber().pipe(z.number().positive()),
-  unitPrice: copyNumber().pipe(z.number().min(0)),
+  quantity: copyNumber().pipe(z.number().positive().max(1e6)),
+  unitPrice: copyNumber().pipe(z.number().min(0).max(1e9)),
   discountPercent: percentage.default(0),
   taxPercent: percentage.default(0),
-  total: copyNumber().pipe(z.number().min(0)).optional(),
+  total: copyNumber().pipe(z.number().min(0).max(1e15)).optional(),
 });
 
 export const crmDocumentSchema = z.object({
@@ -158,7 +158,7 @@ export const crmDocumentSchema = z.object({
   issueDate: copyDatetime.optional(),
   validUntil: copyDatetime.optional().nullable(),
   dueDate: copyDatetime.optional().nullable(),
-  discount: copyNumber().pipe(z.number().min(0)).default(0),
+  discount: copyNumber().pipe(z.number().min(0).max(1e15)).default(0),
   lineItems: z.array(commercialLineItemSchema).min(1),
   notes: optionalText,
   terms: optionalText,
@@ -243,7 +243,7 @@ export const crmDocumentUpdateSchema = z.object({
   currency: copyCurrency.default('BRL'),
   validUntil: copyDatetime.optional().nullable(),
   dueDate: copyDatetime.optional().nullable(),
-  discount: copyNumber().pipe(z.number().min(0)).default(0),
+  discount: copyNumber().pipe(z.number().min(0).max(1e15)).default(0),
   lineItems: z.array(commercialLineItemSchema).min(1),
   notes: optionalText,
   terms: optionalText,
