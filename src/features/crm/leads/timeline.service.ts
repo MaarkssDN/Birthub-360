@@ -1,5 +1,3 @@
-import { cleanCopyIdentifier } from '../../../lib/zod.js';
-
 export interface LeadTimelineEvent {
   id: string;
   tenantId: string;

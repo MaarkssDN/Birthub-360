@@ -75,7 +75,7 @@ function cleanEvent(event: DealClosureEventInput): DealClosureEventInput {
   };
 }
 
-const UNTRUSTED_TRIGGER = /^(ai|agent|swarm|closer|bot|apikey)[:_-]/i;
+const UNTRUSTED_TRIGGER = /^(ai|agent|swarm|closer|bot)[:_-]/i;
 
 export function isDeterministicCloseEvent(event: DealClosureEventInput): boolean {
   const clean = cleanEvent(event);
