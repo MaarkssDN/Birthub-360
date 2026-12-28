@@ -100,14 +100,13 @@ function cleanCopyText(value: string): string {
 }
 
 function cleanCopyNullable(value: string | null): string | null {
-  // Chamador direto pode omitir o campo (undefined em runtime): vale como ausente.
-  if (value === null || value === undefined) return null;
+  if (value === null) return null;
   const clean = cleanCopyText(value);
   return clean === '' ? null : clean;
 }
 
 function cleanFreeTextNullable(value: string | null): string | null {
-  if (value === null || value === undefined) return null;
+  if (value === null) return null;
   return cleanCopyText(value) === '' ? null : value.trim();
 }
 
