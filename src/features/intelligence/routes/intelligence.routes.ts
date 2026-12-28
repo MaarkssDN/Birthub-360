@@ -1,6 +1,8 @@
 import { ReportSource } from '@prisma/client';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
+import { reportRoutes } from './report.routes.js';
+import { swarmObservabilityRoutes } from './swarm-observability.routes.js';
 import {
   analyzeCompetitors,
   analyzeSentiment,
@@ -28,6 +30,7 @@ import { getGroqTelemetrySnapshot, logAiUsage } from '../../../lib/ai/gateway.js
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { leadsQueue } from '../../../lib/queue/index.js';
+import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requirePlatformOperator } from '../../../shared/middlewares/requirePlatformOperator.js';
@@ -53,7 +56,6 @@ import {
   retryPendingAction,
 } from '../services/pending-actions.service.js';
 import {
-  cleanRoleplayCopyText,
   finishRoleplaySession,
   listRoleplaySessions,
 } from '../services/roleplay-session.service.js';
@@ -66,8 +68,6 @@ import {
 } from '../services/studio.service.js';
 import { analyzeOrgWinLoss, persistWinLossReport } from '../services/winLossAnalysis.worker.js';
 import { aiSuiteRouter } from './ai-suite.routes.js';
-import { reportRoutes } from './report.routes.js';
-import { swarmObservabilityRoutes } from './swarm-observability.routes.js';
 
 const router = Router();
 
@@ -166,7 +166,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      const brand = cleanRoleplayCopyText(String(req.query.brand || '')).toLowerCase();
+      const brand = String(req.query.brand || '');
       if (brand !== 'geral') {
         res.status(400).json({ success: false, error: 'brand deve ser "geral".' });
         return;
@@ -230,19 +230,14 @@ router.post(
 // IA dedicada de avaliação de sessão (generateRoleplayEvaluation) e persiste em RoleplaySession
 // (antes só existia em memória no componente, perdido ao recarregar — Piloto 008 em
 // .claude/PILOTS.md).
-const roleplayCopy = <T extends z.ZodTypeAny>(schema: T) =>
-  z.preprocess(
-    (value) => (typeof value === 'string' ? cleanRoleplayCopyText(value) : value),
-    schema,
-  );
 const roleplayFinishSchema = z.object({
-  brand: roleplayCopy(z.literal('geral')),
-  brandName: roleplayCopy(z.string().trim().min(1).max(80)),
-  brandDescription: roleplayCopy(z.string().trim().min(1).max(500)),
-  personaId: roleplayCopy(z.string().trim().min(1).max(80)),
-  personaLabel: roleplayCopy(z.string().trim().min(1).max(200)),
-  personaKey: roleplayCopy(z.enum(['skeptical_cfo', 'strict_buyer', 'tech_director'])),
-  difficulty: roleplayCopy(z.enum(['facil', 'medio', 'dificil'])),
+  brand: z.literal('geral'),
+  brandName: z.string().trim().min(1).max(80),
+  brandDescription: z.string().trim().min(1).max(500),
+  personaId: z.string().trim().min(1).max(80),
+  personaLabel: z.string().trim().min(1).max(200),
+  personaKey: z.enum(['skeptical_cfo', 'strict_buyer', 'tech_director']),
+  difficulty: z.enum(['facil', 'medio', 'dificil']),
   durationSeconds: z
     .number()
     .int()
@@ -251,8 +246,8 @@ const roleplayFinishSchema = z.object({
   transcript: z
     .array(
       z.object({
-        sender: roleplayCopy(z.enum(['bot', 'user'])),
-        text: roleplayCopy(z.string().trim().min(1).max(2_000)),
+        sender: z.enum(['bot', 'user']),
+        text: z.string().trim().min(1).max(2_000),
       }),
     )
     .min(1)
@@ -263,7 +258,7 @@ const roleplayFinishSchema = z.object({
         clarity: z.number().int().min(0).max(100),
         objectionHandling: z.number().int().min(0).max(100),
         total: z.number().int().min(0).max(100),
-        feedback: roleplayCopy(z.string().trim().min(1).max(800)),
+        feedback: z.string().trim().min(1).max(800),
       }),
     )
     .max(100),
@@ -477,8 +472,8 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-      const requestedLimit = Number.parseInt(String(req.query.limit || '5'), 10);
-      const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(20, requestedLimit)) : 5;
+      // Inteiro estrito (sem parse parcial), default/teto históricos 5/20.
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 5, maxLimit: 20 });
 
       if (!query) {
         res.status(400).json({ error: 'Search query (q) is required' });
