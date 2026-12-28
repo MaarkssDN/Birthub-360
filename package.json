@@ -320,7 +320,8 @@
     "cron-parser": "^5.10.1",
     "jsdom": {
       "parse5": "^8.1.1"
-    }
+    },
+    "es-toolkit": "^1.53.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
