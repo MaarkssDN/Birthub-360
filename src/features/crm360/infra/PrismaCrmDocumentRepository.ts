@@ -76,66 +76,6 @@ function requireCopyId(value: unknown, label: string): string {
 }
 
 /**
- * FIX-CRM-RECEITA-26 — a mesma normalização da frente 23 vale para toda a fronteira de
- * documentos comerciais (lista/criação/edição/versões/status/token público/assinatura),
- * não só para a reconciliação Stripe: chamador direto/interno/IA com artefato de cópia
- * consultava/gravava tenant/documento/vínculo fantasma, tipo/status/moeda em variante
- * gravavam incasáveis e ator só-invisível passava como identificado.
- */
-function cleanOptionalCopyId(value: unknown): string | null {
-  return cleanCopyId(value) || null;
-}
-
-function cleanCopyFreeText(value: unknown): string | null {
-  if (typeof value !== 'string') return null;
-  const cleaned = value.replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').trim();
-  return cleaned || null;
-}
-
-function cleanCopyCurrency(value: unknown): string {
-  const cleaned = cleanCopyId(value).toUpperCase();
-  if (!/^[A-Z]{3}$/.test(cleaned)) {
-    throw new AppError('currency é obrigatório e inválido.', 400);
-  }
-  return cleaned;
-}
-
-function cleanCopyDate(value: string | null | undefined, label: string): Date | null {
-  if (value == null) return null;
-  const cleaned = cleanCopyId(value);
-  const date = cleaned ? new Date(cleaned) : new Date(Number.NaN);
-  if (Number.isNaN(date.getTime())) throw new AppError(`${label} é inválido.`, 400);
-  return date;
-}
-
-function cleanCopyDocumentType(value: unknown): CrmDocumentType {
-  const cleaned = cleanCopyId(value);
-  if (!(Object.values(CrmDocumentType) as string[]).includes(cleaned)) {
-    throw new AppError('type é obrigatório e inválido.', 400);
-  }
-  return cleaned as CrmDocumentType;
-}
-
-function cleanCopyDocumentStatus(value: unknown): CrmDocumentStatus {
-  const cleaned = cleanCopyId(value);
-  if (!(Object.values(CrmDocumentStatus) as string[]).includes(cleaned)) {
-    throw new AppError('status é obrigatório e inválido.', 400);
-  }
-  return cleaned as CrmDocumentStatus;
-}
-
-function cleanCopyLineItems<
-  T extends { productId?: string | null; name: string; sku?: string | null },
->(lineItems: T[]): T[] {
-  return lineItems.map((item) => ({
-    ...item,
-    productId: cleanOptionalCopyId(item.productId),
-    name: requireCopyId(item.name, 'lineItems.name'),
-    sku: cleanOptionalCopyId(item.sku),
-  }));
-}
-
-/**
  * Sub-repositório de documentos comerciais do CRM360 (CYC-005/CYC-006, BILLING-003, ACH-17-08),
  * extraído de `PrismaCrm360Repository.ts` na refatoração de hotspot (Onda 3, handoff 00→04).
  * Cobre listagem/criação/edição versionada de `CrmCommercialDocument`, transições de status com
@@ -147,10 +87,8 @@ export class PrismaCrmDocumentRepository {
   constructor(private stripeChargePort: StripeChargePort) {}
 
   async listDocuments(organizationId: string, leadId?: string): Promise<CrmCommercialDocument[]> {
-    organizationId = requireCopyId(organizationId, 'organizationId');
-    const cleanLeadId = cleanOptionalCopyId(leadId);
     const docs = await prisma.crmCommercialDocument.findMany({
-      where: { organizationId, ...(cleanLeadId ? { leadId: cleanLeadId } : {}) },
+      where: { organizationId, ...(leadId ? { leadId } : {}) },
       include: { lead: true, company: true, contact: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -162,25 +100,6 @@ export class PrismaCrmDocumentRepository {
     input: CrmDocumentInput,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
-    organizationId = requireCopyId(organizationId, 'organizationId');
-    actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
-    input = {
-      ...input,
-      number: input.number ? requireCopyId(input.number, 'number') : undefined,
-      type: cleanCopyDocumentType(input.type) as CrmDocumentInput['type'],
-      status: cleanCopyDocumentStatus(input.status ?? 'Rascunho') as CrmDocumentInput['status'],
-      title: requireCopyId(input.title, 'title'),
-      currency: cleanCopyCurrency(input.currency ?? 'BRL'),
-      notes: cleanCopyFreeText(input.notes),
-      terms: cleanCopyFreeText(input.terms),
-      leadId: cleanOptionalCopyId(input.leadId),
-      companyId: cleanOptionalCopyId(input.companyId),
-      contactId: cleanOptionalCopyId(input.contactId),
-      lineItems: cleanCopyLineItems(input.lineItems),
-    };
-    const issueDate = cleanCopyDate(input.issueDate, 'issueDate');
-    const validUntil = cleanCopyDate(input.validUntil, 'validUntil');
-    const dueDate = cleanCopyDate(input.dueDate, 'dueDate');
     const lineItems = input.lineItems.map(calculateItem);
     const { subtotal, discount, tax, total } = computeDocumentTotals(lineItems);
 
@@ -196,40 +115,26 @@ export class PrismaCrmDocumentRepository {
         // `include: { lead, company, contact }` devolvia as entidades estrangeiras na resposta.
         // Cada FK presente é validada com findFirst escopado por tenant; id estrangeiro → 404,
         // sem escrita órfã (tudo dentro da mesma transação).
-        // FIX-LEADS-TENANT-3: além do tenant, vínculo soft-deletado não vale e os
-        // vínculos precisam ser coerentes entre si (contato da empresa do documento;
-        // empresa/contato iguais aos do lead) — mesmo padrão do Lead (frente 1).
-        let leadLinks: { companyId: string | null; contactId: string | null } | null = null;
         if (input.leadId) {
           const lead = await tx.lead.findFirst({
-            where: { id: input.leadId, organizationId, deletedAt: null },
-            select: { id: true, companyId: true, contactId: true },
+            where: { id: input.leadId, organizationId },
+            select: { id: true },
           });
           if (!lead) throw new AppError('Lead vinculado não encontrado.', 404);
-          leadLinks = lead;
         }
         if (input.companyId) {
           const company = await tx.company.findFirst({
-            where: { id: input.companyId, organizationId, deletedAt: null },
+            where: { id: input.companyId, organizationId },
             select: { id: true },
           });
           if (!company) throw new AppError('Empresa vinculada não encontrada.', 404);
-          if (leadLinks?.companyId && leadLinks.companyId !== input.companyId) {
-            throw new AppError('Empresa vinculada diverge da empresa do lead.', 400);
-          }
         }
         if (input.contactId) {
           const contact = await tx.contact.findFirst({
-            where: { id: input.contactId, organizationId, deletedAt: null },
-            select: { id: true, companyId: true },
+            where: { id: input.contactId, organizationId },
+            select: { id: true },
           });
           if (!contact) throw new AppError('Contato vinculado não encontrado.', 404);
-          if (input.companyId && contact.companyId !== input.companyId) {
-            throw new AppError('Contato vinculado não pertence à empresa vinculada.', 400);
-          }
-          if (leadLinks?.contactId && leadLinks.contactId !== input.contactId) {
-            throw new AppError('Contato vinculado diverge do contato do lead.', 400);
-          }
         }
 
         await assertDiscountAuthorityWithinTransaction(tx, {
@@ -241,10 +146,6 @@ export class PrismaCrmDocumentRepository {
         const doc = await tx.crmCommercialDocument.create({
           data: {
             ...input,
-            id: undefined,
-            deletedAt: undefined,
-            deletedBy: undefined,
-            deleteReason: undefined,
             number: input.number ?? `DOC-${Date.now()}`,
             subtotal,
             discount,
@@ -252,9 +153,9 @@ export class PrismaCrmDocumentRepository {
             total,
             lineItems: lineItems as unknown as Prisma.InputJsonValue,
             organizationId,
-            issueDate: issueDate ?? new Date(),
-            validUntil,
-            dueDate,
+            issueDate: input.issueDate ? new Date(input.issueDate) : new Date(),
+            validUntil: input.validUntil ? new Date(input.validUntil) : null,
+            dueDate: input.dueDate ? new Date(input.dueDate) : null,
           },
           include: { lead: true, company: true, contact: true },
         });
@@ -302,20 +203,6 @@ export class PrismaCrmDocumentRepository {
     input: CrmDocumentUpdateInput,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
-    organizationId = requireCopyId(organizationId, 'organizationId');
-    documentId = requireCopyId(documentId, 'documentId');
-    actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
-    input = {
-      ...input,
-      title: requireCopyId(input.title, 'title'),
-      currency: cleanCopyCurrency(input.currency ?? 'BRL'),
-      notes: cleanCopyFreeText(input.notes),
-      terms: cleanCopyFreeText(input.terms),
-      changeReason: cleanOptionalCopyId(input.changeReason),
-      lineItems: cleanCopyLineItems(input.lineItems),
-    };
-    const validUntil = cleanCopyDate(input.validUntil, 'validUntil');
-    const dueDate = cleanCopyDate(input.dueDate, 'dueDate');
     const lineItems = input.lineItems.map(calculateItem);
     const { subtotal, discount, tax, total } = computeDocumentTotals(lineItems);
 
@@ -389,8 +276,8 @@ export class PrismaCrmDocumentRepository {
           data: {
             title: input.title,
             currency: input.currency,
-            validUntil,
-            dueDate,
+            validUntil: input.validUntil ? new Date(input.validUntil) : null,
+            dueDate: input.dueDate ? new Date(input.dueDate) : null,
             subtotal,
             discount,
             tax,
@@ -412,8 +299,6 @@ export class PrismaCrmDocumentRepository {
     organizationId: string,
     documentId: string,
   ): Promise<CrmCommercialDocumentVersionDTO[]> {
-    organizationId = requireCopyId(organizationId, 'organizationId');
-    documentId = requireCopyId(documentId, 'documentId');
     const rows = await prisma.crmCommercialDocumentVersion.findMany({
       where: { organizationId, documentId },
       orderBy: { versionNumber: 'desc' },
@@ -435,20 +320,12 @@ export class PrismaCrmDocumentRepository {
     status: string,
     actorUserId?: string,
   ): Promise<CrmCommercialDocument> {
-    organizationId = requireCopyId(organizationId, 'organizationId');
-    documentId = requireCopyId(documentId, 'documentId');
-    actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
-    const nextStatus = cleanCopyDocumentStatus(status);
+    const nextStatus = status as CrmDocumentStatus;
     const current = await prisma.crmCommercialDocument.findFirst({
       where: { id: documentId, organizationId },
       select: { sentAt: true, status: true, leadId: true, type: true },
     });
     if (!current) throw new AppError('Documento não encontrado.', 404);
-    // Legado gravado na variante também casa: Fatura/status/lead em largura total não
-    // escapam do bloqueio de Pago manual nem do gate de fechamento.
-    const currentType = cleanCopyId(current.type);
-    const currentStatus = cleanCopyId(current.status);
-    const currentLeadId = cleanOptionalCopyId(current.leadId);
 
     // BILLING-003 (onda 5, auditoria de débito técnico — risco financeiro real): "Pago" numa
     // Fatura era uma transição manual livre, sem NENHUM vínculo com Stripe/Omie/qualquer fonte
@@ -460,8 +337,8 @@ export class PrismaCrmDocumentRepository {
     // seu "Pago" (se algum dia usado) continua passando por aqui, sem mudança de comportamento.
     if (
       nextStatus === CrmDocumentStatus.Pago &&
-      currentType === CrmDocumentType.Fatura &&
-      currentStatus !== CrmDocumentStatus.Pago
+      current?.type === CrmDocumentType.Fatura &&
+      current.status !== CrmDocumentStatus.Pago
     ) {
       throw new AppError(
         'Fatura só pode ser marcada como Pago através da reconciliação com uma cobrança Stripe real — use POST /api/crm/documents/:id/reconcile-stripe-payment.',
@@ -478,8 +355,8 @@ export class PrismaCrmDocumentRepository {
     // tem negócio a fechar — nem o gate roda, nem `actorUserId` é exigido nesse caso.
     if (
       nextStatus === CrmDocumentStatus.Pago &&
-      currentStatus !== CrmDocumentStatus.Pago &&
-      currentLeadId
+      current?.status !== CrmDocumentStatus.Pago &&
+      current?.leadId
     ) {
       if (!actorUserId) {
         throw new AppError(
@@ -492,7 +369,7 @@ export class PrismaCrmDocumentRepository {
       // produto separada, fora do escopo pedido para esta rodada.
       await ensureDealClosureAllowed(prismaDealClosureGate, {
         organizationId,
-        leadId: currentLeadId,
+        leadId: current.leadId,
         type: 'payment_confirmed',
         evidenceRef: documentId,
         triggeredBy: actorUserId,
@@ -658,8 +535,6 @@ export class PrismaCrmDocumentRepository {
    * `findUnique`; a escrita do contador/timestamps roda escopada por tenant normalmente.
    */
   async recordDocumentView(publicToken: string): Promise<CrmPublicDocumentView | null> {
-    publicToken = cleanCopyId(publicToken);
-    if (!publicToken) return null;
     const doc = await requestContext.run({ bypassRls: true }, () =>
       prisma.crmCommercialDocument.findUnique({ where: { publicToken } }),
     );
@@ -670,9 +545,7 @@ export class PrismaCrmDocumentRepository {
       // Só a primeira visualização avança o status (Enviado -> Visualizado) — reabrir o link
       // depois de Aceito/Recusado/Pago/etc. não deve regredir o status real do negócio.
       const nextStatus =
-        cleanCopyId(doc.status) === CrmDocumentStatus.Enviado
-          ? CrmDocumentStatus.Visualizado
-          : doc.status;
+        doc.status === CrmDocumentStatus.Enviado ? CrmDocumentStatus.Visualizado : doc.status;
       const updated = await prisma.crmCommercialDocument.update({
         // organizationId no `where` por defesa em profundidade (auditoria de tenancy, onda
         // paralela-8): já roda dentro de requestContext.run({ tenantId }) com RLS real, mas a
@@ -711,19 +584,13 @@ export class PrismaCrmDocumentRepository {
     actorUserId: string | undefined,
     input: CrmDocumentSignatureRequestInput,
   ): Promise<{ id: string; providerRequestId: string }> {
-    organizationId = requireCopyId(organizationId, 'organizationId');
-    documentId = requireCopyId(documentId, 'documentId');
-    actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     const doc = await prisma.crmCommercialDocument.findFirst({
       where: { id: documentId, organizationId },
       include: { contact: true },
     });
     if (!doc) throw new AppError('Documento não encontrado nesta organização.', 404);
 
-    const signerEmail =
-      cleanOptionalCopyId(input.signerEmail)?.toLowerCase() ??
-      cleanOptionalCopyId(doc.contact?.email)?.toLowerCase() ??
-      undefined;
+    const signerEmail = input.signerEmail ?? doc.contact?.email ?? undefined;
     if (!signerEmail) {
       throw new AppError(
         'Documento sem e-mail de assinante — informe signerEmail ou vincule um contato com e-mail ao documento.',
@@ -738,7 +605,7 @@ export class PrismaCrmDocumentRepository {
         documentId,
         provider: 'govbr',
         signerEmail,
-        signerName: cleanOptionalCopyId(input.signerName) ?? cleanOptionalCopyId(doc.contact?.name),
+        signerName: input.signerName ?? doc.contact?.name ?? null,
         requestedBy: actorUserId ?? null,
       },
     );
