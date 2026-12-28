@@ -360,23 +360,32 @@ export const auth = betterAuth({
         return;
       }
 
-      if (failed) {
-        const attempts = user.failedLoginAttempts + 1;
-        const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: attempts,
-            ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
-          },
-        });
-      } else if (user.failedLoginAttempts > 0) {
-        // Login bem-sucedido zera o contador — o titular real digitando a senha certa
-        // não deve ficar acumulando "quase bloqueios" de tentativas erradas antigas.
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { failedLoginAttempts: 0, lockedUntil: null },
-        });
+      // ST101 (Schemathesis #1330): updates do contador sob bypass pré-tenant
+      // escopado, como as leituras; erro de infra só registra, nunca vira 500.
+      try {
+        if (failed) {
+          const attempts = user.failedLoginAttempts + 1;
+          const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
+          await runPreTenantIdentity(() =>
+            prisma.user.update({
+              where: { id: user.id },
+              data: {
+                failedLoginAttempts: attempts,
+                ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
+              },
+            }),
+          );
+        } else if (user.failedLoginAttempts > 0) {
+          await runPreTenantIdentity(() =>
+            prisma.user.update({
+              where: { id: user.id },
+              data: { failedLoginAttempts: 0, lockedUntil: null },
+            }),
+          );
+        }
+      } catch (error) {
+        logger.warn({ err: error }, 'sign-in: atualização do contador de lockout indisponível');
+        return;
       }
 
       // DEM-20261211-012 (a): login bem-sucedido com hash scrypt legado migra para Argon2id.
