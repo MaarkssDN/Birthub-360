@@ -73,23 +73,25 @@ const copyCurrency = z
 
 const copyDatetime = z.string().transform(cleanCopyText).pipe(z.string().datetime());
 
-const optionalText = optionalCopyText(5000);
-
-/**
- * FIX-PIPELINES-43/44: cópia de PDF/planilha/página traz campo máquina/rótulo do
- * documento em largura total ou com zero-width — enum fullwidth era rejeitado
- * no parse da rota e id/moeda gravavam incasáveis. NFKC dobra fullwidth/NBSP
- * para ASCII e zero-width/BOM/hífen suave são removidos antes de validar;
- * só-invisível vale como ausente (opcional) ou vazio (obrigatório, rejeita).
- */
-function cleanCopyUnknown(value: unknown): unknown {
-  return typeof value === 'string' ? cleanCopyText(value) : value;
+function copyId() {
+  return z.string().transform(cleanCopyText).pipe(z.string().min(1));
 }
-const copyOptionalString = <T extends z.ZodTypeAny>(schema: T) =>
-  z.preprocess((value) => {
-    const cleaned = cleanCopyUnknown(value);
-    return cleaned === '' ? undefined : cleaned;
-  }, schema);
+
+function optionalCopyIdOnly() {
+  // Sem nullable (contrato original); só-invisível vale ausente, nunca ID fantasma.
+  return z
+    .string()
+    .transform((value) => cleanCopyText(value) || undefined)
+    .pipe(z.union([z.string(), z.undefined()]))
+    .optional();
+}
+
+const copyEmail = z
+  .string()
+  .transform(cleanCopyText)
+  .pipe(z.string().email('signerEmail deve ser um e-mail válido.'));
+
+const optionalText = optionalCopyText(5000);
 
 export const crmProductSchema = z.object({
   name: copyText(180),
@@ -129,19 +131,21 @@ export const commercialLineItemSchema = z.object({
   total: copyNumber().pipe(z.number().min(0)).optional(),
 });
 
+const crmDocumentStatusEnum = copyEnum([
+  'Rascunho',
+  'Enviado',
+  'Visualizado',
+  'Aceito',
+  'Recusado',
+  'Vencido',
+  'Pago',
+  'Cancelado',
+]);
+
 export const crmDocumentSchema = z.object({
   number: copyText(80).optional(),
   type: copyEnum(['Orcamento', 'Proposta', 'Fatura', 'Contrato']),
-  status: copyEnum([
-    'Rascunho',
-    'Enviado',
-    'Visualizado',
-    'Aceito',
-    'Recusado',
-    'Vencido',
-    'Pago',
-    'Cancelado',
-  ]).default('Rascunho'),
+  status: crmDocumentStatusEnum.default('Rascunho'),
   title: copyText(180),
   currency: copyCurrency.default('BRL'),
   issueDate: copyDatetime.optional(),
@@ -198,22 +202,22 @@ export const moveCrmRecordSchema = z.object({
  * de `paymentIntentId` (`pi_...`) já é validado de novo dentro do serviço Stripe
  * (STRIPE_PAYMENT_INTENT_ID); aqui só garante que os dois campos vieram preenchidos. */
 export const crmReconcileFaturaStripePaymentSchema = z.object({
-  connectionId: z.string().min(1),
-  paymentIntentId: z.string().min(1),
+  connectionId: copyId(),
+  paymentIntentId: copyId(),
 });
 
 export const crmDealSchema = z.object({
-  title: z.string().trim().min(1).max(180),
-  companyId: z.string().optional().nullable(),
-  contactId: z.string().optional().nullable(),
-  owner: z.string().trim().max(120).optional().nullable(),
-  source: z.string().trim().max(120).optional().nullable(),
-  amount: z.number().finite().min(0).default(0),
-  currency: z.string().trim().length(3).default('BRL'),
+  title: copyText(180),
+  companyId: optionalCopyText(255),
+  contactId: optionalCopyText(255),
+  owner: optionalCopyText(120),
+  source: optionalCopyText(120),
+  amount: copyNumber().pipe(z.number().min(0)).default(0),
+  currency: copyCurrency.default('BRL'),
   probability: percentage.optional().nullable(),
-  expectedCloseAt: z.string().datetime().optional().nullable(),
-  pipelineId: z.string().optional(),
-  pipelineStageId: z.string().optional(),
+  expectedCloseAt: copyDatetime.optional().nullable(),
+  pipelineId: optionalCopyIdOnly(),
+  pipelineStageId: optionalCopyIdOnly(),
   customFields: z.record(z.string(), z.unknown()).optional().nullable(),
 });
 
@@ -249,10 +253,21 @@ export type CrmDocumentUpdateInput = z.infer<typeof crmDocumentUpdateSchema>;
  * não tem contato vinculado com e-mail.
  */
 export const crmDocumentSignatureRequestSchema = z.object({
-  signerEmail: copyOptionalString(
-    z.string().trim().email('signerEmail deve ser um e-mail válido.').optional(),
-  ),
-  signerName: copyOptionalString(z.string().trim().min(1).max(200).optional()),
+  signerEmail: copyEmail.optional(),
+  signerName: copyText(200).optional(),
 });
 
 export type CrmDocumentSignatureRequestInput = z.infer<typeof crmDocumentSignatureRequestSchema>;
+
+/**
+ * FIX-CRM-RECEITA-40 — corpo de `PUT /documents/:id/status`, única escrita de
+ * receita que ainda não tinha schema: status em variante ia cru ao caso de uso
+ * e corpo ausente quebrava na desestruturação do controller. Mesmo vocabulário
+ * da criação; fora dele rejeita sem chamar o caso de uso (a trava de Fatura
+ * como Pago segue no repositório/reconciliação Stripe).
+ */
+export const crmDocumentStatusUpdateSchema = z.object({
+  status: crmDocumentStatusEnum,
+});
+
+export type CrmDocumentStatusUpdateInput = z.infer<typeof crmDocumentStatusUpdateSchema>;
