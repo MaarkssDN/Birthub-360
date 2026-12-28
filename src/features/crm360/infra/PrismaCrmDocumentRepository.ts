@@ -196,40 +196,26 @@ export class PrismaCrmDocumentRepository {
         // `include: { lead, company, contact }` devolvia as entidades estrangeiras na resposta.
         // Cada FK presente é validada com findFirst escopado por tenant; id estrangeiro → 404,
         // sem escrita órfã (tudo dentro da mesma transação).
-        // FIX-LEADS-TENANT-3: além do tenant, vínculo soft-deletado não vale e os
-        // vínculos precisam ser coerentes entre si (contato da empresa do documento;
-        // empresa/contato iguais aos do lead) — mesmo padrão do Lead (frente 1).
-        let leadLinks: { companyId: string | null; contactId: string | null } | null = null;
         if (input.leadId) {
           const lead = await tx.lead.findFirst({
-            where: { id: input.leadId, organizationId, deletedAt: null },
-            select: { id: true, companyId: true, contactId: true },
+            where: { id: input.leadId, organizationId },
+            select: { id: true },
           });
           if (!lead) throw new AppError('Lead vinculado não encontrado.', 404);
-          leadLinks = lead;
         }
         if (input.companyId) {
           const company = await tx.company.findFirst({
-            where: { id: input.companyId, organizationId, deletedAt: null },
+            where: { id: input.companyId, organizationId },
             select: { id: true },
           });
           if (!company) throw new AppError('Empresa vinculada não encontrada.', 404);
-          if (leadLinks?.companyId && leadLinks.companyId !== input.companyId) {
-            throw new AppError('Empresa vinculada diverge da empresa do lead.', 400);
-          }
         }
         if (input.contactId) {
           const contact = await tx.contact.findFirst({
-            where: { id: input.contactId, organizationId, deletedAt: null },
-            select: { id: true, companyId: true },
+            where: { id: input.contactId, organizationId },
+            select: { id: true },
           });
           if (!contact) throw new AppError('Contato vinculado não encontrado.', 404);
-          if (input.companyId && contact.companyId !== input.companyId) {
-            throw new AppError('Contato vinculado não pertence à empresa vinculada.', 400);
-          }
-          if (leadLinks?.contactId && leadLinks.contactId !== input.contactId) {
-            throw new AppError('Contato vinculado diverge do contato do lead.', 400);
-          }
         }
 
         await assertDiscountAuthorityWithinTransaction(tx, {
@@ -241,10 +227,6 @@ export class PrismaCrmDocumentRepository {
         const doc = await tx.crmCommercialDocument.create({
           data: {
             ...input,
-            id: undefined,
-            deletedAt: undefined,
-            deletedBy: undefined,
-            deleteReason: undefined,
             number: input.number ?? `DOC-${Date.now()}`,
             subtotal,
             discount,
