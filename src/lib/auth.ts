@@ -287,10 +287,22 @@ export const auth = betterAuth({
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : null;
       if (!email) return;
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { lockedUntil: true },
-      });
+      // ST101 nnoQIp: falha do Prisma no hook não pode virar 500 vazio nem revelar
+      // existência da conta — fail-closed com o mesmo envelope genérico de credencial
+      // inválida (lockout/rate-limit/origins inalterados).
+      let user: { lockedUntil: Date | null } | null;
+      try {
+        user = await prisma.user.findUnique({
+          where: { email },
+          select: { lockedUntil: true },
+        });
+      } catch (error) {
+        logger.warn(
+          { reason: 'SIGN_IN_LOCKOUT_LOOKUP_FAILED', errorName: error instanceof Error ? error.name : typeof error },
+          'Falha ao consultar bloqueio de login; tentativa recusada de forma genérica.',
+        );
+        throw new APIError(INVALID_LOGIN_ERROR_STATUS, invalidLoginErrorBody());
+      }
       if (isAccountLocked(user?.lockedUntil)) {
         // Custo de hashing dummy, como o better-auth faz para conta inexistente:
         // sem isso a resposta de conta bloqueada seria mensuravelmente mais rápida
@@ -323,10 +335,23 @@ export const auth = betterAuth({
       const returned = ctx.context.returned;
       const failed = isAPIError(returned);
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { id: true, failedLoginAttempts: true, lockedUntil: true },
-      });
+      // ST101 nnoQIp: o resultado já foi decidido pelo better-auth; falha ao ler o
+      // contador não pode transformar a resposta em 500 — registra (só o nome do
+      // erro) e preserva o resultado. Contador não atualizado fica para a próxima
+      // tentativa; lockout do `before` continua fail-closed.
+      let user: { id: string; failedLoginAttempts: number; lockedUntil: Date | null } | null;
+      try {
+        user = await prisma.user.findUnique({
+          where: { email },
+          select: { id: true, failedLoginAttempts: true, lockedUntil: true },
+        });
+      } catch (error) {
+        logger.warn(
+          { reason: 'SIGN_IN_COUNTER_LOOKUP_FAILED', errorName: error instanceof Error ? error.name : typeof error },
+          'Falha ao consultar contador de login; resultado da tentativa preservado.',
+        );
+        return;
+      }
       // Não revela se o e-mail existe (mesma resposta genérica de "Invalid email or
       // password" do better-auth já cobre isso) — sem usuário, não há o que atualizar.
       if (!user) return;
@@ -338,23 +363,33 @@ export const auth = betterAuth({
         return;
       }
 
-      if (failed) {
-        const attempts = user.failedLoginAttempts + 1;
-        const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: attempts,
-            ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
-          },
-        });
-      } else if (user.failedLoginAttempts > 0) {
-        // Login bem-sucedido zera o contador — o titular real digitando a senha certa
-        // não deve ficar acumulando "quase bloqueios" de tentativas erradas antigas.
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { failedLoginAttempts: 0, lockedUntil: null },
-        });
+      // ST101 nnoQIp (idem): falha ao gravar o contador não vira 500 sobre um
+      // resultado já decidido; registra só o nome do erro e preserva a resposta.
+      try {
+        if (failed) {
+          const attempts = user.failedLoginAttempts + 1;
+          const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              failedLoginAttempts: attempts,
+              ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
+            },
+          });
+        } else if (user.failedLoginAttempts > 0) {
+          // Login bem-sucedido zera o contador — o titular real digitando a senha certa
+          // não deve ficar acumulando "quase bloqueios" de tentativas erradas antigas.
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { failedLoginAttempts: 0, lockedUntil: null },
+          });
+        }
+      } catch (error) {
+        logger.warn(
+          { reason: 'SIGN_IN_COUNTER_UPDATE_FAILED', errorName: error instanceof Error ? error.name : typeof error },
+          'Falha ao gravar contador de login; resultado da tentativa preservado.',
+        );
+        return;
       }
 
       // DEM-20261211-012 (a): login bem-sucedido com hash scrypt legado migra para Argon2id.
