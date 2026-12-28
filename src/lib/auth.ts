@@ -287,10 +287,22 @@ export const auth = betterAuth({
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : null;
       if (!email) return;
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { lockedUntil: true },
-      });
+      // Pré-tenant: FORCE RLS em User exige bypass escopado (mesmo padrão do
+      // change-password abaixo). Erro de infra vira resposta genérica documentada
+      // (fail-closed, anti-enumeração) — nunca 500 vazio (ST101).
+      let user: { lockedUntil: Date | null } | null;
+      try {
+        user = await requestContext.run({ bypassRls: true }, () =>
+          prisma.user.findUnique({
+            where: { email },
+            select: { lockedUntil: true },
+          }),
+        );
+      } catch (error) {
+        logger.warn({ err: error }, 'sign-in: leitura de lockout indisponível');
+        await hashPasswordArgon2id('login-lockout-dummy');
+        throw new APIError(INVALID_LOGIN_ERROR_STATUS, invalidLoginErrorBody());
+      }
       if (isAccountLocked(user?.lockedUntil)) {
         // Custo de hashing dummy, como o better-auth faz para conta inexistente:
         // sem isso a resposta de conta bloqueada seria mensuravelmente mais rápida
@@ -323,10 +335,20 @@ export const auth = betterAuth({
       const returned = ctx.context.returned;
       const failed = isAPIError(returned);
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { id: true, failedLoginAttempts: true, lockedUntil: true },
-      });
+      // Resultado já decidido: erro de infra aqui não pode virar 500 (ST101).
+      // Bypass escopado pré-tenant como no before; falha só registra e retorna.
+      let user: { id: string; failedLoginAttempts: number; lockedUntil: Date | null } | null;
+      try {
+        user = await requestContext.run({ bypassRls: true }, () =>
+          prisma.user.findUnique({
+            where: { email },
+            select: { id: true, failedLoginAttempts: true, lockedUntil: true },
+          }),
+        );
+      } catch (error) {
+        logger.warn({ err: error }, 'sign-in: leitura pós-tentativa indisponível');
+        return;
+      }
       // Não revela se o e-mail existe (mesma resposta genérica de "Invalid email or
       // password" do better-auth já cobre isso) — sem usuário, não há o que atualizar.
       if (!user) return;
