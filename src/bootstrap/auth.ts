@@ -202,6 +202,35 @@ export function mountAuthHandler(app: Express): void {
         return originalWriteHead(...args);
       }) as typeof res.writeHead;
     }
+    // ST101: erro interno do Better Auth no sign-in (ex.: lookup de credencial
+    // pré-tenant) não pode sair como 500 vazio — vira 401 genérico documentado,
+    // anti-enumeração, sem ecoar detalhe interno. Só nesta rota.
+    if (req.path.endsWith('/sign-in/email')) {
+      const originalWriteHead = res.writeHead.bind(res) as (...args: unknown[]) => typeof res;
+      const originalEnd = res.end.bind(res) as (...args: unknown[]) => typeof res;
+      let rewritten = false;
+      res.writeHead = ((statusCode: number, ...rest: unknown[]) => {
+        if (statusCode >= 500) {
+          rewritten = true;
+          res.removeHeader('Content-Length');
+          return originalWriteHead(401, { 'Content-Type': 'application/json' });
+        }
+        return originalWriteHead(statusCode, ...rest);
+      }) as typeof res.writeHead;
+      res.end = ((...args: unknown[]) => {
+        if (rewritten || res.statusCode >= 500) {
+          if (!res.headersSent) {
+            res.statusCode = 401;
+            res.setHeader('Content-Type', 'application/json');
+          }
+          logger.warn('sign-in: erro interno convertido em 401 genérico (ST101)');
+          return originalEnd(
+            JSON.stringify({ success: false, error: 'Invalid email or password' }),
+          );
+        }
+        return originalEnd(...args);
+      }) as typeof res.end;
+    }
     requestContext.run({ bypassRls: true }, async () => {
       try {
         await authHandler(req, res);
