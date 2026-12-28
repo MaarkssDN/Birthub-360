@@ -38,19 +38,6 @@ const EVENTS_OF_INTEREST = new Set([
   'charge.refunded',
 ]);
 
-/**
- * Janela de dedupe por id de evento. O TTL padrão do replay guard (30min) cobre o retry dos
- * outros provedores, mas a Stripe reentrega webhooks por até 3 dias quando o endpoint falha —
- * com 30min, a mesma entrega reapareceria como "fresh" e seria reprocessada (hoje: log duplicado;
- * com a reconciliação de BILLING-003: risco de efeito financeiro duplicado). 4 dias = janela de
- * retry da Stripe + margem, sem reter estado indefinidamente.
- */
-export const STRIPE_WEBHOOK_DEDUPE_TTL_SECONDS = 4 * 24 * 60 * 60;
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 async function handleWebhook(req: Request, res: Response): Promise<void> {
   const connectionId = cleanStripeWebhookCopyText(
     routeParam(req.params.connectionId, 'connectionId'),
@@ -87,30 +74,11 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  let parsed: unknown;
+  let event: StripeWebhookEvent;
   try {
-    parsed = JSON.parse(rawBody.toString('utf8'));
+    event = JSON.parse(rawBody.toString('utf8'));
   } catch {
     res.status(400).json({ success: false, error: 'Corpo não é JSON válido.' });
-    return;
-  }
-
-  // JSON válido mas com forma errada (null, array, string, id/type não-string) é corpo malformado
-  // (400 do contrato OpenAPI), não 500: sem esta checagem, `event.id` sobre null lançava exceção
-  // não tratada e um id-objeto colidia no fingerprint ("[object Object]") com eventos distintos,
-  // gerando falso "duplicate-delivery" e descartando evento legítimo.
-  if (!isPlainObject(parsed)) {
-    res.status(400).json({ success: false, error: 'Evento malformado.' });
-    return;
-  }
-  const event = parsed as StripeWebhookEvent;
-  if (
-    (event.id !== undefined && typeof event.id !== 'string') ||
-    (event.type !== undefined && typeof event.type !== 'string') ||
-    (event.data !== undefined && !isPlainObject(event.data)) ||
-    (event.data?.object !== undefined && !isPlainObject(event.data.object))
-  ) {
-    res.status(400).json({ success: false, error: 'Evento malformado.' });
     return;
   }
 
@@ -120,36 +88,25 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  if (!EVENTS_OF_INTEREST.has(normalized.type)) {
-    // Eventos que não tratamos ainda (ex.: customer.created) são aceitos de propósito — devolver
-    // erro faria o Dashboard da Stripe mostrar o endpoint como "falhando" por eventos que nunca
-    // vamos processar. Mesmo padrão de bitrix.webhook.ts/birthVoice.webhook.ts. Ignorado NÃO
-    // consome o claim de dedupe: só evento que de fato processamos precisa de idempotência.
-    res.status(200).json({ success: true, ignored: normalized.type });
-    return;
-  }
-
   // A assinatura já prova autenticidade; o id do evento (estável mesmo em reentrega, garantido
   // pela própria Stripe) já basta como fingerprint — mesmo raciocínio de webhookDeliveryFingerprint
-  // nos outros webhooks deste projeto. TTL próprio (ver STRIPE_WEBHOOK_DEDUPE_TTL_SECONDS).
+  // nos outros webhooks deste projeto.
   const replayCheck = await claimWebhookDelivery(
     'stripe',
     webhookDeliveryFingerprint(connectionId, normalized.id),
-    STRIPE_WEBHOOK_DEDUPE_TTL_SECONDS,
   );
   if (replayCheck === 'replay') {
     res.status(200).json({ success: true, outcome: 'duplicate-delivery' });
     return;
   }
 
-  const object = (event.data?.object ?? {}) as Record<string, unknown>;
-  const cleanObjectId = cleanStripeWebhookCopyText(object.id) || null;
-  const cleanPaymentIntentFromObject = cleanStripeWebhookCopyText(object.payment_intent) || null;
-  // Em charge.refunded, data.object é a Charge (id "ch_...") e o PaymentIntent vem em
-  // object.payment_intent; logar object.id como paymentIntentId mascarava a trilha de auditoria.
-  const paymentIntentId =
-    cleanPaymentIntentFromObject ??
-    (normalized.type.startsWith('payment_intent.') ? cleanObjectId : null);
+  if (!EVENTS_OF_INTEREST.has(normalized.type)) {
+    // Eventos que não tratamos ainda (ex.: customer.created) são aceitos de propósito — devolver
+    // erro faria o Dashboard da Stripe mostrar o endpoint como "falhando" por eventos que nunca
+    // vamos processar. Mesmo padrão de bitrix.webhook.ts/birthVoice.webhook.ts.
+    res.status(200).json({ success: true, ignored: normalized.type });
+    return;
+  }
 
   logger.info(
     {
@@ -157,8 +114,7 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
       connectionId,
       eventId: normalized.id,
       eventType: normalized.type,
-      paymentIntentId,
-      objectId: cleanObjectId,
+      paymentIntentId: normalized.paymentIntentId,
     },
     '[stripe] Webhook de pagamento recebido e autenticado (sem reconciliação com Fatura ainda — BILLING-003)',
   );
