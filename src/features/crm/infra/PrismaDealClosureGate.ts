@@ -51,7 +51,7 @@ function requireCopyText(value: string | null | undefined, field: string): strin
 
 async function assertLeadInTenant(organizationId: string, leadId: string): Promise<void> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId, deletedAt: null },
+    where: { id: leadId, organizationId },
     select: { id: true },
   });
   if (!lead) throw new AppError('Lead não encontrado.', 404);

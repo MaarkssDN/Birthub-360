@@ -79,13 +79,8 @@ export function isValidStripeSignature({
   const tsValidation = validateWebhookTimestamp(timestamp, maxSkewSeconds, nowMs);
   if (!tsValidation.valid) return false;
 
-  // HMAC sobre os BYTES crus do corpo (não a re-codificação UTF-8 da string): a Stripe assina
-  // `"{timestamp}." + corpo` byte a byte; converter para string e voltar pode alterar sequências
-  // inválidas/multibyte e rejeitar uma entrega legítima (ou aceitar bytes diferentes dos assinados).
-  const expectedHex = createHmac('sha256', cleanSecret)
-    .update(`${timestamp}.`, 'utf8')
-    .update(rawBody)
-    .digest('hex');
+  const signedPayload = `${timestamp}.${rawBody.toString('utf8')}`;
+  const expectedHex = createHmac('sha256', cleanSecret).update(signedPayload).digest('hex');
   const expected = Buffer.from(expectedHex, 'utf8');
 
   // Testa contra CADA v1 do header (rotação de segredo pode mandar mais de um) — basta um bater.
