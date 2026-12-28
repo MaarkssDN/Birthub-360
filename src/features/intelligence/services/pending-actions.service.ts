@@ -75,7 +75,7 @@ export async function recordActionOutcome(
     return { alreadyRecorded: true as const, action };
   }
   const updated = await client.aIPendingAction.update({
-    where: { id },
+    where: { id, organizationId, executed: true, outcomeStatus: 'UNMEASURED' },
     data: {
       outcomeStatus: input.status,
       outcome: input.detail as object | undefined,
@@ -109,7 +109,7 @@ export async function approvePendingAction(
     return null;
   }
   const action = await client.aIPendingAction.update({
-    where: { id },
+    where: { id, organizationId, approved: false, discardedAt: null },
     data: { approved: true, approvedAt: new Date(), approvedBy: actorId },
   });
   const execution = await executeAndRecord(action);
@@ -150,7 +150,7 @@ export async function discardPendingAction(
   }
   // Preserva a decisão para auditoria e aprendizado; descartar não deve apagar o rastro da IA.
   await client.aIPendingAction.update({
-    where: { id: pendingAction.id },
+    where: { id: pendingAction.id, organizationId, approved: false, discardedAt: null },
     data: { discardedAt: new Date(), discardedBy: actorId },
   });
   return true;

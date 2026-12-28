@@ -3,6 +3,7 @@
  * UseCases for organization settings and preferences
  */
 
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { ISettingsRepository, OrganizationSettings } from '../domain/SettingsDomain.js';
 
 export class SettingsUseCases {
@@ -25,7 +26,11 @@ export class SettingsUseCases {
     if (!settings.organizationId) {
       throw new Error('Identificador da organização é obrigatório');
     }
+    const companyName = typeof settings.companyName === 'string' ? settings.companyName.trim() : '';
+    if (!companyName || companyName.length > 200) {
+      throw new AppError('companyName é obrigatório (1–200 caracteres)', 400);
+    }
 
-    return this.settingsRepository.saveSettings(settings);
+    return this.settingsRepository.saveSettings({ ...settings, companyName });
   }
 }
