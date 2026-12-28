@@ -31,7 +31,6 @@ export interface UsageSummary {
   totalCost: number;
   totalCalls: number;
   avgLatencyMs: number;
-  unattributedCalls?: number;
   /** Custo do mês corrente, para comparação com o período todo. */
   costThisMonth: number;
   byModel: UsageByModel[];
