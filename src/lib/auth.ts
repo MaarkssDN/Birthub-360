@@ -292,6 +292,7 @@ export const auth = betterAuth({
       // (fail-closed, anti-enumeração) — nunca 500 vazio (ST101).
       let user: { lockedUntil: Date | null } | null;
       try {
+        // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- auth-pre-tenant, model User, select minimo, where email exato, fail-closed anti-enumeracao; revisao Nilo13 2026-12-28
         user = await requestContext.run({ bypassRls: true }, () =>
           prisma.user.findUnique({
             where: { email },
@@ -339,6 +340,7 @@ export const auth = betterAuth({
       // Bypass escopado pré-tenant como no before; falha só registra e retorna.
       let user: { id: string; failedLoginAttempts: number; lockedUntil: Date | null } | null;
       try {
+        // nosemgrep: birthub.no-bypass-rls-outside-allowlist -- auth-pre-tenant, model User, select minimo, where email exato, fail-closed anti-enumeracao; revisao Nilo13 2026-12-28
         user = await requestContext.run({ bypassRls: true }, () =>
           prisma.user.findUnique({
             where: { email },
