@@ -142,4 +142,11 @@ export class PrismaUsageRepository implements UsageRepository {
     });
     return cleanNumber(result._sum.cost);
   }
+
+  async countUnattributed(since: Date): Promise<number> {
+    const count = await prisma.aILog.count({
+      where: { organizationId: null, createdAt: { gte: since } },
+    });
+    return cleanNumber(count);
+  }
 }
