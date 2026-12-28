@@ -4,7 +4,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { env } from '../config/env.js';
 import { parseAllowedOrigins, trustedOriginFromUrl } from '../config/network.js';
-import { requestContext } from './async-context.js';
+import { requestContext, runPreTenantIdentity } from './async-context.js';
 import { AuditService } from './audit/audit.service.js';
 import { hashPasswordArgon2id, verifyPasswordHash } from './auth/password-hash.js';
 import { rehashLegacyPasswordOnLogin } from './auth/rehash-on-login.js';
@@ -292,7 +292,7 @@ export const auth = betterAuth({
       // (fail-closed, anti-enumeração) — nunca 500 vazio (ST101).
       let user: { lockedUntil: Date | null } | null;
       try {
-        user = await requestContext.run({ bypassRls: true }, () =>
+        user = await runPreTenantIdentity(() =>
           prisma.user.findUnique({
             where: { email },
             select: { lockedUntil: true },
@@ -322,7 +322,7 @@ export const auth = betterAuth({
       if (ctx.path === '/change-password') {
         const userId = ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id;
         if (userId && !isAPIError(ctx.context.returned)) {
-          await requestContext.run({ bypassRls: true }, () =>
+          await runPreTenantIdentity(() =>
             prisma.user.update({ where: { id: userId }, data: { mustChangePassword: false } }),
           );
         }
@@ -339,7 +339,7 @@ export const auth = betterAuth({
       // Bypass escopado pré-tenant como no before; falha só registra e retorna.
       let user: { id: string; failedLoginAttempts: number; lockedUntil: Date | null } | null;
       try {
-        user = await requestContext.run({ bypassRls: true }, () =>
+        user = await runPreTenantIdentity(() =>
           prisma.user.findUnique({
             where: { email },
             select: { id: true, failedLoginAttempts: true, lockedUntil: true },
@@ -551,7 +551,7 @@ export const auth = betterAuth({
             // rotular toda organização nova como "... Birth Hub 360 Operações" ficaria simplesmente
             // errado para qualquer outra empresa que se cadastre.
             // O middleware de /api/auth (server.ts) já roda toda esta rota sob
-            // requestContext.run({ bypassRls: true }, ...) — sem tenant conhecido ainda,
+            // bypass pré-tenant (runPreTenantIdentity) — sem tenant conhecido ainda,
             // o INSERT nesta Organization (e, logo em seguida, o de User) só passa pela
             // policy de RLS via esse bypass ou via app.current_tenant_id = id/organizationId.
             // Geramos o id aqui, antes do insert, e usamos ele mesmo como tenantId do
