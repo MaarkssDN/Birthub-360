@@ -139,11 +139,13 @@ export const commercialLineItemSchema = z.object({
   productId: optionalCopyText(128),
   name: copyText(180),
   sku: optionalCopyText(80),
-  quantity: copyNumber().pipe(z.number().positive()),
-  unitPrice: copyNumber().pipe(z.number().min(0)),
+  // ST101 fwWnQm: tetos alinhados a crmDealItemSchema — sem teto, quantity*unitPrice
+  // transborda para Infinity e roundMoney lançava Error genérico (500) em vez de 400.
+  quantity: copyNumber().pipe(z.number().min(0.0001).max(1e6)),
+  unitPrice: copyNumber().pipe(z.number().min(0).max(1e9)),
   discountPercent: percentage.default(0),
   taxPercent: percentage.default(0),
-  total: copyNumber().pipe(z.number().min(0)).optional(),
+  total: copyNumber().pipe(z.number().min(0).max(1e15)).optional(),
 });
 
 export const crmDocumentSchema = z.object({
