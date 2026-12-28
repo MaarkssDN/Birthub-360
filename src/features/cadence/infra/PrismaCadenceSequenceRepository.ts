@@ -19,19 +19,16 @@ export class PrismaCadenceSequenceRepository implements CadenceSequenceRepositor
   }
 
   /**
-   * `where` só por `id` — mesmo padrão de `PrismaCadenceRunRepository.save` (upsert por `id`
-   * apenas): `id` (cuid) já é globalmente único no Prisma, e a posse pela organização já foi
-   * verificada por `findById` (que filtra por `organizationId`) antes de `setActive` ser chamado
-   * em `deactivateCadenceSequence`. `organizationId` não pode compor `where` de um `update` sem
-   * um índice único composto que inclua os dois campos, e não existe um aqui.
+   * Escrita amarrada ao tenant (extendedWhereUnique do Prisma: campo não-único
+   * ao lado do `id` único), sem janela check-then-write só por `id`.
    */
   async setActive(
-    _organizationId: string,
+    organizationId: string,
     id: string,
     active: boolean,
   ): Promise<CadenceSequenceRow> {
     return prisma.cadenceSequence.update({
-      where: { id },
+      where: { id, organizationId, deletedAt: null },
       data: { active },
     });
   }

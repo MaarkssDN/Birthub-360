@@ -202,7 +202,7 @@ function sendError(
   res: Response,
   status: number,
   error: string,
-  options?: { code?: ApiErrorCode; details?: unknown },
+  options?: { code?: ApiErrorCode; details?: unknown; retryable?: boolean },
 ): void {
   const code = options?.code ?? codeForStatus(status);
   const codeSlug = code.toLowerCase().replace(/_/g, '-');
@@ -213,7 +213,7 @@ function sendError(
     success: false,
     error,
     code,
-    retryable: isRetryableStatus(status),
+    retryable: options?.retryable ?? isRetryableStatus(status),
     requestId: resolveRequestId(req, res),
 
     // RFC 7807 Problem Details
@@ -274,12 +274,76 @@ export const errorHandler = (
   }
 
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
-    if (err.code === 'P2002') {
-      sendError(req, res, 409, 'Conflito de Dados: Este registro já existe.', { code: 'CONFLICT' });
-      return;
-    }
-    if (err.code === 'P2025') {
-      sendError(req, res, 404, 'Registro não encontrado.', { code: 'NOT_FOUND' });
+    // Contrato de erros do Prisma: rejeição de dado do pedido é 400, ausência
+    // é 404, violação de integridade é 409, indisponibilidade transitória do
+    // banco é 503 e conflito de transação é 409 retentável. Antes, tudo que
+    // não era P2002/P2025 caía em 500 — inclusive entrada inválida que a
+    // validação da rota não pegou (valor longo demais, FK inexistente).
+    // A mensagem do Prisma nunca é devolvida (cita tabela/coluna/valor).
+    const prismaMapping: Record<
+      string,
+      { status: number; message: string; code: ApiErrorCode; retryable?: boolean }
+    > = {
+      P2000: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2001: { status: 404, message: 'Registro não encontrado.', code: 'NOT_FOUND' },
+      P2002: {
+        status: 409,
+        message: 'Conflito de Dados: Este registro já existe.',
+        code: 'CONFLICT',
+      },
+      P2003: {
+        status: 409,
+        message: 'Conflito de Dados: registro relacionado inexistente ou em uso.',
+        code: 'CONFLICT',
+      },
+      P2004: { status: 409, message: 'Conflito de Dados.', code: 'CONFLICT' },
+      P2005: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2006: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2007: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2011: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2012: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2013: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2014: { status: 409, message: 'Conflito de Dados.', code: 'CONFLICT' },
+      P2015: { status: 404, message: 'Registro não encontrado.', code: 'NOT_FOUND' },
+      P2017: {
+        status: 422,
+        message: 'Registros relacionados não estão conectados.',
+        code: 'UNPROCESSABLE_ENTITY',
+      },
+      P2018: { status: 404, message: 'Registro não encontrado.', code: 'NOT_FOUND' },
+      P2019: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2020: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2024: {
+        status: 503,
+        message: 'Serviço temporariamente indisponível.',
+        code: 'SERVICE_UNAVAILABLE',
+      },
+      P2025: { status: 404, message: 'Registro não encontrado.', code: 'NOT_FOUND' },
+      P2028: {
+        status: 503,
+        message: 'Serviço temporariamente indisponível.',
+        code: 'SERVICE_UNAVAILABLE',
+      },
+      P2029: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2033: { status: 400, message: 'Dados inválidos na requisição.', code: 'VALIDATION_ERROR' },
+      P2034: {
+        status: 409,
+        message: 'Conflito de Dados: tente novamente.',
+        code: 'CONFLICT',
+        retryable: true,
+      },
+      P2037: {
+        status: 503,
+        message: 'Serviço temporariamente indisponível.',
+        code: 'SERVICE_UNAVAILABLE',
+      },
+    };
+    const mapped = prismaMapping[err.code];
+    if (mapped) {
+      sendError(req, res, mapped.status, mapped.message, {
+        code: mapped.code,
+        retryable: mapped.retryable,
+      });
       return;
     }
   }
