@@ -242,6 +242,43 @@ describe('errorHandler Middleware', () => {
     });
   });
 
+  describe('mapeamento Prisma além de P2002/P2025 (2ª frente backend/contratos)', () => {
+    const cases: Array<{
+      prismaCode: string;
+      status: number;
+      code: string;
+      retryable: boolean;
+    }> = [
+      { prismaCode: 'P2000', status: 400, code: 'VALIDATION_ERROR', retryable: false },
+      { prismaCode: 'P2003', status: 409, code: 'CONFLICT', retryable: false },
+      { prismaCode: 'P2011', status: 400, code: 'VALIDATION_ERROR', retryable: false },
+      { prismaCode: 'P2015', status: 404, code: 'NOT_FOUND', retryable: false },
+      { prismaCode: 'P2017', status: 422, code: 'UNPROCESSABLE_ENTITY', retryable: false },
+      { prismaCode: 'P2024', status: 503, code: 'SERVICE_UNAVAILABLE', retryable: true },
+      { prismaCode: 'P2028', status: 503, code: 'SERVICE_UNAVAILABLE', retryable: true },
+      // Conflito de transação é 409, mas retentável — exceção à regra geral do 409.
+      { prismaCode: 'P2034', status: 409, code: 'CONFLICT', retryable: true },
+    ];
+
+    for (const { prismaCode, status, code, retryable } of cases) {
+      it(`${prismaCode} -> ${status} ${code}, retryable ${retryable}, sem vazar a mensagem do Prisma`, () => {
+        const error = new Prisma.PrismaClientKnownRequestError(
+          'detalhe interno com tabela/coluna/valor',
+          { code: prismaCode, clientVersion: '5.0.0' },
+        );
+        const { req, res, next } = buildReqRes();
+
+        errorHandler(error, req, res, next);
+
+        expect(res.status).toHaveBeenCalledWith(status);
+        const body = (res.json as ReturnType<typeof vi.fn>).mock.calls[0][0];
+        expect(body.code).toBe(code);
+        expect(body.retryable).toBe(retryable);
+        expect(body.error).not.toContain('detalhe interno');
+      });
+    }
+  });
+
   describe('negociação de conteúdo RFC 7807 — leitura defensiva do header Accept', () => {
     const PROBLEM_JSON = 'application/problem+json; charset=utf-8';
 
