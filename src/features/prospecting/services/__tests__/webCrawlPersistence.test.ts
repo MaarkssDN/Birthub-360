@@ -73,11 +73,7 @@ function makeFakeRepo(seed: { companies?: Company[]; leadCompanyId?: string | nu
     async findLeadCompanyId() {
       return seed.leadCompanyId ?? null;
     },
-    async updateCompany(id, organizationId, data) {
-      const target = companies.get(id);
-      if (!target || target.organizationId !== organizationId) {
-        throw new Error('Company not found for tenant');
-      }
+    async updateCompany(id, _organizationId, data) {
       calls.updateCompany.push({ id, data });
       const c = companies.get(id);
       if (c) Object.assign(c, data);

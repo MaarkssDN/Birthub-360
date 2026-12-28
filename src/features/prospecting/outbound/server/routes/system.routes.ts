@@ -20,6 +20,7 @@ import {
   tenantCompany,
   normalizeTenantCompany,
 } from '../auth.js';
+import { clampQueryLimit } from '../../../../../shared/http/queryLimit.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 
 export const systemRouter = Router();
@@ -141,7 +142,7 @@ systemRouter.get('/error-reports', async (req: Request, res: Response) => {
   try {
     const db = await getDatabase();
     const company = tenantCompany(req);
-    const limit = Math.min(Math.max(1, Number(req.query.limit) || 50), 200);
+    const limit = clampQueryLimit(req.query.limit, { defaultLimit: 50, maxLimit: 200 });
     const result = await db.exec(
       `SELECT * FROM error_reports
        WHERE user_id IS NULL OR user_id IN (
