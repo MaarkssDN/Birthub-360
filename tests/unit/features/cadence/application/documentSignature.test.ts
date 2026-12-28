@@ -57,7 +57,7 @@ describe('requestDocumentSignature', () => {
     expect(provider.sendForSignature).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1', documentId: 'doc-1' }),
     );
-    expect(repository.markSent).toHaveBeenCalledWith('request-1', 'provider-request-1');
+    expect(repository.markSent).toHaveBeenCalledWith('request-1', expect.any(String), 'provider-request-1');
   });
 });
 

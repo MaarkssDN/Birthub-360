@@ -6,6 +6,7 @@ import {
   toPrismaAutomationTrigger,
 } from '../../../lib/enumMap.js';
 import { prisma } from '../../../lib/prisma.js';
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type { Automation, AutomationRepository } from '../domain/Automation.js';
 
 /**
@@ -69,10 +70,10 @@ export class PrismaAutomationRepository implements AutomationRepository {
 
   async update(organizationId: string, id: string, data: Partial<Automation>): Promise<Automation> {
     const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Automation not found');
+    if (!existing) throw new AppError('Automation not found', 404);
 
     const updated = await prisma.automation.update({
-      where: { id },
+      where: { id, organizationId },
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
@@ -95,8 +96,8 @@ export class PrismaAutomationRepository implements AutomationRepository {
 
   async delete(organizationId: string, id: string): Promise<Automation> {
     const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
-    if (!existing) throw new Error('Automation not found');
-    const deleted = await prisma.automation.delete({ where: { id } });
+    if (!existing) throw new AppError('Automation not found', 404);
+    const deleted = await prisma.automation.delete({ where: { id, organizationId } });
     return serializeAutomation(deleted) as Automation;
   }
 }
