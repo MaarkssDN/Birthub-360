@@ -75,22 +75,6 @@ const copyDatetime = z.string().transform(cleanCopyText).pipe(z.string().datetim
 
 const optionalText = optionalCopyText(5000);
 
-/**
- * FIX-PIPELINES-43/44: cópia de PDF/planilha/página traz campo máquina/rótulo do
- * documento em largura total ou com zero-width — enum fullwidth era rejeitado
- * no parse da rota e id/moeda gravavam incasáveis. NFKC dobra fullwidth/NBSP
- * para ASCII e zero-width/BOM/hífen suave são removidos antes de validar;
- * só-invisível vale como ausente (opcional) ou vazio (obrigatório, rejeita).
- */
-function cleanCopyUnknown(value: unknown): unknown {
-  return typeof value === 'string' ? cleanCopyText(value) : value;
-}
-const copyOptionalString = <T extends z.ZodTypeAny>(schema: T) =>
-  z.preprocess((value) => {
-    const cleaned = cleanCopyUnknown(value);
-    return cleaned === '' ? undefined : cleaned;
-  }, schema);
-
 export const crmProductSchema = z.object({
   name: copyText(180),
   description: optionalText,
@@ -249,10 +233,8 @@ export type CrmDocumentUpdateInput = z.infer<typeof crmDocumentUpdateSchema>;
  * não tem contato vinculado com e-mail.
  */
 export const crmDocumentSignatureRequestSchema = z.object({
-  signerEmail: copyOptionalString(
-    z.string().trim().email('signerEmail deve ser um e-mail válido.').optional(),
-  ),
-  signerName: copyOptionalString(z.string().trim().min(1).max(200).optional()),
+  signerEmail: z.string().trim().email('signerEmail deve ser um e-mail válido.').optional(),
+  signerName: z.string().trim().min(1).max(200).optional(),
 });
 
 export type CrmDocumentSignatureRequestInput = z.infer<typeof crmDocumentSignatureRequestSchema>;
