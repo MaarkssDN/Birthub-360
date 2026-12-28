@@ -111,3 +111,13 @@ export function runWithContext<R>(
   const tenantId = (context.organizationId || context.tenantId)?.trim();
   return requestContext.run({ tenantId, userId: context.userId, role: context.role }, callback);
 }
+
+/**
+ * Leitura/escrita de identidade pré-tenant (login/lockout, ST101): antes da sessão não há
+ * tenantId e User tem FORCE RLS. Bypass restrito, na camada Prisma, ao allowlist de models
+ * de identidade — nunca Company/Lead/etc. Dono do mecanismo: este arquivo (allowlist Semgrep
+ * birthub.no-bypass-rls-outside-allowlist); revisão 13 Nilo. Não usar fora de auth pré-tenant.
+ */
+export function runPreTenantIdentity<R>(callback: () => Promise<R> | R): Promise<R> | R {
+  return requestContext.run({ bypassRls: true }, callback);
+}
