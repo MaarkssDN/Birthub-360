@@ -379,14 +379,14 @@ export class PrismaActivityRepository implements ActivityRepository {
     });
     if (!existing) throw new AppError('Activity not found', 404);
 
+    const deletedAt = new Date();
     const { count } = await prisma.activity.updateMany({
       where: { id, organizationId, deletedAt: null },
-      data: { deletedAt: new Date() },
+      data: { deletedAt },
     });
     if (count === 0) throw new AppError('Activity not found', 404);
-    const deleted = await prisma.activity.findFirstOrThrow({
-      where: { id, organizationId },
-    });
-    return serializeActivity(deleted) as unknown as Activity;
+    // Não reler após soft-delete: o interceptor injeta deletedAt:null e
+    // findFirstOrThrow lançaria P2025 (404 genérico) com delete gravado.
+    return serializeActivity({ ...existing, deletedAt }) as unknown as Activity;
   }
 }
