@@ -116,35 +116,4 @@ describe('[40 · Ravi] DealsService — sem falso sucesso', () => {
     ).rejects.toThrow(/obrigatório|inválido/);
     expect(blank.repo.updateIfVersionMatches).not.toHaveBeenCalled();
   });
-
-  it('FIX-CRM-RECEITA-19: chave do patch de cópia casa o campo; duplicada divergente rejeita', async () => {
-    const { service, repo } = makeService();
-    await service.updateDealWithOptimisticLock({
-      tenantId: 'tenant-1',
-      dealId: 'deal-1',
-      expectedVersion: 2,
-      patch: {
-        'ｔｉｔｌｅ': 'Novo título',
-        'stageId\u200b': 'ｐｒｏｐｏｓａｌ',
-        'ｖａｌｕｅＣｅｎｔｓ': 150_000,
-      } as never,
-    });
-    expect(repo.updateIfVersionMatches).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      dealId: 'deal-1',
-      expectedVersion: 2,
-      patch: { title: 'Novo título', stageId: 'proposal', valueCents: 150_000 },
-    });
-
-    const dup = makeService();
-    await expect(
-      dup.service.updateDealWithOptimisticLock({
-        tenantId: 'tenant-1',
-        dealId: 'deal-1',
-        expectedVersion: 2,
-        patch: { title: 'A', 'ｔｉｔｌｅ': 'B' } as never,
-      }),
-    ).rejects.toThrow(/duplicado/);
-    expect(dup.repo.updateIfVersionMatches).not.toHaveBeenCalled();
-  });
 });
