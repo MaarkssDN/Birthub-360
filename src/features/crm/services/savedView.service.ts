@@ -6,32 +6,13 @@ import type {
 } from '../domain/SavedView.js';
 import { prismaSavedViewRepository } from '../infra/PrismaSavedViewRepository.js';
 
-export type { SavedViewEntity, SavedViewFilters, SavedViewRepository };
+export type { SavedViewFilters, SavedViewEntity, SavedViewRepository };
 
-// FIX-LEADS-55 / FIX-CRM-RECEITA: cópia de PDF/planilha/página traz fullwidth/zero-width —
-// nome/filtro só-invisível rejeita com 400, funil em variante normaliza para Lead/Negocio
-// e tenant/usuário/filtro em variante gravam/consultam na forma limpa.
-function cleanCopyText(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .normalize('NFKC')
-    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-const VALID_FUNNELS = new Map([
-  ['lead', 'Lead'],
-  ['negocio', 'Negocio'],
-]);
+const VALID_FUNNELS = new Set(['Lead', 'Negocio']);
 const FILTER_KEYS = new Set(['owner', 'q']);
 
-function cleanFunnel(value: unknown): string | null {
-  return VALID_FUNNELS.get(cleanCopyText(value).toLowerCase()) ?? null;
-}
-
 function requireId(value: string, field: string): string {
-  const normalized = cleanCopyText(value);
+  const normalized = typeof value === 'string' ? value.trim() : '';
   if (!normalized) throw new AppError(`${field} é obrigatório.`, 400);
   return normalized;
 }
@@ -51,36 +32,12 @@ function validateFilters(filters: SavedViewFilters | undefined): SavedViewFilter
   for (const key of ['owner', 'q'] as const) {
     const value = filters[key];
     if (value === undefined) continue;
-    const cleaned = cleanCopyText(value);
-    if (!cleaned) {
+    if (typeof value !== 'string' || !value.trim()) {
       throw new AppError(`Filtro "${key}" deve ser uma string não vazia.`, 400);
     }
-    validated[key] = cleaned;
+    validated[key] = value.trim();
   }
   return validated;
-}
-
-function cleanFiltersRead(filters: unknown): SavedViewFilters {
-  if (!filters || typeof filters !== 'object' || Array.isArray(filters)) return {};
-  const raw = filters as Record<string, unknown>;
-  const owner = cleanCopyText(raw.owner);
-  const q = cleanCopyText(raw.q);
-  return {
-    ...(owner ? { owner } : {}),
-    ...(q ? { q } : {}),
-  };
-}
-
-function normalizeView(view: SavedViewEntity): SavedViewEntity {
-  return {
-    ...view,
-    id: cleanCopyText(view.id) || view.id,
-    organizationId: cleanCopyText(view.organizationId),
-    userId: cleanCopyText(view.userId),
-    name: cleanCopyText(view.name),
-    funnel: cleanFunnel(view.funnel) ?? cleanCopyText(view.funnel),
-    filters: cleanFiltersRead(view.filters),
-  };
 }
 
 export class SavedViewService {
@@ -90,16 +47,10 @@ export class SavedViewService {
     const org = requireId(organizationId, 'organizationId');
     const user = requireId(userId, 'userId');
     const views = await this.repository.listByUser(org, user);
-    const normalized = views.map(normalizeView);
-    if (normalized.some((v) => v.organizationId !== org || v.userId !== user)) {
+    if (views.some((v) => v.organizationId !== org || v.userId !== user)) {
       throw new AppError('Repositório retornou view de outro tenant/usuário.', 500);
     }
-    const seen = new Set<string>();
-    return normalized.filter((view) => {
-      if (seen.has(view.id)) return false;
-      seen.add(view.id);
-      return true;
-    });
+    return views;
   }
 
   async createSavedView(
@@ -110,15 +61,14 @@ export class SavedViewService {
     // Corpo JSON não é tipado em runtime: `{"name": {}}` chegava a `.trim()` e virava 500.
     const org = requireId(organizationId, 'organizationId');
     const user = requireId(userId, 'userId');
-    const name = cleanCopyText(input.name);
+    const name = typeof input.name === 'string' ? input.name.trim() : '';
     if (!name) {
       throw new AppError('Nome da view é obrigatório.', 400);
     }
     if (name.length > 200) {
       throw new AppError('Nome da view deve ter no máximo 200 caracteres.', 400);
     }
-    const funnel = cleanFunnel(input.funnel);
-    if (!funnel) {
+    if (typeof input.funnel !== 'string' || !VALID_FUNNELS.has(input.funnel)) {
       throw new AppError('Funil inválido — use "Lead" ou "Negocio".', 400);
     }
 
@@ -126,14 +76,13 @@ export class SavedViewService {
       organizationId: org,
       userId: user,
       name,
-      funnel,
+      funnel: input.funnel,
       filters: validateFilters(input.filters),
     });
-    const normalized = normalizeView(created);
-    if (normalized.organizationId !== org || normalized.userId !== user) {
+    if (created.organizationId !== org || created.userId !== user) {
       throw new AppError('Repositório retornou view de outro tenant/usuário.', 500);
     }
-    return normalized;
+    return created;
   }
 
   async deleteSavedView(organizationId: string, userId: string, id: string): Promise<void> {
