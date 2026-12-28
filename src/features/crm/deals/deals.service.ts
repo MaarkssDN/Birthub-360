@@ -55,8 +55,6 @@ export class InvalidDealPatchError extends Error {
 }
 
 const PATCH_KEYS = new Set(['title', 'stageId', 'valueCents']);
-/** Teto do lote atômico: transação gigante segura locks e estoura timeout sem erro claro. */
-export const MAX_DEAL_BATCH_SIZE = 500;
 
 // Cópia de PDF/planilha/página traz id em largura total ou com zero-width:
 // NFKC dobra fullwidth/NBSP para ASCII e invisível sai — nenhum faz parte de id real.
@@ -97,9 +95,7 @@ function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
   }
   const unknown = keys.filter((k) => !PATCH_KEYS.has(k));
   if (unknown.length > 0) {
-    throw new InvalidDealPatchError(
-      `campo(s) não permitido(s) no patch: ${unknown.join(', ')}. Permitidos: title, stageId, valueCents.`,
-    );
+    throw new InvalidDealPatchError(`campo(s) desconhecido(s): ${unknown.join(', ')}.`);
   }
   patch = canonical as DealUpdatePatch;
   // Título é texto do usuário: só invisível sai e bordas aparadas (sem NFKC —
@@ -128,9 +124,9 @@ function assertValidDealPatch(patch: DealUpdatePatch): DealUpdatePatch {
   }
   if (
     patch.valueCents !== undefined &&
-    (!Number.isSafeInteger(patch.valueCents) || patch.valueCents < 0)
+    (!Number.isInteger(patch.valueCents) || patch.valueCents < 0)
   ) {
-    throw new InvalidDealPatchError('valueCents deve ser um inteiro seguro >= 0 (centavos).');
+    throw new InvalidDealPatchError('valueCents deve ser um inteiro >= 0 (centavos).');
   }
   return {
     ...(title ? { title } : {}),
@@ -193,11 +189,6 @@ export class DealsService {
     if (!Array.isArray(params.deals) || params.deals.length === 0) {
       throw new Error('A lista de deals para atualização em lote não pode ser vazia.');
     }
-    if (params.deals.length > MAX_DEAL_BATCH_SIZE) {
-      throw new InvalidDealPatchError(
-        `lote com ${params.deals.length} deals excede o máximo de ${MAX_DEAL_BATCH_SIZE} por transação.`,
-      );
-    }
     // dealId duplicado na mesma leva faria a 2ª tentativa falhar com
     // OptimisticLockConflictError (a versão já foi incrementada pela 1ª) — erro enganoso
     // para o que é um defeito de entrada do cliente. Detectar antes de abrir a transação.
@@ -212,14 +203,12 @@ export class DealsService {
           `expectedVersion deve ser um inteiro positivo (>= 1) para o deal "${item.dealId}".`,
         );
       }
-      // 'd-1' e ' d-1 ' são o mesmo deal: deduplicar pelo id normalizado.
-      const normalizedDealId = item.dealId.trim();
-      if (seen.has(normalizedDealId)) {
+      if (seen.has(item.dealId)) {
         throw new InvalidDealPatchError(
-          `dealId "${normalizedDealId}" aparece duplicado na atualização em lote.`,
+          `dealId "${item.dealId}" aparece duplicado na atualização em lote.`,
         );
       }
-      seen.add(normalizedDealId);
+      seen.add(item.dealId);
     }
     return this.repo.runInTransaction(async (txRepo) => {
       const results: DealRecord[] = [];
