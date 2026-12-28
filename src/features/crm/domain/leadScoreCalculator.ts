@@ -43,48 +43,20 @@ export interface LeadScoreResult {
 }
 
 /**
- * FIX-LEADS-61 / FIX-PIPELINES-54: valor BANT gravado/importado com artefato de cópia
- * (fullwidth, zero-width, BOM, hífen suave, NBSP) casa a forma limpa — antes 'ａｐｒｏｖａｄｏ'
- * caía no default 0 de cada switch e um lead quente virava Frio em silêncio. Só-invisível vale
- * ausente (undefined, pontuação 0, sem inventar qualificação). Caixa preservada em
- * `cleanBantCopyText`; `calculateLeadScore` normaliza caixa, acento e separador antes do switch.
+ * Cópia de PDF/planilha/página ou chamador interno/IA traz o enum BANT em largura
+ * total ou com zero-width (`ａｐｒｏｖａｄｏ`, `decisor_clevel\u200b`): sem limpar, o
+ * switch cru zerava o eixo e o lead qualificado caía de temperatura. NFKC dobra
+ * fullwidth/NBSP para ASCII e zero-width/BOM/hífen suave saem; acento e caixa dos
+ * valores legados (`Decisor`, `Médio`) são preservados. Só-invisível vale como
+ * ausente e segue caindo no default (0).
  */
-export function cleanBantCopyText(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined;
-  const cleaned = value
-    .normalize('NFKC')
-    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cleaned === '' ? undefined : cleaned;
-}
-
-export function normalizeBantQualification<T extends Record<string, unknown>>(
-  draft: T | null | undefined,
-): T {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(draft ?? {})) {
-    const cleanKey = cleanBantCopyText(key);
-    if (!cleanKey) continue;
-    if (typeof value === 'string') {
-      const cleanValue = cleanBantCopyText(value);
-      if (!cleanValue) continue;
-      out[cleanKey] = cleanValue;
-    } else if (value != null) {
-      out[cleanKey] = value;
-    }
-  }
-  return out as T;
-}
-
-function normalizeBantValue(value: unknown): string {
-  const cleaned = cleanBantCopyText(value);
-  if (!cleaned) return '';
-  return cleaned
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\s-]+/g, '_');
+function cleanBantValue(value: string | undefined): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .trim()
+    : '';
 }
 
 /**
@@ -97,7 +69,7 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   let timingScore: number;
 
   // 1. Budget (0 a 25)
-  switch (normalizeBantValue(data.budget)) {
+  switch (cleanBantValue(data.budget)) {
     case 'aprovado':
       budgetScore = 25;
       break;
@@ -113,17 +85,17 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   }
 
   // 2. Authority (0 a 25)
-  switch (normalizeBantValue(data.authority)) {
+  switch (cleanBantValue(data.authority)) {
     case 'decisor_clevel':
-    case 'decisor':
+    case 'Decisor':
       authorityScore = 25;
       break;
     case 'influenciador_gerente':
-    case 'influenciador':
+    case 'Influenciador':
       authorityScore = 18;
       break;
     case 'usuario_operacional':
-    case 'usuario':
+    case 'Usuário':
       authorityScore = 10;
       break;
     default:
@@ -132,17 +104,17 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   }
 
   // 3. Need (0 a 25)
-  switch (normalizeBantValue(data.need)) {
+  switch (cleanBantValue(data.need)) {
     case 'critica_urgente':
-    case 'alto':
+    case 'Alto':
       needScore = 25;
       break;
     case 'moderada_otimizacao':
-    case 'medio':
+    case 'Médio':
       needScore = 15;
       break;
     case 'curiosidade_benchmarking':
-    case 'baixo':
+    case 'Baixo':
       needScore = 5;
       break;
     default:
@@ -155,7 +127,7 @@ export function calculateLeadScore(data: BantQualificationData = {}): LeadScoreR
   // o bônus não é mais aplicado (ver comentário de `activePlaybook` acima).
 
   // 4. Timing (0 a 25)
-  switch (normalizeBantValue(data.timing)) {
+  switch (cleanBantValue(data.timing)) {
     case 'imediato_30d':
       timingScore = 25;
       break;
