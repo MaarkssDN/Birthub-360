@@ -95,8 +95,14 @@ afterEach(() => {
 
 describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
   it('chama offlineSyncService.clearQueue() antes do redirect para /login', async () => {
+    suspendSyncMock.mockImplementation(() => {
+      eventOrder.push('suspendSync');
+    });
     clearQueueMock.mockImplementation(async () => {
       eventOrder.push('clearQueue');
+    });
+    setTenantScopeMock.mockImplementation(async () => {
+      eventOrder.push('setTenantScope:null');
     });
 
     render(
@@ -117,7 +123,16 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
     // mock, então contar essa chamada seria flaky.
     expect(setTenantScopeMock).toHaveBeenCalledWith(null);
     // Expurgo deve ocorrer ANTES do redirect — senão a navegação pode abortar a limpeza.
-    expect(eventOrder.indexOf('clearQueue')).toBeLessThan(eventOrder.indexOf('redirect'));
+    expect(eventOrder.indexOf('suspendSync')).toBeLessThan(
+      eventOrder.indexOf('clearQueue'),
+    );
+    expect(eventOrder.indexOf('clearQueue')).toBeLessThan(
+      eventOrder.indexOf('setTenantScope:null'),
+    );
+    expect(setTenantScopeMock).toHaveBeenCalledWith(null);
+    expect(eventOrder.indexOf('setTenantScope:null')).toBeLessThan(
+      eventOrder.indexOf('redirect'),
+    );
   });
 
   it('redireciona para /login mesmo se clearQueue nunca resolver (timeout de 3s — ressalva 24)', async () => {
@@ -141,6 +156,7 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
     expect(warnSpy).toHaveBeenCalledWith(
       expect.stringContaining('Expurgo da fila offline excedeu 3s'),
     );
+    expect(suspendSyncMock).toHaveBeenCalled();
     warnSpy.mockRestore();
   });
 
@@ -233,5 +249,36 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
     await waitFor(() => expect(hrefSet).toContain('/login'));
     expect(scrubMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AuthContext.logout — fechamento de escopo não trava redirect', () => {
+  it('setTenantScope(null) que nunca resolve não trava o redirect (timeout global)', async () => {
+    setTenantScopeMock.mockImplementation(() => new Promise<void>(() => {}));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <AuthProvider>
+        <LogoutButton />
+      </AuthProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'sair' }));
+    await waitFor(() => expect(hrefSet).toContain('/login'), { timeout: 8000 });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Expurgo da fila offline excedeu 3s'),
+    );
+    warnSpy.mockRestore();
+  });
+
+  it('rejeição de setTenantScope(null) ainda redireciona (best-effort)', async () => {
+    setTenantScopeMock.mockRejectedValue(new Error('storage indisponível'));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(
+      <AuthProvider>
+        <LogoutButton />
+      </AuthProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'sair' }));
+    await waitFor(() => expect(hrefSet).toContain('/login'));
+    errorSpy.mockRestore();
   });
 });

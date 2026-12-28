@@ -10,6 +10,7 @@
 import { api } from '../../lib/api.js';
 import { createDefaultOfflineStorage } from './services/encryptedOfflineStorage.service.js';
 import type { StorageAdapter } from './services/offlineStorageAdapter.js';
+import { offlineScopeGuard } from './offlineScopeGuard.js';
 
 export { LocalStorageAdapter, type StorageAdapter } from './services/offlineStorageAdapter.js';
 
@@ -535,16 +536,24 @@ export class OfflineSyncService {
    * outros escopos ficam em quarentena no aparelho, nunca reenviadas sob
    * outra conta. Sem escopo (null), o sync fica bloqueado para itens com dono.
    */
-  public async setTenantScope(scope: string | null): Promise<void> {
+  public async setTenantScope(scope: string | null, guardToken?: number): Promise<void> {
+    // Fechamento imediato (síncrono, antes de qualquer espera): a partir da
+    // chamada, nenhum enqueue/sync sai sob o escopo anterior e retornos em
+    // voo são invalidados, mesmo com ready/persistChain/import atrasados ou
+    // falhando. A retomada só ocorre em applyTenantScope com escopo válido.
+    if ((scope ?? undefined) !== this.tenantScope || scope === null) {
+      this.suspended = true;
+      this.scopeGeneration++;
+    }
     // Serializado: trocas concorrentes (login/logout/troca de tenant em
     // sequência rápida) aplicam uma de cada vez, na ordem das chamadas; a
     // última é a vigente e nenhuma escrita antiga atinge o novo escopo.
-    const run = this.scopeChain.then(() => this.applyTenantScope(scope));
+    const run = this.scopeChain.then(() => this.applyTenantScope(scope, guardToken));
     this.scopeChain = run.catch(() => undefined);
     return run;
   }
 
-  private async applyTenantScope(scope: string | null): Promise<void> {
+  private async applyTenantScope(scope: string | null, guardToken?: number): Promise<void> {
     const next = scope ?? undefined;
     if (next === this.tenantScope) {
       // Mesmo escopo: só atualiza o estado de suspensão (null suspende,
@@ -552,6 +561,9 @@ export class OfflineSyncService {
       this.suspended = next === undefined;
       if (this.suspended) this.scopeGeneration++;
       await this.ready;
+      if (!this.suspended && guardToken !== undefined) {
+        offlineScopeGuard.release(guardToken);
+      }
       return;
     }
     await this.ready;
@@ -569,6 +581,9 @@ export class OfflineSyncService {
     this.idMap = new Map();
     this.ready = this.loadFromStorage(this.storageKey, this.idMapKey, generation);
     await this.ready;
+    if (!this.suspended && guardToken !== undefined) {
+      offlineScopeGuard.release(guardToken);
+    }
     this.emit({ type: 'queue_loaded', pendingCount: this.getPendingCount() });
   }
 
@@ -582,6 +597,7 @@ export class OfflineSyncService {
    * Retomada só via setTenantScope com escopo válido da nova sessão.
    */
   public suspendSync(): void {
+    offlineScopeGuard.invalidate();
     this.suspended = true;
     this.scopeGeneration++;
   }
@@ -645,7 +661,7 @@ export class OfflineSyncService {
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
     await this.ready;
-    if (this.suspended) {
+    if (this.suspended || offlineScopeGuard.isInvalidated()) {
       // Sessão pendente/sem organização/deslogada: não enfileirar sem dono
       // (item sem escopo cairia em quarentena permanente ao ligar uma conta).
       throw new Error(
@@ -846,7 +862,7 @@ export class OfflineSyncService {
    */
   public async syncQueue(): Promise<SyncResult> {
     await this.ready;
-    if (this.suspended) {
+    if (this.suspended || offlineScopeGuard.isInvalidated()) {
       // Sessão pendente/sem organização/deslogada: transporte fechado.
       return {
         processed: 0,

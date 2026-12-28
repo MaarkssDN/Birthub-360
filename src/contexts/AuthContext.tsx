@@ -8,6 +8,7 @@ import {
   type Role,
 } from '../lib/auth/authorization.js';
 import { authClient } from '../lib/auth-client.js';
+import { offlineScopeGuard } from '../features/mobile/offlineScopeGuard.js';
 
 export interface UserSession {
   id: string;
@@ -141,23 +142,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? `${currentUser.organizationId}:${currentUser.id}`
       : null;
   useEffect(() => {
-    let cancelled = false;
+    // Invalida ANTES do import (token monotônico): enqueue/sync fecham já,
+    // mesmo com import atrasado/falho; resolução tardia de A→B→C com token
+    // velho é descartada e nunca reabre o escopo anterior.
+    const guardToken = offlineScopeGuard.invalidate();
     void import('../features/mobile/offlineSync.service.js')
       .then(async ({ offlineSyncService }) => {
-        if (!cancelled) await offlineSyncService.setTenantScope(offlineScope);
+        if (guardToken !== offlineScopeGuard.currentToken()) return;
+        await offlineSyncService.setTenantScope(offlineScope, guardToken);
       })
       .catch(() => {
-        // Falha operacional de ligação do escopo não é engolida em silêncio
-        // (sem dados de sessão no log): a fila permanece no estado anterior
-        // e o próximo ciclo de sessão tenta de novo.
+        // Falha de import: guarda permanece invalidada (fail-closed); o
+        // escopo anterior NÃO volta a operar. Próximo ciclo tenta de novo.
         console.error('[Auth] Falha ao ligar escopo offline da sessão.');
       });
-    return () => {
-      cancelled = true;
-    };
   }, [offlineScope, sessionState]);
 
   const logout = async () => {
+    // Fechamento síncrono antes de qualquer await/import/timeout.
+    offlineScopeGuard.invalidate();
     // Suspende a sincronização ANTES de encerrar a sessão: nenhum envio sai
     // sob uma sessão em encerramento e retornos tardios não mutam a fila.
     try {
@@ -203,29 +206,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Timeout de 3s garante que o redirect para /login nunca seja bloqueado
       // pelo expurgo (o resíduo, se houver, é purgado no próximo logout).
       try {
-        const { offlineSyncService } = await import('../features/mobile/offlineSync.service.js');
-        const purge = offlineSyncService.clearQueue().then(() => 'done' as const);
+        // Timeout GLOBAL de 3s cobrindo import + suspensão + expurgo +
+        // fechamento de escopo: nenhuma etapa (inclusive setTenantScope,
+        // que aguarda ready/persistChain) pode travar o redirect. A
+        // suspensão é imediata ao importar; o warn sai antes do redirect.
+        const purgeAll = (async () => {
+          const { offlineSyncService } = await import(
+            '../features/mobile/offlineSync.service.js'
+          );
+          offlineSyncService.suspendSync();
+          await offlineSyncService.clearQueue();
+          await offlineSyncService.setTenantScope(null);
+          return 'done' as const;
+        })();
         const timeout = new Promise<'timeout'>((resolve) =>
           setTimeout(() => resolve('timeout'), 3000),
         );
-        const outcome = await Promise.race([purge, timeout]);
+        const outcome = await Promise.race([purgeAll, timeout]);
         if (outcome === 'timeout') {
           console.warn(
             '[Auth] Expurgo da fila offline excedeu 3s no logout; seguindo para /login.',
           );
-        }
-        // Desliga o escopo após o expurgo: próxima sessão só sincroniza
-        // depois de ligar o próprio escopo (tenant:usuário) confirmado.
-        // Best-effort isolado (com teto próprio): falha ou trava aqui nunca
-        // suprime o aviso do timeout acima nem segura o redirect — a
-        // sincronização já foi suspensa no início do logout.
-        try {
-          await Promise.race([
-            offlineSyncService.setTenantScope(null),
-            new Promise<void>((resolve) => setTimeout(resolve, 1000)),
-          ]);
-        } catch {
-          // Escopo segue suspenso pelo suspendSync; próximo login religa.
         }
       } catch (err) {
         console.error('Erro ao expurgar fila offline no logout:', err);
