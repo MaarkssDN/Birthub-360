@@ -199,7 +199,7 @@ export function SyncIndicator({ className = '' }: { className?: string }) {
   const [showTooltip, setShowTooltip] = useState(false);
 
   return (
-    <div className={`relative inline-flex items-center ${className}`}>
+    <div className={`relative items-center ${className}`}>
       <button
         type="button"
         onClick={status === 'offline' ? undefined : triggerManualSync}
