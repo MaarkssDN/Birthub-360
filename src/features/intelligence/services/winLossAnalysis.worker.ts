@@ -52,19 +52,25 @@ export async function analyzeOrgWinLoss(
   const leads = await prisma.lead.findMany({
     where: {
       organizationId,
+      // Lead soft-deletado nunca entra no prompt de IA (dado pessoal expurgado).
+      deletedAt: null,
       status: { in: [...WIN_LOSS_STATUSES] },
       updatedAt: { gte: sevenDaysAgo },
     },
     include: {
       whatsAppMessages: {
         select: { body: true, direction: true },
+        orderBy: { createdAt: 'desc' },
         take: 20,
       },
       timeline: {
+        where: { deletedAt: null },
         select: { description: true },
+        orderBy: { createdAt: 'desc' },
         take: 10,
       },
     },
+    orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
     take: 30,
   });
 
@@ -155,11 +161,14 @@ export async function runWinLossAnalysis(): Promise<WinLossOrgAnalysis[]> {
     prisma.organization.findMany({ select: { id: true } }),
   );
   const analyses: WinLossOrgAnalysis[] = [];
+  const failures: unknown[] = [];
+  let organizationsOk = 0;
 
   for (const { id: organizationId } of organizations) {
     await requestContext.run({ tenantId: organizationId }, async () => {
       try {
         const result = await analyzeOrgWinLoss(organizationId);
+        organizationsOk++;
         if (!result) return;
 
         await persistWinLossReport(result, ReportSource.WEEKLY_WIN_LOSS_AUTO);
@@ -169,6 +178,7 @@ export async function runWinLossAnalysis(): Promise<WinLossOrgAnalysis[]> {
         );
         analyses.push(result);
       } catch (err: any) {
+        failures.push(err);
         logger.error({ err, organizationId }, 'Falha na análise Win/Loss com IA');
       }
     });
@@ -178,6 +188,10 @@ export async function runWinLossAnalysis(): Promise<WinLossOrgAnalysis[]> {
     logger.info('Sem leads suficientes para Win/Loss analysis em nenhuma organização.');
   }
 
+  // Todas as organizações falharam = falha do job (retry/DLQ), nunca [] de sucesso.
+  if (failures.length > 0 && organizationsOk === 0) {
+    throw failures[0];
+  }
   return analyses;
 }
 
