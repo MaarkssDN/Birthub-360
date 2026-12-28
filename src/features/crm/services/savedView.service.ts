@@ -6,28 +6,22 @@ import type {
 } from '../domain/SavedView.js';
 import { prismaSavedViewRepository } from '../infra/PrismaSavedViewRepository.js';
 
-export type { SavedViewEntity, SavedViewFilters, SavedViewRepository };
+export type { SavedViewFilters, SavedViewEntity, SavedViewRepository };
 
-// FIX-LEADS-55 / FIX-CRM-RECEITA: cópia de PDF/planilha/página traz fullwidth/zero-width —
-// nome/filtro só-invisível rejeita com 400, funil em variante normaliza para Lead/Negocio
-// e tenant/usuário/filtro em variante gravam/consultam na forma limpa.
-function cleanCopyText(value: unknown): string {
-  if (typeof value !== 'string') return '';
-  return value
-    .normalize('NFKC')
-    .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-const VALID_FUNNELS = new Map([
-  ['lead', 'Lead'],
-  ['negocio', 'Negocio'],
-]);
+const VALID_FUNNELS = new Set(['Lead', 'Negocio']);
 const FILTER_KEYS = new Set(['owner', 'q']);
 
-function cleanFunnel(value: unknown): string | null {
-  return VALID_FUNNELS.get(cleanCopyText(value).toLowerCase()) ?? null;
+// Cópia de PDF/planilha/página traz largura total e zero-width/BOM/hífen
+// suave: nenhum faz parte de nome, funil, filtro ou id real. NFKC dobra
+// fullwidth/NBSP para ASCII e o invisível sai antes do trim — só-invisível
+// vale como vazio e a variante casa a forma limpa gravada.
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .trim()
+    : '';
 }
 
 function requireId(value: string, field: string): string {
@@ -60,29 +54,6 @@ function validateFilters(filters: SavedViewFilters | undefined): SavedViewFilter
   return validated;
 }
 
-function cleanFiltersRead(filters: unknown): SavedViewFilters {
-  if (!filters || typeof filters !== 'object' || Array.isArray(filters)) return {};
-  const raw = filters as Record<string, unknown>;
-  const owner = cleanCopyText(raw.owner);
-  const q = cleanCopyText(raw.q);
-  return {
-    ...(owner ? { owner } : {}),
-    ...(q ? { q } : {}),
-  };
-}
-
-function normalizeView(view: SavedViewEntity): SavedViewEntity {
-  return {
-    ...view,
-    id: cleanCopyText(view.id) || view.id,
-    organizationId: cleanCopyText(view.organizationId),
-    userId: cleanCopyText(view.userId),
-    name: cleanCopyText(view.name),
-    funnel: cleanFunnel(view.funnel) ?? cleanCopyText(view.funnel),
-    filters: cleanFiltersRead(view.filters),
-  };
-}
-
 export class SavedViewService {
   constructor(private readonly repository: SavedViewRepository = prismaSavedViewRepository) {}
 
@@ -90,16 +61,10 @@ export class SavedViewService {
     const org = requireId(organizationId, 'organizationId');
     const user = requireId(userId, 'userId');
     const views = await this.repository.listByUser(org, user);
-    const normalized = views.map(normalizeView);
-    if (normalized.some((v) => v.organizationId !== org || v.userId !== user)) {
+    if (views.some((v) => v.organizationId !== org || v.userId !== user)) {
       throw new AppError('Repositório retornou view de outro tenant/usuário.', 500);
     }
-    const seen = new Set<string>();
-    return normalized.filter((view) => {
-      if (seen.has(view.id)) return false;
-      seen.add(view.id);
-      return true;
-    });
+    return views;
   }
 
   async createSavedView(
@@ -117,8 +82,8 @@ export class SavedViewService {
     if (name.length > 200) {
       throw new AppError('Nome da view deve ter no máximo 200 caracteres.', 400);
     }
-    const funnel = cleanFunnel(input.funnel);
-    if (!funnel) {
+    const funnel = cleanCopyText(input.funnel);
+    if (!VALID_FUNNELS.has(funnel)) {
       throw new AppError('Funil inválido — use "Lead" ou "Negocio".', 400);
     }
 
@@ -129,11 +94,10 @@ export class SavedViewService {
       funnel,
       filters: validateFilters(input.filters),
     });
-    const normalized = normalizeView(created);
-    if (normalized.organizationId !== org || normalized.userId !== user) {
+    if (created.organizationId !== org || created.userId !== user) {
       throw new AppError('Repositório retornou view de outro tenant/usuário.', 500);
     }
-    return normalized;
+    return created;
   }
 
   async deleteSavedView(organizationId: string, userId: string, id: string): Promise<void> {
