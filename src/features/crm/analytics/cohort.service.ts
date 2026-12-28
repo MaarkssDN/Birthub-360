@@ -11,19 +11,6 @@ export interface DailyCohortAggregationStorePort {
   readPreAggregatedRollups(tenantId: string, monthsWindow: number): Promise<DailyCohortRollupRow[]>;
 }
 
-function cleanCopyId(value: unknown): string {
-  return typeof value === 'string'
-    ? value
-        .normalize('NFKC')
-        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
-        .trim()
-    : '';
-}
-
-function normalizeRow(row: DailyCohortRollupRow): DailyCohortRollupRow {
-  return { ...row, tenantId: cleanCopyId(row.tenantId), cohortMonth: cleanCopyId(row.cohortMonth) };
-}
-
 function validateRow(row: DailyCohortRollupRow, tenantId: string): void {
   // Linha de outro tenant ou número impossível não vira relatório: seria
   // receita/retenção fabricada a partir de rollup inconsistente.
@@ -60,7 +47,7 @@ export class DailyAggregatedCohortService {
     rows: (DailyCohortRollupRow & { retentionRatePct: number })[];
     usedPreAggregatedTable: true;
   }> {
-    const normalizedTenantId = cleanCopyId(tenantId);
+    const normalizedTenantId = tenantId?.trim();
     if (!normalizedTenantId) {
       throw new Error('tenantId é obrigatório para leitura de coorte comercial.');
     }
@@ -69,8 +56,7 @@ export class DailyAggregatedCohortService {
     }
     const rollups = await this.store.readPreAggregatedRollups(normalizedTenantId, monthsWindow);
     const seenMonths = new Set<string>();
-    const rows = rollups.map((inputRow) => {
-      const row = normalizeRow(inputRow);
+    const rows = rollups.map((row) => {
       validateRow(row, normalizedTenantId);
       if (seenMonths.has(row.cohortMonth)) {
         throw new Error(`Coorte inválida: cohortMonth duplicado (${row.cohortMonth}).`);
