@@ -26,8 +26,7 @@ const STRIPE_MAX_ATTEMPTS = 4;
 
 // Cópia de PDF/planilha/página traz fullwidth/zero-width: tenant/conexão em variante consultavam
 // fantasma, moeda/e-mail em variante iam crus à Stripe e a mesma tentativa de cobrança nas duas
-// grafias gerava duas chaves de idempotência — risco de cobrança duplicada em retry. Na gestão da
-// conexão, chave/whsec colados em variante falhavam na validação ou persistiam incasáveis.
+// grafias gerava duas chaves de idempotência — risco de cobrança duplicada em retry.
 function cleanCopyText(value: unknown): string {
   return String(value ?? '')
     .normalize('NFKC')
@@ -36,9 +35,6 @@ function cleanCopyText(value: unknown): string {
 }
 function cleanFreeText(value: unknown): string {
   return cleanCopyText(value).replace(/\s+/g, ' ');
-}
-function cleanCredential(value: unknown): string {
-  return cleanCopyText(value).replace(/\s/g, '');
 }
 function cleanNumber(value: unknown): number {
   if (typeof value === 'number') return value;
@@ -67,8 +63,8 @@ export interface StripeConnectionSummary {
 // sabe seu próprio domínio público (proxy reverso/Render), então sem isto a URL mostrada na tela
 // seria sempre um caminho relativo/localhost, inútil pra colar no Dashboard da Stripe.
 function buildWebhookReceiverUrl(connectionId: string): string {
-  const base = cleanCopyText(env.PUBLIC_BASE_URL).replace(/\/$/, '');
-  return `${base}/api/integrations/stripe/webhook/${cleanCopyText(connectionId)}`;
+  const base = (env.PUBLIC_BASE_URL || '').replace(/\/$/, '');
+  return `${base}/api/integrations/stripe/webhook/${connectionId}`;
 }
 
 function toSummary(conn: {
@@ -78,14 +74,13 @@ function toSummary(conn: {
   webhookSecret: string | null;
   createdAt: Date;
 }): StripeConnectionSummary {
-  const id = cleanCopyText(conn.id);
   return {
-    id,
-    label: cleanFreeText(conn.label) || 'Stripe',
-    secretKeyLast4: cleanCredential(conn.secretKey).slice(-4),
+    id: conn.id,
+    label: conn.label,
+    secretKeyLast4: conn.secretKey.slice(-4),
     createdAt: conn.createdAt,
-    webhookReceiverUrl: buildWebhookReceiverUrl(id),
-    hasWebhookSecret: Boolean(cleanCredential(conn.webhookSecret)),
+    webhookReceiverUrl: buildWebhookReceiverUrl(conn.id),
+    hasWebhookSecret: Boolean(conn.webhookSecret),
   };
 }
 
@@ -109,7 +104,7 @@ async function stripeRequest(
             {
               method: init.method ?? 'GET',
               headers: {
-                Authorization: `Bearer ${cleanCredential(secretKey)}`,
+                Authorization: `Bearer ${secretKey}`,
                 ...(init.body ? { 'Content-Type': 'application/x-www-form-urlencoded' } : {}),
                 // INTEGRATION-001 (auditoria de débito técnico, HIGH/P1 financeiro): sem este header
                 // a Stripe trata cada requisição como uma cobrança nova — um retry de rede (timeout
@@ -175,18 +170,11 @@ async function stripeRequest(
 export async function listStripeConnections(
   organizationId: string,
 ): Promise<StripeConnectionSummary[]> {
-  const cleanOrganizationId = cleanCopyText(organizationId);
-  if (!cleanOrganizationId) return [];
   const connections = await prisma.stripeConnection.findMany({
-    where: { organizationId: cleanOrganizationId },
+    where: { organizationId },
     orderBy: { createdAt: 'desc' },
   });
-  const seen = new Set<string>();
-  return connections.map(toSummary).filter((summary) => {
-    if (!summary.id || seen.has(summary.id)) return false;
-    seen.add(summary.id);
-    return true;
-  });
+  return connections.map(toSummary);
 }
 
 /**
@@ -199,11 +187,7 @@ export async function connectStripe(
   organizationId: string,
   input: StripeConnectionInput,
 ): Promise<StripeConnectionSummary> {
-  const cleanOrganizationId = cleanCopyText(organizationId);
-  if (!cleanOrganizationId) {
-    throw new AppError('Organização não informada.', 400);
-  }
-  const secretKey = cleanCredential(input.secretKey);
+  const secretKey = input.secretKey?.trim();
   if (!secretKey) {
     throw new AppError('Informe a chave secreta da API do Stripe.', 400);
   }
@@ -218,14 +202,14 @@ export async function connectStripe(
 
   const connection = await prisma.stripeConnection.create({
     data: {
-      organizationId: cleanOrganizationId,
-      label: cleanFreeText(input.label) || 'Stripe',
+      organizationId,
+      label: input.label?.trim() || 'Stripe',
       secretKey,
     },
   });
 
   logger.info(
-    { organizationId: cleanOrganizationId, connectionId: cleanCopyText(connection.id) },
+    { organizationId, connectionId: connection.id },
     '[stripe] Conexão Stripe cadastrada com sucesso',
   );
 
@@ -237,16 +221,8 @@ export async function disconnectStripe(
   organizationId: string,
   connectionId: string,
 ): Promise<void> {
-  const cleanOrganizationId = cleanCopyText(organizationId);
-  const cleanConnectionId = cleanCopyText(connectionId);
-  if (!cleanOrganizationId || !cleanConnectionId) return;
-  await prisma.stripeConnection.deleteMany({
-    where: { id: cleanConnectionId, organizationId: cleanOrganizationId },
-  });
-  logger.info(
-    { organizationId: cleanOrganizationId, connectionId: cleanConnectionId },
-    '[stripe] Conexão Stripe removida',
-  );
+  await prisma.stripeConnection.deleteMany({ where: { id: connectionId, organizationId } });
+  logger.info({ organizationId, connectionId }, '[stripe] Conexão Stripe removida');
 }
 
 /**
@@ -261,38 +237,33 @@ export async function setStripeWebhookSecret(
   connectionId: string,
   rawWebhookSecret: unknown,
 ): Promise<StripeConnectionSummary> {
-  const cleanOrganizationId = cleanCopyText(organizationId);
-  const cleanConnectionId = cleanCopyText(connectionId);
-  const webhookSecret = cleanCredential(rawWebhookSecret);
-  if (!webhookSecret.startsWith('whsec_') || webhookSecret.length <= 'whsec_'.length) {
+  const webhookSecret = typeof rawWebhookSecret === 'string' ? rawWebhookSecret.trim() : '';
+  if (!webhookSecret.startsWith('whsec_')) {
     throw new AppError(
       'Segredo de assinatura inválido — cole o valor "whsec_..." mostrado pela Stripe ao criar o endpoint do webhook.',
       400,
     );
   }
 
-  if (!cleanOrganizationId || !cleanConnectionId) {
-    throw new AppError('Conexão Stripe não encontrada.', 404);
-  }
   const connection = await prisma.stripeConnection.findFirst({
-    where: { id: cleanConnectionId, organizationId: cleanOrganizationId },
+    where: { id: connectionId, organizationId },
   });
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
   const updated = await prisma.stripeConnection.update({
-    where: { id: connection.id },
+    where: { id: connectionId },
     data: { webhookSecret },
   });
 
   await AuditService.log({
     action: 'UPDATE',
     entity: 'StripeConnection',
-    entityId: cleanConnectionId,
-    tenantId: cleanOrganizationId,
+    entityId: connectionId,
+    tenantId: organizationId,
     afterState: { webhookSecretConfigured: true },
   });
   logger.info(
-    { organizationId: cleanOrganizationId, connectionId: cleanConnectionId },
+    { organizationId, connectionId },
     '[stripe] Segredo do webhook de entrada configurado',
   );
 
@@ -305,20 +276,15 @@ export async function testStripeConnection(
   organizationId: string,
   connectionId: string,
 ): Promise<{ success: boolean; message: string }> {
-  const cleanOrganizationId = cleanCopyText(organizationId);
-  const cleanConnectionId = cleanCopyText(connectionId);
-  if (!cleanOrganizationId || !cleanConnectionId) {
-    throw new AppError('Conexão Stripe não encontrada.', 404);
-  }
   const connection = await prisma.stripeConnection.findFirst({
-    where: { id: cleanConnectionId, organizationId: cleanOrganizationId },
+    where: { id: connectionId, organizationId },
   });
   if (!connection) throw new AppError('Conexão Stripe não encontrada.', 404);
 
   try {
     const check = await stripeRequest(connection.secretKey, '/v1/balance');
     logger.info(
-      { organizationId: cleanOrganizationId, connectionId: cleanConnectionId, ok: check.ok },
+      { organizationId, connectionId, ok: check.ok },
       '[stripe] Teste de comunicação realizado',
     );
     return {
@@ -328,10 +294,7 @@ export async function testStripeConnection(
         : `Stripe respondeu com erro (HTTP ${check.status}).`,
     };
   } catch (err) {
-    logger.warn(
-      { err, organizationId: cleanOrganizationId, connectionId: cleanConnectionId },
-      '[stripe] Falha ao testar comunicação',
-    );
+    logger.warn({ err, organizationId, connectionId }, '[stripe] Falha ao testar comunicação');
     return { success: false, message: 'Não foi possível comunicar com a API do Stripe.' };
   }
 }
