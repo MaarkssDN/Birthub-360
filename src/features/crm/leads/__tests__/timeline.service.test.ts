@@ -49,34 +49,6 @@ describe('[40 · Ravi] LeadTimelineService — verdade da timeline', () => {
     },
   );
 
-  it('FIX-CRM-RECEITA-12: id/cursor fullwidth ou invisível casa a forma limpa; só-invisível rejeita', async () => {
-    const { service, repo } = makeService([event()]);
-    await service.getLeadTimelinePage({
-      tenantId: 'ｔｅｎａｎｔ-１',
-      leadId: 'lead\u200b-1',
-      cursor: 'ｅｖｔ-０',
-    });
-    expect(repo.findManyByCursor).toHaveBeenCalledWith({
-      tenantId: 'tenant-1',
-      leadId: 'lead-1',
-      take: 21,
-      cursorId: 'evt-0',
-    });
-    await expect(
-      makeService([]).service.getLeadTimelinePage({
-        tenantId: '\u200b\ufeff',
-        leadId: 'lead-1',
-      }),
-    ).rejects.toThrow(/tenantId/);
-    await expect(
-      makeService([]).service.getLeadTimelinePage({
-        tenantId: 'tenant-1',
-        leadId: 'lead-1',
-        cursor: '\u200b\ufeff',
-      }),
-    ).rejects.toThrow(/cursor/);
-  });
-
   it('rejeita cursor vazio e evento de outro tenant/lead ou duplicado', async () => {
     await expect(
       makeService([]).service.getLeadTimelinePage({

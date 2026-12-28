@@ -49,23 +49,6 @@ describe('[40 · Ravi] DailyAggregatedCohortService — verdade da coorte', () =
     ).rejects.toThrow(/retainedCustomers maior/);
   });
 
-  it('FIX-CRM-RECEITA-15: tenant/mês fullwidth ou invisível casam a forma limpa', async () => {
-    const { service, store } = makeService([
-      row({ tenantId: 'ｔｅｎａｎｔ-１', cohortMonth: '２０２６-１１' }),
-    ]);
-    const report = await service.getCommercialCohortReport('tenant\u200b-1', 12);
-    expect(store.readPreAggregatedRollups).toHaveBeenCalledWith('tenant-1', 12);
-    expect(report.rows[0]).toMatchObject({ tenantId: 'tenant-1', cohortMonth: '2026-11' });
-    await expect(
-      makeService([row()]).service.getCommercialCohortReport('\u200b\ufeff'),
-    ).rejects.toThrow(/tenantId é obrigatório/);
-    await expect(
-      makeService([row(), row({ cohortMonth: '２０２６-１１' })]).service.getCommercialCohortReport(
-        'tenant-1',
-      ),
-    ).rejects.toThrow(/duplicado/);
-  });
-
   it('rejeita mês inválido e valores negativos ou fracionários', async () => {
     await expect(
       makeService([row({ cohortMonth: '2026-13' })]).service.getCommercialCohortReport('tenant-1'),

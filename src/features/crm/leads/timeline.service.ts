@@ -1,5 +1,3 @@
-import { cleanCopyIdentifier } from '../../../lib/zod.js';
-
 export interface LeadTimelineEvent {
   id: string;
   tenantId: string;
@@ -32,19 +30,6 @@ export interface TimelineRepositoryPort {
   }): Promise<LeadTimelineEvent[]>;
 }
 
-// Cópia de PDF/planilha/página traz largura total e zero-width/BOM/hífen
-// suave: nenhum faz parte de id real. NFKC dobra fullwidth/NBSP para ASCII
-// e o invisível sai antes do trim — só-invisível vale como vazio e a
-// variante casa a forma limpa gravada.
-function cleanCopyId(value: unknown): string {
-  return typeof value === 'string'
-    ? value
-        .normalize('NFKC')
-        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
-        .trim()
-    : '';
-}
-
 export const DEFAULT_TIMELINE_PAGE_LIMIT = 20;
 export const MAX_TIMELINE_PAGE_LIMIT = 100;
 
@@ -52,11 +37,11 @@ export class LeadTimelineService {
   constructor(private readonly repo: TimelineRepositoryPort) {}
 
   async getLeadTimelinePage(query: TimelineCursorQuery): Promise<PaginatedTimelineResult> {
-    const tenantId = cleanCopyId(query.tenantId);
+    const tenantId = query.tenantId?.trim();
     if (!tenantId) {
       throw new Error('tenantId é obrigatório para consultar a timeline do lead.');
     }
-    const leadId = cleanCopyId(query.leadId);
+    const leadId = query.leadId?.trim();
     if (!leadId) {
       throw new Error('leadId é obrigatório para consultar a timeline do lead.');
     }
@@ -66,7 +51,7 @@ export class LeadTimelineService {
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > MAX_TIMELINE_PAGE_LIMIT) {
       throw new Error(`limit deve ser um inteiro entre 1 e ${MAX_TIMELINE_PAGE_LIMIT}.`);
     }
-    const cursorId = cleanCopyId(query.cursor) || undefined;
+    const cursorId = query.cursor?.trim() ? query.cursor.trim() : undefined;
     if (query.cursor != null && !cursorId) {
       throw new Error('cursor não pode ser vazio quando informado.');
     }
@@ -88,19 +73,18 @@ export class LeadTimelineService {
       if (row.tenantId !== tenantId || row.leadId !== leadId) {
         throw new Error('Repositório retornou evento de outro tenant/lead na timeline.');
       }
-      const rowId = cleanCopyId(row.id);
-      if (!rowId || seen.has(rowId)) {
+      if (!row.id?.trim() || seen.has(row.id)) {
         throw new Error('Repositório retornou evento duplicado ou sem id na timeline.');
       }
       if (!(row.createdAt instanceof Date) || Number.isNaN(row.createdAt.getTime())) {
         throw new Error('Repositório retornou evento com createdAt inválido na timeline.');
       }
-      seen.add(rowId);
+      seen.add(row.id);
     }
 
     const hasMore = rows.length > pageSize;
     const items = hasMore ? rows.slice(0, pageSize) : rows;
-    const nextCursor = hasMore && items.length > 0 ? cleanCopyId(items[items.length - 1].id) : null;
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].id : null;
 
     return {
       items,

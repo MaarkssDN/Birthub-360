@@ -35,27 +35,11 @@ export interface WeightedForecastSummary {
 const MIN_HISTORICAL_SAMPLE_SIZE = 10;
 const VALID_STATUSES = new Set(['OPEN', 'WON', 'LOST']);
 
-function cleanCopyId(value: string): string {
-  return value
-    .normalize('NFKC')
-    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
-    .trim();
-}
-
 function requireNonEmpty(value: unknown, field: string): string {
-  const cleaned = typeof value === 'string' ? cleanCopyId(value) : '';
-  if (cleaned === '') {
+  if (typeof value !== 'string' || value.trim() === '') {
     throw new Error(`Forecast inválido: ${field} é obrigatório.`);
   }
-  return cleaned;
-}
-
-function normalizeStage(stage: StageHistoricalConversion): StageHistoricalConversion {
-  return {
-    ...stage,
-    tenantId: requireNonEmpty(stage.tenantId, 'tenantId da etapa'),
-    stageId: requireNonEmpty(stage.stageId, 'stageId'),
-  };
+  return value;
 }
 
 function validateStage(stage: StageHistoricalConversion): void {
@@ -83,8 +67,7 @@ function validateStage(stage: StageHistoricalConversion): void {
   }
 }
 
-export function computeEffectiveStageProbability(input: StageHistoricalConversion): number {
-  const stage = normalizeStage(input);
+export function computeEffectiveStageProbability(stage: StageHistoricalConversion): number {
   validateStage(stage);
   const fallback = stage.defaultProbability;
   if (stage.historicalEnteredCount === 0) {
@@ -108,8 +91,7 @@ export function calculateWeightedForecast(
   const stageMap = new Map<string, StageHistoricalConversion>();
   let tenantId: string | null = null;
 
-  for (const inputStage of stages) {
-    const stage = normalizeStage(inputStage);
+  for (const stage of stages) {
     validateStage(stage);
     if (tenantId === null) tenantId = stage.tenantId;
     if (stage.tenantId !== tenantId) {
@@ -128,16 +110,10 @@ export function calculateWeightedForecast(
   const seenDealIds = new Set<string>();
   const groupedOpenByStage = new Map<string, { count: number; grossCents: number }>();
 
-  for (const inputDeal of deals) {
-    const deal = {
-      ...inputDeal,
-      id: requireNonEmpty(inputDeal.id, 'id do deal'),
-      tenantId: requireNonEmpty(inputDeal.tenantId, 'tenantId do deal'),
-      stageId: requireNonEmpty(inputDeal.stageId, 'stageId do deal'),
-      status: (typeof inputDeal.status === 'string'
-        ? cleanCopyId(inputDeal.status)
-        : inputDeal.status) as ForecastDealInput['status'],
-    };
+  for (const deal of deals) {
+    requireNonEmpty(deal.id, 'id do deal');
+    requireNonEmpty(deal.tenantId, 'tenantId do deal');
+    requireNonEmpty(deal.stageId, 'stageId do deal');
     if (tenantId === null) tenantId = deal.tenantId;
     if (deal.tenantId !== tenantId) {
       throw new Error('Forecast inválido: deals de tenants diferentes na mesma projeção.');
