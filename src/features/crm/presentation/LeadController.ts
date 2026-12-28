@@ -1,7 +1,6 @@
 import type { LeadFunnel } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
-import { LEAD_STATUS } from '../../../lib/zod.js';
 import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
@@ -10,20 +9,6 @@ import { automationEngine } from '../../automations/automation.engine.js';
 import type { LeadUseCases } from '../application/LeadUseCases.js';
 
 const UTF8_BOM = String.fromCharCode(0xfeff);
-
-/**
- * FIX-LEADS-38: cópia de PDF/planilha/página traz funnel/status em largura
- * total ou com zero-width — funnel válido era descartado em silêncio e
- * status válido virava 400 falso. NFKC dobra fullwidth/NBSP para ASCII e
- * zero-width/BOM/hífen suave saem antes do trim; acento real preservado
- * (enum continua exigindo a grafia gravada), só-invisível vira vazio.
- */
-function cleanCopyFilter(value: string): string {
-  return value
-    .normalize('NFKC')
-    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
-    .trim();
-}
 
 /**
  * Dispara as automações sem bloquear a resposta.
@@ -45,8 +30,7 @@ export class LeadController {
       const { organizationId: orgId } = (req as AuthRequest).user;
       const page = clampQueryPage(req.query.page);
       const limit = clampQueryLimit(req.query.limit);
-      const requestedFunnel =
-        typeof req.query.funnel === 'string' ? cleanCopyFilter(req.query.funnel) : undefined;
+      const requestedFunnel = req.query.funnel;
       const funnel: LeadFunnel | undefined =
         requestedFunnel === 'Lead' || requestedFunnel === 'Negocio' ? requestedFunnel : undefined;
       // Mesmo padrão de ContactController.getContacts: `req.query.q`/`req.query.status`
@@ -54,18 +38,7 @@ export class LeadController {
       // `as string | undefined` só engana o TypeScript, não o runtime (CodeQL: "Type
       // confusion through parameter tampering").
       const query = typeof req.query.q === 'string' ? req.query.q : undefined;
-      // FIX-LEADS-22: status ia cru ao repositório, que o traduz via
-      // toPrismaLeadStatus (fallback: devolve o valor como veio) e o injeta no
-      // where do enum Prisma — status inválido, com bordas (" Lead Recebido ")
-      // ou só-espaços virava erro de enum do Prisma (500) em vez de filtro
-      // válido/400. Aparado e validado contra LEAD_STATUS na borda: vazio =
-      // sem filtro, fora do enum = 400 honesto sem consultar.
-      const rawStatus =
-        typeof req.query.status === 'string' ? cleanCopyFilter(req.query.status) : undefined;
-      if (rawStatus && !(LEAD_STATUS as readonly string[]).includes(rawStatus)) {
-        throw new AppError(`status inválido: "${rawStatus}".`, 400);
-      }
-      const status = rawStatus || undefined;
+      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
       const result = await this.leadUseCases.findLeads(orgId, status, page, limit, funnel, query);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {
@@ -257,22 +230,15 @@ export class LeadController {
   triggerStaleFollowups = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      // FIX-LEADS-48 + Ravi: limpa artefatos de cópia (fullwidth/zero-width) antes de validar
-      // o inteiro estrito entre 1 e 365 — inválido rejeita com 400 sem mascarar como 3.
+      // days inválido não vira 3 em silêncio nem aceita negativo/enorme:
+      // a automação dispararia para a janela errada com sucesso declarado.
       const rawDays = req.query.days;
-      let days = 3;
-      if (rawDays !== undefined) {
-        if (typeof rawDays !== 'string') {
-          throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
-        }
-        const cleanedDays = cleanCopyFilter(rawDays);
-        if (!/^\d+$/.test(cleanedDays)) {
-          throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
-        }
-        days = Number(cleanedDays);
-        if (!Number.isInteger(days) || days < 1 || days > 365) {
-          throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
-        }
+      if (rawDays !== undefined && (typeof rawDays !== 'string' || !/^\d+$/.test(rawDays))) {
+        throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
+      }
+      const days = rawDays === undefined ? 3 : Number(rawDays);
+      if (!Number.isInteger(days) || days < 1 || days > 365) {
+        throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
       }
 
       // Dispara a automação para leads que não mudam de status há X dias
