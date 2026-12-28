@@ -72,7 +72,7 @@ export class PrismaAutomationRepository implements AutomationRepository {
     if (!existing) throw new Error('Automation not found');
 
     const updated = await prisma.automation.update({
-      where: { id },
+      where: { id, organizationId },
       data: {
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.enabled !== undefined ? { enabled: data.enabled } : {}),
@@ -96,7 +96,7 @@ export class PrismaAutomationRepository implements AutomationRepository {
   async delete(organizationId: string, id: string): Promise<Automation> {
     const existing = await prisma.automation.findFirst({ where: { id, organizationId } });
     if (!existing) throw new Error('Automation not found');
-    const deleted = await prisma.automation.delete({ where: { id } });
+    const deleted = await prisma.automation.delete({ where: { id, organizationId } });
     return serializeAutomation(deleted) as Automation;
   }
 }

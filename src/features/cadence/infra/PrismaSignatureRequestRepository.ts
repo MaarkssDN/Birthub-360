@@ -109,7 +109,7 @@ export const prismaSignatureRequestRepository: SignatureRequestRepositoryPort = 
   async updateStatus({ id, organizationId, status, evidenceRef, rawWebhookPayload }) {
     await requestContext.run({ tenantId: organizationId }, () =>
       prisma.crmDocumentSignatureRequest.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           status: STATUS_TO_DB[status],
           respondedAt: new Date(),
