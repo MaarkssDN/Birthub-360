@@ -43,7 +43,18 @@ function makeRes() {
 }
 
 function reqWith(headers: Record<string, string>): Request {
-  return { headers } as unknown as Request;
+  return { headers, method: 'GET', baseUrl: '/api/v1', path: '/leads' } as unknown as Request;
+}
+
+const enabledDeps = {
+  isGloballyEnabled: () => true,
+  isEnabledForOrganization: async () => true,
+  auditDenied: vi.fn(async () => undefined),
+};
+
+function deniedError(next: ReturnType<typeof vi.fn>) {
+  expect(next).toHaveBeenCalledTimes(1);
+  return next.mock.calls[0][0] as { statusCode: number; message: string };
 }
 
 describe('apiKeyAuth', () => {
@@ -55,22 +66,21 @@ describe('apiKeyAuth', () => {
   it('sem credencial → 401 "API key ausente" e next nunca chamado', async () => {
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
-    await apiKeyAuth()(reqWith({}), res, next);
-    expect(res.statusCode).toBe(401);
-    expect((res.body as { error: string }).error).toMatch(/ausente/);
-    expect(next).not.toHaveBeenCalled();
+    await apiKeyAuth(undefined, enabledDeps)(reqWith({}), res, next);
+    const err = deniedError(next as never);
+    expect(err.statusCode).toBe(401);
+    expect(err.message).toMatch(/ausente/);
   });
 
   it('Bearer de sessão JWT (não bhk_) é IGNORADO → 401, nunca autentica', async () => {
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
-    await apiKeyAuth()(
+    await apiKeyAuth(undefined, enabledDeps)(
       reqWith({ authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.fake.token' }),
       res,
       next,
     );
-    expect(res.statusCode).toBe(401);
-    expect(next).not.toHaveBeenCalled();
+    expect(deniedError(next as never).statusCode).toBe(401);
     expect(vi.mocked(prisma.aPIKey.findUnique)).not.toHaveBeenCalled();
   });
 
@@ -78,14 +88,14 @@ describe('apiKeyAuth', () => {
     vi.mocked(prisma.aPIKey.findUnique).mockResolvedValue(null);
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
-    await apiKeyAuth()(
+    await apiKeyAuth(undefined, enabledDeps)(
       reqWith({ 'x-api-key': 'bhk_inexistente' }),
       res,
       next,
     );
-    expect(res.statusCode).toBe(401);
-    expect((res.body as { error: string }).error).toMatch(/inválida, revogada ou expirada/);
-    expect(next).not.toHaveBeenCalled();
+    const err = deniedError(next as never);
+    expect(err.statusCode).toBe(401);
+    expect(err.message).toMatch(/inválida, revogada ou expirada/);
   });
 
   it('escopo insuficiente → 403 (distingue de 401, mas nunca revela por quê além do escopo)', async () => {
@@ -95,7 +105,7 @@ describe('apiKeyAuth', () => {
       organizationId: 'org-a',
       keyHash: createHash('sha256').update(raw).digest('hex'),
       name: 'k',
-      scopes: ['crm:read'],
+      scopes: ['leads:read'],
       createdByUserId: 'u',
       createdAt: new Date(),
       expiresAt: null,
@@ -104,9 +114,8 @@ describe('apiKeyAuth', () => {
     } as never);
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
-    await apiKeyAuth('crm:write')(reqWith({ 'x-api-key': raw }), res, next);
-    expect(res.statusCode).toBe(403);
-    expect(next).not.toHaveBeenCalled();
+    await apiKeyAuth('leads:write', enabledDeps)(reqWith({ 'x-api-key': raw }), res, next);
+    expect(deniedError(next as never).statusCode).toBe(403);
   });
 
   it('sucesso: popula req.user com principal sintético role=API do tenant da chave', async () => {
@@ -116,7 +125,7 @@ describe('apiKeyAuth', () => {
       organizationId: 'org-b',
       keyHash: createHash('sha256').update(raw).digest('hex'),
       name: 'k',
-      scopes: ['*'],
+      scopes: ['leads:read'],
       createdByUserId: 'u',
       createdAt: new Date(),
       expiresAt: null,
@@ -126,8 +135,9 @@ describe('apiKeyAuth', () => {
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
     const req = reqWith({ authorization: `Bearer ${raw}` }) as AuthRequest;
-    await apiKeyAuth()(req, res, next);
+    await apiKeyAuth('leads:read', enabledDeps)(req, res, next);
     expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith();
     expect(res.statusCode).toBe(0);
     expect(req.user).toEqual({
       id: 'apikey:k9',
@@ -146,7 +156,7 @@ describe('apiKeyAuth', () => {
       organizationId: 'org-a',
       keyHash: createHash('sha256').update(raw).digest('hex'),
       name: 'k',
-      scopes: [],
+      scopes: ['leads:read'],
       createdByUserId: 'u',
       createdAt: new Date(),
       expiresAt: null,
@@ -155,7 +165,7 @@ describe('apiKeyAuth', () => {
     } as never);
     const res = makeRes();
     const next = vi.fn() as unknown as NextFunction;
-    await apiKeyAuth()(
+    await apiKeyAuth(undefined, enabledDeps)(
       reqWith({ 'x-api-key': `  ${raw}  `, authorization: 'Bearer outro' }),
       res,
       next,

@@ -19,11 +19,7 @@ vi.mock('@/lib/audit/audit.service', () => ({
 }));
 
 import { apiKeyRoutes } from '@/features/api-keys/apiKey.routes';
-import {
-  createApiKey,
-  listApiKeys,
-  revokeApiKey,
-} from '@/features/api-keys/apiKey.service';
+import { createApiKey, listApiKeys, revokeApiKey } from '@/features/api-keys/apiKey.service';
 import { AuditService } from '@/lib/audit/audit.service';
 import type { AuthRequest } from '@/shared/middlewares/authenticateToken';
 
@@ -40,13 +36,25 @@ function buildApp(user: typeof USER = USER) {
     next();
   });
   app.use('/api/api-keys', apiKeyRoutes);
+  app.use(
+    (
+      err: { statusCode?: number; message: string; details?: unknown },
+      _req: unknown,
+      res: { status: (c: number) => { json: (b: unknown) => void } },
+      _next: unknown,
+    ) => {
+      res
+        .status(err.statusCode ?? 500)
+        .json({ success: false, error: err.message, issues: err.details });
+    },
+  );
   return app;
 }
 
 const apiKeyRow = {
   id: 'key-1',
   name: 'ci-key',
-  scopes: ['crm:read'],
+  scopes: ['leads:read'],
   createdAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
   lastUsedAt: null,
@@ -63,10 +71,9 @@ describe('GET /api/api-keys', () => {
     expect(res.status).toBe(200);
     // res.body é JSON: Date chega serializado como string ISO — comparar com o
     // contrato HTTP real, não com o objeto Date do mock.
-    expect(res.body).toEqual({
-      success: true,
-      keys: [{ ...apiKeyRow, createdAt: apiKeyRow.createdAt.toISOString() }],
-    });
+    expect(res.body.success).toBe(true);
+    expect(res.body.keys).toEqual([{ ...apiKeyRow, createdAt: apiKeyRow.createdAt.toISOString() }]);
+    expect(res.body.legacySummary).toBeDefined();
     expect(listApiKeys).toHaveBeenCalledTimes(1);
     expect(listApiKeys).toHaveBeenCalledWith(ORG_A);
   });
@@ -84,7 +91,10 @@ describe('POST /api/api-keys — validação de payload', () => {
     ['name vazio', { name: '' }],
     ['name só com espaços (trim → min(1) falha)', { name: '   ' }],
     ['name acima de 80 chars', { name: 'x'.repeat(81) }],
-    ['scopes acima de 30 itens', { name: 'k', scopes: Array.from({ length: 31 }, (_, i) => `s${i}`) }],
+    [
+      'scopes acima de 30 itens',
+      { name: 'k', scopes: Array.from({ length: 31 }, (_, i) => `s${i}`) },
+    ],
     ['scope vazio dentro do array', { name: 'k', scopes: ['ok', '  '] }],
     ['expiresInDays acima de 3650', { name: 'k', expiresInDays: 3651 }],
     ['expiresInDays não inteiro', { name: 'k', expiresInDays: 1.5 }],
@@ -109,7 +119,7 @@ describe('POST /api/api-keys — emissão', () => {
 
     const res = await request(buildApp())
       .post('/api/api-keys')
-      .send({ name: '  ci-key  ', scopes: ['crm:read'], expiresInDays: 30 });
+      .send({ name: '  ci-key  ', scopes: ['leads:read'], expiresInDays: 30 });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -125,7 +135,7 @@ describe('POST /api/api-keys — emissão', () => {
       organizationId: ORG_A,
       createdByUserId: 'user-1',
       name: 'ci-key',
-      scopes: ['crm:read'],
+      scopes: ['leads:read'],
       expiresInDays: 30,
     });
 
@@ -137,7 +147,7 @@ describe('POST /api/api-keys — emissão', () => {
       entityId: 'key-1',
       actorId: 'user-1',
       tenantId: ORG_A,
-      afterState: { name: 'ci-key', scopes: ['crm:read'] },
+      afterState: { name: 'ci-key', scopes: ['leads:read'] },
     });
     // A chave bruta e o hash NUNCA entram na trilha de auditoria.
     expect(JSON.stringify(auditArg)).not.toContain('bhk_raw_super_secreta');
@@ -145,16 +155,20 @@ describe('POST /api/api-keys — emissão', () => {
 
   it('expiresInDays ausente vira null (chave sem expiração)', async () => {
     vi.mocked(createApiKey).mockResolvedValue({ key: apiKeyRow, rawKey: 'bhk_x' } as never);
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp())
+      .post('/api/api-keys')
+      .send({ name: 'k', scopes: ['leads:read'] });
     expect(res.status).toBe(201);
     expect(createApiKey).toHaveBeenCalledWith(
-      expect.objectContaining({ scopes: [], expiresInDays: null }),
+      expect.objectContaining({ scopes: ['leads:read'], expiresInDays: null }),
     );
   });
 
   it('erro do service propaga para next(error) — 500, sem vazar rawKey', async () => {
     vi.mocked(createApiKey).mockRejectedValue(new Error('pg down'));
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp())
+      .post('/api/api-keys')
+      .send({ name: 'k', scopes: ['leads:read'] });
     expect(res.status).toBe(500);
     expect(res.body.rawKey).toBeUndefined();
   });
