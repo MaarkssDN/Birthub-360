@@ -2,7 +2,7 @@
  * Cobre a agregação de consumo de IA — a segunda ressalva: a tela só mostraria dados depois que
  * houvesse chamadas gravadas com a coluna de tenant, então nada disso tinha sido exercitado.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { UsageUseCases } from '@/features/billing/application/UsageUseCases';
 import type {
   UsageRepository,
@@ -32,8 +32,14 @@ let repo: UsageRepository;
 let useCases: UsageUseCases;
 
 beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-15T15:00:00.000Z'));
   repo = buildFakeRepository();
   useCases = new UsageUseCases(repo);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('UsageUseCases.summary', () => {
@@ -116,13 +122,16 @@ describe('UsageUseCases.summary', () => {
     expect(r.byModel[0].calls).toBe(3);
   });
 
-  it('reporta à parte as chamadas sem organização atribuída', async () => {
-    repo = buildFakeRepository({ countUnattributed: vi.fn().mockResolvedValue(7) });
+  it('não expõe nem consulta chamadas sem organização no resumo do tenant', async () => {
+    const countUnattributed = vi.fn().mockResolvedValue(7);
+    repo = buildFakeRepository({ countUnattributed });
     useCases = new UsageUseCases(repo);
 
     const r = await useCases.summary(ORG, 30);
 
-    expect(r.unattributedCalls).toBe(7);
+    expect(r).not.toHaveProperty('unattributedCalls');
+    expect(JSON.stringify(r)).not.toContain('unattributed');
+    expect(countUnattributed).not.toHaveBeenCalled();
   });
 
   it('escopa todas as consultas na organização pedida', async () => {
