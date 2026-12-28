@@ -37,21 +37,13 @@ export async function enqueueAsyncLeadScoringOnCreation(params: {
   if (!tenantId || !leadId) {
     throw new Error('tenantId e leadId são obrigatórios para enfileirar cálculo de Lead Scoring.');
   }
-  const now = params.now ?? new Date();
-  if (Number.isNaN(now.getTime())) {
-    throw new Error('now inválido para enfileirar cálculo de Lead Scoring.');
-  }
-  // encodeURIComponent evita colisão cross-tenant: tenant "a:b"+lead "c" != tenant "a"+lead "b:c".
-  const idempotencyKey = `lead-score:${encodeURIComponent(tenantId)}:${encodeURIComponent(leadId)}`;
+  const idempotencyKey = `lead-score:${tenantId}:${leadId}`;
   const { jobId } = await params.queue.enqueue('calculate-lead-score', {
     tenantId,
     leadId,
     idempotencyKey,
-    triggeredAt: now.toISOString(),
+    triggeredAt: (params.now ?? new Date()).toISOString(),
   });
-  if (!jobId?.trim()) {
-    throw new Error('Fila de Lead Scoring não confirmou o job (jobId vazio).');
-  }
 
   return {
     queued: true,
