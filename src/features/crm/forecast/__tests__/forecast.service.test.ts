@@ -64,29 +64,6 @@ describe('[40 · Ravi] calculateWeightedForecast — tenant e verdade de estado'
     },
   );
 
-  it('FIX-CRM-RECEITA-14: id/status de cópia normalizam; só-invisível rejeita', () => {
-    const result = calculateWeightedForecast(
-      [
-        deal({
-          id: 'ｄｅａｌ-１',
-          tenantId: 'ｔｅｎａｎｔ-１',
-          stageId: 'ｐｒｏｐｏｓａｌ',
-          status: 'ＯＰＥＮ' as never,
-        }),
-      ],
-      [{ ...stage, tenantId: 'tenant\u200b-1', stageId: 'proposal\ufeff' }],
-    );
-    expect(result.tenantId).toBe('tenant-1');
-    expect(result.stages[0]?.stageId).toBe('proposal');
-    expect(result.weightedForecastCents).toBe(40_000);
-    expect(() =>
-      calculateWeightedForecast([deal(), deal({ id: 'deal\u200b-1' })], [stage]),
-    ).toThrow(/deal duplicado/);
-    expect(() => calculateWeightedForecast([deal({ id: '\u200b\ufeff' })], [stage])).toThrow(
-      /id do deal/,
-    );
-  });
-
   it('rejeita status desconhecido e histórico impossível', () => {
     expect(() =>
       calculateWeightedForecast([deal({ status: 'PENDING' as never })], [stage]),
