@@ -195,9 +195,7 @@ export class PrismaCrmDocumentRepository {
     const issueDate = cleanCopyDate(input.issueDate, 'issueDate');
     const validUntil = cleanCopyDate(input.validUntil, 'validUntil');
     const dueDate = cleanCopyDate(input.dueDate, 'dueDate');
-    const { lineItems, subtotal, discount, tax, total } = calculateDocumentTotals(
-      input.lineItems,
-    );
+    const { lineItems, subtotal, discount, tax, total } = calculateDocumentTotals(input.lineItems);
 
     // RN-CRM-02 (trava transacional da alçada de desconto — auditoria MOD-01/JOR-08): a
     // avaliação do desconto acontece DENTRO da mesma transação que grava documento + versão 1,
@@ -333,9 +331,7 @@ export class PrismaCrmDocumentRepository {
     };
     const validUntil = cleanCopyDate(input.validUntil, 'validUntil');
     const dueDate = cleanCopyDate(input.dueDate, 'dueDate');
-    const { lineItems, subtotal, discount, tax, total } = calculateDocumentTotals(
-      input.lineItems,
-    );
+    const { lineItems, subtotal, discount, tax, total } = calculateDocumentTotals(input.lineItems);
 
     // RN-CRM-02 (trava transacional da alçada de desconto — auditoria MOD-01/JOR-08): TODA a
     // leitura-validação-escrita roda dentro de UM `runInTransaction`, e a linha do documento é

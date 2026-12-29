@@ -11,6 +11,27 @@ test.beforeAll(async () => {
   }
 });
 
+
+// DOM real (head 4781d5e8): módulos vivem em <details.b360-modules-accordion>
+// fechado; card = button.b360-module-card-btn[data-pillar]; no desktop o clique
+// só seleciona a prévia e o modal abre por "Abrir visão completa"; <1024 o
+// clique no card abre o modal. Contrato preservado: 8 modais/foco/Escape/CTA.
+async function openPillarModal(page: import('@playwright/test').Page, num: string) {
+  const summary = page.locator('details.b360-modules-accordion > summary');
+  await summary.scrollIntoViewIfNeeded();
+  const isOpen = await page.locator('details.b360-modules-accordion').evaluate((el) => (el as HTMLDetailsElement).open);
+  if (!isOpen) await summary.click();
+  const card = page.locator(`button.b360-module-card-btn[data-pillar="${num}"]`);
+  await expect(card).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await card.click();
+  const previewBtn = page.locator('.b360-module-preview button', { hasText: 'Abrir visão completa' });
+  if ((await page.locator('[role="dialog"]').count()) === 0) {
+    await expect(previewBtn).toBeVisible();
+    await previewBtn.click();
+  }
+}
+
 test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/DARK E LOGIN', () => {
 
   // ==========================================================================
@@ -92,14 +113,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
         await page.waitForLoadState('domcontentloaded');
 
         // Localizar o card do pilar específico
-        const card = page
-          .locator('.b360-feature-card')
-          .filter({ has: page.locator('.b360-pillar-badge', { hasText: pillar.num }) });
-        await expect(card).toBeVisible();
-        await card.scrollIntoViewIfNeeded();
-
-        // 1. Abertura pelo card
-        await card.click();
+        await openPillarModal(page, pillar.num);
 
         // Verificar que exatamente 1 modal foi aberto (sem duplicidade)
         const dialogs = page.locator('[role="dialog"]');
@@ -165,11 +179,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
 
     test('Focus Trap: Tab e Shift+Tab navegam estritamente dentro do modal', async ({ page }) => {
       await page.goto('/');
-      const card = page
-        .locator('.b360-feature-card')
-        .filter({ has: page.locator('.b360-pillar-badge', { hasText: '01' }) });
-      await card.scrollIntoViewIfNeeded();
-      await card.click();
+      await openPillarModal(page, '01');
 
       const dialog = page.locator('[role="dialog"]');
       await expect(dialog).toBeVisible();
@@ -205,11 +215,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
 
     test('CTA leva ao Login para usuário não autenticado', async ({ page }) => {
       await page.goto('/');
-      const card = page
-        .locator('.b360-feature-card')
-        .filter({ has: page.locator('.b360-pillar-badge', { hasText: '02' }) });
-      await card.scrollIntoViewIfNeeded();
-      await card.click();
+      await openPillarModal(page, '02');
 
       const ctaBtn = page.locator('button[data-primary-action="true"]');
       await ctaBtn.click();
@@ -262,11 +268,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       });
 
       // Abrir um modal em Light e validar contraste/estilo
-      const card01 = page
-        .locator('.b360-feature-card')
-        .filter({ has: page.locator('.b360-pillar-badge', { hasText: '01' }) });
-      await card01.scrollIntoViewIfNeeded();
-      await card01.click();
+      await openPillarModal(page, '01');
       const dialog = page.locator('[role="dialog"]');
       await expect(dialog).toBeVisible();
 
@@ -373,10 +375,8 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
         await expect(logo).toBeVisible();
 
         // Cards visíveis e clicáveis
-        const card01 = page
-          .locator('.b360-feature-card')
-          .filter({ has: page.locator('.b360-pillar-badge', { hasText: '01' }) });
-        await expect(card01).toBeVisible();
+        await page.locator('details.b360-modules-accordion > summary').click();
+        await expect(page.locator('button.b360-module-card-btn[data-pillar="01"]')).toBeVisible();
 
         // Capturar screenshot do viewport
         await page.screenshot({
@@ -451,12 +451,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
     }) => {
       await page.goto('/');
       await page.waitForLoadState('domcontentloaded');
-      const card = page
-        .locator('.b360-feature-card')
-        .filter({ has: page.locator('.b360-pillar-badge', { hasText: '06' }) });
-      await expect(card).toBeVisible();
-      await card.scrollIntoViewIfNeeded();
-      await card.click();
+      await openPillarModal(page, '06');
 
       const dialog = page.locator('[role="dialog"]');
       await expect(dialog).toBeVisible();

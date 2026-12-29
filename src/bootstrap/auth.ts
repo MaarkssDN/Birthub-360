@@ -126,9 +126,7 @@ export function guardSignIn500(path: string, res: SignInGuardResponse): boolean 
           res.setHeader('Content-Type', 'application/json');
         }
         logger.warn('sign-in: erro interno convertido em 401 genérico (ST101)');
-        return originalEnd(
-          JSON.stringify({ success: false, error: 'Invalid email or password' }),
-        );
+        return originalEnd(JSON.stringify({ success: false, error: 'Invalid email or password' }));
       }
       return originalEnd(...args);
     }) as typeof res.end;

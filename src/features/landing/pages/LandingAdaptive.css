@@ -4417,7 +4417,48 @@ html.light .b360-adaptive-landing .b360-bento-grid .b360-pillar-tag,
 }
 
 /* Secoes escuras fixas no tema claro: texto secundario legivel sobre #0a162b. */
-[data-theme=light] .b360-footer p, [data-theme=light] .b360-footer span, [data-theme=light] .b360-footer div, [data-theme=light] .b360-footer a, [data-theme=light] .b360-footer button, [data-theme=light] .b360-dark-card p, [data-theme=light] .b360-dark-card span, [data-theme=light] .b360-dark-card div { color: #a8bdd6; }
+[data-theme="light"] .b360-footer p,
+[data-theme="light"] .b360-footer span,
+[data-theme="light"] .b360-footer div,
+[data-theme="light"] .b360-footer a,
+[data-theme="light"] .b360-footer button,
+[data-theme="light"] .b360-dark-card p,
+[data-theme="light"] .b360-dark-card span,
+[data-theme="light"] .b360-dark-card div {
+  color: #a8bdd6;
+}
 
-[data-theme=light] .b360-footer .b360-footer-col span, [data-theme=light] .b360-footer .b360-footer-col button, [data-theme=light] .b360-footer .b360-footer-col a, [data-theme=light] .b360-footer .b360-footer-col p { color: #a8bdd6 !important; }
-[data-theme=light] .bh-n1-deal-kicker { color: #475569 !important; }
+[data-theme="light"] .b360-footer .b360-footer-col span,
+[data-theme="light"] .b360-footer .b360-footer-col button,
+[data-theme="light"] .b360-footer .b360-footer-col a,
+[data-theme="light"] .b360-footer .b360-footer-col p {
+  color: #a8bdd6 !important;
+}
+[data-theme="light"] .bh-n1-deal-kicker {
+  color: #475569 !important;
+}
+
+/* WCAG 2.2 AA — texto no tema claro (Ari34, head 4781d5e8).
+   Neon #00d4ff e pastéis são identidade no escuro/decorativo; como texto
+   sobre claro falham (1,64:1 etc.). Variantes *-text escuras da mesma
+   família, sem mudar identidade/fontes/gradientes. Ratios calculados:
+   #0369a1/#f4f7fb 5,52 · #475569/#fff 7,58 · #be185d/#f3f8f9 5,64 ·
+   #6d28d9/#f4f7fb 6,61 · #334155/#b7bec9 5,53 · #155e75/#fff 7,27 ·
+   #86198f/#fff 8,24 · #92400e/#fff 7,09 (todos ≥4,5:1). */
+html.light .b360-adaptive-landing,
+[data-theme="light"] .b360-adaptive-landing {
+  --b360-ink: #0369a1;
+  --b360-blue: #0369a1;
+  --b360-iris: #6d28d9;
+  --b360-muted: #475569;
+}
+html.light
+  .b360-adaptive-landing
+  :is(.bh-n1-plate, .b360-copilot-panel, .b360-integration-card, .b360-platform-card)
+  :is(p, span, small, li),
+[data-theme="light"]
+  .b360-adaptive-landing
+  :is(.bh-n1-plate, .b360-copilot-panel, .b360-integration-card, .b360-platform-card)
+  :is(p, span, small, li) {
+  color: #334155;
+}
