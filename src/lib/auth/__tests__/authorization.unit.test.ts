@@ -180,9 +180,7 @@ describe('RBAC canônico (src/lib/auth/authorization.ts)', () => {
   // despercebido aqui.
   describe('canAccessCopilotoIa (piso SDR)', () => {
     it('autoriza SDR para cima e bloqueia VISUALIZADOR/desconhecido', () => {
-      expect(COPILOTO_IA_ROLES.slice().sort()).toEqual(
-        ['ADMIN', 'GESTOR', 'CLOSER', 'SDR'].sort(),
-      );
+      expect(COPILOTO_IA_ROLES.slice().sort()).toEqual(['ADMIN', 'GESTOR', 'CLOSER', 'SDR'].sort());
       for (const role of ['ADMIN', 'GESTOR', 'CLOSER', 'SDR']) {
         expect(canAccessCopilotoIa(role)).toBe(true);
       }

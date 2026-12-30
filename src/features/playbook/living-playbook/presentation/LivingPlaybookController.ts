@@ -31,9 +31,13 @@ export class LivingPlaybookController {
       const { sellerName, segment, patternTitle, suggestedScript, insightId } = req.body ?? {};
       if (
         typeof sellerName !== 'string' ||
+        sellerName.trim() === '' ||
         typeof segment !== 'string' ||
+        segment.trim() === '' ||
         typeof patternTitle !== 'string' ||
+        patternTitle.trim() === '' ||
         typeof suggestedScript !== 'string' ||
+        suggestedScript.trim() === '' ||
         (insightId !== undefined && insightId !== null && typeof insightId !== 'string')
       ) {
         res

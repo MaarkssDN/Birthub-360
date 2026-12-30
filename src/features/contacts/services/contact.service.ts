@@ -44,36 +44,44 @@ export class ContactService {
 
   async findById(organizationId: string, id: string) {
     return prisma.contact.findFirst({
-      where: { id, organizationId },
+      where: { id, organizationId, deletedAt: null },
       include: { company: true, leads: true },
     });
   }
 
   async create(organizationId: string, data: z.infer<typeof contactSchema>) {
     const validated = contactSchema.parse(data);
+    const { companyId, ...rest } = validated;
     return prisma.contact.create({
       data: {
-        ...validated,
-        organizationId,
+        ...rest,
+        company: { connect: { id: companyId } },
+        organization: { connect: { id: organizationId } },
         birthDate: validated.birthDate ? new Date(validated.birthDate) : null,
       },
     });
   }
 
   async update(organizationId: string, id: string, data: Partial<z.infer<typeof contactSchema>>) {
+    const {
+      companyId,
+      birthDate,
+      organizationId: _organizationId,
+      ...rest
+    } = data as typeof data & { organizationId?: string };
     const updateData: Prisma.ContactUpdateInput = {
-      ...data,
+      ...rest,
+      ...(companyId !== undefined ? { company: { connect: { id: companyId } } } : {}),
       // FIX-LEADS-TENANT-8: sem transferência de tenant/soft-delete via payload.
       id: undefined,
-      organizationId: undefined,
       deletedAt: undefined,
       deletedBy: undefined,
       deleteReason: undefined,
     };
     // FIX-LEADS-20: mesmo defeito do PrismaContactRepository — '' ("sem data"
     // no schema) ia cru ao Prisma no update e limpar birthDate virava 500.
-    if (data.birthDate !== undefined) {
-      updateData.birthDate = data.birthDate ? new Date(data.birthDate) : null;
+    if (birthDate !== undefined) {
+      updateData.birthDate = birthDate ? new Date(birthDate) : null;
     }
     // Ensure contact belongs to org (e não está soft-deletado)
     const existing = await prisma.contact.findFirst({
@@ -84,7 +92,7 @@ export class ContactService {
     // organizationId também no `where` do update em si (mesmo padrão de PrismaLeadRepository)
     // — hardening, não corrige falha explorável (pré-check acima + RLS já bloqueiam).
     return prisma.contact.update({
-      where: { id, organizationId },
+      where: { id, organizationId, deletedAt: null },
       data: updateData,
     });
   }

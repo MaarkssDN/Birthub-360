@@ -428,7 +428,7 @@ jobs:
             --report-json-path schemathesis-report.json \
             --max-time "$MAX_TIME" \
             -n "$MAX_EXAMPLES" \
-            -w 2
+            -w 1
           SC_EXIT=$?
           set -e
           echo "schemathesis exit=$SC_EXIT"

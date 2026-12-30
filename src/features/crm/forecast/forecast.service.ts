@@ -66,14 +66,18 @@ function validateStage(stage: StageHistoricalConversion): void {
     stage.defaultProbability < 0 ||
     stage.defaultProbability > 1
   ) {
-    throw new Error(`Forecast inválido: defaultProbability fora de 0..1 na etapa ${stage.stageId}.`);
+    throw new Error(
+      `Forecast inválido: defaultProbability fora de 0..1 na etapa ${stage.stageId}.`,
+    );
   }
   for (const [field, value] of [
     ['historicalEnteredCount', stage.historicalEnteredCount],
     ['historicalWonCount', stage.historicalWonCount],
   ] as const) {
     if (!Number.isInteger(value) || value < 0) {
-      throw new Error(`Forecast inválido: ${field} deve ser inteiro >= 0 na etapa ${stage.stageId}.`);
+      throw new Error(
+        `Forecast inválido: ${field} deve ser inteiro >= 0 na etapa ${stage.stageId}.`,
+      );
     }
   }
   if (stage.historicalWonCount > stage.historicalEnteredCount) {
@@ -150,9 +154,7 @@ export function calculateWeightedForecast(
       throw new Error(`Forecast inválido: status desconhecido (${String(deal.status)}).`);
     }
     if (!Number.isInteger(deal.valueCents) || deal.valueCents < 0) {
-      throw new Error(
-        `Forecast inválido: valueCents deve ser inteiro >= 0 no deal ${deal.id}.`,
-      );
+      throw new Error(`Forecast inválido: valueCents deve ser inteiro >= 0 no deal ${deal.id}.`);
     }
     if (deal.status === 'WON') {
       closedWonCents += deal.valueCents;

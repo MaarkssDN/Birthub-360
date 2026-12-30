@@ -286,7 +286,8 @@ export function apiKeyAuthByMethod(
   return (req: Request, res: Response, next: NextFunction): void => {
     const handler = handlers.get(req.method.toUpperCase());
     if (!handler) {
-      next(new AppError('Rota não encontrada.', 404));
+      res.setHeader('Allow', [...handlers.keys()].join(', '));
+      next(new AppError('Método não permitido.', 405, 'METHOD_NOT_ALLOWED'));
       return;
     }
     void handler(req, res, next);

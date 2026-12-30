@@ -191,7 +191,7 @@ export function setup() {
       { headers, tags: { endpoint: 'setup_seed_company' } },
     ]);
   }
-  const companyResponses = http.batch(companyRequests);
+  const companyResponses = [];   for (let s = 0; s < companyRequests.length; s += 25) {     companyResponses.push(...http.batch(companyRequests.slice(s, s + 25)));   }   const firstSeedFailure = companyResponses.find((res) => res.status !== 201);   if (firstSeedFailure) {     console.error(`Seed empresa falhou: status=${firstSeedFailure.status} body=${String(firstSeedFailure.body).slice(0, 500)}`);   }
   const companyIds = companyResponses
     .filter((res) => res.status === 201)
     .map((res) => res.json('data.id'));

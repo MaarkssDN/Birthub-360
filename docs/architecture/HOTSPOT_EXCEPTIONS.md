@@ -58,6 +58,55 @@ propósito por estar fora de "## Exceções ativas"):
 - **Registrado em:** 2026-09-23
 - **Reavaliar até:** 2026-12-31 (mesmo checkpoint dos demais itens desta lista)
 
+### `src/features/activities/components/ActivityList.tsx`
+
+- **Limite excepcional:** 1100 linhas
+- **Dono:** Squad 40 — CRM (coordenação Agente 40 — Ravi)
+- **Motivo:** cruzou 1000 linhas nos merges de 2026-12-23 que entraram na main sem o gate de
+  arquitetura rodar (application gate bloqueado por secret/trivy). Modularizar a lista de
+  atividades é refatoração ampla de UI que não cabe na correção de CI da Onda 01; exceção
+  temporária para o gate voltar a ser executável, sem crescimento livre.
+- **Registrado em:** 2026-12-24
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/api-keys/components/ApiKeysPanel.tsx`
+
+- **Limite excepcional:** 1650 linhas
+- **Dono:** Agente 20 — Ciro (Backend & Contratos / API keys)
+- **Motivo:** painel ADMIN de chaves nasceu acima do limite na integração de 2026-12-23
+  (55e7988c) sem o gate rodar. Dividir em subcomponentes (lista, auditoria, criação) é o
+  caminho, mas exige testes de UI próprios fora do escopo da estabilização da main.
+- **Registrado em:** 2026-12-24
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/crm/application/LeadUseCases.ts`
+
+- **Limite excepcional:** 1500 linhas
+- **Dono:** Squad 40 — CRM (coordenação Agente 40 — Ravi)
+- **Motivo:** cresceu acima de 1000 linhas nas séries integradas em 2026-12-23 sem o gate
+  rodar. Extrair use cases por operação é refatoração de domínio com risco de regressão;
+  não cabe junto da correção de CI.
+- **Registrado em:** 2026-12-24
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/crm/infra/PrismaLeadRepository.ts`
+
+- **Limite excepcional:** 1200 linhas
+- **Dono:** Squad 40 — CRM (coordenação Agente 40 — Ravi)
+- **Motivo:** idem LeadUseCases — acima do limite após os merges de 2026-12-23, sem gate.
+  Dividir o repositório por agregado exige validação de tenancy/RLS dedicada.
+- **Registrado em:** 2026-12-24
+- **Reavaliar até:** 2027-01-31
+
+### `src/features/crm360/infra/PrismaCrm360Repository.ts`
+
+- **Limite excepcional:** 1250 linhas
+- **Dono:** Squad 40 — CRM (coordenação Agente 40 — Ravi)
+- **Motivo:** idem — acima do limite após os merges de 2026-12-23, sem gate. Dividir por
+  agregado (deals, documentos, itens) exige validação de tenancy/RLS dedicada.
+- **Registrado em:** 2026-12-24
+- **Reavaliar até:** 2027-01-31
+
 Removidas em 2026-12-10 (DEM-20261210-HOTSPOTS-MODULARIZACAO, branch
 `agente/modularizacao-hotspots-705`): as exceções de
 `src/features/crm/components/LeadDetailDrawer.tsx` (1057 → 537 linhas),

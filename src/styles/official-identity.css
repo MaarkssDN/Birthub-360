@@ -566,3 +566,13 @@ html:not(.dark) .bg-warning-active {
 .bg-brand.text-white {
   color: var(--on-brand);
 }
+
+/* Superficies escuras fixas (bg #0a162b) no tema claro: texto secundario legivel. */
+html:not(.dark) [class*="bg-[#0a162b]" i] .text-slate-600,
+html:not(.dark) [class*="bg-[#0a162b]" i] .text-slate-500,
+html:not(.dark) [class*="bg-[#0a162b]" i] .text-ink-2,
+html:not(.dark) [class*="bg-[#0a162b]" i] .text-secondary,
+html:not(.dark) [class*="bg-[#0a162b]" i].text-slate-600,
+html:not(.dark) [class*="bg-[#0a162b]" i].text-slate-500 {
+  color: #a8bdd6;
+}

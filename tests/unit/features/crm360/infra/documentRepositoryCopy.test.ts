@@ -157,7 +157,7 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
   it('criação em variante valida vínculos e grava documento/versão na forma limpa', async () => {
     txLeadFindFirst.mockResolvedValue({ id: 'lead-1' });
     txCompanyFindFirst.mockResolvedValue({ id: 'company-1' });
-    txContactFindFirst.mockResolvedValue({ id: 'contact-1' });
+    txContactFindFirst.mockResolvedValue({ id: 'contact-1', companyId: 'company-1' });
     txDocCreate.mockResolvedValue(fullDocRow());
     txVersionCreate.mockResolvedValue({});
 
@@ -194,13 +194,17 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     );
 
     expect(txLeadFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'lead-1', organizationId: ORG } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'lead-1', organizationId: ORG }),
+      }),
     );
     expect(txCompanyFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'company-1', organizationId: ORG } }),
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'company-1', organizationId: ORG }),
+      }),
     );
     expect(txContactFindFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'contact-1', organizationId: ORG } }),
+      expect.objectContaining({ where: { id: 'contact-1', organizationId: ORG, deletedAt: null } }),
     );
     expect(txDocCreate).toHaveBeenCalledWith(
       expect.objectContaining({
