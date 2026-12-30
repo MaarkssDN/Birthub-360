@@ -142,3 +142,46 @@ describe('FcmSender (OP-005 — caminho real, sem simulação)', () => {
     expect(loaded?.privateKey).toBe('linha1\nlinha2');
   });
 });
+
+describe('FcmSender — bordas de configuração/OAuth (OP-005)', () => {
+  it('fromEnv sem env fica não configurado; configured reflete a config', () => {
+    const original = { ...process.env };
+    delete process.env.FCM_PROJECT_ID;
+    delete process.env.FCM_CLIENT_EMAIL;
+    delete process.env.FCM_PRIVATE_KEY;
+    try {
+      expect(FcmSender.fromEnv().configured).toBe(false);
+    } finally {
+      process.env = original;
+    }
+    expect(new FcmSender(config).configured).toBe(true);
+    expect(new FcmSender(null).configured).toBe(false);
+  });
+
+  it('OAuth recusado vira retryable_error sem chamar messages:send', async () => {
+    const fetchFn = vi.fn().mockResolvedValueOnce(jsonResponse(401, { error: 'invalid_grant' }));
+    const sender = new FcmSender(config, fetchFn as unknown as typeof fetch);
+    await expect(sender.send(input)).resolves.toEqual({
+      delivered: false,
+      state: 'retryable_error',
+      providerCode: 'NETWORK_ERROR',
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('200 sem name não afirma entrega: fatal_error NO_MESSAGE_ID', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, { access_token: 'oauth-sintetico', expires_in: 3600 }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, {}));
+    const sender = new FcmSender(config, fetchFn as unknown as typeof fetch);
+    await expect(sender.send(input)).resolves.toEqual({
+      delivered: false,
+      state: 'fatal_error',
+      providerCode: 'NO_MESSAGE_ID',
+      httpStatus: 200,
+    });
+  });
+});

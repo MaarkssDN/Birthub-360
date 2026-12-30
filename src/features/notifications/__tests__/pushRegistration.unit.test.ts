@@ -1,9 +1,36 @@
 import { describe, expect, it, vi } from 'vitest';
+
+const nativeHandlers = new Map<string, (arg: never) => void>();
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+}));
+vi.mock('@capacitor/push-notifications', () => ({
+  PushNotifications: {
+    checkPermissions: vi.fn(async () => ({ receive: 'granted' })),
+    requestPermissions: vi.fn(async () => ({ receive: 'granted' })),
+    register: vi.fn(async () => {
+      nativeHandlers.get('registration')?.({ value: 'token-nativo' } as never);
+    }),
+    addListener: vi.fn(async (event: string, handler: (arg: never) => void) => {
+      nativeHandlers.set(event, handler);
+      return {};
+    }),
+  },
+}));
+vi.mock('../pushDevices.api.js', () => ({
+  pushDevicesApi: {
+    register: vi.fn(async () => ({})),
+    unregister: vi.fn(async () => undefined),
+  },
+}));
+
 import {
+  initNativePushRegistration,
   initPushRegistration,
   type PushPluginAdapter,
   type PushRegistrationDeps,
   pushActionRoute,
+  unregisterNativePushDevice,
   unregisterPushDevice,
 } from '../pushRegistration.js';
 
@@ -124,5 +151,37 @@ describe('pushActionRoute / unregisterPushDevice', () => {
     expect(deps.api.unregister).toHaveBeenCalledWith('token-novo');
     expect(store.size).toBe(0);
     await expect(unregisterPushDevice(deps)).resolves.toBe(false);
+  });
+});
+
+describe('entrada nativa + ação do push (OP-005)', () => {
+  it('toque no push navega pela rota interna validada', async () => {
+    const { deps, handlers } = makeDeps();
+    await initPushRegistration(deps);
+    handlers.get('pushNotificationActionPerformed')?.({
+      notification: { data: { deepLink: 'birthhub360://crm?lead=abc' } },
+    } as never);
+    expect(deps.navigate).toHaveBeenCalledWith('/app/crm?lead=abc');
+  });
+
+  it('unregister com falha da API devolve false e mantém o token guardado', async () => {
+    const { deps, store } = makeDeps();
+    store.set('birthhub360:push-device-token', 'token-novo');
+    deps.api.unregister = vi.fn(async () => {
+      throw new Error('500');
+    });
+    await expect(unregisterPushDevice(deps)).resolves.toBe(false);
+    expect(store.size).toBe(1);
+  });
+
+  it('initNativePushRegistration liga plugin real mockado e registra o token', async () => {
+    window.localStorage.clear();
+    await expect(initNativePushRegistration()).resolves.toEqual({
+      status: 'registered',
+      platform: 'android',
+    });
+    expect(window.localStorage.getItem('birthhub360:push-device-token')).toBe('token-nativo');
+    await expect(unregisterNativePushDevice()).resolves.toBe(true);
+    expect(window.localStorage.getItem('birthhub360:push-device-token')).toBeNull();
   });
 });
