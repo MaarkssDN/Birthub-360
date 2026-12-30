@@ -100,18 +100,17 @@ export class UsageUseCases {
 
     const hasSqlGroupByDay = typeof this.usageRepository.groupByDay === 'function';
 
-    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth] =
-      await Promise.all([
-        hasSqlGroupByDay
-          ? this.usageRepository.groupByDay!(organizationId, since)
-          : Promise.resolve(null),
-        hasSqlGroupByDay
-          ? Promise.resolve([])
-          : this.usageRepository.findLogsSince(organizationId, since, 5_000),
-        this.usageRepository.groupByModel(organizationId, since),
-        this.usageRepository.groupByPrompt(organizationId, since),
-        this.usageRepository.sumCostSince(organizationId, monthStart),
-      ]);
+    const [dailyRows, logs, byModelRows, byPromptRows, costThisMonth] = await Promise.all([
+      hasSqlGroupByDay
+        ? this.usageRepository.groupByDay!(organizationId, since)
+        : Promise.resolve(null),
+      hasSqlGroupByDay
+        ? Promise.resolve([])
+        : this.usageRepository.findLogsSince(organizationId, since, 5_000),
+      this.usageRepository.groupByModel(organizationId, since),
+      this.usageRepository.groupByPrompt(organizationId, since),
+      this.usageRepository.sumCostSince(organizationId, monthStart),
+    ]);
 
     // Pré-popula os dias para o gráfico não ter buracos onde não houve chamada.
     const buckets = new Map<string, UsagePoint>();

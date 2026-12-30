@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   calculateItem,
   computeDocumentTotals,
-} from '../../../../src/features/crm360/infra/crm360Calculations.js';
+} from '../../../../../src/features/crm360/infra/crm360Calculations.js';
 
 describe('computeDocumentTotals limites', () => {
   it('extremo vira erro 400, não Infinity/500', () => {
