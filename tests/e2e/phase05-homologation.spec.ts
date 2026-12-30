@@ -19,18 +19,22 @@ test.beforeAll(async () => {
 async function openPillarModal(page: import('@playwright/test').Page, num: string) {
   const summary = page.locator('details.b360-modules-accordion > summary');
   await summary.scrollIntoViewIfNeeded();
-  const isOpen = await page.locator('details.b360-modules-accordion').evaluate((el) => (el as HTMLDetailsElement).open);
+  const isOpen = await page
+    .locator('details.b360-modules-accordion')
+    .evaluate((el) => (el as HTMLDetailsElement).open);
   if (!isOpen) await summary.click();
   const card = page.locator(`button.b360-module-card-btn[data-pillar="${num}"]`);
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
-  await card.hover();
-  await card.click();
-  await card.hover();
-  const previewBtn = page.locator('.b360-module-preview button', { hasText: 'Abrir visão completa' });
+  // Clique via DOM: o deslocamento do mouse sobre a lista dispara
+  // onMouseEnter dos vizinhos e troca a prévia (corrida Pilar 08→04 na CI).
+  await card.evaluate((el) => (el as HTMLButtonElement).click());
   if ((await page.locator('[role="dialog"]').count()) === 0) {
+    const previewBtn = page.locator('.b360-module-preview button', {
+      hasText: 'Abrir visão completa',
+    });
     await expect(previewBtn).toBeVisible();
-    await previewBtn.click();
+    await previewBtn.evaluate((el) => (el as HTMLButtonElement).click());
   }
 }
 

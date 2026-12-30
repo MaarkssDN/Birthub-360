@@ -4512,3 +4512,9 @@ html.light
 .b360-adaptive-landing.light .b360-footer :is(p, span, div, a, button) {
   color: #a8bdd6 !important;
 }
+
+/* Badge da marca no footer: fundo claro slate-200, texto escuro AA. */
+.b360-adaptive-landing[data-theme="light"] .b360-footer-col.brand span,
+.b360-adaptive-landing.light .b360-footer-col.brand span {
+  color: #155e75 !important;
+}
