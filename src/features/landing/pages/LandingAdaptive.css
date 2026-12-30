@@ -3271,7 +3271,7 @@ html.light .b360-adaptive-landing .b360-card-visual [class*="text-slate-400"],
 html:not(.dark) .b360-adaptive-landing .b360-card-visual [class*="text-slate-300"],
 html.light .b360-adaptive-landing .b360-card-visual [class*="text-slate-300"],
 [data-theme="light"] .b360-adaptive-landing .b360-card-visual [class*="text-slate-300"] {
-  color: #334155 !important;
+  color: #a8bdd6 !important;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-card-visual .b360-match-badge,
@@ -4496,16 +4496,19 @@ html.light
 .b360-adaptive-landing[data-theme="light"] .b360-gain-num,
 .b360-adaptive-landing.light .b360-gain-num {
   color: #0369a1 !important;
+  opacity: 1 !important;
 }
 .b360-adaptive-landing[data-theme="light"] .b360-gain-pink .b360-gain-num,
 .b360-adaptive-landing.light .b360-gain-pink .b360-gain-num {
   color: #be185d !important;
+  opacity: 1 !important;
 }
 .b360-adaptive-landing[data-theme="light"] .b360-gain-gold .b360-gain-num,
 .b360-adaptive-landing.light .b360-gain-gold .b360-gain-num {
   color: #92400e !important;
+  opacity: 1 !important;
 }
 .b360-adaptive-landing[data-theme="light"] .b360-footer :is(p, span, div, a, button),
 .b360-adaptive-landing.light .b360-footer :is(p, span, div, a, button) {
-  color: #334155 !important;
+  color: #a8bdd6 !important;
 }

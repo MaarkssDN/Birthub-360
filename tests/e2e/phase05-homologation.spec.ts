@@ -24,7 +24,9 @@ async function openPillarModal(page: import('@playwright/test').Page, num: strin
   const card = page.locator(`button.b360-module-card-btn[data-pillar="${num}"]`);
   await expect(card).toBeVisible();
   await card.scrollIntoViewIfNeeded();
+  await card.hover();
   await card.click();
+  await card.hover();
   const previewBtn = page.locator('.b360-module-preview button', { hasText: 'Abrir visão completa' });
   if ((await page.locator('[role="dialog"]').count()) === 0) {
     await expect(previewBtn).toBeVisible();
