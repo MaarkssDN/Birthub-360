@@ -4513,8 +4513,9 @@ html.light
   color: #a8bdd6 !important;
 }
 
-/* Badge da marca no footer: fundo claro slate-200, texto escuro AA. */
+/* Badge da marca no footer: fundo #b7bec9; #155e75 = 3,88:1 (axe v4),
+   #083344 (cyan-950) passa AA ≥4,5:1. */
 .b360-adaptive-landing[data-theme="light"] .b360-footer-col.brand span,
 .b360-adaptive-landing.light .b360-footer-col.brand span {
-  color: #155e75 !important;
+  color: #083344 !important;
 }

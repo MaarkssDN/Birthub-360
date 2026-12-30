@@ -30,6 +30,11 @@ async function openPillarModal(page: import('@playwright/test').Page, num: strin
   // onMouseEnter dos vizinhos e troca a prévia (corrida Pilar 08→04 na CI).
   await card.evaluate((el) => (el as HTMLButtonElement).click());
   if ((await page.locator('[role="dialog"]').count()) === 0) {
+    // Aguardar a prévia trocar para o pilar clicado (AnimatePresence 0,2s):
+    // sem isto o botão ainda é o da prévia anterior e abre o pilar errado.
+    await expect(page.locator('.b360-module-preview-badge')).toContainText(
+      `MÓDULO ${num}`,
+    );
     const previewBtn = page.locator('.b360-module-preview button', {
       hasText: 'Abrir visão completa',
     });
