@@ -28,19 +28,29 @@ async function openPillarModal(page: import('@playwright/test').Page, num: strin
   await card.scrollIntoViewIfNeeded();
   // Clique via DOM: o deslocamento do mouse sobre a lista dispara
   // onMouseEnter dos vizinhos e troca a prévia (corrida Pilar 08→04 na CI).
-  await card.evaluate((el) => (el as HTMLButtonElement).click());
-  if ((await page.locator('[role="dialog"]').count()) === 0) {
-    // Aguardar a prévia trocar para o pilar clicado (AnimatePresence 0,2s):
-    // sem isto o botão ainda é o da prévia anterior e abre o pilar errado.
-    await expect(page.locator('.b360-module-preview-badge')).toContainText(
-      `MÓDULO ${num}`,
-    );
-    const previewBtn = page.locator('.b360-module-preview button', {
-      hasText: 'Abrir visão completa',
-    });
-    await expect(previewBtn).toBeVisible();
-    await previewBtn.evaluate((el) => (el as HTMLButtonElement).click());
+  // Mouse estacionado também dispara mouseenter quando o scroll/layout move
+  // um vizinho para baixo do cursor (Pilar 05→06 na v5): afastar o mouse e
+  // re-clicar se a prévia não assentar no pilar pedido.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.mouse.move(0, 0);
+    await card.evaluate((el) => (el as HTMLButtonElement).click());
+    if ((await page.locator('[role="dialog"]').count()) > 0) return;
+    try {
+      await expect(page.locator('.b360-module-preview-badge')).toContainText(
+        `MÓDULO ${num}`,
+        { timeout: 2000 },
+      );
+      break;
+    } catch {
+      if (attempt === 2) throw new Error(`Prévia não assentou no Pilar ${num}`);
+    }
   }
+  const previewBtn = page.locator('.b360-module-preview button', {
+    hasText: 'Abrir visão completa',
+  });
+  await expect(previewBtn).toBeVisible();
+  await page.mouse.move(0, 0);
+  await previewBtn.evaluate((el) => (el as HTMLButtonElement).click());
 }
 
 test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/DARK E LOGIN', () => {
