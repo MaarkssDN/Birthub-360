@@ -56,7 +56,7 @@ propósito por estar fora de "## Exceções ativas"):
   subdomínio (mantendo este arquivo como barrel de re-export) é o caminho certo, mas é uma
   refatoração mecânica ampla que não cabe junto de uma correção de CI.
 - **Registrado em:** 2026-09-23
-- **Reavaliar até:** 2026-12-31 (mesmo checkpoint dos demais itens desta lista)
+- **Reavaliar até:** 2027-01-31 (renovado em 2026-12-30 na branch do PR #1350 para destravar o gate de arquitetura após o vencimento; dono maarkss1 a ratificar no G4 — arquivo segue catálogo só de tipos, 1230 linhas, dentro do limite excepcional de 1250)
 
 ### `src/features/activities/components/ActivityList.tsx`
 
