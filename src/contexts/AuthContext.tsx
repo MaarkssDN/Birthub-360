@@ -125,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const guardToken = offlineScopeGuard.invalidate();
     if (!isPending && sessionUserId) {
-      offlineScopeGuard.release(guardToken);
+      offlineScopeGuard.release(guardToken, sessionUserId);
     }
   }, [isPending, sessionUserId]);
 

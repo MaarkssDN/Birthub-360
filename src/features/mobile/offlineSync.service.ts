@@ -58,6 +58,12 @@ export interface OfflineQueueItem<TPayload = unknown> {
   lastError?: string;
   temporaryId?: string;
   dependsOnTempId?: string;
+  /**
+   * Dono (userId) da sessão que enfileirou o item (ID223/Sasha 88). Sync sob
+   * sessão de outro dono NÃO envia o item (quarentena fail-closed); item
+   * legado sem dono também não sai sob sessão identificada.
+   */
+  ownerId?: string;
   meta?: Record<string, unknown>;
 }
 
@@ -518,6 +524,7 @@ export class OfflineSyncService {
       maxRetries: this.maxRetries,
       temporaryId: params.temporaryId,
       dependsOnTempId: params.dependsOnTempId,
+      ownerId: offlineScopeGuard.currentOwner() ?? undefined,
       meta: params.meta,
     };
 
@@ -740,6 +747,13 @@ export class OfflineSyncService {
         if (offlineScopeGuard.isInvalidated()) {
           break;
         }
+        // Isolamento entre contas no mesmo dispositivo (ID223/Sasha 88):
+        // item de outro dono — ou legado sem dono — nunca sai sob a sessão
+        // vigente; fica em quarentena na fila (não é enviado nem apagado).
+        const sessionOwner = offlineScopeGuard.currentOwner();
+        if (sessionOwner && item.ownerId !== sessionOwner) {
+          continue;
+        }
         // Verifica se a conexão caiu no meio do processo
         if (!this.isOnline()) {
           break;
@@ -858,11 +872,22 @@ export class OfflineSyncService {
    * Limpa todas as operações e mapeamentos da fila offline.
    */
   public async clearQueue(): Promise<void> {
+    const generation = offlineScopeGuard.currentToken();
     await this.ready;
+    // Expurgo tardio da sessão anterior não pode apagar a fila da sessão
+    // nova (ID223/Sasha 88): se a guarda já foi liberada para outra sessão
+    // enquanto o expurgo aguardava, aborta — itens do dono anterior ficam
+    // em quarentena pelo vínculo de dono no sync, sem vazar nem sumir.
+    if (
+      offlineScopeGuard.currentToken() !== generation &&
+      !offlineScopeGuard.isInvalidated()
+    ) {
+      return;
+    }
     this.queue = [];
     this.idMap.clear();
-    void this.storage.removeItem(this.storageKey);
-    void this.storage.removeItem(this.idMapKey);
+    await this.storage.removeItem(this.storageKey);
+    await this.storage.removeItem(this.idMapKey);
     this.emit({ type: 'queue_cleared' });
   }
 
