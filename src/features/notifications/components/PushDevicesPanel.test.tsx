@@ -1,10 +1,12 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const listOwn = vi.fn(async () => ({ items: [] }));
-const initNativePushRegistration = vi.fn();
-const toastSuccess = vi.fn();
-const toastError = vi.fn();
+const { listOwn, initNativePushRegistration, toastSuccess, toastError } = vi.hoisted(() => ({
+  listOwn: vi.fn(async () => ({ items: [] })),
+  initNativePushRegistration: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}));
 
 vi.mock('../pushDevices.api.js', () => ({
   pushDevicesApi: { listOwn, updatePreferences: vi.fn() },

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const nativeHandlers = new Map<string, (arg: never) => void>();
+const { nativeHandlers } = vi.hoisted(() => ({
+  nativeHandlers: new Map<string, (arg: never) => void>(),
+}));
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
 }));

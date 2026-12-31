@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const findMany = vi.fn();
-const deleteMany = vi.fn();
+const { findMany, deleteMany } = vi.hoisted(() => ({ findMany: vi.fn(), deleteMany: vi.fn() }));
 vi.mock('../../../lib/prisma.js', () => ({
   prisma: { pushDeviceToken: { findMany, deleteMany } },
 }));
