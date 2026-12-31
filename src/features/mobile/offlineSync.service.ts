@@ -878,10 +878,7 @@ export class OfflineSyncService {
     // nova (ID223/Sasha 88): se a guarda já foi liberada para outra sessão
     // enquanto o expurgo aguardava, aborta — itens do dono anterior ficam
     // em quarentena pelo vínculo de dono no sync, sem vazar nem sumir.
-    if (
-      offlineScopeGuard.currentToken() !== generation &&
-      !offlineScopeGuard.isInvalidated()
-    ) {
+    if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
       return;
     }
     this.queue = [];
