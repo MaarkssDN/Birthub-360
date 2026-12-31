@@ -83,6 +83,16 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- POST_NOTIFICATIONS (OP-005, Pia 84): uso funcional real — o plugin
+         @capacitor/push-notifications pede a permissão em runtime
+         (requestPermissions em src/features/notifications/pushRegistration.ts,
+         acionado pelo botão "Ativar push neste aparelho" do PushDevicesPanel)
+         e registra o aparelho no FCM; sem ela o Android 13+ descarta a
+         notificação. O token vai ao registro de aparelhos do backend, que o
+         sender FCM consome. google-services.json real fica fora do repo
+         (android/.gitignore); sem ele o registro falha fechado. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- CAMERA — uso funcional real, não especulativo (regra deste AGENTS.md: "não solicitar
          permissão sem uso funcional correspondente"). OcrCapturePanel.tsx
          (src/features/prospecting/components/prospecting-hub/OcrCapturePanel.tsx, propriedade do

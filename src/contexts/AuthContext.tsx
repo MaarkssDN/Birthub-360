@@ -132,6 +132,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     // Fechamento síncrono antes de qualquer await/import/timeout (ID223).
     offlineScopeGuard.invalidate();
+    // OP-005: desregistra o aparelho de push ainda autenticado, para o token
+    // não seguir recebendo push da conta anterior em aparelho compartilhado.
+    try {
+      const { unregisterNativePushDevice } = await import(
+        '../features/notifications/pushRegistration.js'
+      );
+      await unregisterNativePushDevice();
+    } catch {
+      // Sem registro de push ou API indisponível — segue o logout normalmente.
+    }
     try {
       await authClient.signOut();
     } catch (err: any) {
