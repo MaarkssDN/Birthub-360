@@ -55,7 +55,7 @@ function configEpochOf(
 ): string {
   const canonical = JSON.stringify({
     registry: registry.map((f) => [f.key, f.enabledByDefault, f.rolloutPercentage ?? null]),
-    killSwitches: [...killSwitches].sort(),
+    killSwitches: [...killSwitches].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
     globalKillSwitchActive,
   });
   let hash = 0x811c9dc5;
@@ -124,7 +124,7 @@ export class FeatureFlagsUseCases {
       // Log do acionamento: mecanismo é a env, autor é quem opera o deploy (sem rota).
       logger.warn(
         {
-          keys: [...this.killSwitches].sort(),
+          keys: [...this.killSwitches].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
           globalKillSwitchActive: this.globalKillSwitchActive,
           mechanism: this.globalKillSwitchActive
             ? 'FEATURE_FLAGS_KILL_SWITCH'
@@ -295,7 +295,7 @@ export class FeatureFlagsUseCases {
       configEpoch: this.configEpoch,
       killSwitchActive: this.globalKillSwitchActive || this.killSwitches.size > 0,
       globalKillSwitchActive: this.globalKillSwitchActive,
-      killSwitchKeys: [...this.killSwitches].sort(),
+      killSwitchKeys: [...this.killSwitches].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
       resolutionsBySource: { ...this.resolutionsBySource },
       unknownKeyHits: this.unknownKeyHits,
       rolloutResolutions: { ...this.rolloutResolutions },

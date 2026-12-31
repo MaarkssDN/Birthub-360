@@ -81,8 +81,6 @@ import { bitrixEventMeshBridge } from '../../features/integrations/bitrix/servic
 // e resolvido via `container.resolve<GoogleCalendarServiceContract>('GoogleCalendarService')` com
 // o tipo estrutural local já usado por `agent.routes.ts`.
 import {
-  checkCalendarFreeBusy,
-  getCalendarEvent,
   createCalendarEvent,
   getUpcomingCalendarEvents,
 } from '../../features/integrations/google/google.service.js';
@@ -213,13 +211,12 @@ export function setupDI() {
   const objectionMatrixUseCases = new ObjectionMatrixUseCases(objectionMatrixRepository);
   const bugReportUseCases = new BugReportUseCases(bugReportRepository);
   const usageUseCases = new UsageUseCases(usageRepository);
-  // Kill-switches de emergência injetados da env validada (sem rota/UI): por chave
-  // (FEATURE_KILL_SWITCHES) e total DEC-06 (FEATURE_FLAGS_KILL_SWITCH, boolean normalizado
-  // em src/config/env.ts). Resolução não lê process.env; quem aciona opera o deploy.
+  // Kill-switch global (B1): lista da env FEATURE_KILL_SWITCHES, injetada para a resolução
+  // ser testável sem parse de env. Sem rota: quem aciona é quem opera o deploy.
   const featureFlagsUseCases = new FeatureFlagsUseCases(
     featureFlagRepository,
     env.FEATURE_KILL_SWITCHES,
-    undefined, // registry padrão FEATURE_FLAG_REGISTRY
+    undefined,
     env.FEATURE_FLAGS_KILL_SWITCH,
   );
   const copilotoIaUseCases = new CopilotoIaUseCases(copilotoIaRepository);
@@ -248,12 +245,7 @@ export function setupDI() {
       new AccountIntelligenceService(db, orgId),
   });
   container.register('SignatureRequestRepositoryPort', prismaSignatureRequestRepository);
-  container.register('GoogleCalendarService', {
-    createCalendarEvent,
-    getUpcomingCalendarEvents,
-    checkCalendarFreeBusy,
-    getCalendarEvent,
-  });
+  container.register('GoogleCalendarService', { createCalendarEvent, getUpcomingCalendarEvents });
   container.register('WhatsAppSenderPort', { sendWhatsAppMessage });
   container.register('VoiceCallPort', { callLead });
   // Agent Runtime Genérico (PROMPT 4) — executores reais por trás de `toolExecutors.ts`
