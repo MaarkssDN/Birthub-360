@@ -695,7 +695,7 @@ export class CompanyDeduplicationService {
         // org e ainda formando UM grupo pelas regras atuais — senão pula o grupo inteiro.
         const fresh = (await prisma.company.findMany({
           where: { id: { in: groupIds }, organizationId, deletedAt: null },
-          select: COMPANY_GROUPING_SELECT,
+          select: COMPANY_SELECT,
         })) as unknown as CompanyRecord[];
         const freshGroups = groupDuplicateCompanies(fresh);
         if (
@@ -856,7 +856,7 @@ export class CompanyDeduplicationService {
       async () => {
         const companies = (await prisma.company.findMany({
           where: { organizationId, deletedAt: null },
-          select: COMPANY_SELECT,
+          select: COMPANY_GROUPING_SELECT,
         })) as unknown as CompanyRecord[];
 
         return groupDuplicateCompanies(companies);
