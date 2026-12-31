@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { FeatureFlagsUseCases } from '@/features/feature-flags/application/FeatureFlagsUseCases';
+import {
+  FeatureFlagsUseCases,
+  isFeatureFlagsKillSwitchActive,
+} from '@/features/feature-flags/application/FeatureFlagsUseCases';
 import { AppError } from '@/shared/middlewares/errorHandler';
 import type {
   FeatureFlagRepository,
@@ -202,7 +205,12 @@ describe('FeatureFlagsUseCases', () => {
         findAllWithOrganizationOverride: vi.fn().mockResolvedValue([flag]),
         findByKey: vi.fn().mockResolvedValue(flag),
       });
-      return new FeatureFlagsUseCases(repo, killSwitches);
+      // RES-050 correção 1: kill-switch é validado contra o catálogo — o registro de teste
+      // declara as chaves sintéticas usadas aqui.
+      return new FeatureFlagsUseCases(repo, killSwitches, [
+        { key: flag.key, description: 'x', enabledByDefault: true },
+        { key: 'outra_flag', description: 'x', enabledByDefault: true },
+      ]);
     }
 
     // Organizações sintéticas escolhidas pelo próprio bucket: uma dentro de 10% e uma fora
@@ -369,5 +377,182 @@ describe('FeatureFlagsUseCases', () => {
       await expect(uc.syncRegistry()).resolves.toBeUndefined();
       expect(repo.upsertCatalogEntry).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('RES-050 correções 1-5 (G4 delta Felipe 124)', () => {
+  const record = (key: string, extra: object = {}) => ({
+    id: `id-${key}`, key, description: 'x', enabled: true,
+    rolloutPercentage: null, organizationOverride: null, ...extra,
+  });
+
+  it('correção 1: typo em FEATURE_KILL_SWITCHES aborta o boot visível', () => {
+    expect(() => new FeatureFlagsUseCases(buildFakeRepository(), ['bug_report_modul']))
+      .toThrow(/chave\(s\) desconhecida\(s\): bug_report_modul/);
+    expect(() => new FeatureFlagsUseCases(buildFakeRepository(), ['bug_report_module']))
+      .not.toThrow();
+  });
+
+  it('correções 2-3+5: resolução por origem, kill liga/desliga restaura, snapshot sem PII', async () => {
+    const flags = [
+      record('bug_report_module'),
+      record('BEHAVIORAL_ENGINE_ENABLED', { rolloutPercentage: 100 }),
+    ];
+    const repo2 = buildFakeRepository({
+      findAllWithOrganizationOverride: vi.fn().mockResolvedValue(flags),
+      findByKeyWithOrganizationOverride: vi.fn().mockResolvedValue(null),
+    });
+    const semKill = new FeatureFlagsUseCases(repo2);
+    const antes = await semKill.listResolvedForOrganization('org-1');
+    expect(antes.map((f) => [f.key, f.enabled, f.source])).toEqual([
+      ['bug_report_module', true, 'default'],
+      ['BEHAVIORAL_ENGINE_ENABLED', true, 'rollout'],
+    ]);
+    await semKill.isEnabled('chave_inexistente', 'org-1');
+
+    const comKill = new FeatureFlagsUseCases(repo2, ['bug_report_module']);
+    const durante = await comKill.listResolvedForOrganization('org-1');
+    expect(durante[0]).toMatchObject({ enabled: false, source: 'kill-switch' });
+
+    const snap = semKill.getObservabilitySnapshot();
+    expect(snap.killSwitchActive).toBe(false);
+    expect(snap.resolutionsBySource).toMatchObject({ default: 1, rollout: 1 });
+    expect(snap.rolloutResolutions).toEqual({ enabled: 1, disabled: 0 });
+    expect(snap.unknownKeyHits).toBe(1);
+    expect(JSON.stringify(snap)).not.toContain('org-1');
+    // Epoch: mesma config = mesmo epoch (convergência); kill-switch muda o epoch.
+    expect(new FeatureFlagsUseCases(repo2).getObservabilitySnapshot().configEpoch)
+      .toBe(snap.configEpoch);
+    expect(comKill.getObservabilitySnapshot().configEpoch).not.toBe(snap.configEpoch);
+    expect(comKill.getObservabilitySnapshot()).toMatchObject({
+      killSwitchActive: true, killSwitchKeys: ['bug_report_module'],
+      resolutionsBySource: { 'kill-switch': 1 },
+    });
+  });
+
+  it('correção 4: migração declara CHECK 0-100 em rolloutPercentage', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(
+      'prisma/migrations/20261217010000_feature_flag_rollout_percentage_check/migration.sql',
+      'utf8',
+    );
+    expect(sql).toContain('CHECK ("rolloutPercentage" IS NULL OR ("rolloutPercentage" >= 0 AND "rolloutPercentage" <= 100))');
+  });
+
+  it('syncRegistry repete upsert após P2028 transitório e propaga erro não-transitório', async () => {
+    const upsert = vi.fn()
+      .mockRejectedValueOnce(Object.assign(new Error('timeout'), { code: 'P2028' }))
+      .mockResolvedValue(undefined);
+    const uc = new FeatureFlagsUseCases(
+      buildFakeRepository({ upsertCatalogEntry: upsert }), [],
+      [{ key: 'flag_a', description: 'A', enabledByDefault: true }],
+    );
+    await uc.syncRegistry();
+    expect(upsert).toHaveBeenCalledTimes(2);
+
+    const failing = new FeatureFlagsUseCases(
+      buildFakeRepository({
+        upsertCatalogEntry: vi.fn().mockRejectedValue(new Error('boom')),
+      }), [],
+      [{ key: 'flag_a', description: 'A', enabledByDefault: true }],
+    );
+    await expect(failing.syncRegistry()).rejects.toThrow('boom');
+  });
+
+  it('clearOverrideForOrganization com chave desconhecida lança 404 sem deletar', async () => {
+    await expect(useCases.clearOverrideForOrganization('org-1', 'nope'))
+      .rejects.toBeInstanceOf(AppError);
+    expect(repo.deleteOrganizationOverride).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('DEC-06 reconciliado — kill-switch total OR por chave (R-08)', () => {
+  const registry = [
+    { key: 'flag_a', description: 'A', enabledByDefault: true },
+    { key: 'flag_b', description: 'B', enabledByDefault: true },
+  ];
+  const record = (key: string, extra: object = {}) => ({
+    id: `id-${key}`, key, description: 'x', enabled: true,
+    rolloutPercentage: 100, organizationOverride: { enabled: true }, ...extra,
+  });
+
+  function build(global: boolean, keys: string[] = []) {
+    const flags = [record('flag_a'), record('flag_b')];
+    const repository = buildFakeRepository({
+      findAllWithOrganizationOverride: vi.fn().mockResolvedValue(flags),
+      findByKeyWithOrganizationOverride: vi.fn().mockImplementation(async (key: string) =>
+        flags.find((f) => f.key === key) ?? null),
+      findByKey: vi.fn().mockImplementation(async (key: string) =>
+        flags.find((f) => f.key === key) ?? null),
+    });
+    return { repository, uc: new FeatureFlagsUseCases(repository, keys, registry, global) };
+  }
+
+  it('normalização: só 1/true ativam o total', () => {
+    expect(isFeatureFlagsKillSwitchActive({ FEATURE_FLAGS_KILL_SWITCH: '1' })).toBe(true);
+    expect(isFeatureFlagsKillSwitchActive({ FEATURE_FLAGS_KILL_SWITCH: ' TRUE ' })).toBe(true);
+    expect(isFeatureFlagsKillSwitchActive({ FEATURE_FLAGS_KILL_SWITCH: '0' })).toBe(false);
+    expect(isFeatureFlagsKillSwitchActive({})).toBe(false);
+  });
+
+  it.each([
+    ['total', true, []],
+    ['por chave', false, ['flag_a', 'flag_b']],
+    ['ambos', true, ['flag_a', 'flag_b']],
+  ] as const)('%s: list/isEnabled/set/clear consistentes, override preservado', async (_n, global, keys) => {
+    const { repository, uc } = build(global, [...keys]);
+    const list = await uc.listResolvedForOrganization('org-1');
+    expect(list.map((f) => [f.enabled, f.source, f.isOverridden])).toEqual([
+      [false, 'kill-switch', true],
+      [false, 'kill-switch', true],
+    ]);
+    await expect(uc.isEnabled('flag_a', 'org-1')).resolves.toBe(false);
+    await expect(uc.setOverrideForOrganization('org-1', 'flag_a', true, 'user-1'))
+      .resolves.toMatchObject({ enabled: false, source: 'kill-switch', isOverridden: true });
+    expect(repository.upsertOrganizationOverride).toHaveBeenCalled();
+    await expect(uc.clearOverrideForOrganization('org-1', 'flag_a'))
+      .resolves.toMatchObject({ enabled: false, source: 'kill-switch', isOverridden: false });
+    expect(repository.deleteOrganizationOverride).toHaveBeenCalled();
+    const snap = uc.getObservabilitySnapshot();
+    expect(snap.killSwitchActive).toBe(true);
+    expect(snap.globalKillSwitchActive).toBe(global);
+    expect(snap.resolutionsBySource['kill-switch']).toBe(5);
+  });
+
+  it('desativar restaura override/rollout/default sem mutar catálogo', async () => {
+    const { uc } = build(false);
+    await expect(uc.isEnabled('flag_a', 'org-1')).resolves.toBe(true);
+    expect(uc.getObservabilitySnapshot()).toMatchObject({
+      killSwitchActive: false, globalKillSwitchActive: false,
+    });
+  });
+
+  it('desconhecida fail-closed sob total: isEnabled false, set/clear 404 sem mutação', async () => {
+    const { repository, uc } = build(true);
+    await expect(uc.isEnabled('nope', 'org-1')).resolves.toBe(false);
+    await expect(uc.setOverrideForOrganization('org-1', 'nope', true, 'user-1'))
+      .rejects.toMatchObject({ statusCode: 404 });
+    await expect(uc.clearOverrideForOrganization('org-1', 'nope'))
+      .rejects.toMatchObject({ statusCode: 404 });
+    expect(repository.upsertOrganizationOverride).not.toHaveBeenCalled();
+    expect(repository.deleteOrganizationOverride).not.toHaveBeenCalled();
+    expect(uc.getObservabilitySnapshot().unknownKeyHits).toBe(1);
+  });
+
+  it('ORD052 #599: erro de infra P2021 em isEnabled resolve false sem lançar', async () => {
+    const { repository, uc } = build(false);
+    repository.findByKeyWithOrganizationOverride.mockRejectedValueOnce(
+      Object.assign(new Error('table does not exist'), { code: 'P2021' }),
+    );
+    await expect(uc.isEnabled('flag_a', 'org-1')).resolves.toBe(false);
+  });
+
+  it('epoch/snapshot distinguem total ativo de inativo com mesmo catálogo/chaves', () => {
+    const off = build(false).uc.getObservabilitySnapshot();
+    const on = build(true).uc.getObservabilitySnapshot();
+    expect(on.configEpoch).not.toBe(off.configEpoch);
+    expect(on).toMatchObject({ killSwitchActive: true, globalKillSwitchActive: true, killSwitchKeys: [] });
+    expect(JSON.stringify(on)).not.toContain('org-1');
   });
 });

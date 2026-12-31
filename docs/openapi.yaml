@@ -8027,7 +8027,7 @@ paths:
                         source:
                           type: string
                           enum: [kill-switch, override, rollout, default]
-                          description: Origem do valor efetivo (kill-switch > override > rollout > default). Somente leitura.
+                          description: Origem do valor efetivo (kill-switch total ou por chave > override > rollout > default). Somente leitura; nenhum switch é editável por rota/UI.
                         rolloutPercentage:
                           type: integer
                           nullable: true

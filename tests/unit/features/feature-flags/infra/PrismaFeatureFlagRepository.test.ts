@@ -115,4 +115,10 @@ describe('PrismaFeatureFlagRepository', () => {
       where: { organizationId: 'org-1', featureFlagId: 'flag-1' },
     });
   });
+
+  it('findByKey busca pela chave única', async () => {
+    flag.findUnique.mockResolvedValue({ id: 'f1', key: 'flag_a' });
+    await expect(repo.findByKey('flag_a')).resolves.toMatchObject({ id: 'f1' });
+    expect(flag.findUnique).toHaveBeenCalledWith({ where: { key: 'flag_a' } });
+  });
 });

@@ -287,6 +287,20 @@ const envSchema = z
           .map((key) => key.trim())
           .filter((key) => key.length > 0),
       ),
+    // Kill-switch total DEC-06 (todas as flags): `1`/`true` (trim + case-insensitive)
+    // desliga TODAS as flags para TODAS as organizações — emergência de quem opera o
+    // deploy (editar a env + restart/redeploy); sem rota nem UI. Ausente ou qualquer
+    // outro valor = inativo, sem falhar o boot. Normalizado aqui para boolean e
+    // injetado via DI (src/shared/di/setup.ts) como globalKillSwitchActive; a
+    // resolução não lê process.env. Precedência: total OR por chave > override >
+    // rollout > default; os dois só desligam, nenhum liga nada.
+    FEATURE_FLAGS_KILL_SWITCH: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const normalized = value?.trim().toLowerCase();
+        return normalized === '1' || normalized === 'true';
+      }),
 
     // Segredo do webhook /api/webhooks/voice-result (Bland AI). Fail-closed: sem ele o webhook
     // responde 503 (ver voiceResult.webhook.ts) — nunca cai para um valor default versionado.

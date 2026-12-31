@@ -20,12 +20,64 @@ function isTransactionAcquireTimeout(error: unknown): boolean {
   );
 }
 
+/** Normalização pura do kill-switch total DEC-06: só `1`/`true` (trim, case-insensitive)
+ *  ativam; qualquer outro valor é inativo. A leitura da env acontece na DI/env validada —
+ *  este helper não lê `process.env` por conta própria na resolução. */
+export function isFeatureFlagsKillSwitchActive(
+  env: { FEATURE_FLAGS_KILL_SWITCH?: string } = {},
+): boolean {
+  const value = env.FEATURE_FLAGS_KILL_SWITCH?.trim().toLowerCase();
+  return value === '1' || value === 'true';
+}
+
 async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+export interface FeatureFlagsObservabilitySnapshot {
+  /** Epoch determinístico da configuração resolvida (catálogo + kill-switches). Réplicas com
+   *  o mesmo epoch resolvem igual; epoch divergente entre réplicas = rolling deploy em curso. */
+  configEpoch: string;
+  /** true se o total DEC-06 OU qualquer chave estiver ativo. */
+  killSwitchActive: boolean;
+  /** Kill-switch total (todas as flags), injetado via DI a partir da env validada. */
+  globalKillSwitchActive: boolean;
+  killSwitchKeys: string[];
+  resolutionsBySource: Record<FeatureFlagSource, number>;
+  unknownKeyHits: number;
+  rolloutResolutions: { enabled: number; disabled: number };
+}
+
+function configEpochOf(
+  registry: readonly FeatureFlagDefinition[],
+  killSwitches: ReadonlySet<string>,
+  globalKillSwitchActive: boolean,
+): string {
+  const canonical = JSON.stringify({
+    registry: registry.map((f) => [f.key, f.enabledByDefault, f.rolloutPercentage ?? null]),
+    killSwitches: [...killSwitches].sort(),
+    globalKillSwitchActive,
+  });
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i += 1) {
+    hash ^= canonical.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `ff-${hash.toString(16).padStart(8, '0')}`;
+}
+
 export class FeatureFlagsUseCases {
   private readonly killSwitches: ReadonlySet<string>;
+  private readonly globalKillSwitchActive: boolean;
+  private readonly configEpoch: string;
+  private readonly resolutionsBySource: Record<FeatureFlagSource, number> = {
+    'kill-switch': 0,
+    override: 0,
+    rollout: 0,
+    default: 0,
+  };
+  private unknownKeyHits = 0;
+  private readonly rolloutResolutions = { enabled: 0, disabled: 0 };
 
   /**
    * `killSwitches`: chaves desligadas globalmente em emergência (fatia B1), vindas da env
@@ -36,18 +88,51 @@ export class FeatureFlagsUseCases {
    *
    * `registry`: catálogo sincronizado no boot; parâmetro só para teste da validação de
    * percentual — em produção é sempre FEATURE_FLAG_REGISTRY.
+   *
+   * `globalKillSwitchActive`: kill-switch total DEC-06 (`FEATURE_FLAGS_KILL_SWITCH`),
+   * normalizado na env validada e injetado via DI no mesmo nível do por chave. Só desliga;
+   * sem rota/UI/tenant capaz de ativá-lo. Default false para construção em teste.
    */
   constructor(
     private featureFlagRepository: FeatureFlagRepository,
     killSwitches: Iterable<string> = [],
     private registry: readonly FeatureFlagDefinition[] = FEATURE_FLAG_REGISTRY,
+    globalKillSwitchActive = false,
   ) {
     this.killSwitches = new Set(killSwitches);
-    if (this.killSwitches.size > 0) {
+    this.globalKillSwitchActive = globalKillSwitchActive;
+    // RES-050 correção 1: chave de kill-switch fora do catálogo (typo do operador) falha
+    // visível no boot/DI — nunca silêncio, que faria o operador crer ter desligado a flag.
+    const catalogKeys = new Set(this.registry.map((f) => f.key));
+    const unknownKillKeys = [...this.killSwitches].filter((k) => !catalogKeys.has(k));
+    if (unknownKillKeys.length > 0) {
+      logger.error(
+        {
+          unknownKillKeys,
+          mechanism: 'FEATURE_KILL_SWITCHES',
+          event: 'feature_flags.kill_switch_unknown_key',
+        },
+        '[FeatureFlags] FEATURE_KILL_SWITCHES contém chave(s) fora do catálogo — boot abortado',
+      );
+      throw new Error(
+        `[FeatureFlags] FEATURE_KILL_SWITCHES com chave(s) desconhecida(s): ${unknownKillKeys.join(', ')}. ` +
+          'Corrija a env para chaves do catálogo; nenhuma flag foi desligada por essas chaves.',
+      );
+    }
+    this.configEpoch = configEpochOf(this.registry, this.killSwitches, this.globalKillSwitchActive);
+    if (this.globalKillSwitchActive || this.killSwitches.size > 0) {
       // Log do acionamento: mecanismo é a env, autor é quem opera o deploy (sem rota).
       logger.warn(
-        { keys: [...this.killSwitches], mechanism: 'FEATURE_KILL_SWITCHES' },
-        '[FeatureFlags] Kill-switch global ATIVO para as chaves listadas',
+        {
+          keys: [...this.killSwitches].sort(),
+          globalKillSwitchActive: this.globalKillSwitchActive,
+          mechanism: this.globalKillSwitchActive
+            ? 'FEATURE_FLAGS_KILL_SWITCH'
+            : 'FEATURE_KILL_SWITCHES',
+          configEpoch: this.configEpoch,
+          event: 'feature_flags.kill_switch_active',
+        },
+        '[FeatureFlags] Kill-switch ATIVO (total e/ou chaves listadas)',
       );
     }
   }
@@ -55,7 +140,7 @@ export class FeatureFlagsUseCases {
   /**
    * Ordem única de resolução no servidor — `listResolvedForOrganization`, `isEnabled` e os
    * retornos de set/clear override passam todos por aqui, proibido duplicar a ordem:
-   * 1. kill-switch global ligado → false;
+   * 1. kill-switch total DEC-06 OU por chave ligado → false (só desliga, nunca liga);
    * 2. override da organização existe → valor do override;
    * 3. `rolloutPercentage` não-nulo → bucket determinístico da organização < percentual;
    * 4. default global `enabled`.
@@ -68,7 +153,7 @@ export class FeatureFlagsUseCases {
     let enabled: boolean;
     let source: FeatureFlagSource;
 
-    if (this.killSwitches.has(flag.key)) {
+    if (this.globalKillSwitchActive || this.killSwitches.has(flag.key)) {
       // Kill-switch não apaga nada: override/percentual/default ficam intactos e desligar
       // o kill-switch (remover da env + restart) restaura exatamente o estado anterior.
       enabled = false;
@@ -82,6 +167,12 @@ export class FeatureFlagsUseCases {
     } else {
       enabled = flag.enabled;
       source = 'default';
+    }
+
+    this.resolutionsBySource[source] += 1;
+    if (source === 'rollout') {
+      if (enabled) this.rolloutResolutions.enabled += 1;
+      else this.rolloutResolutions.disabled += 1;
     }
 
     return {
@@ -159,16 +250,56 @@ export class FeatureFlagsUseCases {
 
   /** Checagem pontual — usada por outras features do backend para decidir comportamento. */
   async isEnabled(key: string, organizationId: string): Promise<boolean> {
-    const flag = await this.featureFlagRepository.findByKeyWithOrganizationOverride(
-      key,
-      organizationId,
-    );
+    let flag;
+    try {
+      flag = await this.featureFlagRepository.findByKeyWithOrganizationOverride(
+        key,
+        organizationId,
+      );
+    } catch (error: any) {
+      // ORD052 #599: erro de infra na leitura (ex.: P2021 tabela ausente) resolve
+      // desligado (fail-closed) em vez de escapar para o chamador. Log redigido:
+      // só código do erro, sem mensagem/PII/organizationId.
+      logger.error(
+        {
+          key,
+          configEpoch: this.configEpoch,
+          errorCode: typeof error?.code === 'string' ? error.code : 'unknown',
+          event: 'feature_flags.read_error_fail_closed',
+        },
+        '[FeatureFlags] erro de leitura em isEnabled — resolvido desligado (fail-closed)',
+      );
+      return false;
+    }
     // Chave desconhecida (nunca registrada) resolve para desligada — mesmo raciocínio
     // fail-closed de UNVERIFIED_ROLE em src/lib/auth/authorization.ts: um flag que não existe
     // nunca deve acidentalmente liberar um comportamento.
-    if (!flag) return false;
+    if (!flag) {
+      this.unknownKeyHits += 1;
+      logger.warn(
+        { key, configEpoch: this.configEpoch, event: 'feature_flags.unknown_key' },
+        '[FeatureFlags] isEnabled com chave desconhecida — resolvido desligado (fail-closed)',
+      );
+      return false;
+    }
 
     return this.resolve(flag, organizationId).enabled;
+  }
+
+  /** RES-050 correções 2–3: snapshot de observabilidade sem PII (sem organizationId) para
+   *  painel/consulta pós-acionamento e conferência de convergência entre réplicas pelo
+   *  configEpoch. Limitação formal: kill-switch é env+restart; durante rolling deploy
+   *  réplicas podem divergir — o epoch expõe a divergência, não a elimina. */
+  getObservabilitySnapshot(): FeatureFlagsObservabilitySnapshot {
+    return {
+      configEpoch: this.configEpoch,
+      killSwitchActive: this.globalKillSwitchActive || this.killSwitches.size > 0,
+      globalKillSwitchActive: this.globalKillSwitchActive,
+      killSwitchKeys: [...this.killSwitches].sort(),
+      resolutionsBySource: { ...this.resolutionsBySource },
+      unknownKeyHits: this.unknownKeyHits,
+      rolloutResolutions: { ...this.rolloutResolutions },
+    };
   }
 
   /** ADMIN liga/desliga um flag só para a própria organização — nunca o default global,
