@@ -1392,6 +1392,7 @@ paths:
 
   /auth/sign-in/email:
     post:
+      operationId: authSignInEmail
       tags: [Auth]
       summary: Login por e-mail/senha (Better Auth)
       security: []
@@ -7759,6 +7760,7 @@ paths:
   # ───────────────────────────── Notifications ─────────────────────────────
   /voice-commands:
     post:
+      operationId: voiceCommandsCreate
       tags: [Voice]
       summary: Executa comando de voz CRM a partir da transcrição STT (ator vem da sessão; organizationId/userId do body são ignorados)
       requestBody:
@@ -7791,6 +7793,7 @@ paths:
 
   /voice-commands/confirm:
     post:
+      operationId: voiceCommandsConfirm
       tags: [Voice]
       summary: Confirma ou cancela um comando de voz pendente de confirmação
       requestBody:
@@ -10134,6 +10137,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/IdParam'
     put:
+      operationId: crmDocumentsUpdate
       tags: [CRM 360]
       summary: >-
         Edita o conteúdo de um documento comercial (CYC-005) — ADMIN/GESTOR/VENDEDOR. Cada chamada
