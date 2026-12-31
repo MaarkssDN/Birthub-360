@@ -5,6 +5,7 @@ import {
   EncryptedStorageAdapter,
   isEncryptedValue,
 } from '../services/encryptedOfflineStorage.service.js';
+import { offlineScopeGuard } from '../offlineScopeGuard.js';
 
 /** StorageAdapter em memória para isolar os testes de localStorage/IndexedDB. */
 class MemoryStorageAdapter implements StorageAdapter {
@@ -106,6 +107,8 @@ describe('OfflineSyncService com storage criptografado', () => {
   let base: MemoryStorageAdapter;
 
   beforeEach(async () => {
+    // ID223: guarda nasce fechada; simula sessão autenticada liberando o escopo.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
     key = await createTestKey();
     base = new MemoryStorageAdapter();
   });
