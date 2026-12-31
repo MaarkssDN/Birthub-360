@@ -5,10 +5,14 @@ import { BrowserRouter } from 'react-router-dom';
 import App from './App.js';
 import { initPostHogClient } from './lib/analytics/posthog-client.js';
 import { initSentry } from './lib/monitoring/sentry.js';
+import { initNativeShell } from './lib/nativeShell.js';
 import { mobileTokenStorage } from './mobile/security/storage.js';
 
 initSentry(false);
 initPostHogClient();
+// App nativo: StatusBar Obsidian + splash escondido quando o JS pintou
+// (no-op na web). Não aguardar: boot não pode travar numa bridge lenta.
+void initNativeShell();
 
 // PEND-186 (Agente 88): remove no bootstrap qualquer credencial legada em texto claro
 // deixada no localStorage por builds antigos do app ('token', 'jwt', 'authToken', ...).
