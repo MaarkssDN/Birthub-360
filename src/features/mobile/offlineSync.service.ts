@@ -10,6 +10,7 @@
 import { api } from '../../lib/api.js';
 import { createDefaultOfflineStorage } from './services/encryptedOfflineStorage.service.js';
 import type { StorageAdapter } from './services/offlineStorageAdapter.js';
+import { offlineScopeGuard } from './offlineScopeGuard.js';
 
 export { LocalStorageAdapter, type StorageAdapter } from './services/offlineStorageAdapter.js';
 
@@ -495,6 +496,13 @@ export class OfflineSyncService {
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
     await this.ready;
+    if (offlineScopeGuard.isInvalidated()) {
+      // Sessão pendente/deslogada/em transição (ID223): não enfileirar sem
+      // dono confirmado; a guarda só reabre com sessão autenticada.
+      throw new Error(
+        'Fila offline fechada: sessão em transição ou encerrada (offlineScopeGuard).',
+      );
+    }
     const item: OfflineQueueItem<T> = {
       id: generateTemporaryId('op'),
       // Chave estável gerada UMA vez no enqueue: persiste com o item e é reenviada
@@ -682,6 +690,16 @@ export class OfflineSyncService {
    */
   public async syncQueue(): Promise<SyncResult> {
     await this.ready;
+    if (offlineScopeGuard.isInvalidated()) {
+      // Sessão pendente/deslogada/em transição (ID223): transporte fechado.
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [],
+      };
+    }
     if (!this.isOnline()) {
       const pendingCount = this.getPendingCount();
       return {
@@ -717,6 +735,11 @@ export class OfflineSyncService {
 
     try {
       for (const item of pendingItems) {
+        // Logout/transição de sessão no meio do sync (ID223): nenhum item
+        // novo sai sob sessão encerrada; o já enviado não é recolhível.
+        if (offlineScopeGuard.isInvalidated()) {
+          break;
+        }
         // Verifica se a conexão caiu no meio do processo
         if (!this.isOnline()) {
           break;

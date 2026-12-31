@@ -12,6 +12,7 @@ import {
   isEncryptedValue,
 } from '../services/encryptedOfflineStorage.service.js';
 import { LocalStorageAdapter } from '../services/offlineStorageAdapter.js';
+import { offlineScopeGuard } from '../offlineScopeGuard.js';
 
 const QUEUE_KEY = 'birthhub_offline_sync_queue_v1';
 const ID_MAP_KEY = 'birthhub_offline_id_mappings_v1';
@@ -42,6 +43,8 @@ function makeService(cryptoKey: CryptoKey) {
 
 describe('Expurgo da fila offline no logout (EXP-03)', () => {
   beforeEach(() => {
+    // ID223: guarda nasce fechada; simula sessão autenticada liberando o escopo.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
     window.localStorage.clear();
   });
 
