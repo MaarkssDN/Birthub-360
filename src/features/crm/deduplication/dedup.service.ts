@@ -611,7 +611,11 @@ export function detectScoredDuplicates(
     return [...initials].filter(Boolean).map((initial) => `${org}|${initial}`);
   };
   const tokenSorted = (normalizedName: string) =>
-    normalizedName.split(' ').filter(Boolean).sort().join(' ');
+    normalizedName
+      .split(' ')
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, 'pt-BR'))
+      .join(' ');
 
   const scoreFor = (reasons: DuplicateMatchReason[]): number => {
     let best = 0;
