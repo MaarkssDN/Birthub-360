@@ -10,11 +10,20 @@ export class PrismaFeatureFlagRepository implements FeatureFlagRepository {
   async upsertCatalogEntry(flag: FeatureFlagDefinition): Promise<void> {
     await prisma.featureFlag.upsert({
       where: { key: flag.key },
-      update: { description: flag.description },
+      // Mudança de semântica declarada (fatia 2A): o update do boot passa a gravar também
+      // `rolloutPercentage` — subir/baixar percentual é deploy revisado em PR, e remover o
+      // campo do catálogo volta a flag ao default booleano no próximo boot. `enabled`
+      // continua FORA do update de propósito: o default global só nasce no create e não é
+      // reescrito a cada boot.
+      update: {
+        description: flag.description,
+        rolloutPercentage: flag.rolloutPercentage ?? null,
+      },
       create: {
         key: flag.key,
         description: flag.description,
         enabled: flag.enabledByDefault,
+        rolloutPercentage: flag.rolloutPercentage ?? null,
       },
     });
   }
