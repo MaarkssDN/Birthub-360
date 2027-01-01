@@ -4,9 +4,10 @@ import { requestContext } from '../../../../lib/async-context.js';
 /**
  * FIX-DADOS-PERSISTENCIA-20261215 (Mara 10): a varredura semanal de duplicatas de Contact
  * agrupa por organização dentro do tenant (RLS) — estes testes travam (a) o isolamento por
- * tenant das consultas, (b) o filtro `not: null` no WHERE dos índices cegos e (c) o isolamento
- * de falha por organização: um tenant que falha não aborta a varredura dos demais nem descarta
- * os resultados já obtidos; falha de TODOS continua sendo falha do job (retry/DLQ).
+ * tenant das consultas, (b) o filtro `not: null` no WHERE dos índices cegos (sem perder o
+ * `deletedAt: null` nem a soma de grafias do FIX-DEDUP-41) e (c) o isolamento de falha por
+ * organização: um tenant que falha não aborta a varredura dos demais nem descarta os
+ * resultados já obtidos; falha de TODOS continua sendo falha do job (retry/DLQ).
  */
 
 const { organizationFindManyMock, contactGroupByMock, groupByCalls } = vi.hoisted(() => ({
@@ -59,7 +60,7 @@ describe('runDeduplicationJob', () => {
   it('agrupa dentro do tenant de cada organização, com not:null no WHERE dos índices', async () => {
     organizationFindManyMock.mockResolvedValue([{ id: 'org-1' }, { id: 'org-2' }]);
     contactGroupByMock.mockImplementation(async (args: any) =>
-      args.by[0] === 'emailIndex' ? [{ emailIndex: 'idx-a' }] : [],
+      args.by[0] === 'emailIndex' ? [{ emailIndex: 'idx-a', _count: { emailIndex: 2 } }] : [],
     );
 
     const results = await runDeduplicationJob();
@@ -73,6 +74,7 @@ describe('runDeduplicationJob', () => {
     for (const call of groupByCalls) {
       expect(call.bypassRls).toBeFalsy();
       expect(call.args.where.organizationId).toBe(call.tenantId);
+      expect(call.args.where.deletedAt).toBeNull();
       const indexField = call.args.by[0];
       expect(call.args.where[indexField]).toEqual({ not: null });
     }
@@ -82,7 +84,10 @@ describe('runDeduplicationJob', () => {
     organizationFindManyMock.mockResolvedValue([{ id: 'org-1' }, { id: 'org-2' }, { id: 'org-3' }]);
     contactGroupByMock.mockImplementation(async (_args: any, tenantId?: string) => {
       if (tenantId === 'org-2') throw new Error('timeout no tenant org-2');
-      return [{ emailIndex: 'idx-a' }, { emailIndex: 'idx-b' }];
+      return [
+        { emailIndex: 'idx-a', _count: { emailIndex: 2 } },
+        { emailIndex: 'idx-b', _count: { emailIndex: 3 } },
+      ];
     });
 
     const results = await runDeduplicationJob();
@@ -96,6 +101,25 @@ describe('runDeduplicationJob', () => {
     contactGroupByMock.mockRejectedValue(new Error('banco indisponível'));
 
     await expect(runDeduplicationJob()).rejects.toThrow('banco indisponível');
+  });
+
+  it('preserva o FIX-DEDUP-41: soma grafias do mesmo índice e ignora índice só-invisível', async () => {
+    organizationFindManyMock.mockResolvedValue([{ id: 'org-1' }]);
+    contactGroupByMock.mockImplementation(async (args: any) =>
+      args.by[0] === 'emailIndex'
+        ? [
+            { emailIndex: 'idx-a', _count: { emailIndex: 1 } },
+            // mesma chave na grafia fullwidth: NFKC limpa para 'idx-a' e a soma vira duplicata
+            { emailIndex: 'ｉｄｘ-ａ', _count: { emailIndex: 1 } },
+            { emailIndex: '\u200B', _count: { emailIndex: 5 } },
+            { emailIndex: 'idx-solo', _count: { emailIndex: 1 } },
+          ]
+        : [],
+    );
+
+    const results = await runDeduplicationJob();
+
+    expect(results).toEqual([{ organizationId: 'org-1', duplicatesByEmail: 1, duplicatesByPhone: 0 }]);
   });
 
   it('sem organizações, retorna vazio sem consultar contatos', async () => {
