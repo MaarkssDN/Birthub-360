@@ -1,13 +1,11 @@
 import {
-  applyEdgeChanges,
-  applyNodeChanges,
   Background,
   BackgroundVariant,
   type Connection,
   Controls,
-  type EdgeChange,
+  type EdgeChangeset,
   MiniMap,
-  type NodeChange,
+  type NodeChangeset,
   ReactFlow,
   ReactFlowProvider,
   SelectionMode,
@@ -126,12 +124,12 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
   });
 
   const onNodesChange = useCallback(
-    (changes: NodeChange<StudioNode>[]) => setNodes((nds) => applyNodeChanges(changes, nds)),
+    (changes: NodeChangeset<StudioNode>) => setNodes((nds) => changes.applyTo(nds)),
     [setNodes],
   );
 
   const onEdgesChange = useCallback(
-    (changes: EdgeChange<StudioEdge>[]) => setEdges((eds) => applyEdgeChanges(changes, eds)),
+    (changes: EdgeChangeset<StudioEdge>) => setEdges((eds) => changes.applyTo(eds)),
     [setEdges],
   );
 
@@ -185,7 +183,7 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
         issues={issues}
         onZoomIn={() => zoomIn({ duration: 300 })}
         onZoomOut={() => zoomOut({ duration: 300 })}
-        onFitView={() => fitView({ duration: 500, padding: 0.2 })}
+        onFitView={() => fitView({ duration: 500, padding: '10%' })}
         onSimulate={() => setIsSimulatorOpen(true)}
         onPublish={() => publishWorkflowToServer()}
         onOpenVersionHistory={openVersionHistory}
@@ -226,6 +224,7 @@ function CanvasInner({ contextKey }: { contextKey: string | null }) {
             snapToGrid={true}
             snapGrid={[20, 20]}
             elevateNodesOnSelect={true}
+            forceColorMode="dark"
             selectionMode={SelectionMode.Partial}
             panOnScroll={true}
             zoomOnPinch={true}
