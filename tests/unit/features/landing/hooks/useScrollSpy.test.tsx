@@ -136,10 +136,9 @@ describe('Landing360Topbar scrollspy', () => {
     const desktop = screen.getByRole('navigation', { name: 'Navegação principal' });
     const desktopLinks = [...desktop.querySelectorAll('a')];
     expect(desktopLinks.map((a) => a.getAttribute('href'))).toEqual([
+      '#cenario-demonstrativo',
+      '#ganhos',
       '#destaques',
-      '#ia',
-      '#provas-sociais',
-      '#demonstracao',
       '#ecossistema',
     ]);
     expect(desktopLinks.every((a) => !a.hasAttribute('aria-current'))).toBe(true);
@@ -147,7 +146,7 @@ describe('Landing360Topbar scrollspy', () => {
     act(() => CapturingIO.instances[0].emit([entry('ecossistema', true)]));
 
     const current = screen
-      .getAllByRole('link', { name: 'Integrações' })
+      .getAllByRole('link', { name: /Integrações/ })
       .filter((a) => a.getAttribute('aria-current') === 'location');
     expect(current).toHaveLength(2);
   });

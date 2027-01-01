@@ -9,13 +9,17 @@ describe('links da landing com nome acessível diferenciado (id3852)', () => {
     // o nome acessível diferenciado do patch links é mantido.
     expect(src).toContain('href="#security"');
     expect(src).toContain('aria-label="Segurança da plataforma"');
-    expect(src).toContain('<a href="/security" aria-label="Política de segurança">Segurança</a>');
+    expect(src).toMatch(
+      /<a href="\/security" aria-label="Política de segurança">\s*Segurança\s*<\/a>/,
+    );
     expect(src).not.toContain('<a href="#security">Segurança</a>');
     expect(src).not.toContain('<a href="/security">Segurança</a>');
   });
 
   it('Sobre indica a empresa fora do contexto do rodapé', () => {
-    expect(src).toContain('<a href="/about" aria-label="Sobre a Birth Hub 360°">Sobre</a>');
+    expect(src).toMatch(
+      /<a href="\/about" aria-label="Sobre a Birth Hub 360°">\s*Sobre\s*<\/a>/,
+    );
   });
 
   it('destinos não foram alterados nem rotas inventadas', () => {

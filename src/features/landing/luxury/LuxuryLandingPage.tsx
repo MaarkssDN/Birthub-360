@@ -16,7 +16,9 @@ export function LuxuryLandingPage() {
   const scrollToPrivateAccess = () => {
     const el = document.getElementById('acesso');
     if (el) {
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const reduce =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
     }
   };

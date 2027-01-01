@@ -16,7 +16,7 @@ describe('landmarks landing (Léo 36, 2026-12-19)', () => {
 
   it('luxury: nav do HUD nomeada', () => {
     const src = read('src/features/landing/luxury/components/LuxuryHeaderHUD.tsx');
-    expect(src).toContain('<nav aria-label="Navegação principal"');
+    expect(src).toMatch(/<nav\s+aria-label="Navegação principal"/);
   });
 
   it('v2: um único <main> entre header e footer', () => {

@@ -268,9 +268,9 @@ export function Landing360Login({
                   <div className="w-10 h-10 rounded-xl bg-[#00D4FF]/10 text-[#00D4FF] flex items-center justify-center mx-auto mb-2.5 border border-[#00D4FF]/20">
                     <Lock className="w-5 h-5" />
                   </div>
-                  <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">
+                  <h2 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">
                     Single Sign-On Corporativo
-                  </h3>
+                  </h2>
                   <p className="font-sans text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3.5">
                     Autenticação federada OpenID Connect / SAML 2.0 (Google Workspace / Microsoft
                     Entra ID / Okta) com provisionamento Just-in-Time.

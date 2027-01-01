@@ -27,6 +27,7 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
       event.preventDefault();
       const reduce =
         typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       if (targetId === 'demonstracao') {
