@@ -2,7 +2,11 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { auditMigrationHygiene, auditMigrations } from '../../../scripts/db/check-migration-safety';
+import {
+  auditMigrationHygiene,
+  auditMigrations,
+  findRiskyStatements,
+} from '../../../scripts/db/check-migration-safety';
 
 const tempDirs: string[] = [];
 
@@ -101,5 +105,69 @@ describe('auditMigrations — bloco de rollback (item 20)', () => {
     const [result] = auditMigrations(migrationsDir);
     expect(result.hasRollbackBlock).toBe(false);
     expect(result.passed).toBe(false);
+  });
+});
+
+describe('findRiskyStatements — padrões de risco (Vera 12, 2027-01-01)', () => {
+  it('reprova ADD CONSTRAINT sem NOT VALID (caso real 20261217)', () => {
+    const sql =
+      'ALTER TABLE "FeatureFlag" ADD CONSTRAINT "FeatureFlag_rolloutPercentage_range" ' +
+      'CHECK ("rolloutPercentage" IS NULL OR ("rolloutPercentage" >= 0 AND "rolloutPercentage" <= 100));';
+    expect(findRiskyStatements(sql)).toHaveLength(1);
+  });
+
+  it('aceita ADD CONSTRAINT NOT VALID + VALIDATE, inclusive em DO block idempotente', () => {
+    const sql = [
+      'DO $$ BEGIN',
+      '  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = \'x_range\') THEN',
+      '    ALTER TABLE "X" ADD CONSTRAINT "x_range" CHECK ("v" >= 0) NOT VALID;',
+      '  END IF;',
+      'END $$;',
+      'ALTER TABLE "X" VALIDATE CONSTRAINT "x_range";',
+    ].join('\n');
+    expect(findRiskyStatements(sql)).toEqual([]);
+  });
+
+  it('reprova CREATE INDEX sem CONCURRENTLY em tabela preexistente, aceita CONCURRENTLY e tabela nova', () => {
+    expect(
+      findRiskyStatements('CREATE INDEX "Activity_createdAt_idx" ON "Activity"("createdAt");'),
+    ).toHaveLength(1);
+    expect(
+      findRiskyStatements(
+        'CREATE INDEX CONCURRENTLY "Activity_createdAt_idx" ON "Activity"("createdAt");',
+      ),
+    ).toEqual([]);
+    expect(
+      findRiskyStatements(
+        'CREATE TABLE "Nova" ("id" TEXT);\nCREATE INDEX "Nova_id_idx" ON "Nova"("id");',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reprova RENAME, ALTER COLUMN TYPE, TRUNCATE e DELETE/UPDATE sem WHERE', () => {
+    expect(findRiskyStatements('ALTER TABLE "A" RENAME COLUMN "x" TO "y";')).toHaveLength(1);
+    expect(
+      findRiskyStatements('ALTER TABLE "A" ALTER COLUMN "x" TYPE INTEGER;'),
+    ).toHaveLength(1);
+    expect(findRiskyStatements('TRUNCATE TABLE "A";')).toHaveLength(1);
+    expect(findRiskyStatements('DELETE FROM "A";')).toHaveLength(1);
+    expect(findRiskyStatements('UPDATE "A" SET "x" = 1;')).toHaveLength(1);
+    expect(findRiskyStatements('DELETE FROM "A" WHERE "id" = \'1\';')).toEqual([]);
+    expect(findRiskyStatements('UPDATE "A" SET "x" = 1 WHERE "id" = \'1\';')).toEqual([]);
+  });
+
+  it('gate só julga migration nova: aplicada até o corte não é rejulgada', () => {
+    const risky =
+      'ALTER TABLE "FeatureFlag" ADD CONSTRAINT "c" CHECK ("rolloutPercentage" >= 0);';
+    const { migrationsDir } = makeTree({
+      '20261217010000_feature_flag_rollout_percentage_check': risky,
+      '20270102000000_nova_constraint': risky,
+    });
+    const results = auditMigrations(migrationsDir);
+    const applied = results.find((r) => r.migrationName.startsWith('20261217'));
+    const fresh = results.find((r) => r.migrationName.startsWith('20270102'));
+    expect(applied?.passed).toBe(true);
+    expect(fresh?.passed).toBe(false);
+    expect(fresh?.destructiveQueries).toHaveLength(1);
   });
 });
