@@ -8,9 +8,9 @@
 import { type ConnectionOptions, Queue, Worker } from 'bullmq';
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
-import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { discoverOrganizationIdsWithLeads } from '../../../lib/queue/organizationDiscovery.js';
 import { connection } from '../../../lib/queue/redis.js';
 import {
   CommercialIntelligenceUseCases,
@@ -46,32 +46,12 @@ export async function runForecastSnapshotWeeklyJob(
   const store = new PrismaForecastSnapshotStore();
   const period = currentPeriod(now);
 
-  // Descoberta cross-tenant SOMENTE sobre `Organization` (allowlist Semgrep/RLS:
-  // bypass só para listar ids); `Lead` nunca é lido sob bypass. A existência de lead
-  // não soft-deletado é conferida por organização, sob RLS real de tenant, em ordem
-  // determinística. Todo cálculo/gravação também roda em `run({ tenantId })`.
-  const organizations = await requestContext.run({ bypassRls: true }, () =>
-    prisma.organization.findMany({ select: { id: true } }),
-  );
   const failures: unknown[] = [];
-  const orgIds: string[] = [];
-  for (const organizationId of organizations.map((org) => org.id).sort()) {
-    try {
-      const lead = await requestContext.run({ tenantId: organizationId }, () =>
-        prisma.lead.findFirst({
-          where: { organizationId, deletedAt: null },
-          select: { id: true },
-        }),
-      );
-      if (lead) orgIds.push(organizationId);
-    } catch (err: any) {
-      failures.push(err);
-      logger.error(
-        { err, organizationId, period },
-        'Falha ao verificar leads da organização para snapshot de forecast',
-      );
-    }
-  }
+  const orgIds = await discoverOrganizationIdsWithLeads(
+    failures,
+    'Falha ao verificar leads da organização para snapshot de forecast',
+    { period },
+  );
 
   if (orgIds.length === 0) {
     if (failures.length > 0) throw failures[0];
