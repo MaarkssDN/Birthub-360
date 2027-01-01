@@ -33,6 +33,14 @@ describe('SyncIndicator & OfflineBadge', () => {
     expect(screen.getByText(/Online/i)).toBeInTheDocument();
   });
 
+  it('respeita o display de quem chama sem inline-flex conflitante (header mobile 390px)', () => {
+    const { container } = render(<SyncIndicator className="hidden sm:inline-flex" />);
+    const root = container.firstElementChild;
+    expect(root).toHaveClass('hidden');
+    expect(root).toHaveClass('sm:inline-flex');
+    expect(root).not.toHaveClass('inline-flex');
+  });
+
   it('transiciona para o estado Offline ao disparar evento offline', async () => {
     render(<SyncIndicator />);
 
