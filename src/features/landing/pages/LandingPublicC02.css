@@ -1,0 +1,637 @@
+/*
+ * Public landing C02 — Neon Editorial Cinematic.
+ * Explicitly isolated from the protected login, command demo and authenticated app.
+ * Brand: identidade-visual/v2/FONTE-DE-VERDADE.md; existing logo and product data.
+ */
+#birthhub-public.b360-adaptive-landing[data-theme] {
+  --public-bg: #f4f7fb;
+  --public-surface: #fff;
+  --public-elevated: #eaf0f8;
+  --public-body: #334155;
+  --public-muted: #475569;
+  --public-title: #0e7490;
+  --public-secondary: #6d28d9;
+  --public-pink: #a21caf;
+  --public-gold: #92400e;
+  --public-line: #cbd5e1;
+  --public-action: #0e7490;
+  --public-orbit: rgba(0, 212, 255, 0.14);
+  --public-shadow: 0 24px 56px -32px rgba(11, 19, 43, 0.3);
+  color-scheme: light !important;
+  background: var(--public-bg) !important;
+  color: var(--public-body) !important;
+  background-image: none !important;
+  isolation: isolate;
+  font-family: "Inter", sans-serif;
+  font-feature-settings: "cv05", "cv11", "ss01";
+  line-height: 1.65;
+  overflow-x: clip;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme][data-theme="dark"] {
+  --public-bg: #0d0d0d;
+  --public-surface: #14141a;
+  --public-elevated: #1c1c24;
+  --public-body: #d6dbe8;
+  --public-muted: #a1a1b5;
+  --public-title: #00d4ff;
+  --public-secondary: #a78bfa;
+  --public-pink: #f472b6;
+  --public-gold: #ffc107;
+  --public-line: #34343f;
+  --public-action: #00d4ff;
+  --public-orbit: rgba(0, 212, 255, 0.1);
+  --public-shadow: 0 28px 60px -32px rgba(0, 0, 0, 0.85);
+  color-scheme: dark !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-ambient {
+  display: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-shell {
+  width: 100%;
+  max-width: 1440px;
+  padding-inline: clamp(20px, 5vw, 80px);
+  margin-inline: auto;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: var(--public-surface) !important;
+  color: var(--public-body) !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid var(--public-line) !important;
+  backdrop-filter: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-toprow {
+  min-height: 76px;
+  height: auto;
+  gap: clamp(12px, 1.5vw, 24px);
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-topnav {
+  gap: clamp(8px, 1vw, 18px);
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-topnav :is(a, button),
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-mobile-nav :is(a, button) {
+  font-family: "Inter", sans-serif;
+  font-size: 0.84rem;
+  color: var(--public-body) !important;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-topnav [aria-current="location"],
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-topnav :is(a, button):hover {
+  color: var(--public-title) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-mobile-nav {
+  background: var(--public-surface) !important;
+  border-color: var(--public-line) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-brand-horizontal {
+  max-width: 168px;
+  height: auto;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(h1, h2, h3, h4) {
+  font-family: "Sora", sans-serif !important;
+  color: var(--public-title) !important;
+  background: none !important;
+  -webkit-text-fill-color: currentcolor !important;
+  text-shadow: none !important;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(p, .b360-section-subtitle, .b360-modules-summary-sub) {
+  color: var(--public-body) !important;
+  line-height: 1.65;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.bh-n1-btn-primary, .b360-top-cta-primary, .b360-submit-cta, .b360-sticky-cta-btn) {
+  background: linear-gradient(135deg, #ff2d9b, #00d4ff) !important;
+  color: #0d0d0d !important;
+  -webkit-text-fill-color: #0d0d0d !important;
+  border: 0 !important;
+  box-shadow: 0 10px 24px -16px #a21caf !important;
+  border-radius: 9999px !important;
+  font-family: "Sora", sans-serif;
+  font-weight: 700;
+  min-height: 44px;
+  text-shadow: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.bh-n1-btn-secondary, .b360-login-btn, .b360-theme-btn, .b360-mobile-nav-toggle) {
+  color: var(--public-title) !important;
+  background: var(--public-surface) !important;
+  border: 1px solid var(--public-line) !important;
+  box-shadow: none !important;
+  min-height: 44px;
+  border-radius: 9999px !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--public-action) !important;
+  outline-offset: 3px !important;
+}
+
+/* A page-scale hero instead of a small card surrounded by decoration. */
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-hero {
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  padding: clamp(48px, 6vw, 90px) 0 clamp(46px, 5vw, 76px) !important;
+  margin: 0 !important;
+  color: var(--public-body);
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-backdrop {
+  display: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-grid-layout {
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr) !important;
+  gap: clamp(36px, 5.2vw, 84px) !important;
+  align-items: center;
+  max-width: none;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-signature {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  order: 0;
+  margin-bottom: 22px;
+  font-size: clamp(0.78rem, 1.05vw, 0.95rem);
+  font-weight: 600;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-sig-cyan {
+  color: var(--public-title) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-sig-iris {
+  color: var(--public-secondary) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-sig-gold {
+  color: var(--public-gold) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] #bh-n1-hero-title {
+  font-size: clamp(2.55rem, 4.25vw, 4.6rem) !important;
+  line-height: 1.04 !important;
+  letter-spacing: -0.035em !important;
+  font-weight: 800 !important;
+  margin: 0 0 24px !important;
+  padding: 0 !important;
+  text-wrap: balance;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-title-accent {
+  color: var(--public-secondary);
+  -webkit-text-fill-color: var(--public-secondary);
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-product-line {
+  color: var(--public-pink) !important;
+  font-weight: 700;
+  font-size: 1.03rem;
+  margin: 0 0 10px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-lead {
+  max-width: 48ch;
+  font-size: clamp(1rem, 1.3vw, 1.16rem) !important;
+  color: var(--public-muted) !important;
+  line-height: 1.7 !important;
+  margin: 0 0 30px !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-cta-row {
+  width: 100%;
+  gap: 12px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-cta-row :is(a, button) {
+  padding: 14px 20px !important;
+  min-height: 52px;
+  font-size: 0.9rem;
+}
+
+/* One orbital signature, behind and never on top of the live simulation. */
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-stage {
+  padding: 24px 0 4px !important;
+  align-items: stretch;
+  min-width: 0;
+  isolation: isolate;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: min(100%, 620px);
+  aspect-ratio: 1;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #00d4ff, #8b7dff, #ff2d9b, #ffc107, #00d4ff);
+  opacity: 0.37;
+  mask: radial-gradient(transparent 67%, #000 67.2%, #000 68%, transparent 68.2%);
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-orbit-wrap {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  opacity: 0.55;
+  z-index: -1;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-o-spin {
+  animation: none;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-orbit-bridge {
+  background: var(--public-surface) !important;
+  color: var(--public-muted) !important;
+  border-color: var(--public-line);
+  box-shadow: none;
+  margin-bottom: 10px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-orbit-tag {
+  color: var(--public-title) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-orbit-pillars {
+  color: var(--public-muted) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-plate {
+  max-width: none !important;
+  padding: clamp(15px, 2vw, 24px) !important;
+  margin: 0 !important;
+  background: var(--public-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--public-line) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--public-shadow) !important;
+  backdrop-filter: none;
+  color: var(--public-body);
+  transform: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-band {
+  border-radius: 12px !important;
+  background: var(--public-elevated) !important;
+  border: 1px solid var(--public-line) !important;
+  padding: 14px !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-band-copilot {
+  background: color-mix(in srgb, var(--public-secondary) 7%, var(--public-surface)) !important;
+  border-color: color-mix(in srgb, var(--public-secondary) 35%, var(--public-line)) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.bh-n1-band-title, .bh-n1-copilot-tag, .bh-n1-plate-title) {
+  color: var(--public-secondary) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.bh-n1-sim-badge, .b360-module-preview-badge) {
+  color: var(--public-gold) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.bh-n1-scene-status, .bh-n1-copilot-note, .bh-n1-band-sub) {
+  color: var(--public-muted) !important;
+}
+
+/* Public narrative: alternating editorial sections, a visible catalog, proof, and one final action. */
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-hairline-divider {
+  display: block;
+  height: 1px;
+  background: var(--public-line) !important;
+  margin: 0;
+  opacity: 0.7;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.b360-section, .b360-lead-capture-wrapper) {
+  padding-block: clamp(44px, 6vw, 88px) !important;
+  margin-block: 0 !important;
+  scroll-margin-top: 95px;
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-sectionhead {
+  text-align: left !important;
+  margin: 0 0 30px !important;
+  max-width: 850px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.b360-sectionhead h2, .b360-section-title-cyan, .b360-modules-summary h2, .b360-lead-title) {
+  font-size: clamp(1.85rem, 3vw, 3.05rem) !important;
+  line-height: 1.14 !important;
+  margin-bottom: 14px !important;
+  font-weight: 700;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-ai-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.b360-copilot-card, .b360-platform-card, .b360-module-card-btn, .b360-module-preview, .b360-integration-card, .b360-security-card, .b360-lead-card) {
+  background: var(--public-surface) !important;
+  background-image: none !important;
+  border: 1px solid var(--public-line) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+  transform: none !important;
+  min-width: 0;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-copilot-card {
+  padding: clamp(20px, 3vw, 36px) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-compare-item {
+  border: 0 !important;
+  border-bottom: 1px solid var(--public-line) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 17px 0 !important;
+  color: var(--public-body) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-compare-time {
+  color: var(--public-title) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-platform-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-platform-card {
+  padding: 24px !important;
+  border: 0 !important;
+  border-top: 2px solid var(--public-title) !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-gain-pink {
+  border-top-color: var(--public-pink) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-gain-gold {
+  border-top-color: var(--public-gold) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] :is(.b360-gain-accent, .b360-gain-num) {
+  display: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-platform-card h3 {
+  font-size: 1.21rem !important;
+  margin-block: 14px 10px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-modules-accordion {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-modules-summary {
+  padding: 0 0 24px !important;
+  border: 0 !important;
+  background: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-filter-bar {
+  padding: 0 !important;
+  margin-bottom: 22px;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-filter-pill {
+  border: 1px solid var(--public-line) !important;
+  background: var(--public-surface) !important;
+  color: var(--public-body) !important;
+  min-height: 44px;
+  border-radius: 9999px !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-filter-pill.is-active {
+  background: var(--public-title) !important;
+  border-color: var(--public-title) !important;
+  color: var(--public-surface) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme][data-theme="dark"] .b360-filter-pill.is-active {
+  color: #0d0d0d !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-modules-workbench {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+  gap: 24px;
+  padding: 0 !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-module-card-btn {
+  padding: 18px !important;
+  text-align: left;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-module-card-btn.is-selected {
+  border-color: var(--public-title) !important;
+  background: color-mix(in srgb, var(--public-title) 7%, var(--public-surface)) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-module-preview {
+  padding: 26px !important;
+  border-top: 3px solid var(--public-secondary) !important;
+  align-self: start;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-integrations {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-integration-card {
+  padding: 19px !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-security-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-security-card {
+  padding: 18px !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-card {
+  padding: clamp(26px, 5vw, 64px) !important;
+  border-color: color-mix(in srgb, var(--public-title) 30%, var(--public-line)) !important;
+  box-shadow: var(--public-shadow) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(30px, 6vw, 90px);
+  align-items: start;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-card label {
+  font-family: "Inter", sans-serif !important;
+  color: var(--public-body) !important;
+  font-size: 0.87rem;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-card input:not([type="checkbox"]):not([type="hidden"]) {
+  background: var(--public-bg) !important;
+  border: 1px solid var(--public-line) !important;
+  border-radius: 12px !important;
+  color: var(--public-body) !important;
+  min-height: 48px;
+  font-size: 1rem;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-card input::placeholder {
+  color: var(--public-muted) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-footer {
+  background: var(--public-surface) !important;
+  border-top: 1px solid var(--public-line) !important;
+  color: var(--public-body) !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-sticky-bar {
+  background: var(--public-surface) !important;
+  border-color: var(--public-line) !important;
+}
+
+/* Public-only protections against motion/layout drift in historic styles. */
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-spotlight-surface::after,
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-ambient {
+  display: none !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .b360-reveal {
+  opacity: 1 !important;
+  transform: none !important;
+}
+
+@media (max-width: 1100px) {
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-grid-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 28px !important;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-topnav {
+    display: none;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-mobile-nav-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 1023px) {
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-modules-workbench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-shell {
+    padding-inline: 20px;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-toprow {
+    min-height: 64px;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-hero {
+    padding-block: 35px 45px !important;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-grid-layout,
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-ai-grid,
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 28px !important;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] #bh-n1-hero-title {
+    font-size: clamp(2.1rem, 8.9vw, 3.5rem) !important;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-cta-row :is(a, button) {
+    flex: 1 1 100%;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-signature {
+    margin-bottom: 14px;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-stage {
+    padding-top: 8px !important;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-platform-grid,
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-integrations,
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-security-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-modules-summary {
+    gap: 14px;
+  }
+
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-lead-card {
+    padding: 22px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-stage::before,
+  #birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-o-spin,
+  #birthhub-public.b360-adaptive-landing[data-theme] .b360-spotlight-surface {
+    animation: none !important;
+    transition: none !important;
+  }
+}
