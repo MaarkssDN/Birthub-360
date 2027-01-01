@@ -23,28 +23,65 @@ type Reply = { id: number; ok: boolean; ms: number; result?: any; error?: string
 
 class Replica {
   private seq = 0;
-  private pending = new Map<number, (r: Reply) => void>();
+  private pending = new Map<
+    number,
+    { resolve: (r: Reply) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }
+  >();
+  private stderrTail = '';
+  private exited: string | null = null;
   constructor(private proc: ChildProcessWithoutNullStreams) {
     createInterface({ input: proc.stdout }).on('line', (line) => {
       try {
         const r = JSON.parse(line) as Reply;
-        this.pending.get(r.id)?.(r);
-        this.pending.delete(r.id);
+        const entry = this.pending.get(r.id);
+        if (entry) {
+          clearTimeout(entry.timer);
+          this.pending.delete(r.id);
+          entry.resolve(r);
+        }
       } catch { /* log do processo, não é reply */ }
     });
+    // stderr nunca é descartado: se a réplica morrer no import/boot, a causa
+    // precisa aparecer no erro do teste — sem isto o harness só mostrava o
+    // timeout genérico do beforeAll (foi o que escondeu o import quebrado).
+    proc.stderr.on('data', (chunk: Buffer) => {
+      this.stderrTail = (this.stderrTail + chunk.toString('utf8')).slice(-4000);
+    });
+    const failPending = (reason: string) => {
+      this.exited = reason;
+      for (const [id, entry] of this.pending) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error(`réplica C5 ${reason}. stderr: ${this.stderrTail || '(vazio)'}`));
+        this.pending.delete(id);
+      }
+    };
+    proc.on('error', (err) => failPending(`falhou ao iniciar (${String(err)})`));
+    proc.on('exit', (code, signal) => failPending(`saiu (code=${code} signal=${signal})`));
   }
   static start(env: Record<string, string> = {}): Replica {
     const proc = spawn(
       process.execPath,
       ['--import', 'tsx', path.resolve('tests/integration/helpers/feature-flags-c5-replica.ts')],
-      { env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] },
+      { cwd: process.cwd(), env: { ...process.env, ...env }, stdio: ['pipe', 'pipe', 'pipe'] },
     ) as ChildProcessWithoutNullStreams;
-    proc.stderr.on('data', () => undefined);
     return new Replica(proc);
   }
   async call(op: string, args: Record<string, unknown> = {}): Promise<Reply> {
+    if (this.exited) {
+      throw new Error(`réplica C5 ${this.exited}. stderr: ${this.stderrTail || '(vazio)'}`);
+    }
     const id = ++this.seq;
-    const reply = new Promise<Reply>((resolve) => this.pending.set(id, resolve));
+    const reply = new Promise<Reply>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(
+          new Error(
+            `réplica C5 sem resposta em 30s para op=${op}. stderr: ${this.stderrTail || '(vazio)'}`,
+          ),
+        );
+      }, 30_000);
+      this.pending.set(id, { resolve, reject, timer });
+    });
     this.proc.stdin.write(JSON.stringify({ id, op, ...args }) + '\n');
     return reply;
   }
@@ -144,8 +181,11 @@ describe('C5 rota A — propagação real 2 réplicas (Postgres efêmero)', () =
       expect(divergences).toBe(0);
       expect(enabledCount).toBeGreaterThan(0);
       expect(enabledCount).toBeLessThan(N);
-    } finally { r1.stop(); r2.stop(); }
-    // Restaura percentual do catálogo (null) para não vazar estado entre suítes.
-    await a.call('sync');
+    } finally {
+      r1.stop(); r2.stop();
+      // Restaura percentual do catálogo (null) mesmo se a asserção falhar,
+      // para não vazar estado entre suítes.
+      await a.call('sync').catch(() => undefined);
+    }
   }, 120_000);
 });

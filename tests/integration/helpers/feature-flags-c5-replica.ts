@@ -3,11 +3,15 @@
 // contra o Postgres efêmero do CI. Protocolo: 1 JSON por linha em stdin/stdout.
 // Env: C5_KILL_KEYS (csv), C5_GLOBAL_KILL=1 — kill-switch é env+restart por desenho.
 import { createInterface } from 'node:readline';
-import { FeatureFlagsUseCases } from '../../src/features/feature-flags/application/FeatureFlagsUseCases';
-import { PrismaFeatureFlagRepository } from '../../src/features/feature-flags/infra/PrismaFeatureFlagRepository';
-import { FEATURE_FLAG_REGISTRY } from '../../src/features/feature-flags/domain/FeatureFlag';
-import { prisma } from '../../src/lib/prisma';
-import { requestContext } from '../../src/lib/async-context';
+// Este helper vive em tests/integration/helpers/ (um nível abaixo dos testes de
+// integração): a raiz do repo fica três níveis acima — '../../../src/...'.
+// Com '../../src/...' o processo filho morria no import (tests/src inexistente)
+// e o harness só enxergava o timeout do beforeAll, sem a causa.
+import { FeatureFlagsUseCases } from '../../../src/features/feature-flags/application/FeatureFlagsUseCases';
+import { PrismaFeatureFlagRepository } from '../../../src/features/feature-flags/infra/PrismaFeatureFlagRepository';
+import { FEATURE_FLAG_REGISTRY } from '../../../src/features/feature-flags/domain/FeatureFlag';
+import { prisma } from '../../../src/lib/prisma';
+import { requestContext } from '../../../src/lib/async-context';
 
 const killKeys = (process.env.C5_KILL_KEYS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const globalKill = process.env.C5_GLOBAL_KILL === '1';
