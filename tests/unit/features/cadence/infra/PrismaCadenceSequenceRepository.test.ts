@@ -47,7 +47,7 @@ describe('PrismaCadenceSequenceRepository.findById', () => {
 });
 
 describe('PrismaCadenceSequenceRepository.setActive', () => {
-  it('atualiza o campo active por id (a posse pela organização já foi verificada por findById antes)', async () => {
+  it('atualiza o campo active amarrado a tenant+não-deletado (sem janela check-then-write só por id)', async () => {
     const updated = { id: 'seq-1', organizationId: ORG, active: false };
     mockedPrisma.cadenceSequence.update.mockResolvedValue(updated);
 
@@ -55,7 +55,7 @@ describe('PrismaCadenceSequenceRepository.setActive', () => {
 
     expect(result).toEqual(updated);
     expect(mockedPrisma.cadenceSequence.update).toHaveBeenCalledWith({
-      where: { id: 'seq-1' },
+      where: { id: 'seq-1', organizationId: ORG, deletedAt: null },
       data: { active: false },
     });
   });

@@ -18,7 +18,10 @@ export class ObjectionMatrixController {
       const page = clampQueryPage(cleanMatrixCopyText(req.query.page));
       // Default legado das matrizes é 200 (usePlaybookMatrixData); o helper só
       // saneia: negativo/repetido/não numérico → 200, gigante → teto de 200.
-      const limit = clampQueryLimit(cleanMatrixCopyText(req.query.limit), 200);
+      const limit = clampQueryLimit(cleanMatrixCopyText(req.query.limit), {
+        defaultLimit: 200,
+        maxLimit: 200,
+      });
       const result = await this.useCases.findItems(orgId, brand, page, limit);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {

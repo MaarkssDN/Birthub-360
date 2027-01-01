@@ -65,7 +65,9 @@ export class PrismaEnrichmentRepository implements IEnrichmentRepository {
     });
     const match = candidates.find((c) => websiteHostname(c.website) === normalized);
     if (!match) return null;
-    return prisma.company.findUnique({ where: { id: match.id } });
+    return prisma.company.findFirst({
+      where: { id: match.id, organizationId: cleanOrganizationId },
+    });
   }
 
   async findLeadCompanyId(leadId: string, organizationId: string): Promise<string | null> {

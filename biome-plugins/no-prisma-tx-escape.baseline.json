@@ -54,10 +54,10 @@
       "$transaction:601f0e22860863d9"
     ],
     "src/features/playbook/objection-matrix/infra/PrismaObjectionMatrixRepository.ts": [
-      "$transaction:7711d4ad2b58b5b9"
+      "$transaction:8b84ef1888145cdb"
     ],
     "src/features/playbook/qualification-matrix/infra/PrismaQualificationMatrixRepository.ts": [
-      "$transaction:c015be9e2eb65b69"
+      "$transaction:77e3d61471e05fed"
     ],
     "src/features/prospecting/outbound/server/db.ts": [
       "$executeRawUnsafe:47b8ffb23e92492c",
