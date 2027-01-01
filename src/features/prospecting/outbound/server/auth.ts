@@ -34,6 +34,7 @@ export interface AuthenticatedUser {
 }
 
 interface SessionPayload extends AuthenticatedUser {
+  ver?: string;
   iat: number; // emitido em (epoch ms)
   exp: number; // expira em (epoch ms)
 }
@@ -80,6 +81,7 @@ export function createSessionToken(
     id: user.id,
     role: user.role,
     company: user.company ?? null,
+    ver: process.env.SESSION_TOKEN_VERSION ?? '1',
     iat: now,
     exp: now + ttlMs,
   };
@@ -155,6 +157,8 @@ export function verifySessionToken(
   if (payload.iat > now + 60_000) return null;
   if (payload.exp <= payload.iat || payload.exp - payload.iat > SESSION_TTL_MS) return null;
   if (now > payload.exp) return null;
+  // Revogação global (ressalva RBAC #1314): subir SESSION_TOKEN_VERSION invalida snapshots antigos
+  if ((payload.ver ?? '1') !== (process.env.SESSION_TOKEN_VERSION ?? '1')) return null;
 
   return { id: payload.id, role: payload.role, company: payload.company ?? null };
 }
@@ -263,7 +267,8 @@ export function normalizeTenantCompany(value: unknown): string {
     .trim()
     .toLowerCase();
   if (!trimmed) return '';
-  if (trimmed.includes('birthhub') || trimmed.includes('birth hub') || trimmed.includes('360')) {
+  // Aliases exatos: substring colapsava tenants distintos (ressalva RBAC #1314)
+  if (['birthhub', 'birth hub', 'birthhub360', 'birth hub 360'].includes(trimmed)) {
     return 'birthhub360';
   }
   return trimmed;
