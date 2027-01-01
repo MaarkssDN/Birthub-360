@@ -38,14 +38,17 @@ export class GeminiLiveProvider extends BaseProvider {
         apiKey,
       });
 
-      const response = await withTimeout(ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: input,
-        config: {
-          systemInstruction: context ? JSON.stringify(context) : 'Você é um assistente de voz.',
-          temperature: 0.7,
-        },
-      }), 30_000);
+      const response = await withTimeout(
+        ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: input,
+          config: {
+            systemInstruction: context ? JSON.stringify(context) : 'Você é um assistente de voz.',
+            temperature: 0.7,
+          },
+        }),
+        30_000,
+      );
 
       if (!response.text) {
         throw new Error('Gemini retornou resposta vazia.');

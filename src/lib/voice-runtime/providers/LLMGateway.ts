@@ -194,14 +194,17 @@ class LLMProviderGateway {
               },
             });
 
-            const response = await withTimeout(ai.models.generateContent({
-              model: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
-              contents: userContent,
-              config: {
-                systemInstruction: STATIC_SYSTEM_PROMPT,
-                temperature: 0.7,
-              },
-            }), LLM_PROVIDER_TIMEOUT_MS);
+            const response = await withTimeout(
+              ai.models.generateContent({
+                model: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
+                contents: userContent,
+                config: {
+                  systemInstruction: STATIC_SYSTEM_PROMPT,
+                  temperature: 0.7,
+                },
+              }),
+              LLM_PROVIDER_TIMEOUT_MS,
+            );
 
             const geminiText = response.text || '';
             if (!geminiText) throw new Error('Gemini retornou resposta vazia.');

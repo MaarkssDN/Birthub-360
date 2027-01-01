@@ -69,7 +69,10 @@ export class VoiceboxProvider extends BaseProvider {
   public async checkHealth(): Promise<boolean> {
     if (!this.isAvailable) return false;
     try {
-      const res = await fetch(`${this.apiUrl}/docs`, { method: 'GET', signal: AbortSignal.timeout(5_000) });
+      const res = await fetch(`${this.apiUrl}/docs`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(5_000),
+      });
       return res.ok;
     } catch {
       return false;
