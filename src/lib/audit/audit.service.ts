@@ -23,6 +23,26 @@ export type AuditAction =
   | 'INTEGRATION_EVENT_DISCARDED'
   | 'COMPANY_MERGE';
 
+/** Origem declarada da escrita auditada (lineage). Valor fora da lista vira null. */
+export type AuditSource =
+  | 'api'
+  | 'ui'
+  | 'sync_bitrix'
+  | 'sync_external'
+  | 'worker'
+  | 'agente'
+  | 'sistema';
+
+const AUDIT_SOURCES: ReadonlySet<string> = new Set([
+  'api',
+  'ui',
+  'sync_bitrix',
+  'sync_external',
+  'worker',
+  'agente',
+  'sistema',
+]);
+
 export interface AuditLogParams {
   action: AuditAction;
   entity: string;
@@ -32,6 +52,9 @@ export interface AuditLogParams {
   organizationId?: string;
   ipAddress?: string;
   device?: string;
+  /** Mesmo correlationId do request/evento/sync (x-correlation-id); cap 128 chars. */
+  correlationId?: string;
+  source?: AuditSource;
   beforeState?: Record<string, unknown>;
   afterState?: Record<string, unknown>;
 }
@@ -60,6 +83,13 @@ export const AuditService = {
           actorId: params.actorId,
           tenantId: params.tenantId || params.organizationId || '',
           ipAddress: params.ipAddress,
+          // Lineage: correlationId vem de header controlado pelo cliente em alguns fluxos —
+          // cap de tamanho e source só da allowlist, para a trilha não virar vetor de lixo.
+          correlationId: params.correlationId
+            ? String(params.correlationId).slice(0, 128)
+            : undefined,
+          source:
+            params.source && AUDIT_SOURCES.has(params.source) ? params.source : undefined,
           details: details,
         },
       });

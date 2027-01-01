@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { requestContext } from '../async-context.js';
 import { AuditService, type AuditAction } from '../audit/audit.service.js';
+import type { IObservabilityRequest } from '../../shared/middlewares/observability.js';
 
 /**
  * Middleware Express para trilha de auditoria genérica por rota (AuditLog).
@@ -23,6 +24,12 @@ export function auditAccessMiddleware(entity: string, action?: AuditAction) {
     // entityId: primeiro parâmetro de rota presente (ex.: /companies/:id → id da empresa),
     // para que o detalhe auditado aponte o registro acessado e não só a entidade.
     const routeEntityId = Object.values(req.params)[0];
+    // Lineage: mesmo correlationId do observabilityMiddleware (x-correlation-id), capturado
+    // agora porque o INSERT roda no res.on('finish'), fora da cadeia original.
+    const rawCorrelationId = (req as IObservabilityRequest).observability?.correlationId;
+    const correlationId = Array.isArray(rawCorrelationId)
+      ? rawCorrelationId[0]
+      : rawCorrelationId;
 
     // Ao finalizar a requisição, gravamos o log de auditoria. AuditLog tem FORCE ROW LEVEL
     // SECURITY (WITH CHECK exige app.current_tenant_id = tenantId, sem bypass — ver migration
@@ -43,6 +50,8 @@ export function auditAccessMiddleware(entity: string, action?: AuditAction) {
             actorId,
             tenantId,
             ipAddress,
+            correlationId,
+            source: 'api',
             device: req.headers['user-agent'],
           }).catch(() => {});
         });
