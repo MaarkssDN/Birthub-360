@@ -1,5 +1,6 @@
+import { useReducedMotion } from 'framer-motion';
 import { Cpu, Sparkles, Terminal } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { SoundFX } from '../../../../lib/soundEffects.js';
 import { MagneticButton } from './MagneticButton.js';
 import { SpotlightCard } from './SpotlightCard.js';
@@ -7,14 +8,17 @@ import { SpotlightCard } from './SpotlightCard.js';
 export function Act4TacticalEngine() {
   const [activeConsole, setActiveConsole] = useState<'copilot' | 'swarm' | 'pipeline'>('copilot');
   const [callSeconds, setCallSeconds] = useState(252); // 04:12
+  const captionId = useId();
+  const reduce = Boolean(useReducedMotion());
 
-  // Cronômetro vivo da chamada simulada
+  // Cronômetro vivo da chamada simulada; congelado em 04:12 com reduced-motion (WCAG 2.2.2)
   useEffect(() => {
+    if (reduce) return;
     const timer = setInterval(() => {
       setCallSeconds((prev) => prev + 1);
     }, 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [reduce]);
 
   const formatCallTime = (secs: number) => {
     const m = Math.floor(secs / 60)
@@ -32,7 +36,7 @@ export function Act4TacticalEngine() {
   return (
     <section
       id="motor"
-      className="relative py-24 sm:py-32 bg-[#0D0D0D] border-t border-white/[0.06] overflow-hidden"
+      className="relative scroll-mt-24 py-24 sm:py-32 bg-[#0D0D0D] border-t border-white/[0.06] overflow-hidden"
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Cabeçalho */}
@@ -53,7 +57,10 @@ export function Act4TacticalEngine() {
         </div>
 
         {/* Console de Observabilidade Tática */}
-        <div className="rounded-2xl bg-[#14141A] border border-white/[0.1] shadow-[0_20px_60px_rgba(0,0,0,0.8)] overflow-hidden">
+        <figure
+          aria-labelledby={captionId}
+          className="m-0 rounded-2xl bg-[#14141A] border border-white/[0.1] shadow-[0_20px_60px_rgba(0,0,0,0.8)] overflow-hidden"
+        >
           {/* Top Bar do Console (Estilo Terminal Aeroespacial) */}
           <div className="px-6 py-4 bg-[#101015] border-b border-white/[0.08] flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -122,15 +129,20 @@ export function Act4TacticalEngine() {
                         Sessão de voz ilustrativa #8291
                       </span>
                       <span className="flex items-center gap-1.5 text-xs font-mono text-[#22C55E]">
-                        <span className="h-2 w-2 rounded-full bg-[#22C55E] animate-ping" />
-                        {formatCallTime(callSeconds)} simulados
+                        <span aria-hidden="true" className="flex items-center gap-1.5">
+                          <span
+                            className={`h-2 w-2 rounded-full bg-[#22C55E] ${reduce ? '' : 'animate-ping'}`}
+                          />
+                          {formatCallTime(callSeconds)} simulados
+                        </span>
+                        <span className="sr-only">Sessão ilustrativa em andamento</span>
                       </span>
                     </div>
 
                     <div>
-                      <h4 className="text-lg font-bold text-[#F8F9FF]">
+                      <h3 className="text-lg font-bold text-[#F8F9FF]">
                         Diretor de Operações — Logística Global
-                      </h4>
+                      </h3>
                       <p className="text-xs text-[#9EADC8]">
                         Conta Qualificada ICP Tier-1 · Ticket Previsto: R$ 180.000
                       </p>
@@ -146,10 +158,10 @@ export function Act4TacticalEngine() {
                     <span className="font-mono text-xs text-[#FF2D9B] uppercase tracking-wider font-semibold">
                       Exemplo de objeção detectada
                     </span>
-                    <p className="text-sm text-[#F8F9FF] italic">
-                      &quot;Precisamos entender como vocês garantem que os dados dos nossos clientes
-                      não vão vazar entre contas.&quot;
-                    </p>
+                    <blockquote className="text-sm text-[#F8F9FF] italic">
+                      Precisamos entender como vocês garantem que os dados dos nossos clientes não
+                      vão vazar entre contas.
+                    </blockquote>
                   </div>
                 </div>
 
@@ -158,9 +170,9 @@ export function Act4TacticalEngine() {
                   <div className="p-6 rounded-xl bg-[#00D4FF]/[0.03] border border-[#00D4FF]/25 space-y-4">
                     <div className="flex items-center gap-2 text-[#00D4FF]">
                       <Sparkles className="w-5 h-5 text-[#00D4FF]" />
-                      <h4 className="font-bold text-base text-[#F8F9FF]">
+                      <h3 className="font-bold text-base text-[#F8F9FF]">
                         Prescrição do Copiloto (Next Best Action):
-                      </h4>
+                      </h3>
                     </div>
 
                     <div className="p-4 rounded-lg bg-black/60 border border-[#00D4FF]/20 text-sm text-[#F8F9FF] leading-relaxed space-y-2">
@@ -295,7 +307,10 @@ export function Act4TacticalEngine() {
               </div>
             )}
           </div>
-        </div>
+          <figcaption id={captionId} className="sr-only">
+            Console executivo ilustrativo — cenário com dados simulados.
+          </figcaption>
+        </figure>
       </div>
     </section>
   );

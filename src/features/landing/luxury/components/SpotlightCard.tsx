@@ -36,7 +36,7 @@ export function SpotlightCard({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+    if (onClick && !e.repeat && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
       onClick();
     }

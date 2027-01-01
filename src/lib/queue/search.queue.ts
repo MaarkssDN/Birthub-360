@@ -43,6 +43,34 @@ searchQueueEvents?.on('failed', ({ jobId, failedReason }) => {
   logger.error({ jobId, failedReason }, 'Job failed in search queue');
 });
 
+/**
+ * Organização única dos documentos do job de indexação, ou null (escopo system).
+ *
+ * Fail-closed (B1): só retorna organização se TODOS os documentos forem objetos
+ * com o mesmo `organizationId` não-vazio após trim. Qualquer documento sem
+ * organização, não-objeto ou de organização divergente derruba o lote inteiro
+ * para escopo system (só metadados na DLQ) — filtrar os sem organização e
+ * atribuir o payload inteiro à única org restante vazaria documento de outro
+ * tenant como se fosse dela.
+ */
+export function organizationIdFromSearchJob(jobData: unknown): string | null {
+  const docs = (jobData as { data?: unknown } | null)?.data;
+  if (!Array.isArray(docs) || docs.length === 0) return null;
+  let organizationId: string | null = null;
+  for (const doc of docs) {
+    if (!doc || typeof doc !== 'object') return null;
+    const raw = (doc as { organizationId?: unknown }).organizationId;
+    if (typeof raw !== 'string' || raw.trim().length === 0) return null;
+    const trimmed = raw.trim();
+    if (organizationId === null) {
+      organizationId = trimmed;
+    } else if (organizationId !== trimmed) {
+      return null;
+    }
+  }
+  return organizationId;
+}
+
 export const createSearchWorker = () => {
   const worker = new Worker(
     SEARCH_QUEUE_NAME,
@@ -89,6 +117,10 @@ export const createSearchWorker = () => {
       queue: SEARCH_QUEUE_NAME,
       jobId: job.id,
       jobName: job.name,
+      // B2-15: deriva a organização dos documentos do job quando é única; sem
+      // organização derivável (ex.: delete só com id), o registro cai em escopo
+      // system e a DLQ guarda só metadados, sem payload de tenant.
+      organizationId: organizationIdFromSearchJob(job.data),
       attemptsMade: job.attemptsMade,
       error: err,
       data: job.data,

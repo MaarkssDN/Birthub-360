@@ -40,7 +40,8 @@ html.light .b360-adaptive-landing,
 .b360-sectionhead h2,
 .b360-hero-title:not(.bh-n1-title),
 .b360-final-cta h2,
-.login-antessala-backdrop :is(h1, h2) {
+.login-antessala-backdrop :is(h1, h2),
+.login-antessala-backdrop .login-dossier-title {
   font-family: "Sora", system-ui, sans-serif !important;
   background: linear-gradient(135deg, #00d4ff 0%, #8b7dff 50%, #ff2d9b 100%) !important;
   -webkit-background-clip: text !important;

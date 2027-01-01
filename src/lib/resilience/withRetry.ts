@@ -19,6 +19,7 @@
  */
 
 import { type BackoffPolicy, computeBackoffMs, DEFAULT_BACKOFF } from '../queue/outbox/backoff.js';
+import { isRetryableError, retryAfterMs } from './classify.js';
 
 export interface RetryOptions {
   /** Total de tentativas incluindo a primeira. Default: 3. */
@@ -29,12 +30,21 @@ export interface RetryOptions {
   random?: () => number;
   /** Sleep injetável (testes com fake timers). Default: setTimeout real. */
   sleep?: (ms: number) => Promise<void>;
-  /** Classificador de erro: false = falha permanente, propaga sem retry. Default: retenta tudo. */
+  /** Classificador de erro: false = falha permanente, propaga sem retry. Default: isRetryableError (4xx/AbortError não retentam). */
   shouldRetry?: (error: unknown, attempt: number) => boolean;
   /** Hook executado uma vez quando as tentativas se esgotam (antes de propagar). */
   onExhausted?: (error: unknown, attemptsMade: number) => void | Promise<void>;
   /** AbortSignal opcional — interrompe antes de nova tentativa/espera. */
   signal?: AbortSignal;
+  /**
+   * Orçamento total de tempo (ms) somando tentativas + esperas. Sem ele,
+   * Retry-After de minutos × várias tentativas pendura o chamador sem teto.
+   * Estourado o orçamento, propaga o último erro (com onExhausted) em vez de
+   * agendar nova espera. Inválido/ausente = sem orçamento explícito.
+   */
+  maxElapsedMs?: number;
+  /** Relógio injetável (testes determinísticos). Default: Date.now. */
+  now?: () => number;
 }
 
 function defaultSleep(ms: number): Promise<void> {
@@ -56,12 +66,23 @@ export async function withRetry<T>(
     backoff = DEFAULT_BACKOFF,
     random = Math.random,
     sleep = defaultSleep,
-    shouldRetry = () => true,
+    shouldRetry = (error) => isRetryableError(error),
     onExhausted,
     signal,
+    maxElapsedMs,
+    now = Date.now,
   } = options;
+  const startedAt = now();
+  const budgetMs =
+    Number.isFinite(maxElapsedMs) && (maxElapsedMs as number) > 0
+      ? Math.floor(maxElapsedMs as number)
+      : null;
 
-  const attempts = Math.max(1, Math.floor(maxAttempts));
+  // maxAttempts inválido (NaN/Infinity) nunca pode virar loop sem fim nem
+  // zero tentativas: cai no default e respeita um teto duro de segurança.
+  const attempts = Number.isFinite(maxAttempts)
+    ? Math.min(10, Math.max(1, Math.floor(maxAttempts)))
+    : 3;
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -73,15 +94,45 @@ export async function withRetry<T>(
       lastError = error;
 
       const isLastAttempt = attempt >= attempts;
-      if (isLastAttempt || !shouldRetry(error, attempt)) {
-        if (isLastAttempt && onExhausted) {
-          await onExhausted(error, attempts);
+      let retryable = false;
+      if (!isLastAttempt) {
+        try {
+          retryable = shouldRetry(error, attempt);
+        } catch {
+          // Classificador quebrado não mascara o erro original nem força retry.
+          retryable = false;
+        }
+      }
+      const delayPreview = Math.max(
+        computeBackoffMs(attempt, backoff, random),
+        retryAfterMs(error) ?? 0,
+      );
+      const budgetExhausted = budgetMs !== null && now() - startedAt + delayPreview > budgetMs;
+      if (isLastAttempt || !retryable || budgetExhausted) {
+        if ((isLastAttempt || (budgetExhausted && retryable)) && onExhausted) {
+          try {
+            await onExhausted(error, attempts);
+          } catch {
+            // Hook de DLQ/alerta que falha não substitui o erro da operação:
+            // quem chama precisa ver a causa raiz, não o erro do hook.
+          }
         }
         throw error;
       }
 
-      const delayMs = computeBackoffMs(attempt, backoff, random);
-      await sleep(delayMs);
+      const delayMs = delayPreview;
+      if (signal) {
+        // Não espera o backoff inteiro (até minutos) após o abort.
+        await Promise.race([
+          sleep(delayMs),
+          new Promise<never>((_, reject) => {
+            if (signal.aborted) reject(abortError());
+            else signal.addEventListener('abort', () => reject(abortError()), { once: true });
+          }),
+        ]);
+      } else {
+        await sleep(delayMs);
+      }
     }
   }
 
