@@ -60,8 +60,6 @@ describe('checkPlatformHealth — probes com teto (FIX-TIMEOUT-LLM-20261215)', (
     res.json = vi.fn().mockReturnValue(res);
     await handler({} as never, res as never);
     expect(res.status).toHaveBeenCalledWith(503);
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'not_ready' }),
-    );
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'not_ready' }));
   });
 });
