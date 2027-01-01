@@ -57,4 +57,4 @@ src/features/voice-hub/components/NotificationCenter/NotificationCenter.tsx: Not
 src/features/voice-hub/components/design-system/index.tsx: BirthubLogo, AtlasLogo
 src/lib/queue/outbox/tenantGuard.ts: outboxUnitOfWorkContext, systemJobOutboxContext
 src/lib/security/subjectTokenizer.ts: KmsEnvelopeTenantKeyProvider, KmsTenantPepperProvider
-src/lib/voice-hub/features/prospecting/lib/webhookIdempotency.ts: BIRTHHUB360_OUTBOUND_IDEMPOTENCY_PREFIX, ATLASGR_OUTBOUND_IDEMPOTENCY_PREFIX
+src/lib/voice-hub/features/prospecting/lib/webhookIdempotency.ts: BIRTHHUB360_OUTBOUND_IDEMPOTENCY_PREFIX, LEGADO_OUTBOUND_IDEMPOTENCY_PREFIX
