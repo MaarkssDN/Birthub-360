@@ -319,4 +319,70 @@ describe('useLanding360Auth', () => {
     expect(result.current.errorMessage).toContain('Falha na autenticação via SSO');
     expect(result.current.errorMessage).not.toContain('oauth_failed');
   });
+
+  it('social: triplo clique chama o provedor uma vez, com signal', async () => {
+    signInSocialMock.mockImplementation(() => new Promise(() => {}));
+    const { result } = renderAuth();
+    act(() => {
+      void result.current.handleSocialSubmit('google');
+      void result.current.handleSocialSubmit('google');
+      void result.current.handleSocialSubmit('microsoft');
+    });
+    expect(signInSocialMock).toHaveBeenCalledTimes(1);
+    expect(signInSocialMock).toHaveBeenCalledWith(
+      { provider: 'google', callbackURL: '/app' },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+
+  it('social: erro do provedor vira mensagem e libera o submitting', async () => {
+    signInSocialMock.mockResolvedValue({ error: { message: 'provedor recusou' } });
+    const { result } = renderAuth();
+    await act(async () => {
+      await result.current.handleSocialSubmit('microsoft');
+    });
+    expect(result.current.errorMessage).toBe('provedor recusou');
+    expect(result.current.isSubmitting).toBe(false);
+  });
+
+  it('timeout 15s aborta a tentativa e destrava com erro', async () => {
+    vi.useFakeTimers();
+    signInEmailMock.mockImplementation(
+      (_data: unknown, opts: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          opts.signal.addEventListener('abort', () =>
+            reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+          );
+        }),
+    );
+    const { result } = renderAuth();
+    act(() => {
+      result.current.setEmail('ana@empresa.com.br');
+      result.current.setPassword('senha-valida');
+    });
+    let pending: Promise<void>;
+    act(() => {
+      pending = result.current.handleAuthSubmit(fakeEvent());
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(15000);
+      await pending!;
+    });
+    expect(result.current.errorMessage).toContain('Tempo de resposta excedido');
+    expect(result.current.isSubmitting).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('teto de tamanho barra entrada gigante sem chamar rede', async () => {
+    const { result } = renderAuth();
+    act(() => {
+      result.current.setEmail(`${'a'.repeat(250)}@empresa.com.br`);
+      result.current.setPassword('senha-valida');
+    });
+    await act(async () => {
+      await result.current.handleAuthSubmit(fakeEvent());
+    });
+    expect(signInEmailMock).not.toHaveBeenCalled();
+    expect(result.current.errorMessage).toContain('excede o tamanho máximo');
+  });
 });
