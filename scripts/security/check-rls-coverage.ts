@@ -74,7 +74,7 @@ function main(): void {
     enabled.add(match[1]);
   }
   // RLS/policies sobrevivem a RENAME TABLE no Postgres — resolver nomes antigos
-  // para o nome atual antes de comparar (ex.: AtlasGRCallResult → Birthub360CallResult).
+  // para o nome atual antes de comparar (ex.: LegadoCallResult → Birthub360CallResult).
   for (const match of sql.matchAll(/ALTER TABLE "([^"]+)" RENAME TO "([^"]+)"/gi)) {
     renames.set(match[1], match[2]);
   }
