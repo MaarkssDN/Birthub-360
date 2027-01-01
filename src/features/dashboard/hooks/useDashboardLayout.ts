@@ -115,8 +115,8 @@ export const KPIS_METADATA: Record<KpiId, KpiMeta> = {
   },
   leadsToday: {
     id: 'leadsToday',
-    label: 'Leads de Hoje',
-    description: 'Volume de novas entradas no dia atual',
+    label: 'Leads em Prospecção',
+    description: 'Leads abertos sob tratamento (totalLeads = countOpenLeads)',
   },
   wonRevenueMonth: {
     id: 'wonRevenueMonth',

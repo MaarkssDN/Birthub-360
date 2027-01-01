@@ -80,18 +80,18 @@ export function SinglePageDashboard() {
 
   const overview = stats?.overview;
   const pipelineValue = overview?.pipelineValue ?? null;
-  const totalLeads = overview?.totalLeads ?? 0;
+  const totalLeads = overview?.totalLeads ?? null;
 
   // Perfil gamificado real — sem fallback fabricado a partir de KPIs de pipeline.
   const sellerName = currentUser?.name?.trim() || undefined;
   const { sellerScore, gamificationLoaded } = useSellerScoreProfile(sellerName);
   const winRate =
-    overview?.conversionRate != null ? Number(overview.conversionRate).toFixed(1) : '0.0';
+    overview?.conversionRate != null ? Number(overview.conversionRate).toFixed(1) : null;
   const firstName = currentUser?.name?.trim().split(/\s+/)[0] || 'Gestor';
-  const pendingActivities = overview?.pendingActivities ?? 0;
-  const closedThisMonth = overview?.closedThisMonth ?? 0;
-  const totalCompanies = overview?.totalCompanies ?? 0;
-  const wonRevenueThisMonth = overview?.wonRevenueThisMonth ?? 0;
+  const pendingActivities = overview?.pendingActivities ?? null;
+  const closedThisMonth = overview?.closedThisMonth ?? null;
+  const totalCompanies = overview?.totalCompanies ?? null;
+  const wonRevenueThisMonth = overview?.wonRevenueThisMonth ?? null;
 
   const funnel = stats?.funnel ?? [];
   const maxFunnelCount = Math.max(...funnel.map((f) => f.count), 1);
@@ -182,7 +182,7 @@ export function SinglePageDashboard() {
                   : 'R$ 0'}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
-              <span>{totalLeads} oportunidades ativas</span>
+              <span>{totalLeads ?? '—'} oportunidades ativas</span>
               <button
                 type="button"
                 className="text-[var(--card-accent)] font-semibold cursor-pointer hover:underline"
@@ -211,10 +211,10 @@ export function SinglePageDashboard() {
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
-              {winRate}%
+              {winRate == null ? '—' : `${winRate}%`}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
-              <span>{closedThisMonth} fechados no período</span>
+              <span>{closedThisMonth ?? '—'} fechados no período</span>
               <button
                 type="button"
                 className="text-[var(--card-accent)] font-semibold cursor-pointer hover:underline"
@@ -243,7 +243,7 @@ export function SinglePageDashboard() {
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
-              {pendingActivities}
+              {pendingActivities ?? '—'}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
               <span>Ações na cadência</span>
@@ -275,7 +275,7 @@ export function SinglePageDashboard() {
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
-              {totalCompanies}
+              {totalCompanies ?? '—'}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
               <span>Organizações no radar</span>
@@ -307,7 +307,7 @@ export function SinglePageDashboard() {
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
-              {closedThisMonth}
+              {closedThisMonth ?? '—'}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
               <span>Negócios concluídos</span>
@@ -339,7 +339,7 @@ export function SinglePageDashboard() {
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
-              {totalLeads}
+              {totalLeads ?? '—'}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
               <span>Leads sob tratamento</span>
@@ -371,11 +371,13 @@ export function SinglePageDashboard() {
               </span>
             </div>
             <p className="text-2xl sm:text-3xl font-bold text-ink font-mono tracking-tight tabular-nums numeric-tabular-cell">
-              {new Intl.NumberFormat('pt-BR', {
-                style: 'currency',
-                currency: 'BRL',
-                maximumFractionDigits: 0,
-              }).format(wonRevenueThisMonth)}
+              {wonRevenueThisMonth == null
+                ? '—'
+                : new Intl.NumberFormat('pt-BR', {
+                    style: 'currency',
+                    currency: 'BRL',
+                    maximumFractionDigits: 0,
+                  }).format(wonRevenueThisMonth)}
             </p>
             <div className="flex items-center justify-between mt-3 pt-3 border-t border-line/40 text-xs text-ink-2">
               <span>Faturado no ciclo</span>
@@ -759,9 +761,11 @@ export function SinglePageDashboard() {
                   Pipeline
                 </span>
                 <span className="text-ink leading-relaxed">
-                  {totalLeads > 0
-                    ? `Análise contínua ativa sobre as ${totalLeads} oportunidades registradas no ecossistema.`
-                    : 'Aguardando novas oportunidades para calibração de score e priorização preditiva.'}
+                  {totalLeads == null
+                    ? 'Indicadores indisponíveis no momento; análise aguardando sincronização.'
+                    : totalLeads > 0
+                      ? `Análise contínua ativa sobre as ${totalLeads} oportunidades registradas no ecossistema.`
+                      : 'Aguardando novas oportunidades para calibração de score e priorização preditiva.'}
                 </span>
               </div>
 
@@ -770,9 +774,11 @@ export function SinglePageDashboard() {
                   Ação
                 </span>
                 <span className="text-ink leading-relaxed">
-                  {pendingActivities > 0
-                    ? `Existem ${pendingActivities} tarefas ou atividades aguardando interação no cockpit.`
-                    : 'Nenhuma pendência crítica imediata. Pipeline operando em alta velocidade.'}
+                  {pendingActivities == null
+                    ? 'Atividades indisponíveis no momento; aguardando sincronização.'
+                    : pendingActivities > 0
+                      ? `Existem ${pendingActivities} tarefas ou atividades aguardando interação no cockpit.`
+                      : 'Nenhuma pendência crítica imediata. Pipeline operando em alta velocidade.'}
                 </span>
               </div>
             </div>
