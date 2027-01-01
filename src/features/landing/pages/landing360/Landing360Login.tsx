@@ -12,6 +12,7 @@ import {
   Sun,
 } from 'lucide-react';
 
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
 import { authClient } from '@/lib/auth-client';
@@ -68,6 +69,15 @@ export function Landing360Login({
     handleTabKeyDown,
   },
 }: Landing360LoginProps) {
+  useEffect(() => {
+    if (activeScreen !== 'login') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleBackToHome();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeScreen, handleBackToHome]);
+
   return (
     <div
       className={`fixed inset-0 w-full h-full flex flex-col items-center justify-start z-50 login-antessala-backdrop ${
@@ -285,6 +295,7 @@ export function Landing360Login({
                     <input
                       id="sso-domain"
                       type="text"
+                      maxLength={254}
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       aria-required="true"
@@ -333,6 +344,7 @@ export function Landing360Login({
                     <input
                       id="login-name"
                       type="text"
+                      maxLength={120}
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       aria-invalid={Boolean(errorMessage)}
@@ -360,6 +372,7 @@ export function Landing360Login({
                   <input
                     id="login-email"
                     type="email"
+                    maxLength={254}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     aria-invalid={Boolean(errorMessage)}
@@ -385,6 +398,7 @@ export function Landing360Login({
                       <input
                         id="login-password"
                         type={showPassword ? 'text' : 'password'}
+                        maxLength={128}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         aria-invalid={Boolean(errorMessage)}

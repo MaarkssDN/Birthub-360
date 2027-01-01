@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { NavigateFunction } from 'react-router-dom';
 import { isAuthorizedLoginEmail } from '@/config/access-policy';
 import { authClient } from '@/lib/auth-client';
@@ -24,6 +24,19 @@ export function useLanding360Auth({
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const AUTH_TIMEOUT_MS = 15000;
+  const withAuthTimeout = <T,>(promise: Promise<T>): Promise<T> =>
+    Promise.race([
+      promise,
+      new Promise<never>((_, reject) =>
+        setTimeout(() => {
+          reject(
+            new Error('Tempo de resposta excedido. Verifique sua conexão e tente novamente.'),
+          );
+        }, AUTH_TIMEOUT_MS),
+      ),
+    ]);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -45,6 +58,7 @@ export function useLanding360Auth({
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     setErrorMessage('');
     setSuccessMessage('');
 
@@ -61,77 +75,87 @@ export function useLanding360Auth({
       return;
     }
 
-    if (authMode !== 'forgot' && !password.trim()) {
+    if (trimmedEmail.length > 254 || name.trim().length > 120 || password.length > 128) {
+      setErrorMessage('Um dos campos excede o tamanho máximo permitido.');
+      return;
+    }
+
+    if (authMode !== 'forgot' && password.length === 0) {
       setErrorMessage('Por favor, informe sua senha de acesso.');
       return;
     }
 
-    if (authMode === 'signup' && password.trim().length < 8) {
+    if (authMode === 'signup' && password.length < 8) {
       setErrorMessage('A senha de acesso corporativo deve conter pelo menos 8 caracteres.');
       return;
     }
 
+    submittingRef.current = true;
     setIsSubmitting(true);
     SoundFX.play('confirm');
 
     try {
       if (authMode === 'signin') {
-        const result = await authClient.signIn.email({
-          email: email.trim(),
-          password: password.trim(),
-          rememberMe,
-          callbackURL: postLoginTarget,
-        });
+        const result = await withAuthTimeout(
+          authClient.signIn.email({
+            email: trimmedEmail,
+            password,
+            rememberMe,
+            callbackURL: postLoginTarget,
+          }),
+        );
 
         if (result.error) {
           setErrorMessage(result.error.message || 'Credenciais inválidas. Tente novamente.');
-          setIsSubmitting(false);
           return;
         }
 
         void navigate(postLoginTarget, { replace: true });
       } else if (authMode === 'signup') {
-        const result = await authClient.signUp.email({
-          email: email.trim(),
-          password: password.trim(),
-          name: name.trim() || email.split('@')[0],
-          callbackURL: postLoginTarget,
-        });
+        const result = await withAuthTimeout(
+          authClient.signUp.email({
+            email: trimmedEmail,
+            password,
+            name: name.trim() || email.split('@')[0],
+            callbackURL: postLoginTarget,
+          }),
+        );
 
         if (result.error) {
           setErrorMessage(
             result.error.message || 'Erro ao solicitar provisionamento. Verifique os dados.',
           );
-          setIsSubmitting(false);
           return;
         }
 
         setSuccessMessage(
           'Solicitação de provisionamento enviada com sucesso! Verifique seu e-mail corporativo.',
         );
-        setIsSubmitting(false);
       } else if (authMode === 'forgot') {
-        const result = await authClient.requestPasswordReset({
-          email: email.trim(),
-          redirectTo: '/reset-password',
-        });
+        const result = await withAuthTimeout(
+          authClient.requestPasswordReset({
+            email: trimmedEmail,
+            redirectTo: '/reset-password',
+          }),
+        );
 
         if (result.error) {
           setErrorMessage(result.error.message || 'Não foi possível enviar o link de redefinição.');
-          setIsSubmitting(false);
           return;
         }
 
         setSuccessMessage('Link de redefinição de senha enviado para seu e-mail corporativo.');
-        setIsSubmitting(false);
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Ocorreu um erro inesperado ao processar.');
+    } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
 
   const handleSsoSubmit = async () => {
+    if (submittingRef.current) return;
     SoundFX.play('confirm');
     setErrorMessage('');
     setSuccessMessage('');
@@ -144,12 +168,18 @@ export function useLanding360Auth({
       return;
     }
 
+    if (targetDomain.length > 254) {
+      setErrorMessage('O domínio informado excede o tamanho máximo permitido.');
+      return;
+    }
+    submittingRef.current = true;
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/auth/sso-discover', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ domain: targetDomain }),
+        signal: AbortSignal.timeout(AUTH_TIMEOUT_MS),
       });
       const data = await res.json();
 
@@ -157,17 +187,24 @@ export function useLanding360Auth({
         setErrorMessage(
           data.error || 'Provedor SSO corporativo não configurado para este domínio.',
         );
-        setIsSubmitting(false);
         return;
       }
 
       setSuccessMessage(`Conectando ao provedor empresarial ${data.providerName}...`);
-      await authClient.signIn.social({
-        provider: data.provider,
-        callbackURL: postLoginTarget,
-      });
+      await withAuthTimeout(
+        authClient.signIn.social({
+          provider: data.provider,
+          callbackURL: postLoginTarget,
+        }),
+      );
     } catch (err: any) {
-      setErrorMessage(err.message || 'Falha ao contatar serviço de autenticação SSO.');
+      setErrorMessage(
+        err?.name === 'TimeoutError'
+          ? 'Tempo de resposta excedido. Verifique sua conexão e tente novamente.'
+          : err.message || 'Falha ao contatar serviço de autenticação SSO.',
+      );
+    } finally {
+      submittingRef.current = false;
       setIsSubmitting(false);
     }
   };
