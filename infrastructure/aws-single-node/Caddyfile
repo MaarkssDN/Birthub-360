@@ -1,0 +1,12 @@
+# HTTPS automático (Let's Encrypt) para o domínio do .env. Exige DNS apontando para a máquina.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# O cadastro da aplicação é aberto: qualquer pessoa cria conta e organização.
+	# Depois de criar a sua, tire o "#" das duas linhas abaixo e rode:
+	#   docker compose restart proxy
+	# @cadastro path /api/auth/sign-up/*
+	# respond @cadastro 403
+
+	reverse_proxy app:3024
+}
