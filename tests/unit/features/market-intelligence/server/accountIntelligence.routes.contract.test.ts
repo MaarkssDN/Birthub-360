@@ -12,7 +12,10 @@ vi.mock('@/lib/auth.js', () => ({
   auth: { api: { getSession: (...args: unknown[]) => authGetSessionMock(...args) } },
 }));
 
-vi.mock('@/config/access-policy.js', () => ({ isAuthorizedLoginEmail: () => true }));
+vi.mock('@/config/access-policy.js', () => ({
+  isAuthorizedLoginEmail: () => true,
+  normalizeLoginEmail: (email: string) => email.trim().toLowerCase(),
+}));
 
 vi.mock('@/lib/tenant-prisma.js', () => ({
   getTenantPrisma: (organizationId: string) => getTenantPrismaMock(organizationId),

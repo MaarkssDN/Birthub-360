@@ -34,33 +34,52 @@ afterEach(() => {
 
 describe('hasLeadReplied', () => {
   it('false quando nenhum canal tem réplica inbound', async () => {
-    await expect(hasLeadReplied('org-1', 'lead-1')).resolves.toBe(false);
+    await expect(
+      hasLeadReplied('org-1', 'lead-1', new Date('2026-11-19T12:00:00.000Z')),
+    ).resolves.toBe(false);
   });
 
   it('true quando há réplica inbound de WhatsApp', async () => {
     whatsAppFindFirst.mockResolvedValue({ id: 'wa-1' });
-    await expect(hasLeadReplied('org-1', 'lead-1')).resolves.toBe(true);
+    await expect(
+      hasLeadReplied('org-1', 'lead-1', new Date('2026-11-19T12:00:00.000Z')),
+    ).resolves.toBe(true);
   });
 
   it('true quando há réplica inbound de e-mail, mesmo sem WhatsApp', async () => {
     emailFindFirst.mockResolvedValue({ id: 'email-1' });
-    await expect(hasLeadReplied('org-1', 'lead-1')).resolves.toBe(true);
+    await expect(
+      hasLeadReplied('org-1', 'lead-1', new Date('2026-11-19T12:00:00.000Z')),
+    ).resolves.toBe(true);
   });
 
   it('true quando há chamada de voz com conversa/atendimento completado', async () => {
     voiceCallFindFirst.mockResolvedValue({ id: 'call-1' });
-    await expect(hasLeadReplied('org-1', 'lead-1')).resolves.toBe(true);
+    await expect(
+      hasLeadReplied('org-1', 'lead-1', new Date('2026-11-19T12:00:00.000Z')),
+    ).resolves.toBe(true);
   });
 
   it('filtra por organizationId/leadId nas tabelas de mensagens e voz', async () => {
-    await hasLeadReplied('org-1', 'lead-1');
+    const since = new Date('2026-11-19T12:00:00.000Z');
+    await hasLeadReplied('org-1', 'lead-1', since);
 
     expect(whatsAppFindFirst).toHaveBeenCalledWith({
-      where: { organizationId: 'org-1', leadId: 'lead-1', direction: 'inbound' },
+      where: {
+        organizationId: 'org-1',
+        leadId: 'lead-1',
+        direction: 'inbound',
+        receivedAt: { gte: since },
+      },
       select: { id: true },
     });
     expect(emailFindFirst).toHaveBeenCalledWith({
-      where: { organizationId: 'org-1', leadId: 'lead-1', direction: 'inbound' },
+      where: {
+        organizationId: 'org-1',
+        leadId: 'lead-1',
+        direction: 'inbound',
+        receivedAt: { gte: since },
+      },
       select: { id: true },
     });
     expect(voiceCallFindFirst).toHaveBeenCalledWith({
@@ -68,6 +87,7 @@ describe('hasLeadReplied', () => {
         organizationId: 'org-1',
         leadId: 'lead-1',
         outcome: { in: ['completed', 'conversa'] },
+        createdAt: { gte: since },
       },
       select: { id: true },
     });

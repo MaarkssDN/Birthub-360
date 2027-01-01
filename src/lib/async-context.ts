@@ -111,3 +111,44 @@ export function runWithContext<R>(
   const tenantId = (context.organizationId || context.tenantId)?.trim();
   return requestContext.run({ tenantId, userId: context.userId, role: context.role }, callback);
 }
+
+/**
+ * Leitura/escrita de identidade pré-tenant (login/lockout, ST101): antes da sessão não há
+ * tenantId e User tem FORCE RLS. Bypass restrito, na camada Prisma, ao allowlist de models
+ * de identidade — nunca Company/Lead/etc. Dono do mecanismo: este arquivo (allowlist Semgrep
+ * birthub.no-bypass-rls-outside-allowlist); revisão 13 Nilo. Não usar fora de auth pré-tenant.
+ */
+export function runPreTenantIdentity<R>(callback: () => Promise<R> | R): Promise<R> | R {
+  return requestContext.run({ bypassRls: true }, callback);
+}
+
+/**
+ * Verificação de API key pré-tenant (model APIKey): a chave ainda não resolveu
+ * organizationId, então a leitura por keyHash roda com bypass restrito, na
+ * camada Prisma, ao allowlist de models. Kill-switch/flag/escopo/rate-limit
+ * seguem no middleware. Categoria: api-key-verification. Dono 99 Vito,
+ * revisão 13 Nilo. Não usar fora da verificação de chave.
+ */
+export function runApiKeyVerification<R>(callback: () => Promise<R> | R): Promise<R> | R {
+  return requestContext.run({ bypassRls: true }, callback);
+}
+
+/**
+ * Gestão das próprias sessões (model Session, FORCE RLS): leitura/escrita
+ * sempre filtradas pelo userId autenticado no chamador; bypass restrito ao
+ * allowlist de identidade. Categoria: own-session-management. Dono 99 Vito,
+ * revisão 13 Nilo. Nunca aceitar userId de payload.
+ */
+export function runOwnSessionManagement<R>(callback: () => Promise<R> | R): Promise<R> | R {
+  return requestContext.run({ bypassRls: true }, callback);
+}
+
+/**
+ * Descoberta cross-tenant do worker de cadência (models CadenceRun/
+ * CadenceSequence): nenhum organizationId conhecido antes da varredura;
+ * select mínimo e, a partir da descoberta, cada run roda tenant-scoped.
+ * Categoria: cadence-discovery. Dono 99 Vito, revisão 13 Nilo.
+ */
+export function runCadenceDiscovery<R>(callback: () => Promise<R> | R): Promise<R> | R {
+  return requestContext.run({ bypassRls: true }, callback);
+}

@@ -101,6 +101,7 @@ function expectNoSecret(output: unknown, ...secrets: string[]) {
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   mockReset(prismaMock);
+  prismaMock.optOutRecord.findMany.mockResolvedValue([]);
   fetchWithTimeoutMock.mockReset();
   safeFetchMock.mockReset();
   fetchMock = vi.fn().mockResolvedValue(okResponse());

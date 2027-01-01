@@ -4,7 +4,7 @@ import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { APIError, createAuthMiddleware, isAPIError } from 'better-auth/api';
 import { env } from '../config/env.js';
 import { parseAllowedOrigins, trustedOriginFromUrl } from '../config/network.js';
-import { requestContext } from './async-context.js';
+import { requestContext, runPreTenantIdentity } from './async-context.js';
 import { AuditService } from './audit/audit.service.js';
 import { hashPasswordArgon2id, verifyPasswordHash } from './auth/password-hash.js';
 import { rehashLegacyPasswordOnLogin } from './auth/rehash-on-login.js';
@@ -287,10 +287,22 @@ export const auth = betterAuth({
       const email = typeof ctx.body?.email === 'string' ? ctx.body.email.toLowerCase() : null;
       if (!email) return;
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { lockedUntil: true },
-      });
+      // Pré-tenant: FORCE RLS em User exige bypass escopado (mesmo padrão do
+      // change-password abaixo). Erro de infra vira resposta genérica documentada
+      // (fail-closed, anti-enumeração) — nunca 500 vazio (ST101).
+      let user: { lockedUntil: Date | null } | null;
+      try {
+        user = await runPreTenantIdentity(() =>
+          prisma.user.findUnique({
+            where: { email },
+            select: { lockedUntil: true },
+          }),
+        );
+      } catch (error) {
+        logger.warn({ err: error }, 'sign-in: leitura de lockout indisponível');
+        await hashPasswordArgon2id('login-lockout-dummy');
+        throw new APIError(INVALID_LOGIN_ERROR_STATUS, invalidLoginErrorBody());
+      }
       if (isAccountLocked(user?.lockedUntil)) {
         // Custo de hashing dummy, como o better-auth faz para conta inexistente:
         // sem isso a resposta de conta bloqueada seria mensuravelmente mais rápida
@@ -310,7 +322,7 @@ export const auth = betterAuth({
       if (ctx.path === '/change-password') {
         const userId = ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id;
         if (userId && !isAPIError(ctx.context.returned)) {
-          await requestContext.run({ bypassRls: true }, () =>
+          await runPreTenantIdentity(() =>
             prisma.user.update({ where: { id: userId }, data: { mustChangePassword: false } }),
           );
         }
@@ -323,10 +335,20 @@ export const auth = betterAuth({
       const returned = ctx.context.returned;
       const failed = isAPIError(returned);
 
-      const user = await prisma.user.findUnique({
-        where: { email },
-        select: { id: true, failedLoginAttempts: true, lockedUntil: true },
-      });
+      // Resultado já decidido: erro de infra aqui não pode virar 500 (ST101).
+      // Bypass escopado pré-tenant como no before; falha só registra e retorna.
+      let user: { id: string; failedLoginAttempts: number; lockedUntil: Date | null } | null;
+      try {
+        user = await runPreTenantIdentity(() =>
+          prisma.user.findUnique({
+            where: { email },
+            select: { id: true, failedLoginAttempts: true, lockedUntil: true },
+          }),
+        );
+      } catch (error) {
+        logger.warn({ err: error }, 'sign-in: leitura pós-tentativa indisponível');
+        return;
+      }
       // Não revela se o e-mail existe (mesma resposta genérica de "Invalid email or
       // password" do better-auth já cobre isso) — sem usuário, não há o que atualizar.
       if (!user) return;
@@ -338,23 +360,32 @@ export const auth = betterAuth({
         return;
       }
 
-      if (failed) {
-        const attempts = user.failedLoginAttempts + 1;
-        const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
-        await prisma.user.update({
-          where: { id: user.id },
-          data: {
-            failedLoginAttempts: attempts,
-            ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
-          },
-        });
-      } else if (user.failedLoginAttempts > 0) {
-        // Login bem-sucedido zera o contador — o titular real digitando a senha certa
-        // não deve ficar acumulando "quase bloqueios" de tentativas erradas antigas.
-        await prisma.user.update({
-          where: { id: user.id },
-          data: { failedLoginAttempts: 0, lockedUntil: null },
-        });
+      // ST101 (Schemathesis #1330): updates do contador sob bypass pré-tenant
+      // escopado, como as leituras; erro de infra só registra, nunca vira 500.
+      try {
+        if (failed) {
+          const attempts = user.failedLoginAttempts + 1;
+          const shouldLock = attempts >= MAX_FAILED_LOGIN_ATTEMPTS;
+          await runPreTenantIdentity(() =>
+            prisma.user.update({
+              where: { id: user.id },
+              data: {
+                failedLoginAttempts: attempts,
+                ...(shouldLock ? { lockedUntil: new Date(Date.now() + LOCKOUT_DURATION_MS) } : {}),
+              },
+            }),
+          );
+        } else if (user.failedLoginAttempts > 0) {
+          await runPreTenantIdentity(() =>
+            prisma.user.update({
+              where: { id: user.id },
+              data: { failedLoginAttempts: 0, lockedUntil: null },
+            }),
+          );
+        }
+      } catch (error) {
+        logger.warn({ err: error }, 'sign-in: atualização do contador de lockout indisponível');
+        return;
       }
 
       // DEM-20261211-012 (a): login bem-sucedido com hash scrypt legado migra para Argon2id.
@@ -529,7 +560,7 @@ export const auth = betterAuth({
             // rotular toda organização nova como "... Birth Hub 360 Operações" ficaria simplesmente
             // errado para qualquer outra empresa que se cadastre.
             // O middleware de /api/auth (server.ts) já roda toda esta rota sob
-            // requestContext.run({ bypassRls: true }, ...) — sem tenant conhecido ainda,
+            // bypass pré-tenant (runPreTenantIdentity) — sem tenant conhecido ainda,
             // o INSERT nesta Organization (e, logo em seguida, o de User) só passa pela
             // policy de RLS via esse bypass ou via app.current_tenant_id = id/organizationId.
             // Geramos o id aqui, antes do insert, e usamos ele mesmo como tenantId do

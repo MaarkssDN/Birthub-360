@@ -12,12 +12,14 @@
  * explícito — nunca default inventado nem total NaN silencioso.
  */
 
+import { AppError } from '../../../shared/middlewares/errorHandler.js';
+
 export type MoneyNumberInput = number | string;
 
 function cleanMoneyNumber(value: unknown, field: string): number {
   if (typeof value === 'number') {
     if (Number.isFinite(value)) return value;
-    throw new Error(`${field} inválido para cálculo monetário.`);
+    throw new AppError(`${field} inválido para cálculo monetário.`, 400);
   }
   if (typeof value === 'string') {
     const clean = value
@@ -29,12 +31,14 @@ function cleanMoneyNumber(value: unknown, field: string): number {
     const parsed = normalized ? Number(normalized) : Number.NaN;
     if (Number.isFinite(parsed)) return parsed;
   }
-  throw new Error(`${field} inválido para cálculo monetário.`);
+  throw new AppError(`${field} inválido para cálculo monetário.`, 400);
 }
 
 export function roundMoney(value: MoneyNumberInput): number {
   const numeric = cleanMoneyNumber(value, 'value');
-  return Math.round((numeric + Number.EPSILON) * 100) / 100;
+  const rounded = Math.round((numeric + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(rounded)) throw new AppError('valor monetário fora do limite.', 400);
+  return rounded;
 }
 
 export interface CalculableItem {

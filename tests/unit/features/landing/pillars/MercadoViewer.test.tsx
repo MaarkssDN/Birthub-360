@@ -61,7 +61,7 @@ describe('MercadoViewer — Pilar 02 (Nexus / Inteligência de Mercado)', () => 
 
     expect(root).toHaveClass('bg-pink-50/40');
     expect(root).toHaveClass('border-pink-300');
-    expect(screen.getByText('Decisor no QSA')).toHaveClass('text-slate-400');
+    expect(screen.getByText('Decisor no QSA')).toHaveClass('text-slate-600');
   });
 
   it('garante grid responsivo adaptado para mobile e desktop', () => {

@@ -4,6 +4,7 @@ import { type RedisReply, RedisStore } from 'rate-limit-redis';
 import { env } from '../config/env.js';
 import { queuesEnabled, rateLimiterConnection } from '../lib/queue/redis.js';
 import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
+import { createExternalCrmTestLimiter } from './externalCrmTestLimiter.js';
 
 const sendRateLimitCommand = (...args: string[]): Promise<RedisReply> =>
   rateLimiterConnection.call(args[0], ...args.slice(1)) as Promise<RedisReply>;
@@ -232,4 +233,16 @@ export function applyRateLimiters(app: Express): void {
     },
   });
   app.use('/api/calendar/book', publicBookingLimiter);
+
+  // Rate limit dedicado do teste de conexão de CRM externo (POST .../:id/test): cada
+  // chamada usa a credencial armazenada do tenant contra o provider. Chave por
+  // tenant+usuário (fallback IP), só o POST /test consome a cota — as demais rotas
+  // do router passam direto. authenticateToken roda aqui só para popular req.user
+  // (idempotente — o mount da rota roda o seu próprio depois); sem sessão, o 401
+  // continua vindo antes do limiter, e ADMIN/GESTOR segue no router.
+  const externalCrmTestLimiter = createExternalCrmTestLimiter(
+    env.EXTERNAL_CRM_TEST_RATE_LIMIT_MAX,
+    redisStoreOrMemory(),
+  );
+  app.use('/api/integrations/external-crm', authenticateToken, externalCrmTestLimiter);
 }

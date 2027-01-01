@@ -1,11 +1,4 @@
-import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  Compass,
-  RotateCcw,
-} from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, CheckCircle2, Compass, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { B360CountUp } from '../../components/CinematicFX.js';
 import { BH360LogoMark, COMMAND_MODULES } from './landing360.data.js';
@@ -45,11 +38,7 @@ export function Landing360CommandCenter({
       <div className="b360-demo-topbar">
         <div className="b360-demo-topbar-left">
           {onBackToPublic && (
-            <button
-              type="button"
-              className="b360-demo-back-btn"
-              onClick={onBackToPublic}
-            >
+            <button type="button" className="b360-demo-back-btn" onClick={onBackToPublic}>
               <ArrowLeft className="w-4 h-4" aria-hidden="true" />
               <span>Voltar à página pública</span>
             </button>
@@ -83,10 +72,7 @@ export function Landing360CommandCenter({
 
       {/* ABA PRINCIPAL: OPORTUNIDADE #1042 (COERENTE COM O HERO) */}
       {activeTab === 'deal1042' && (
-        <section
-          className="b360-demo-deal-panel"
-          aria-labelledby="b360-demo-deal-title"
-        >
+        <section className="b360-demo-deal-panel" aria-labelledby="b360-demo-deal-title">
           <div className="b360-demo-deal-header">
             <div>
               <div className="b360-eyebrow">DEMONSTRAÇÃO GUIADA · DADOS SIMULADOS</div>
@@ -117,8 +103,8 @@ export function Landing360CommandCenter({
               </div>
               <h2>Sem retorno há 4 dias após a reunião técnica</h2>
               <p>
-                A proposta comercial foi enviada após a demonstração técnica, mas não há resposta
-                do decisor no WhatsApp nem registro de retorno por telefone.
+                A proposta comercial foi enviada após a demonstração técnica, mas não há resposta do
+                decisor no WhatsApp nem registro de retorno por telefone.
               </p>
             </article>
 
@@ -133,8 +119,8 @@ export function Landing360CommandCenter({
               </div>
               <h2>Retomar contato com foco em dúvidas de escopo</h2>
               <p>
-                Enviar mensagem objetiva ao decisor técnico por WhatsApp ou ligação curta,
-                confirmar dúvidas pendentes e propor alinhamento de aprovação nesta semana.
+                Enviar mensagem objetiva ao decisor técnico por WhatsApp ou ligação curta, confirmar
+                dúvidas pendentes e propor alinhamento de aprovação nesta semana.
               </p>
             </article>
 
@@ -193,10 +179,7 @@ export function Landing360CommandCenter({
               </h2>
               <div className="b360-demo-funnel">
                 <div className="b360-demo-progress-track" aria-hidden="true">
-                  <div
-                    className="b360-demo-progress-fill"
-                    style={{ width: `${progressPct}%` }}
-                  />
+                  <div className="b360-demo-progress-fill" style={{ width: `${progressPct}%` }} />
                 </div>
                 <ol className="b360-demo-stage-list">
                   {FUNNEL_STAGES.map((stage, idx) => {
