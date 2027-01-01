@@ -33,4 +33,19 @@ describe('Agente 23 (Pina) - Segregação de Filas BullMQ', () => {
     expect(mailJobId === null || typeof mailJobId === 'string').toBe(true);
     expect(reportJobId === null || typeof reportJobId === 'string').toBe(true);
   });
+  it('rejeita idempotencyKey com separador (colisao de dedup) e aceita chave valida', async () => {
+    await expect(enqueueCriticalMail({
+      organizationId: 'org:test', to: 'user@example.com', subject: 'Reset',
+      template: 'password-reset', payload: {}, idempotencyKey: 'reset-1',
+    })).rejects.toThrow(/charset/);
+    await expect(enqueueBatchReport({
+      organizationId: 'org-test', reportType: 'csv', requestedByUserId: 'usr-admin',
+      parameters: {}, idempotencyKey: 'relatorio:2027-01-01',
+    })).rejects.toThrow(/charset/);
+    const ok = await enqueueCriticalMail({
+      organizationId: 'org-test', to: 'user@example.com', subject: 'Reset',
+      template: 'password-reset', payload: {}, idempotencyKey: 'reset-user-42-20270101',
+    });
+    expect(ok === null || typeof ok === 'string').toBe(true);
+  });
 });
