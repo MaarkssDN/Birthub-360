@@ -50,7 +50,8 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
 
       {/* Proposta principal clara */}
       <h1 className="bh-n1-title b360-hero-title" id="bh-n1-hero-title">
-        Veja onde suas vendas travam <span className="bh-n1-title-accent">e o que fazer a seguir.</span>
+        Veja onde suas vendas travam{' '}
+        <span className="bh-n1-title-accent">e o que fazer a seguir.</span>
       </h1>
 
       {/* Subtítulo de apoio ajustado às integrações comprovadas */}

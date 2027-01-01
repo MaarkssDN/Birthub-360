@@ -191,7 +191,8 @@ export function Landing360({
   // conforme as seções entram na viewport (movimento só existe sob
   // prefers-reduced-motion: no-preference, definido no CSS).
   useEffect(() => {
-    if (activeScreen !== 'intro' || viewMode === 'public' || !('IntersectionObserver' in window)) return;
+    if (activeScreen !== 'intro' || viewMode === 'public' || !('IntersectionObserver' in window))
+      return;
     const root = document.querySelector('.b360-adaptive-landing');
     if (!root) return;
 
