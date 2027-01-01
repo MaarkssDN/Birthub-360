@@ -343,7 +343,10 @@ export async function scanAndGenerateAccountInsights(
             | { OR: Array<{ lookalikeScore: { lt: number } | null }> };
           cutoff: Date;
         }> = [
-          { scoreWhere: { lookalikeScore: { gte: 80 } }, cutoff: new Date(now.getTime() - 3600000) },
+          {
+            scoreWhere: { lookalikeScore: { gte: 80 } },
+            cutoff: new Date(now.getTime() - 3600000),
+          },
           {
             scoreWhere: { lookalikeScore: { gte: 50, lt: 80 } },
             cutoff: new Date(now.getTime() - 12 * 3600000),
