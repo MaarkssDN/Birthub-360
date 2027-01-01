@@ -52,7 +52,9 @@ function webhookKey(webhookUrl: string): string {
   const cyrb53 = (seed: number): number => {
     let h1 = 0xdeadbeef ^ seed;
     let h2 = 0x41c6ce57 ^ seed;
-    for (let i = 0; i < webhookUrl.length; i++) {
+    // Teto constante: URL gigante não vira loop sem bound (CodeQL loop-bound).
+    const limit = Math.min(webhookUrl.length, 4096);
+    for (let i = 0; i < limit; i++) {
       const ch = webhookUrl.charCodeAt(i);
       h1 = Math.imul(h1 ^ ch, 2654435761);
       h2 = Math.imul(h2 ^ ch, 1597334677);
