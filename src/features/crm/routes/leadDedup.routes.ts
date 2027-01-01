@@ -19,4 +19,9 @@ router.post('/merge', managementRoles, auditAccessMiddleware('Lead'), (req, res,
   container.resolve<LeadDedupController>('LeadDedupController').merge(req, res, next),
 );
 
+// unmerge desfaz um merge a partir da trilha LEAD_MERGE — mesma restrição/auditoria do merge.
+router.post('/unmerge', managementRoles, auditAccessMiddleware('Lead'), (req, res, next) =>
+  container.resolve<LeadDedupController>('LeadDedupController').unmerge(req, res, next),
+);
+
 export const leadDedupRoutes = router;

@@ -12,6 +12,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const companyFindMany = vi.fn();
 const companyDeleteMany = vi.fn();
 const contactUpdateMany = vi.fn();
+const contactFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: string | null }>);
+const leadFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: string | null }>);
+const noteFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: string | null }>);
+const enrichmentLogFindMany = vi.fn(
+  async () => [] as Array<{ id: string; companyId?: string | null }>,
+);
+const attachmentFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: string | null }>);
+const crmCommercialDocumentFindMany = vi.fn(
+  async () => [] as Array<{ id: string; companyId?: string | null }>,
+);
+const copilotoConversationFindMany = vi.fn(
+  async () => [] as Array<{ id: string; companyId?: string | null }>,
+);
+const prospectFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: string | null }>);
 const leadUpdateMany = vi.fn();
 const noteUpdateMany = vi.fn();
 const enrichmentLogUpdateMany = vi.fn();
@@ -28,6 +42,8 @@ const accountIntelligenceSnapshotDeleteMany = vi.fn();
 const prospectUpdateMany = vi.fn();
 const companyUpdate = vi.fn();
 const auditLog = vi.fn();
+const auditLogFindFirst = vi.fn();
+const companyUpdateMany = vi.fn();
 const txExecuteRaw = vi.fn(async () => 1);
 const runInTransactionMock = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) =>
   fn({ $executeRaw: txExecuteRaw }),
@@ -43,16 +59,35 @@ vi.mock('../../../../lib/prisma.js', () => ({
       findMany: (...args: unknown[]) => companyFindMany(...args),
       deleteMany: (...args: unknown[]) => companyDeleteMany(...args),
       update: (...args: unknown[]) => companyUpdate(...args),
+      updateMany: (...args: unknown[]) => companyUpdateMany(...args),
     },
-    contact: { updateMany: (...args: unknown[]) => contactUpdateMany(...args) },
-    lead: { updateMany: (...args: unknown[]) => leadUpdateMany(...args) },
-    note: { updateMany: (...args: unknown[]) => noteUpdateMany(...args) },
-    enrichmentLog: { updateMany: (...args: unknown[]) => enrichmentLogUpdateMany(...args) },
-    attachment: { updateMany: (...args: unknown[]) => attachmentUpdateMany(...args) },
+    auditLog: { findFirst: (...args: unknown[]) => auditLogFindFirst(...args) },
+    contact: {
+      findMany: (...args: unknown[]) => contactFindMany(...(args as [])),
+      updateMany: (...args: unknown[]) => contactUpdateMany(...args),
+    },
+    lead: {
+      findMany: (...args: unknown[]) => leadFindMany(...(args as [])),
+      updateMany: (...args: unknown[]) => leadUpdateMany(...args),
+    },
+    note: {
+      findMany: (...args: unknown[]) => noteFindMany(...(args as [])),
+      updateMany: (...args: unknown[]) => noteUpdateMany(...args),
+    },
+    enrichmentLog: {
+      findMany: (...args: unknown[]) => enrichmentLogFindMany(...(args as [])),
+      updateMany: (...args: unknown[]) => enrichmentLogUpdateMany(...args),
+    },
+    attachment: {
+      findMany: (...args: unknown[]) => attachmentFindMany(...(args as [])),
+      updateMany: (...args: unknown[]) => attachmentUpdateMany(...args),
+    },
     crmCommercialDocument: {
+      findMany: (...args: unknown[]) => crmCommercialDocumentFindMany(...(args as [])),
       updateMany: (...args: unknown[]) => crmCommercialDocumentUpdateMany(...args),
     },
     copilotoConversation: {
+      findMany: (...args: unknown[]) => copilotoConversationFindMany(...(args as [])),
       updateMany: (...args: unknown[]) => copilotoConversationUpdateMany(...args),
     },
     accountRecommendation: {
@@ -70,7 +105,10 @@ vi.mock('../../../../lib/prisma.js', () => ({
     accountIntelligenceSnapshot: {
       deleteMany: (...args: unknown[]) => accountIntelligenceSnapshotDeleteMany(...args),
     },
-    prospect: { updateMany: (...args: unknown[]) => prospectUpdateMany(...args) },
+    prospect: {
+      findMany: (...args: unknown[]) => prospectFindMany(...(args as [])),
+      updateMany: (...args: unknown[]) => prospectUpdateMany(...args),
+    },
   },
 }));
 vi.mock('../../../../lib/logger', () => ({
@@ -95,7 +133,12 @@ for (const mock of allDeleteManyMocks) {
 }
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { CompanyDeduplicationService, groupDuplicateCompanies, planCompanyScalarMerge } =
+const {
+  CompanyDeduplicationService,
+  groupDuplicateCompanies,
+  planCompanyScalarMerge,
+  planCompanyUnmerge,
+} =
   await import('../CompanyDeduplicationService.js');
 
 afterEach(() => {
@@ -106,6 +149,20 @@ afterEach(() => {
   for (const mock of allDeleteManyMocks) {
     mock.mockResolvedValue({ count: 0 });
   }
+  for (const mock of [
+    contactFindMany,
+    leadFindMany,
+    noteFindMany,
+    enrichmentLogFindMany,
+    attachmentFindMany,
+    crmCommercialDocumentFindMany,
+    copilotoConversationFindMany,
+    prospectFindMany,
+  ]) {
+    mock.mockResolvedValue([]);
+  }
+  auditLogFindFirst.mockResolvedValue(null);
+  companyUpdateMany.mockResolvedValue({ count: 0 });
 });
 
 const enriched = (overrides: Record<string, unknown> = {}) => ({
@@ -124,7 +181,13 @@ describe('CompanyDeduplicationService.deduplicate', () => {
     const service = new CompanyDeduplicationService();
     const result = await service.deduplicate('org-1');
 
-    expect(result).toEqual({ merged: 0, groups: 0 });
+    expect(result).toEqual({
+      merged: 0,
+      groups: 0,
+      groupsProcessed: 0,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
     expect(companyDeleteMany).not.toHaveBeenCalled();
     expect(contactUpdateMany).not.toHaveBeenCalled();
   });
@@ -187,7 +250,13 @@ describe('CompanyDeduplicationService.deduplicate', () => {
     expect(companyDeleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['c-old-not-enriched'] }, organizationId: 'org-1' },
     });
-    expect(result).toEqual({ merged: 1, groups: 1 });
+    expect(result).toEqual({
+      merged: 1,
+      groups: 1,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
   });
 
   it('agrupa por nome fantasia igual só quando CNPJ é nulo nas duas', async () => {
@@ -227,7 +296,13 @@ describe('CompanyDeduplicationService.deduplicate', () => {
     expect(companyDeleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['c-bitrix-import'] }, organizationId: 'org-1' },
     });
-    expect(result).toEqual({ merged: 1, groups: 1 });
+    expect(result).toEqual({
+      merged: 1,
+      groups: 1,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
   });
 
   it('limpa toda a cadeia de Account Intelligence da duplicada ANTES de mover Contact/Lead, e tudo antes do soft-delete', async () => {
@@ -488,7 +563,13 @@ describe('FIX-DEDUP-COMPANY-20261215 — atomicidade, escalares e trilha', () =>
     companyFindMany.mockResolvedValue(group());
     const service = new CompanyDeduplicationService();
     const result = await service.deduplicate('org-1');
-    expect(result).toEqual({ merged: 1, groups: 1 });
+    expect(result).toEqual({
+      merged: 1,
+      groups: 1,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
     // Busca inicial e revalidação filtram soft-deletadas.
     for (const call of companyFindMany.mock.calls) {
       expect(call[0].where.deletedAt).toBeNull();
@@ -534,7 +615,13 @@ describe('FIX-DEDUP-COMPANY-20261215 — atomicidade, escalares e trilha', () =>
       .mockResolvedValueOnce([survivor, { ...dup, cnpj: '99999999000199' }]);
     const service = new CompanyDeduplicationService();
     const result = await service.deduplicate('org-1');
-    expect(result).toEqual({ merged: 0, groups: 1 });
+    expect(result).toEqual({
+      merged: 0,
+      groups: 1,
+      groupsProcessed: 0,
+      groupsSkippedStale: 1,
+      groupsRemaining: 0,
+    });
     expect(decisionMakerDeleteMany).not.toHaveBeenCalled();
     expect(companyDeleteMany).not.toHaveBeenCalled();
     expect(auditLog).not.toHaveBeenCalled();
@@ -577,7 +664,13 @@ describe('FIX-DEDUP-COMPANY-2-20261215 — lock, CNPJ normalizado e agrupamento 
     ]);
     const service = new CompanyDeduplicationService();
     const result = await service.deduplicate('org-1');
-    expect(result).toEqual({ merged: 1, groups: 1 });
+    expect(result).toEqual({
+      merged: 1,
+      groups: 1,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
     expect(companyDeleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['dup'] }, organizationId: 'org-1' },
     });
@@ -901,5 +994,262 @@ describe('FIX-DEDUP-9 — varredura de agrupamento com select mínimo', () => {
     // Revalidação do grupo continua com select completo (escalares/snapshot).
     expect(revalidationCall[0].select).toHaveProperty('customFields');
     expect(revalidationCall[0].select).toHaveProperty('phones');
+  });
+});
+
+describe('FIX-CODIGO-6-20261215 — confirmados, teto e IDs na trilha (paridade Lead)', () => {
+  const pair = (prefix: string, cnpj: string) => [
+    {
+      id: `${prefix}-survivor`,
+      legalName: 'Acme LTDA',
+      tradeName: 'Acme',
+      cnpj,
+      enrichmentStatus: 'Enriquecido',
+      createdAt: new Date('2026-01-01'),
+    },
+    {
+      id: `${prefix}-dup`,
+      legalName: 'Acme LTDA',
+      tradeName: 'Acme',
+      cnpj,
+      enrichmentStatus: 'Pendente',
+      createdAt: new Date('2026-02-01'),
+    },
+  ];
+
+  it('confirmedGroups vazio não mescla nem consulta', async () => {
+    const result = await new CompanyDeduplicationService().deduplicate('org-1', {
+      confirmedGroups: [],
+    });
+    expect(result.merged).toBe(0);
+    expect(companyFindMany).not.toHaveBeenCalled();
+  });
+
+  // findGroups lê tudo; mergeGroup relê só os IDs do grupo (anti-TOCTOU).
+  const mockCompanies = (companies: Array<Record<string, unknown>>) => {
+    companyFindMany.mockImplementation(async (args?: { where?: { id?: { in?: string[] } } }) => {
+      const ids = args?.where?.id?.in;
+      return ids ? companies.filter((c) => ids.includes(c.id as string)) : companies;
+    });
+  };
+  it('só mescla grupo idêntico ao confirmado; divergente conta stale', async () => {
+    mockCompanies([...pair('a', '11222333000181'), ...pair('b', '04252011000110')]);
+    const result = await new CompanyDeduplicationService().deduplicate('org-1', {
+      confirmedGroups: [
+        { survivorId: 'a-survivor', duplicateIds: ['a-dup'] },
+        { survivorId: 'b-survivor', duplicateIds: ['b-outro'] },
+      ],
+    });
+    expect(result).toMatchObject({ merged: 1, groupsProcessed: 1, groupsSkippedStale: 1 });
+    expect(companyDeleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('maxGroups limita a rodada e reporta restantes', async () => {
+    mockCompanies([...pair('a', '11222333000181'), ...pair('b', '04252011000110')]);
+    const result = await new CompanyDeduplicationService().deduplicate('org-1', {
+      maxGroups: 1,
+    });
+    expect(result).toMatchObject({ merged: 1, groups: 1, groupsRemaining: 1 });
+  });
+
+  it('trilha COMPANY_MERGE registra reassignedIds', async () => {
+    mockCompanies(pair('a', '11222333000181'));
+    contactFindMany.mockResolvedValue([{ id: 'contact-1', companyId: 'a-dup' }]);
+    await new CompanyDeduplicationService().deduplicate('org-1');
+    const audit = auditLog.mock.calls[0][0] as {
+      afterState: {
+        reassignedIds: Record<string, Record<string, string[]>>;
+        reassignedIdsTruncated: boolean;
+      };
+    };
+    expect(audit.afterState.reassignedIds).toEqual({ contact: { 'a-dup': ['contact-1'] } });
+    expect(audit.afterState.reassignedIdsTruncated).toBe(false);
+  });
+});
+
+describe('FIX-CODIGO-8-20261215 — unmerge Company a partir da trilha', () => {
+  const mergeDetails = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      afterState: {
+        survivorId: 'a-survivor',
+        duplicateIds: ['a-dup'],
+        reassignedIds: { contact: { 'a-dup': ['contact-1'] } },
+        reassignedIdsTruncated: false,
+        ...over,
+      },
+    });
+
+  it('planCompanyUnmerge rejeita truncada e formato antigo', () => {
+    expect(() => planCompanyUnmerge(mergeDetails({ reassignedIdsTruncated: true }))).toThrow(
+      /truncada/,
+    );
+    expect(() =>
+      planCompanyUnmerge(mergeDetails({ reassignedIds: { contact: ['contact-1'] } })),
+    ).toThrow(/sem IDs por duplicado/);
+  });
+
+  it('executeCompanyUnmerge devolve, restaura e declara intelligence não restaurada', async () => {
+    auditLogFindFirst
+      .mockResolvedValueOnce({ id: 'audit-1', details: mergeDetails() })
+      .mockResolvedValueOnce(null);
+    companyFindMany.mockResolvedValue([
+      { id: 'a-survivor', deletedAt: null },
+      { id: 'a-dup', deletedAt: new Date('2026-12-15') },
+    ]);
+    contactUpdateMany.mockResolvedValue({ count: 1 });
+    companyUpdateMany.mockResolvedValue({ count: 1 });
+
+    const result = await new CompanyDeduplicationService().executeCompanyUnmerge(
+      'org-1',
+      'audit-1',
+    );
+
+    expect(contactUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['contact-1'] }, companyId: 'a-survivor', organizationId: 'org-1' },
+      data: { companyId: 'a-dup' },
+    });
+    expect(companyUpdateMany).toHaveBeenCalledWith({
+      where: { id: { in: ['a-dup'] }, organizationId: 'org-1' },
+      data: { deletedAt: null, deletedBy: null, deleteReason: null },
+    });
+    expect(result).toMatchObject({
+      restoredDuplicateIds: ['a-dup'],
+      accountIntelligenceRestored: false,
+      scalarReverted: false,
+    });
+    expect(auditLog.mock.calls[0][0]).toMatchObject({ action: 'COMPANY_UNMERGE' });
+  });
+
+  it('aborta se já desfeito', async () => {
+    auditLogFindFirst
+      .mockResolvedValueOnce({ id: 'audit-1', details: mergeDetails() })
+      .mockResolvedValueOnce({ id: 'audit-2' });
+    await expect(
+      new CompanyDeduplicationService().executeCompanyUnmerge('org-1', 'audit-1'),
+    ).rejects.toThrow(/já desfeito/);
+    expect(companyUpdateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('porte #1127 — adaptações sobre a main (tenant/hardening)', () => {
+  const mergeDetails = (over: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      afterState: {
+        survivorId: 'a-survivor',
+        duplicateIds: ['a-dup'],
+        reassignedIds: { contact: { 'a-dup': ['contact-1'] } },
+        reassignedIdsTruncated: false,
+        ...over,
+      },
+    });
+
+  it('unmerge de Note escopa pelo pai sobrevivente (FIX-LEADS-TENANT-5), não só companyId', async () => {
+    auditLogFindFirst
+      .mockResolvedValueOnce({
+        id: 'audit-1',
+        details: mergeDetails({ reassignedIds: { note: { 'a-dup': ['note-1'] } } }),
+      })
+      .mockResolvedValueOnce(null);
+    companyFindMany.mockResolvedValue([
+      { id: 'a-survivor', deletedAt: null },
+      { id: 'a-dup', deletedAt: new Date('2026-12-15') },
+    ]);
+    noteUpdateMany.mockResolvedValue({ count: 1 });
+    companyUpdateMany.mockResolvedValue({ count: 1 });
+
+    await new CompanyDeduplicationService().executeCompanyUnmerge('org-1', 'audit-1');
+
+    expect(noteUpdateMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ['note-1'] },
+        companyId: 'a-survivor',
+        company: { organizationId: 'org-1' },
+      },
+      data: { companyId: 'a-dup' },
+    });
+  });
+
+  it('unmerge aborta em relação desconhecida na trilha, sem restaurar nada', async () => {
+    auditLogFindFirst.mockResolvedValueOnce({
+      id: 'audit-1',
+      details: mergeDetails({ reassignedIds: { relacaoNova: { 'a-dup': ['x-1'] } } }),
+    });
+    await expect(
+      new CompanyDeduplicationService().executeCompanyUnmerge('org-1', 'audit-1'),
+    ).rejects.toThrow(/relação desconhecida/);
+    expect(companyUpdateMany).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('planCompanyUnmerge rejeita survivor entre duplicados e IDs fora da trilha', () => {
+    expect(() => planCompanyUnmerge(mergeDetails({ duplicateIds: ['a-survivor'] }))).toThrow(
+      /incompleta/,
+    );
+    expect(() =>
+      planCompanyUnmerge(mergeDetails({ reassignedIds: { contact: { outro: ['c-1'] } } })),
+    ).toThrow(/incompleta/);
+    expect(() =>
+      planCompanyUnmerge(mergeDetails({ reassignedIds: { contact: { 'a-dup': [42] } } })),
+    ).toThrow(/incompleta/);
+  });
+
+  it('executeCompanyUnmerge limpa organizationId de cópia como preview/merge (FIX-DEDUP-36)', async () => {
+    auditLogFindFirst
+      .mockResolvedValueOnce({ id: 'audit-1', details: mergeDetails() })
+      .mockResolvedValueOnce(null);
+    companyFindMany.mockResolvedValue([
+      { id: 'a-survivor', deletedAt: null },
+      { id: 'a-dup', deletedAt: new Date('2026-12-15') },
+    ]);
+    contactUpdateMany.mockResolvedValue({ count: 1 });
+    companyUpdateMany.mockResolvedValue({ count: 1 });
+
+    await new CompanyDeduplicationService().executeCompanyUnmerge('ｏｒｇ-１\u200b', 'audit-1');
+
+    expect(auditLogFindFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: 'org-1', action: 'COMPANY_MERGE' }),
+      }),
+    );
+  });
+
+  it('trilha trunca em 5000 IDs com flag e captura Note com escopo pelo pai', async () => {
+    companyFindMany.mockResolvedValue([
+      {
+        id: 'a-survivor',
+        legalName: 'Acme LTDA',
+        tradeName: 'Acme',
+        cnpj: '11222333000181',
+        enrichmentStatus: 'Enriquecido',
+        createdAt: new Date('2026-01-01'),
+      },
+      {
+        id: 'a-dup',
+        legalName: 'Acme LTDA',
+        tradeName: 'Acme',
+        cnpj: '11222333000181',
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-02-01'),
+      },
+    ]);
+    contactFindMany.mockResolvedValue(
+      Array.from({ length: 5001 }, (_, i) => ({ id: `contact-${i}`, companyId: 'a-dup' })),
+    );
+
+    await new CompanyDeduplicationService().deduplicate('org-1');
+
+    const audit = auditLog.mock.calls[0][0] as {
+      afterState: {
+        reassignedIds: Record<string, Record<string, string[]>>;
+        reassignedIdsTruncated: boolean;
+      };
+    };
+    expect(audit.afterState.reassignedIdsTruncated).toBe(true);
+    expect(audit.afterState.reassignedIds.contact['a-dup']).toHaveLength(5000);
+    expect(noteFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { companyId: { in: ['a-dup'] }, company: { organizationId: 'org-1' } },
+      }),
+    );
   });
 });

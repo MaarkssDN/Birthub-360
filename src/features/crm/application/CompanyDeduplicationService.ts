@@ -73,8 +73,13 @@ import {
  *    `AuditService` (sanitiza PII; dentro de transação, falha relança — sem trilha, sem merge)
  *    com ator preservado do requestContext, chave/motivo do agrupamento, sobrevivente, IDs
  *    duplicados, snapshots escalares, campos preenchidos, conflitos e contagens por relação
- *    (incluindo as linhas de Account Intelligence apagadas). Unmerge automático completo ainda
- *    exige tabela de merge com IDs por linha (migration — fora deste escopo).
+ *    (incluindo as linhas de Account Intelligence apagadas) e, desde o porte do PR #1127
+ *    (FIX-CODIGO-6/8-20261215), os IDs reatribuídos por relação E por duplicado de origem
+ *    (`reassignedIds`, teto total de 5000 com `reassignedIdsTruncated`) — é essa trilha que
+ *    alimenta `planCompanyUnmerge`/`executeCompanyUnmerge` (sem tabela nova/migration).
+ *    Merge aceita grupos confirmados do preview + teto por rodada (ver
+ *    `CompanyDeduplicationOptions`); Account Intelligence apagada e escalares preenchidos
+ *    NÃO são revertidos pelo unmerge (declarado no retorno/trilha).
  * `deletedAt: null` explícito na busca: empresa soft-deletada não agrupa nem vira sobrevivente.
  * FIX-DEDUP-COMPANY-2-20261215 (2ª frente, sobre a anterior): advisory lock transacional
  * por organização serializando merges concorrentes; chave de CNPJ normalizada só-dígitos
@@ -635,6 +640,127 @@ export function groupDuplicateCompanies(rawCompanies: CompanyRecord[]): CompanyG
   return groups;
 }
 
+
+export interface CompanyDedupConfirmedGroup {
+  survivorId: string;
+  duplicateIds: string[];
+}
+
+export interface CompanyDeduplicationOptions {
+  /**
+   * FIX-CODIGO-6-20261215 (paridade com Lead FIX-CODIGO-3): grupos confirmados no
+   * preview. Quando presente, só mescla grupo cujo sobrevivente + conjunto de
+   * duplicados sejam idênticos ao confirmado; alterado/sumido nunca mescla e conta
+   * como `groupsSkippedStale`. Lista vazia não mescla nada.
+   */
+  confirmedGroups?: CompanyDedupConfirmedGroup[];
+  /** Teto de grupos por rodada (default 100, clamp 1..500); restante retoma chamando de novo. */
+  maxGroups?: number;
+}
+
+export interface CompanyDeduplicationResult {
+  merged: number;
+  groups: number;
+  groupsProcessed: number;
+  groupsSkippedStale: number;
+  groupsRemaining: number;
+}
+
+export const COMPANY_DEDUP_DEFAULT_MAX_GROUPS = 100;
+const COMPANY_DEDUP_HARD_MAX_GROUPS = 500;
+
+/** Relações com companyId reatribuídas no merge (8) — compartilhado merge/unmerge. */
+export type CompanyRelationDelegate = {
+  findMany: (args: unknown) => Promise<Array<{ id: string; companyId?: string | null }>>;
+  updateMany: (args: unknown) => Promise<{ count: number }>;
+};
+
+export function companyRelationDelegates(): Record<string, CompanyRelationDelegate> {
+  return {
+    contact: prisma.contact,
+    lead: prisma.lead,
+    note: prisma.note,
+    enrichmentLog: prisma.enrichmentLog,
+    attachment: prisma.attachment,
+    crmCommercialDocument: prisma.crmCommercialDocument,
+    copilotoConversation: prisma.copilotoConversation,
+    prospect: prisma.prospect,
+  } as unknown as Record<string, CompanyRelationDelegate>;
+}
+
+/**
+ * Note/EnrichmentLog não têm organizationId próprio: o escopo de tenant é pelo pai
+ * (`company: { organizationId }`, FIX-LEADS-TENANT-5 da main). O PR #1127 filtrava só
+ * `companyId` nessas relações — regressão de tenant descartada neste porte.
+ */
+export const COMPANY_DEDUP_PARENT_SCOPED_RELATIONS = new Set(['note', 'enrichmentLog']);
+
+export interface CompanyUnmergePlan {
+  survivorId: string;
+  duplicateIds: string[];
+  reassignedIds: Record<string, Record<string, string[]>>;
+  reassignedIdsTruncated: boolean;
+}
+
+/**
+ * FIX-CODIGO-8-20261215 (paridade com Lead FIX-CODIGO-7): plano de unmerge a partir da
+ * trilha COMPANY_MERGE. Rejeita trilha truncada e formato antigo plano (IDs sem
+ * duplicado de origem). Account Intelligence apagada no merge NÃO volta — foi delete
+ * físico da cadeia, declarado no retorno do executor.
+ */
+export function planCompanyUnmerge(detailsJson: string | null | undefined): CompanyUnmergePlan {
+  if (!detailsJson) throw new Error('planCompanyUnmerge: trilha sem details');
+  let parsed: any;
+  try {
+    parsed = JSON.parse(detailsJson);
+  } catch {
+    throw new Error('planCompanyUnmerge: details não é JSON válido');
+  }
+  const after = parsed?.afterState;
+  if (
+    !after ||
+    typeof after.survivorId !== 'string' ||
+    after.survivorId.length === 0 ||
+    !Array.isArray(after.duplicateIds) ||
+    after.duplicateIds.length === 0 ||
+    !after.duplicateIds.every((id: unknown) => typeof id === 'string' && id.length > 0) ||
+    after.duplicateIds.includes(after.survivorId)
+  ) {
+    throw new Error('planCompanyUnmerge: trilha COMPANY_MERGE incompleta');
+  }
+  if (after.reassignedIdsTruncated) {
+    throw new Error('planCompanyUnmerge: trilha truncada (teto de IDs) — reversão manual');
+  }
+  const reassignedIds = after.reassignedIds ?? {};
+  if (typeof reassignedIds !== 'object' || Array.isArray(reassignedIds)) {
+    throw new Error('planCompanyUnmerge: trilha COMPANY_MERGE incompleta');
+  }
+  for (const [relation, byDuplicate] of Object.entries(reassignedIds)) {
+    if (Array.isArray(byDuplicate) || typeof byDuplicate !== 'object' || byDuplicate === null) {
+      throw new Error(
+        `planCompanyUnmerge: trilha antiga sem IDs por duplicado em ${relation} — reversão manual`,
+      );
+    }
+    for (const [duplicateId, ids] of Object.entries(byDuplicate as Record<string, unknown>)) {
+      if (
+        !after.duplicateIds.includes(duplicateId) ||
+        !Array.isArray(ids) ||
+        !ids.every((id) => typeof id === 'string' && id.length > 0)
+      ) {
+        throw new Error(
+          `planCompanyUnmerge: trilha COMPANY_MERGE incompleta em ${relation} — reversão manual`,
+        );
+      }
+    }
+  }
+  return {
+    survivorId: after.survivorId,
+    duplicateIds: after.duplicateIds,
+    reassignedIds,
+    reassignedIdsTruncated: false,
+  };
+}
+
 export class CompanyDeduplicationService {
   private async clearAccountIntelligence(
     organizationId: string,
@@ -721,76 +847,45 @@ export class CompanyDeduplicationService {
           ...(await this.clearAccountIntelligence(organizationId, duplicateIds)),
         };
 
-        // Note e EnrichmentLog não têm coluna organizationId própria (escopadas pelo pai).
-        const reassignments: Array<[string, () => Promise<{ count: number }>]> = [
-          [
-            'contact',
-            () =>
-              prisma.contact.updateMany({
-                where: { companyId: { in: duplicateIds }, organizationId },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'lead',
-            () =>
-              prisma.lead.updateMany({
-                where: { companyId: { in: duplicateIds }, organizationId },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'note',
-            () =>
-              prisma.note.updateMany({
-                // FIX-LEADS-TENANT-5: escopo pelo pai (Note/EnrichmentLog sem organizationId próprio).
-                where: { companyId: { in: duplicateIds }, company: { organizationId } },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'enrichmentLog',
-            () =>
-              prisma.enrichmentLog.updateMany({
-                where: { companyId: { in: duplicateIds }, company: { organizationId } },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'attachment',
-            () =>
-              prisma.attachment.updateMany({
-                where: { companyId: { in: duplicateIds }, organizationId },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'crmCommercialDocument',
-            () =>
-              prisma.crmCommercialDocument.updateMany({
-                where: { companyId: { in: duplicateIds }, organizationId },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'copilotoConversation',
-            () =>
-              prisma.copilotoConversation.updateMany({
-                where: { companyId: { in: duplicateIds }, organizationId },
-                data: { companyId: survivor.id },
-              }),
-          ],
-          [
-            'prospect',
-            () =>
-              prisma.prospect.updateMany({
-                where: { companyId: { in: duplicateIds }, organizationId },
-                data: { companyId: survivor.id },
-              }),
-          ],
-        ];
-        for (const [relation, reassign] of reassignments) {
-          const result = await reassign();
+        // FIX-CODIGO-6/8-20261215 (porte #1127): IDs das linhas reatribuídas por
+        // relação E por duplicado de origem na trilha COMPANY_MERGE, teto total de
+        // 5000 com flag de truncamento — sem isso o unmerge não sabe devolver cada
+        // linha ao duplicado certo (a main só gravava contagens). A captura lê antes
+        // do updateMany da mesma relação, dentro da mesma transação/lock.
+        // Note/EnrichmentLog sem organizationId próprio: escopo pelo pai
+        // (FIX-LEADS-TENANT-5 da main preservado; o PR filtrava só companyId).
+        const MAX_REASSIGNED_IDS_IN_AUDIT = 5000;
+        const delegates = companyRelationDelegates();
+        const reassignedIds: Record<string, Record<string, string[]>> = {};
+        let reassignedIdsTotal = 0;
+        let reassignedIdsTruncated = false;
+        for (const [relation, delegate] of Object.entries(delegates)) {
+          const where = COMPANY_DEDUP_PARENT_SCOPED_RELATIONS.has(relation)
+            ? { companyId: { in: duplicateIds }, company: { organizationId } }
+            : { companyId: { in: duplicateIds }, organizationId };
+          if (!reassignedIdsTruncated) {
+            const remaining = MAX_REASSIGNED_IDS_IN_AUDIT - reassignedIdsTotal;
+            const rows = await delegate.findMany({
+              where,
+              select: { id: true, companyId: true },
+              take: remaining + 1,
+            });
+            if (rows.length > remaining) reassignedIdsTruncated = true;
+            const kept = rows.slice(0, remaining);
+            for (const row of kept) {
+              if (!row.companyId || !duplicateIds.includes(row.companyId)) continue;
+              if (!reassignedIds[relation]) reassignedIds[relation] = {};
+              if (!reassignedIds[relation][row.companyId]) {
+                reassignedIds[relation][row.companyId] = [];
+              }
+              reassignedIds[relation][row.companyId].push(row.id);
+            }
+            reassignedIdsTotal += kept.length;
+          }
+          const result = await delegate.updateMany({
+            where,
+            data: { companyId: survivor.id },
+          });
           counts[relation] = result?.count ?? 0;
         }
 
@@ -827,6 +922,8 @@ export class CompanyDeduplicationService {
             filledFields: scalarPlan.filledFields,
             conflicts: scalarPlan.conflicts as unknown as Record<string, unknown>[],
             reassignmentCounts: counts,
+            reassignedIds,
+            reassignedIdsTruncated,
           },
         });
 
@@ -860,6 +957,146 @@ export class CompanyDeduplicationService {
         })) as unknown as CompanyRecord[];
 
         return groupDuplicateCompanies(companies);
+      },
+    );
+  }
+
+  /**
+   * FIX-CODIGO-8-20261215 (porte #1127): desfaz merge de Company a partir da trilha
+   * COMPANY_MERGE, mesma transação/lock do merge. Guardas abortam sem escrever:
+   * trilha existe no tenant, sem COMPANY_UNMERGE anterior, sobrevivente vivo,
+   * duplicados ainda soft-deletados, trilha não truncada/com IDs por duplicado e
+   * só relações conhecidas. Linhas que já não apontam para o sobrevivente não são
+   * tocadas. NÃO restaura Account Intelligence apagada no merge nem escalares
+   * preenchidos — declarado na trilha/retorno. Sem endpoint/rota neste porte:
+   * exposição HTTP exige decisão de rota própria (ver PORT-COMPANY.md).
+   */
+  async executeCompanyUnmerge(
+    rawOrganizationId: string,
+    mergeAuditLogId: string,
+  ): Promise<{
+    survivorId: string;
+    restoredDuplicateIds: string[];
+    reassignmentCounts: Record<string, number>;
+    accountIntelligenceRestored: false;
+    scalarReverted: false;
+  }> {
+    const organizationId = cleanDedupOrganizationId(rawOrganizationId);
+    const priorContext = requestContext.getStore();
+    return requestContext.run(
+      { tenantId: organizationId, userId: priorContext?.userId, role: priorContext?.role },
+      async () => {
+        const mergeLog = await prisma.auditLog.findFirst({
+          where: {
+            id: mergeAuditLogId,
+            tenantId: organizationId,
+            action: 'COMPANY_MERGE',
+            entity: 'Company',
+          },
+          select: { id: true, details: true },
+        });
+        if (!mergeLog) {
+          throw new Error(
+            `executeCompanyUnmerge: trilha COMPANY_MERGE ${mergeAuditLogId} não encontrada`,
+          );
+        }
+        const plan = planCompanyUnmerge(mergeLog.details);
+        const delegates = companyRelationDelegates();
+        for (const relation of Object.keys(plan.reassignedIds)) {
+          if (!delegates[relation]) {
+            throw new Error(
+              `executeCompanyUnmerge: relação desconhecida na trilha: ${relation} — reversão manual`,
+            );
+          }
+        }
+
+        return runInTransaction(
+          async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`company-dedup:${organizationId}`}))`;
+
+            const priorUnmerge = await prisma.auditLog.findFirst({
+              where: {
+                tenantId: organizationId,
+                action: 'COMPANY_UNMERGE',
+                entity: 'Company',
+                details: { contains: mergeAuditLogId },
+              },
+              select: { id: true },
+            });
+            if (priorUnmerge) throw new Error('executeCompanyUnmerge: merge já desfeito');
+
+            const companies = await prisma.company.findMany({
+              where: { id: { in: [plan.survivorId, ...plan.duplicateIds] }, organizationId },
+              select: { id: true, deletedAt: true },
+            });
+            const byId = new Map(companies.map((c) => [c.id, c]));
+            if (!byId.get(plan.survivorId) || byId.get(plan.survivorId)?.deletedAt) {
+              throw new Error('executeCompanyUnmerge: sobrevivente ausente ou deletado');
+            }
+            for (const duplicateId of plan.duplicateIds) {
+              if (!byId.get(duplicateId)?.deletedAt) {
+                throw new Error(
+                  `executeCompanyUnmerge: duplicado ${duplicateId} ausente ou já restaurado`,
+                );
+              }
+            }
+
+            const counts: Record<string, number> = {};
+            for (const [relation, byDuplicate] of Object.entries(plan.reassignedIds)) {
+              const delegate = delegates[relation];
+              if (!delegate) {
+                throw new Error(
+                  `executeCompanyUnmerge: relação desconhecida na trilha: ${relation} — reversão manual`,
+                );
+              }
+              let relationCount = 0;
+              for (const [duplicateId, ids] of Object.entries(byDuplicate)) {
+                if (ids.length === 0) continue;
+                // Note/EnrichmentLog: escopo pelo pai sobrevivente (FIX-LEADS-TENANT-5).
+                const where = COMPANY_DEDUP_PARENT_SCOPED_RELATIONS.has(relation)
+                  ? { id: { in: ids }, companyId: plan.survivorId, company: { organizationId } }
+                  : { id: { in: ids }, companyId: plan.survivorId, organizationId };
+                const result = await delegate.updateMany({
+                  where,
+                  data: { companyId: duplicateId },
+                });
+                relationCount += result?.count ?? 0;
+              }
+              counts[relation] = relationCount;
+            }
+
+            await prisma.company.updateMany({
+              where: { id: { in: plan.duplicateIds }, organizationId },
+              data: { deletedAt: null, deletedBy: null, deleteReason: null },
+            });
+
+            await AuditService.log({
+              action: 'COMPANY_UNMERGE',
+              entity: 'Company',
+              entityId: plan.survivorId,
+              actorId: priorContext?.userId,
+              tenantId: organizationId,
+              beforeState: { mergeAuditLogId },
+              afterState: {
+                mergeAuditLogId,
+                survivorId: plan.survivorId,
+                restoredDuplicateIds: plan.duplicateIds,
+                reassignmentCounts: counts,
+                accountIntelligenceRestored: false,
+                scalarReverted: false,
+              },
+            });
+
+            return {
+              survivorId: plan.survivorId,
+              restoredDuplicateIds: plan.duplicateIds,
+              reassignmentCounts: counts,
+              accountIntelligenceRestored: false as const,
+              scalarReverted: false as const,
+            };
+          },
+          { organizationId },
+        );
       },
     );
   }
@@ -904,23 +1141,81 @@ export class CompanyDeduplicationService {
     return { groups };
   }
 
-  /** Executa o merge de todos os grupos encontrados. Destrutivo (soft-delete) — chame depois de preview. */
-  async deduplicate(rawOrganizationId: string): Promise<{ merged: number; groups: number }> {
+  /** Executa o merge dos grupos encontrados (confirmados/teto quando informados). Destrutivo (soft-delete) — chame depois de preview. */
+  async deduplicate(
+    rawOrganizationId: string,
+    options: CompanyDeduplicationOptions = {},
+  ): Promise<CompanyDeduplicationResult> {
     const organizationId = cleanDedupOrganizationId(rawOrganizationId);
     const priorContext = requestContext.getStore();
     return requestContext.run(
       { tenantId: organizationId, userId: priorContext?.userId, role: priorContext?.role },
       async () => {
         try {
-          const groups = await this.findGroups(organizationId);
+          if (options.confirmedGroups && options.confirmedGroups.length === 0) {
+            return {
+              merged: 0,
+              groups: 0,
+              groupsProcessed: 0,
+              groupsSkippedStale: 0,
+              groupsRemaining: 0,
+            };
+          }
+          const maxGroups = Math.min(
+            COMPANY_DEDUP_HARD_MAX_GROUPS,
+            Math.max(
+              1,
+              Math.floor(
+                typeof options.maxGroups === 'number' && Number.isFinite(options.maxGroups)
+                  ? options.maxGroups
+                  : COMPANY_DEDUP_DEFAULT_MAX_GROUPS,
+              ),
+            ),
+          );
+          const allGroups = await this.findGroups(organizationId);
+
+          let groupsSkippedStale = 0;
+          let eligible = allGroups;
+          if (options.confirmedGroups) {
+            const confirmedKey = (survivorId: string, duplicateIds: string[]) =>
+              `${survivorId}|${[...duplicateIds].sort().join(',')}`;
+            const confirmedKeys = new Set(
+              options.confirmedGroups.map((g) => confirmedKey(g.survivorId, g.duplicateIds)),
+            );
+            eligible = allGroups.filter((group) => {
+              const [survivor] = sortBySurvivorCriteria(
+                group.companies as Array<
+                  CompanyRecord & { enrichmentStatus: string; createdAt: Date }
+                >,
+              );
+              const duplicateIds = group.companies
+                .filter((c) => c.id !== survivor.id)
+                .map((c) => c.id);
+              return confirmedKeys.has(confirmedKey(survivor.id, duplicateIds));
+            });
+            groupsSkippedStale = options.confirmedGroups.length - eligible.length;
+          }
+
+          const batch = eligible.slice(0, maxGroups);
+          const groupsRemaining = eligible.length - batch.length;
           let merged = 0;
-          for (const group of groups) {
-            merged += await this.mergeGroup(organizationId, group, {
+          let groupsProcessed = 0;
+          for (const group of batch) {
+            const groupMerged = await this.mergeGroup(organizationId, group, {
               userId: priorContext?.userId,
               role: priorContext?.role,
             });
+            merged += groupMerged;
+            if (groupMerged > 0) groupsProcessed += 1;
+            else groupsSkippedStale += 1;
           }
-          return { merged, groups: groups.length };
+          return {
+            merged,
+            groups: batch.length,
+            groupsProcessed,
+            groupsSkippedStale,
+            groupsRemaining,
+          };
         } catch (error: any) {
           logger.error({ err: error, organizationId }, 'Falha na deduplicação de empresas');
           throw error;

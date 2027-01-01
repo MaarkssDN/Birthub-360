@@ -27,6 +27,7 @@ import {
 
 export function LeadDedupPanel() {
   const [groups, setGroups] = useState<DedupPanelLeadGroup[]>([]);
+  const [groupsRemaining, setGroupsRemaining] = useState(0);
   const [loading, setLoading] = useState(true);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,8 +36,11 @@ export function LeadDedupPanel() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api.get<{ groups: DedupPanelLeadGroup[] }>('/api/leads/dedup/preview');
+      const result = await api.get<{ groups: DedupPanelLeadGroup[]; groupsRemaining?: number }>(
+        '/api/leads/dedup/preview',
+      );
       setGroups(normalizeLeadDedupGroups(result.groups));
+      setGroupsRemaining(result.groupsRemaining ?? 0);
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao carregar preview de deduplicação de leads');
       setError(err instanceof Error ? err.message : 'Erro ao carregar duplicados.');
@@ -54,8 +58,38 @@ export function LeadDedupPanel() {
   const handleMerge = async () => {
     setMerging(true);
     try {
-      const result = await api.post<{ merged: number }>('/api/leads/dedup/merge');
-      toast.success(`${result.merged} lead(s) duplicado(s) mesclado(s) com sucesso.`);
+      // Envia exatamente os grupos exibidos no preview: o servidor só mescla o que foi
+      // confirmado e pula grupo que mudou desde a prévia (nunca mescla o que não foi
+      // visto). Em lotes de até 500 grupos, o teto de payload do controller — o preview
+      // pode trazer mais grupos que isso.
+      const confirmedGroups = groups.map((group) => ({
+        contactId: group.contactId,
+        survivorId: group.survivorId,
+        duplicateIds: group.duplicateIds,
+      }));
+      let merged = 0;
+      let groupsSkippedStale = 0;
+      let remaining = 0;
+      for (let i = 0; i < confirmedGroups.length; i += 500) {
+        const result = await api.post<{
+          merged: number;
+          groupsSkippedStale: number;
+          groupsRemaining: number;
+        }>('/api/leads/dedup/merge', { groups: confirmedGroups.slice(i, i + 500) });
+        merged += result.merged;
+        groupsSkippedStale += result.groupsSkippedStale;
+        remaining += result.groupsRemaining;
+      }
+      const extras = [
+        groupsSkippedStale > 0
+          ? `${groupsSkippedStale} grupo(s) alterado(s) desde a prévia foram pulados`
+          : null,
+        remaining > 0 ? `${remaining} grupo(s) restam para a próxima rodada` : null,
+      ].filter(Boolean);
+      toast.success(
+        `${merged} lead(s) duplicado(s) mesclado(s) com sucesso.` +
+          (extras.length > 0 ? ` ${extras.join('; ')}.` : ''),
+      );
       await loadPreview();
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao mesclar leads duplicados');
@@ -107,6 +141,9 @@ export function LeadDedupPanel() {
                 <p className="text-sm text-ink flex items-center gap-2">
                   <Users className="w-4 h-4 text-ink-2" />
                   {groups.length} grupo(s) · {totalDuplicates} lead(s) a mesclar
+                  {groupsRemaining > 0
+                    ? ` · +${groupsRemaining} grupo(s) além do teto de exibição (mescle e recarregue)`
+                    : ''}
                 </p>
                 <div className="flex gap-2">
                   <Button
