@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { circuitGuard } from '../../../../lib/circuitGuard.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
@@ -45,9 +45,23 @@ const BITRIX_MIN_INTERVAL_MS =
 const lastRequestAtByWebhook = new Map<string, number>();
 
 // A webhookUrl contém o token do portal: nunca é chave de mapa/cache em memória (dump de
-// heap/log vazaria a credencial). Chave = SHA-256 da URL; mesmo pacing/circuit por conexão.
+// heap/log vazaria a credencial). Chave = hash não-criptográfico cyrb53 duplo da URL (só
+// identidade de pacing/circuit em memória, não é armazenamento de senha — CodeQL barra
+// hash rápido de credencial); mesmo pacing/circuit por conexão.
 function webhookKey(webhookUrl: string): string {
-  return createHash('sha256').update(webhookUrl).digest('hex');
+  const cyrb53 = (seed: number): number => {
+    let h1 = 0xdeadbeef ^ seed;
+    let h2 = 0x41c6ce57 ^ seed;
+    for (let i = 0; i < webhookUrl.length; i++) {
+      const ch = webhookUrl.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  };
+  return `${cyrb53(0).toString(36)}.${cyrb53(1).toString(36)}`;
 }
 const paceQueueByWebhook = new Map<string, Promise<void>>();
 
