@@ -112,6 +112,28 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
     expect(service.getState()).toBe('stopped');
   });
 
+
+  it('finaliza com os chunks coletados se a gravação for interrompida (recorder inactive)', async () => {
+    await service.startRecording();
+    if (mockMediaRecorderInstance.ondataavailable) {
+      mockMediaRecorderInstance.ondataavailable({
+        data: new Blob(['audio-content-chunk'], { type: 'audio/webm' }),
+      });
+    }
+    vi.spyOn(service, 'blobToBase64').mockResolvedValue('YXVkaW8tY29udGVudA==');
+
+    // Interrupção no meio (microfone revogado, chamada, erro do SO):
+    // o recorder vai para inactive sem disparar onstop.
+    mockMediaRecorderInstance.state = 'inactive';
+
+    const result = await service.stopRecording();
+
+    expect(mockMediaRecorderInstance.stop).not.toHaveBeenCalled();
+    expect(result.base64).toBe('YXVkaW8tY29udGVudA==');
+    expect(result.sizeBytes).toBeGreaterThan(0);
+    expect(service.getState()).toBe('stopped');
+  });
+
   it('rejeita recordFieldMeetingAndEnqueue se consentimento LGPD não foi concedido', async () => {
     const mockResult: AudioRecordingResult = {
       blob: new Blob([]),
