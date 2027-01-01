@@ -64,40 +64,39 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
     return { status: 'skipped_mailer_not_configured' };
   }
 
-  // CORRIGIDO (Onda 2, Agente 04): a versão anterior pegava só a PRIMEIRA organização que
-  // possuía qualquer lead (`prisma.lead.findFirst`) e ignorava silenciosamente todas as
-  // outras — "Em uma arquitetura multitenant real, faríamos um loop por todas as orgs
-  // ativas. Para simplificar, vamos pegar a primeira org". Em produção multitenant real,
-  // isso significa que nenhum tenant além desse jamais recebia o relatório, toda sexta,
-  // indefinidamente, sem nenhum sinal de erro. Pior: essa consulta nem sequer usava
-  // `requestContext.run` — com `Lead` sob FORCE ROW LEVEL SECURITY, sem tenant/bypass
-  // conhecido a policy de RLS não libera NENHUMA linha (mesma classe de bug documentada em
-  // `followUp.worker.ts`), então nem essa primeira organização era encontrada de verdade; o
-  // job sempre caía no early-return `Sem leads/org para relatorio`. Descoberta cross-tenant
-  // via bypass (só liberado para `Lead`/`User`, ver BYPASS_RLS_ALLOWED_MODELS em
-  // `src/lib/prisma.ts`); tudo que segue, uma vez conhecido o tenant, roda com RLS real de
-  // tenant (`requestContext.run({ tenantId })`), nunca com bypass.
-  const orgRows = await requestContext.run({ bypassRls: true }, () =>
-    prisma.lead.findMany({
-      // Org só com leads soft-deletados não recebe relatório; ordem determinística.
-      where: { deletedAt: null },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      orderBy: { organizationId: 'asc' },
-    }),
+  // Descoberta cross-tenant SOMENTE sobre `Organization` (allowlist Semgrep/RLS:
+  // bypass só para listar ids); `Lead` nunca é lido sob bypass. A existência de lead
+  // não soft-deletado é conferida por organização, sob RLS real de tenant, em ordem
+  // determinística. Todo o trabalho por organização também roda em `run({ tenantId })`.
+  const organizations = await requestContext.run({ bypassRls: true }, () =>
+    prisma.organization.findMany({ select: { id: true } }),
   );
-  // `Lead.organizationId` é opcional no schema (registro legado/importação sem organização
-  // resolvida) — nunca processa relatório para um tenant `null`.
-  const orgIds = [
-    ...new Set(orgRows.map((row) => row.organizationId).filter((id): id is string => id != null)),
-  ];
+  const failures: unknown[] = [];
+  const orgIds: string[] = [];
+  for (const organizationId of organizations.map((org) => org.id).sort()) {
+    try {
+      const lead = await requestContext.run({ tenantId: organizationId }, () =>
+        prisma.lead.findFirst({
+          where: { organizationId, deletedAt: null },
+          select: { id: true },
+        }),
+      );
+      if (lead) orgIds.push(organizationId);
+    } catch (err: any) {
+      failures.push(err);
+      logger.error(
+        { err, organizationId },
+        'Falha ao verificar leads da organização para relatório semanal',
+      );
+    }
+  }
 
   if (orgIds.length === 0) {
+    if (failures.length > 0) throw failures[0];
     return { status: 'no_organizations_with_leads' };
   }
 
   const results: WeeklySalesReportOrgResult[] = [];
-  const failures: unknown[] = [];
 
   for (const organizationId of orgIds) {
     try {

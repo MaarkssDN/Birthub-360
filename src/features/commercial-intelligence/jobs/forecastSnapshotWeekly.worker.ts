@@ -46,30 +46,39 @@ export async function runForecastSnapshotWeeklyJob(
   const store = new PrismaForecastSnapshotStore();
   const period = currentPeriod(now);
 
-  // Mesmo motivo/mesma correção já documentada em weeklyPdfReport.worker.ts: sem bypass aqui,
-  // `Lead` sob FORCE ROW LEVEL SECURITY nunca devolve nenhuma linha (nenhum tenant/bypass
-  // conhecido na policy), e o job "descobriria" zero organizações mesmo com dado real no banco.
-  // Descoberta cross-tenant via bypass; todo cálculo/gravação do snapshot em si, uma vez
-  // conhecido o tenant, roda com RLS real de tenant (`requestContext.run({ tenantId })`).
-  const orgRows = await requestContext.run({ bypassRls: true }, () =>
-    prisma.lead.findMany({
-      // Org só com leads soft-deletados não gera snapshot; ordem determinística.
-      where: { deletedAt: null },
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-      orderBy: { organizationId: 'asc' },
-    }),
+  // Descoberta cross-tenant SOMENTE sobre `Organization` (allowlist Semgrep/RLS:
+  // bypass só para listar ids); `Lead` nunca é lido sob bypass. A existência de lead
+  // não soft-deletado é conferida por organização, sob RLS real de tenant, em ordem
+  // determinística. Todo cálculo/gravação também roda em `run({ tenantId })`.
+  const organizations = await requestContext.run({ bypassRls: true }, () =>
+    prisma.organization.findMany({ select: { id: true } }),
   );
-  const orgIds = [
-    ...new Set(orgRows.map((row) => row.organizationId).filter((id): id is string => id != null)),
-  ];
+  const failures: unknown[] = [];
+  const orgIds: string[] = [];
+  for (const organizationId of organizations.map((org) => org.id).sort()) {
+    try {
+      const lead = await requestContext.run({ tenantId: organizationId }, () =>
+        prisma.lead.findFirst({
+          where: { organizationId, deletedAt: null },
+          select: { id: true },
+        }),
+      );
+      if (lead) orgIds.push(organizationId);
+    } catch (err: any) {
+      failures.push(err);
+      logger.error(
+        { err, organizationId, period },
+        'Falha ao verificar leads da organização para snapshot de forecast',
+      );
+    }
+  }
 
   if (orgIds.length === 0) {
+    if (failures.length > 0) throw failures[0];
     return { status: 'no_organizations_with_leads' };
   }
 
   const results: ForecastSnapshotOrgResult[] = [];
-  const failures: unknown[] = [];
 
   for (const organizationId of orgIds) {
     try {

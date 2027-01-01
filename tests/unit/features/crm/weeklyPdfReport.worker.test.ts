@@ -15,11 +15,13 @@ import client from 'prom-client';
 
 vi.mock('../../../../src/lib/queue/redis.js', () => ({ connection: {} }));
 
-const leadFindMany = vi.fn();
+const organizationFindMany = vi.fn();
+const leadFindFirst = vi.fn();
 const userFindMany = vi.fn();
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
-    lead: { findMany: (...args: unknown[]) => leadFindMany(...args) },
+    organization: { findMany: (...args: unknown[]) => organizationFindMany(...args) },
+    lead: { findFirst: (...args: unknown[]) => leadFindFirst(...args) },
     user: { findMany: (...args: unknown[]) => userFindMany(...args) },
   },
 }));
@@ -53,6 +55,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   dashboardMock.mockResolvedValue(FAKE_DASHBOARD);
   sendEmailMock.mockResolvedValue({ messageId: 'msg-1' });
+  leadFindFirst.mockResolvedValue({ id: 'lead-1' });
 });
 
 describe('runWeeklySalesReportJob — sem SMTP configurado', () => {
@@ -71,18 +74,14 @@ describe('runWeeklySalesReportJob — sem SMTP configurado', () => {
     const result = await run();
 
     expect(result).toEqual({ status: 'skipped_mailer_not_configured' });
-    expect(leadFindMany).not.toHaveBeenCalled();
+    expect(organizationFindMany).not.toHaveBeenCalled();
     expect(sendEmailMock).not.toHaveBeenCalled();
   });
 });
 
 describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
   it('processa TODA organização com lead, não só a primeira (bug corrigido)', async () => {
-    leadFindMany.mockResolvedValue([
-      { organizationId: 'org-a' },
-      { organizationId: 'org-a' }, // duplicata real (leads diferentes, mesma org) — dedupe esperado
-      { organizationId: 'org-b' },
-    ]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-b' }, { id: 'org-a' }]);
     userFindMany.mockResolvedValue([{ email: 'gestor@org.com' }]);
 
     const result = await runWeeklySalesReportJob();
@@ -95,9 +94,14 @@ describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
   });
 
   it('a descoberta cross-tenant roda com bypass, e o trabalho por organização roda com o tenant real (nunca bypass)', async () => {
-    leadFindMany.mockImplementation(async () => {
+    organizationFindMany.mockImplementation(async () => {
       expect(requestContext.getStore()?.bypassRls).toBe(true);
-      return [{ organizationId: 'org-a' }];
+      return [{ id: 'org-a' }];
+    });
+    leadFindFirst.mockImplementation(async () => {
+      expect(requestContext.getStore()?.tenantId).toBe('org-a');
+      expect(requestContext.getStore()?.bypassRls).toBeUndefined();
+      return { id: 'lead-1' };
     });
     userFindMany.mockImplementation(async () => {
       expect(requestContext.getStore()?.tenantId).toBe('org-a');
@@ -118,7 +122,7 @@ describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
   });
 
   it('organização sem nenhum ADMIN/GESTOR real não recebe e-mail nenhum (nunca um destinatário inventado)', async () => {
-    leadFindMany.mockResolvedValue([{ organizationId: 'org-sem-gestor' }]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-sem-gestor' }]);
     userFindMany.mockResolvedValue([]);
 
     const result = await runWeeklySalesReportJob();
@@ -133,7 +137,8 @@ describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
   });
 
   it('nenhuma organização com lead: reporta o estado real, não um "success" vazio', async () => {
-    leadFindMany.mockResolvedValue([]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }]);
+    leadFindFirst.mockResolvedValue(null);
 
     const result = await runWeeklySalesReportJob();
 
@@ -141,15 +146,15 @@ describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
   });
 
   it('falha em tudo é falha do job (retry/DLQ), nunca "completed" com zero envios', async () => {
-    leadFindMany.mockResolvedValue([{ organizationId: 'org-a' }]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }]);
     userFindMany.mockResolvedValue([{ email: 'gestor@org-a.com' }]);
     sendEmailMock.mockRejectedValue(new Error('SMTP fora do ar'));
 
     await expect(runWeeklySalesReportJob()).rejects.toThrow('SMTP fora do ar');
   });
 
-  it('destinatários duplicados (caixa/espaço) recebem um único e-mail; descoberta exclui soft-deletados', async () => {
-    leadFindMany.mockResolvedValue([{ organizationId: 'org-a' }]);
+  it('destinatários duplicados (caixa/espaço) recebem um único e-mail; existência sob tenant exclui soft-deletados', async () => {
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }]);
     userFindMany.mockResolvedValue([
       { email: 'gestor@org-a.com' },
       { email: ' GESTOR@org-a.com ' },
@@ -160,7 +165,10 @@ describe('runWeeklySalesReportJob — descoberta cross-tenant', () => {
     const result = await runWeeklySalesReportJob();
 
     expect(sendEmailMock).toHaveBeenCalledTimes(2);
-    expect(leadFindMany.mock.calls[0][0].where).toEqual({ deletedAt: null });
+    expect(leadFindFirst.mock.calls[0][0].where).toEqual({
+      organizationId: 'org-a',
+      deletedAt: null,
+    });
     if (result.status !== 'completed') throw new Error('unreachable');
     expect(result.results).toEqual([{ organizationId: 'org-a', status: 'sent', recipients: 2 }]);
   });
