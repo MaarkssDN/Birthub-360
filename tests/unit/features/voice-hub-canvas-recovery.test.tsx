@@ -19,8 +19,6 @@ vi.mock('@xyflow/react', () => ({
   useOnSelectionChange: () => undefined,
   useReactFlow: () => ({ zoomIn: vi.fn(), zoomOut: vi.fn(), fitView: vi.fn() }),
   addEdge: (edge: unknown, edges: unknown[]) => [...edges, edge],
-  applyNodeChanges: (_changes: unknown, nodes: unknown[]) => nodes,
-  applyEdgeChanges: (_changes: unknown, edges: unknown[]) => edges,
 }));
 vi.mock('@/features/voice-hub/components/studio/nodes/index.js', () => ({
   StartNode: () => null,
