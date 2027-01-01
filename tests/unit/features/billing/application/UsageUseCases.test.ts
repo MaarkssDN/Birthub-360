@@ -116,13 +116,15 @@ describe('UsageUseCases.summary', () => {
     expect(r.byModel[0].calls).toBe(3);
   });
 
-  it('reporta à parte as chamadas sem organização atribuída', async () => {
-    repo = buildFakeRepository({ countUnattributed: vi.fn().mockResolvedValue(7) });
+  it('R25: resumo do tenant não inclui contagem global sem organização', async () => {
+    const countUnattributed = vi.fn().mockResolvedValue(7);
+    repo = buildFakeRepository({ countUnattributed });
     useCases = new UsageUseCases(repo);
 
     const r = await useCases.summary(ORG, 30);
 
-    expect(r.unattributedCalls).toBe(7);
+    expect(r).not.toHaveProperty('unattributedCalls');
+    expect(countUnattributed).not.toHaveBeenCalled();
   });
 
   it('escopa todas as consultas na organização pedida', async () => {

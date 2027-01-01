@@ -118,6 +118,17 @@ export interface FeedbackSummary {
   generatedAt: string;
 }
 
+// Cópia de PDF/planilha/página traz fullwidth/zero-width: sem limpar,
+// canal/feedback/stage em variante caíam fora da agregação e motivo/
+// segmento/empresa fragmentavam em grupos incasáveis na calibração.
+function cleanCopyText(value: string | null | undefined): string {
+  return (value || '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function round(value: number, decimals = 4): number {
   const factor = 10 ** decimals;
   return Math.round(value * factor) / factor;
@@ -134,12 +145,13 @@ export function summarizeCopyFeedbackByChannel(
   messages: FeedbackMessageRecord[],
 ): CopyFeedbackChannelSummary[] {
   return COPY_FEEDBACK_CHANNELS.map((channel) => {
-    const withFeedback = messages.filter(
-      (m) =>
-        m.channel === channel &&
-        m.feedback &&
-        (VALID_COPY_FEEDBACK_VALUES as readonly string[]).includes(m.feedback),
-    );
+    const withFeedback = messages
+      .map((m) => ({ channel: cleanCopyText(m.channel), feedback: cleanCopyText(m.feedback) }))
+      .filter(
+        (m) =>
+          m.channel === channel &&
+          (VALID_COPY_FEEDBACK_VALUES as readonly string[]).includes(m.feedback),
+      );
     const total = withFeedback.length;
     const usedAsIs = withFeedback.filter((m) => m.feedback === 'used_as_is').length;
     const edited = withFeedback.filter((m) => m.feedback === 'edited').length;
@@ -160,7 +172,10 @@ export function summarizeCopyFeedbackByChannel(
 }
 
 function summarizeReasons(reasons: (string | null | undefined)[]): ReasonSummary {
-  const clean = reasons.filter((r): r is string => Boolean(r?.trim()));
+  // Motivo gravado com espaços de borda (' preco ' de importação/edição
+  // manual) é o mesmo motivo: sem trim, a contagem fragmentava em grupos
+  // separados e subestimava o motivo real na calibração.
+  const clean = reasons.map((r) => cleanCopyText(r)).filter((r) => Boolean(r));
   const total = clean.length;
 
   const counts = new Map<string, number>();
@@ -181,26 +196,34 @@ function summarizeReasons(reasons: (string | null | undefined)[]): ReasonSummary
 
 /** Motivos de perda mais comuns, a partir de `leads.loss_reason`. */
 export function summarizeLossReasons(leads: FeedbackLeadRecord[]): ReasonSummary {
-  return summarizeReasons(leads.filter((l) => l.stage === 'perdido').map((l) => l.loss_reason));
+  return summarizeReasons(
+    leads.filter((l) => cleanCopyText(l.stage) === 'perdido').map((l) => l.loss_reason),
+  );
 }
 
 /** Motivos de ganho mais comuns, a partir de `leads.win_reason` (novo nesta onda). */
 export function summarizeWinReasons(leads: FeedbackLeadRecord[]): ReasonSummary {
-  return summarizeReasons(leads.filter((l) => l.stage === 'ganho').map((l) => l.win_reason));
+  return summarizeReasons(
+    leads.filter((l) => cleanCopyText(l.stage) === 'ganho').map((l) => l.win_reason),
+  );
 }
 
 function summarizeConversionByKey(
   leads: FeedbackLeadRecord[],
   keyOf: (lead: FeedbackLeadRecord) => string | null | undefined,
 ): ConversionRateSummary {
-  const decided = leads.filter((l) => l.stage === 'ganho' || l.stage === 'perdido');
+  const decided = leads
+    .map((l) => ({ lead: l, stage: cleanCopyText(l.stage) }))
+    .filter(({ stage }) => stage === 'ganho' || stage === 'perdido');
   const groups = new Map<string, { won: number; lost: number }>();
 
-  for (const lead of decided) {
-    const key = keyOf(lead);
-    if (!key?.trim()) continue; // sem chave conhecida — não agrupa sob um rótulo inventado
+  for (const { lead, stage } of decided) {
+    // Chave com espaços de borda (' SaaS ') é o mesmo segmento/empresa:
+    // sem trim, a conversão fragmentava em dois grupos com taxas erradas.
+    const key = cleanCopyText(keyOf(lead));
+    if (!key) continue; // sem chave conhecida — não agrupa sob um rótulo inventado
     const bucket = groups.get(key) || { won: 0, lost: 0 };
-    if (lead.stage === 'ganho') bucket.won += 1;
+    if (stage === 'ganho') bucket.won += 1;
     else bucket.lost += 1;
     groups.set(key, bucket);
   }

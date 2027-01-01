@@ -1,5 +1,17 @@
 # Default values for birthhub-360.
+# Só vale com autoscaling.enabled=false: com o HPA ligado o campo replicas é
+# omitido do Deployment/Rollout (quem manda é o HPA, entre min/maxReplicas) e
+# este valor serve apenas de referência para a validação de PDB.
 replicaCount: 2
+# Histórico de ReplicaSets/Rollouts mantido para rollback (default k8s=10 acumula).
+revisionHistoryLimit: 3
+# Rolling update sem derrubar capacidade: sobe o novo antes de matar o velho
+# (default do k8s, maxUnavailable 25%, com 2 réplicas tira 1 do ar no upgrade).
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxUnavailable: 0
+    maxSurge: 1
 
 # repository aponta para o registro real onde cd-homolog.yml/docker-publish.yml/production.yaml
 # publicam a imagem (ghcr.io/${{ github.repository }}, resolvido em minúsculas pelo GHCR) — antes
@@ -14,17 +26,27 @@ replicaCount: 2
 # porém repositório antigo) num IMAGE_NAME separado — alinhado ao mesmo valor nesta mesma onda de
 # correção, ver .agents/handoffs/onda-c0/11-para-10-argocd-ghcr-nome-antigo.md.
 image:
-  repository: ghcr.io/maarkss1/birthub-360
+  # Owner atual do repositório oficial (MaarkssDN/Birthub-360); workflows publicam
+  # ghcr.io/${{ github.repository }}:<sha>. O valor anterior (maarkss1) era owner antigo.
+  repository: ghcr.io/maarkssdn/birthub-360
   pullPolicy: IfNotPresent
-  tag: 'latest'
+  # Sem default mutável: cd-homolog.yml grava aqui a tag imutável (SHA do commit).
+  # Vazio cai no appVersion do Chart.yaml só para render local; 'latest' é rejeitado
+  # em templates/validations.yaml (IfNotPresent + latest = nó rodando versão velha).
+  tag: ''
 
 imagePullSecrets: []
 nameOverride: ''
 fullnameOverride: ''
 
 blueGreen:
-  enabled: true
-  autoPromotionSeconds: 30 # Time to wait before automatically promoting the green version
+  # Desligado por padrão: exige CRD/controlador Argo Rollouts no cluster;
+  # ligado sem ele, o install falha. Deployment padrão é o caminho seguro.
+  enabled: false
+  # Autopromoção desligada: sem AnalysisTemplate, promover em 30s é promover
+  # versão não validada. Promoção manual via kubectl argo rollouts promote.
+  autoPromotionEnabled: false
+  autoPromotionSeconds: 30
 
 serviceAccount:
   create: true
@@ -35,22 +57,32 @@ podAnnotations: {}
 
 podSecurityContext:
   fsGroup: 1000
+  seccompProfile:
+    type: RuntimeDefault
 
 securityContext:
   capabilities:
     drop:
       - ALL
-  readOnlyRootFilesystem: false
+  # Raiz somente leitura: escrita só em /tmp (emptyDir nos templates).
+  # Se algum caminho da app gravar fora de /tmp, ele falha visível em vez
+  # de sujar a imagem — corrigir o caminho, não desligar isto.
+  readOnlyRootFilesystem: true
   runAsNonRoot: true
   runAsUser: 1000
   allowPrivilegeEscalation: false
 
 service:
+  # ClusterIP | NodePort | LoadBalancer. ExternalName não é suportado: este
+  # Service roteia para os pods web via selector e o chart não tem
+  # externalName; com ExternalName o Kubernetes rejeitaria no apply.
   type: ClusterIP
   port: 80
 
 ingress:
-  enabled: true
+  # Desligado por padrão: host .local + TLS para secret inexistente nascia
+  # quebrado. Ligar só com host real e secret TLS existente (cert-manager).
+  enabled: false
   className: 'nginx'
   annotations:
     kubernetes.io/ingress.class: nginx
@@ -84,7 +116,9 @@ autoscaling:
   minReplicas: 2
   maxReplicas: 10
   targetCPUUtilizationPercentage: 80
-  targetMemoryUtilizationPercentage: 80
+  # Memória desligada (0): escalar por memória de processo Node tende a thrash
+  # (heap não devolve rápido) e mascara vazamento; religar só com evidência de carga.
+  targetMemoryUtilizationPercentage: 0
 
 # Job Helm (pre-install/pre-upgrade hook, ver templates/migration-job.yaml) que roda
 # `npx prisma migrate deploy` antes de qualquer Deployment/Rollout novo ser aplicado. Se o Job
@@ -120,6 +154,7 @@ podDisruptionBudget:
 
 worker:
   enabled: true
+  # Só vale com worker.autoscaling.enabled=false (mesma regra do replicaCount web).
   replicaCount: 2
   # Desligado por padrão: sem uma métrica real de profundidade de fila exposta ao Prometheus
   # hoje (ver infrastructure/observability/alert.rules.yml), autoscaling do worker só por
@@ -147,8 +182,22 @@ tolerations: []
 
 affinity: {}
 
+# Espalha réplicas entre nós (soft: ScheduleAnyway não bloqueia cluster de 1 nó),
+# para o PDB não ser anulado por todas as réplicas no mesmo nó.
+topologySpreadConstraints:
+  - maxSkew: 1
+    topologyKey: kubernetes.io/hostname
+    whenUnsatisfiable: ScheduleAnyway
+    labelSelector:
+      matchLabels:
+        app.kubernetes.io/component: web
+
 env:
   NODE_ENV: 'production'
+  # Fonte única da porta web: containerPort (Deployment/Rollout), targetPort
+  # do Service preview e NetworkPolicy derivam de env.PORT (helpers
+  # birthhub-360.webPort). Idem WORKER_HEALTH_PORT para o worker. Porta fora
+  # de 1-65535 ou web == worker falha no render (validations.yaml/schema).
   PORT: '3000'
   # O processo web apenas publica jobs. Processadores existem exclusivamente no Deployment
   # dedicado abaixo; manter isto explícito evita que um upgrade/restart passe a executar cada
@@ -160,6 +209,13 @@ env:
   TEMPORAL_ADDRESS: 'temporal:7233'
   TEMPORAL_NAMESPACE: 'default'
 
+# PREFERIDO em qualquer ambiente real: Secret/ConfigMap criados fora do chart
+# (External Secrets, Sealed Secrets, kubectl) — o chart não cria, não grava
+# plaintext em values e NÃO apaga no teardown (cleanup só toca o que ele criou).
+# Vazio = chart gerencia via env/secrets abaixo (só dev/homolog descartável).
+existingSecret: ''
+existingConfigMap: ''
+
 secrets:
   # JWT_SECRET: "secret"
   # DATABASE_URL: "postgresql://user:password@db-host:5432/db"
@@ -167,3 +223,10 @@ secrets:
   # REDIS_URL: "redis://redis-host:6379"
   # MEILISEARCH_URL: "http://meilisearch:7700"
   # MEILISEARCH_MASTER_KEY: "masterKey"
+
+# NetworkPolicy opt-in (desligada: ligar sem mapear dependências reais —
+# banco/Redis/APIs externas — derruba a app; revisar egress antes).
+networkPolicy:
+  enabled: false
+  # Portas de egress além de DNS(53) e HTTPS(443): ajuste ao seu Postgres/Redis.
+  egressPorts: [5432, 6379]

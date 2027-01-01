@@ -202,13 +202,14 @@ async function handleVoiceResult(req: Request, res: Response): Promise<void> {
 
       const lead = leadId
         ? await prisma.lead.findFirst({
-            where: { id: leadId, organizationId },
+            where: { id: leadId, organizationId, deletedAt: null },
             include: { contact: true },
           })
         : searchIndex
           ? await prisma.lead.findFirst({
               where: {
                 organizationId,
+                deletedAt: null,
                 OR: [
                   { contact: { phoneLast8Index: searchIndex } },
                   { contact: { whatsappLast8Index: searchIndex } },

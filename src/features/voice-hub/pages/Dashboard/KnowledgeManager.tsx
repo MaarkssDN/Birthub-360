@@ -1,21 +1,21 @@
-import type React from 'react';
-import { useCallback, useEffect, useId, useState } from 'react';
 import {
-  UploadCloud,
-  RefreshCw,
+  AlertTriangle,
+  Bot,
   Database,
+  FileText,
+  Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
-  Plus,
-  Trash2,
-  FileText,
-  AlertTriangle,
-  X,
   Sparkles,
-  Bot,
+  Trash2,
+  UploadCloud,
+  X,
 } from 'lucide-react';
-import { Card, Button, Badge, EmptyState, Skeleton } from '../../components/design-system/index.js';
+import type React from 'react';
+import { useCallback, useEffect, useId, useState } from 'react';
 import { logger } from '../../../../lib/logger.js';
+import { Badge, Button, Card, EmptyState, Skeleton } from '../../components/design-system/index.js';
 
 interface KnowledgeDoc {
   id: string;
@@ -379,6 +379,7 @@ export default function KnowledgeManager() {
               <input
                 type="text"
                 placeholder="Filtrar por nome ou palavra-chave..."
+                aria-label="Filtrar documentos por nome ou palavra-chave"
                 className="w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-brand"
                 value={searchFilter}
                 onChange={(e) => setSearchFilter(e.target.value)}

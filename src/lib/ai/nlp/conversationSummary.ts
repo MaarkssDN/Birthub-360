@@ -2,7 +2,9 @@
 // Resumo extrativo determinístico + sentimento agregado pt-BR.
 // Sem chamada de modelo, sem custo, sem dado real: pensado para rodar sobre
 // texto já sanitizado (Teca/Gaia) e, como defesa extra, redige e-mail,
-// CPF formatado e telefone BR antes de ecoar qualquer trecho no resumo.
+// CPF formatado (000.000.000-00) e telefone BR antes de ecoar qualquer trecho
+// no resumo. CPF sem pontuação, nome e endereço não são desta função: a
+// entrada tem de chegar sanitizada por Teca/Gaia.
 import { analyzeCalibratedPtBrSentiment } from './sentiment.js';
 
 export type ConversationRole = 'cliente' | 'atendente' | 'sistema';

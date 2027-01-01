@@ -76,4 +76,15 @@ describe('Voice Command Execution & Atomic Post-Commit Confirmation (B-07 Tito)'
     expect(result.error).toContain('EXECUTOR_SIMULATION_NOT_ALLOWED');
     expect(simRunner.mutate).not.toHaveBeenCalled();
   });
+
+  it('executor pendurado retorna timeout honesto com desfecho desconhecido', async () => {
+    const hanging: DatabaseMutationRunner = {
+      mutate: vi.fn().mockImplementation(() => new Promise(() => {})),
+    };
+    const result = await executeVoiceCommandWithCommit(baseCommand, hanging, { timeoutMs: 10 });
+    expect(result.success).toBe(false);
+    expect(result.confirmed).toBe(false);
+    expect(result.timedOut).toBe(true);
+    expect(result.error).toContain('EXECUTION_TIMEOUT_UNKNOWN');
+  });
 });

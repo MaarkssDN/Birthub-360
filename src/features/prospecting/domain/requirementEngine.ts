@@ -27,8 +27,18 @@ interface Requirement {
   expected: string;
 }
 
-function normalize(value: string): string {
+/** Artefato de cópia (PDF/planilha/página/provider): NFKC dobra fullwidth/NBSP para ASCII e
+ * zero-width/BOM/hífen suave saem — nenhum faz parte de valor real; acento/caixa preservados.
+ * Só-invisível limpa para vazio (não é dado observado nem critério fantasma). */
+function cleanCopyText(value: string): string {
   return value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+}
+
+function normalize(value: string): string {
+  return cleanCopyText(value)
     .toLowerCase()
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
@@ -36,10 +46,28 @@ function normalize(value: string): string {
 }
 
 function textMatches(expected: string, observed: string): boolean {
-  const e = normalize(expected);
-  const o = normalize(observed);
-  if (!e || !o) return false;
-  return o.includes(e) || e.includes(o);
+  // Frase esperada como sequência de tokens inteiros no observado: substring livre gerava
+  // falso matched (ex.: estado "SP" dentro de "Espírito Santo", "Trans" dentro de "Transporte").
+  const expectedTokens = normalize(expected)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  const observedTokens = normalize(observed)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (expectedTokens.length === 0 || observedTokens.length === 0) return false;
+  return observedTokens.some((_, start) =>
+    expectedTokens.every((token, offset) => observedTokens[start + offset] === token),
+  );
+}
+
+function cleanList(values: string[]): string[] {
+  const seen = new Set<string>();
+  return values.filter((value) => {
+    const key = normalize(value);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function evaluateText(
@@ -47,7 +75,7 @@ function evaluateText(
   observed: string | null,
   source: RequirementEvaluation['source'],
 ): RequirementEvaluation {
-  if (!observed) {
+  if (!observed || !cleanCopyText(observed)) {
     return {
       criterion: req.criterion,
       label: req.label,
@@ -83,7 +111,9 @@ function evaluateListOverlap(
   observedList: string[],
   source: RequirementEvaluation['source'],
 ): RequirementEvaluation {
-  if (observedList.length === 0) {
+  const cleanExpected = cleanList(expectedList);
+  const cleanObserved = cleanList(observedList);
+  if (cleanObserved.length === 0 || cleanExpected.length === 0) {
     return {
       criterion: req.criterion,
       label: req.label,
@@ -96,8 +126,8 @@ function evaluateListOverlap(
     };
   }
 
-  const matches = expectedList.some((exp) => observedList.some((obs) => textMatches(exp, obs)));
-  const observed = observedList.join(', ');
+  const matches = cleanExpected.some((exp) => cleanObserved.some((obs) => textMatches(exp, obs)));
+  const observed = cleanObserved.join(', ');
   return {
     criterion: req.criterion,
     label: req.label,
@@ -122,7 +152,16 @@ function evaluateNumericRange(
   observedValue: number | null | undefined,
   source: RequirementEvaluation['source'],
 ): RequirementEvaluation {
-  if (observedValue == null) {
+  const validBound = (value: number | undefined) =>
+    value == null || (Number.isFinite(value) && value >= 0);
+  if (
+    observedValue == null ||
+    !Number.isFinite(observedValue) ||
+    observedValue < 0 ||
+    !validBound(min) ||
+    !validBound(max) ||
+    (min != null && max != null && min > max)
+  ) {
     return {
       criterion: req.criterion,
       label: req.label,
@@ -166,28 +205,31 @@ function evaluateNumericRange(
 export function buildRequirementsFromSearchIntent(intent: SearchIntent): Requirement[] {
   const requirements: Requirement[] = [];
 
-  if (intent.segment) {
+  const segment = intent.segment ? cleanCopyText(intent.segment) : '';
+  if (segment) {
     requirements.push({
       criterion: 'segment',
       label: 'Segmento',
       type: 'HARD_FILTER',
-      expected: intent.segment,
+      expected: segment,
     });
   }
-  if (intent.location.state) {
+  const state = intent.location.state ? cleanCopyText(intent.location.state) : '';
+  if (state) {
     requirements.push({
       criterion: 'state',
       label: 'Estado',
       type: 'HARD_FILTER',
-      expected: intent.location.state,
+      expected: state,
     });
   }
-  if (intent.location.isCitySpecific && intent.location.city) {
+  const city = intent.location.city ? cleanCopyText(intent.location.city) : '';
+  if (intent.location.isCitySpecific && city) {
     requirements.push({
       criterion: 'city',
       label: 'Cidade',
       type: 'HARD_FILTER',
-      expected: intent.location.city,
+      expected: city,
     });
   }
   const {
@@ -223,20 +265,22 @@ export function buildRequirementsFromSearchIntent(intent: SearchIntent): Require
         .join(' / '),
     });
   }
-  if (technologiesInclude.length > 0) {
+  const cleanTechnologies = cleanList(technologiesInclude);
+  if (cleanTechnologies.length > 0) {
     requirements.push({
       criterion: 'technologies',
       label: 'Tecnologias',
       type: 'SOFT_FILTER',
-      expected: technologiesInclude.join(', '),
+      expected: cleanTechnologies.join(', '),
     });
   }
-  if (intent.needsDecisionMakerContacts && intent.decisionMakerTitles.length > 0) {
+  const cleanTitles = cleanList(intent.decisionMakerTitles);
+  if (intent.needsDecisionMakerContacts && cleanTitles.length > 0) {
     requirements.push({
       criterion: 'decisionMakerTitles',
       label: 'Cargo do decisor',
       type: 'ENRICHMENT',
-      expected: intent.decisionMakerTitles.join(', '),
+      expected: cleanTitles.join(', '),
     });
   }
 

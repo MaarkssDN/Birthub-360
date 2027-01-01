@@ -80,3 +80,34 @@ describe('getYoutubeVideoInfo', () => {
     expect(result.error).toContain('não encontrado');
   });
 });
+
+describe('youtube — payload fora do contrato (pilha Elisa)', () => {
+  it('corpo nulo / título fora do tipo vira error sem título', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    const result = await getYoutubeVideoInfo('https://youtu.be/abc123');
+    expect(result.info).toBeNull();
+    expect(result.error).toContain('sem título');
+
+    await resetProviderCacheForTests();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { title: 42 })));
+    const result2 = await getYoutubeVideoInfo('https://youtu.be/def456');
+    expect(result2.info).toBeNull();
+    expect(result2.error).toContain('sem título');
+  });
+
+  it('autor fora do tipo e URLs não-https não vazam para a UI', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          title: 'Vídeo',
+          author_name: 42,
+          author_url: 'javascript:alert(1)',
+          thumbnail_url: 'http://inseguro.example/thumb.jpg',
+        }),
+      ),
+    );
+    const result = await getYoutubeVideoInfo('https://www.youtube.com/watch?v=xyz789');
+    expect(result.info).toMatchObject({ title: 'Vídeo', authorName: '', authorUrl: '', thumbnailUrl: '' });
+  });
+});

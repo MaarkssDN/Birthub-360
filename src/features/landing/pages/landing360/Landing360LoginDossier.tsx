@@ -15,10 +15,10 @@ export function Landing360LoginDossier() {
         </div>
 
         {/* Título de Alto Contraste Editorial */}
-        <h1 className="font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.15] mb-4">
+        <p className="login-dossier-title font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-[-0.02em] leading-[1.15] mb-4">
           A infraestrutura definitiva de{' '}
           <span className="text-[#0369A1] dark:text-[#38BDF8]">Revenue Intelligence</span>
-        </h1>
+        </p>
 
         <p className="font-sans text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-8">
           Orquestre seu pipeline comercial com 20+ agentes especialistas autônomos, visão unificada
@@ -83,10 +83,7 @@ export function Landing360LoginDossier() {
       {/* Badges de Certificação e Conformidade Técnica */}
       <div className="pt-4 border-t border-slate-200/60 dark:border-slate-800/60 flex flex-wrap items-center gap-2 font-mono text-[10px] text-slate-600 dark:text-slate-400">
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
-          SOC-2 TYPE II READY
-        </span>
-        <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
-          ISO 27001 READY
+          RBAC & SESSÃO HTTPONLY
         </span>
         <span className="px-2.5 py-1 rounded-md bg-slate-100 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/60">
           LGPD POR DESIGN

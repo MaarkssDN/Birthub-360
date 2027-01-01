@@ -14,35 +14,19 @@ import { ListSkeleton } from '../../../components/ui/Skeleton.js';
 import { api } from '../../../lib/api.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { toast } from '../../../lib/toast.js';
+import {
+  type DedupPanelLeadGroup,
+  formatDedupAmount,
+  normalizeLeadDedupGroups,
+} from './dedupPanelCopy.js';
 
 // CRM-002/003 (auditoria de débito técnico): vive em settings/components/, não em
 // features/crm/components/, porque é o único consumidor desta rota e consome só
 // /api/leads/dedup/** via HTTP — mesmo padrão de MemoryGovernancePanel.tsx (nunca importa nenhum
 // módulo de src/features/crm/** diretamente, proibido por no-cross-feature-imports).
 
-interface DedupLead {
-  id: string;
-  title: string | null;
-  amount: number | null;
-  currency: string;
-  status: string;
-  createdAt: string;
-}
-
-interface DedupGroup {
-  contactId: string;
-  survivorId: string;
-  duplicateIds: string[];
-  leads: DedupLead[];
-}
-
-function formatAmount(amount: number | null, currency: string): string {
-  if (amount == null) return '—';
-  return amount.toLocaleString('pt-BR', { style: 'currency', currency });
-}
-
 export function LeadDedupPanel() {
-  const [groups, setGroups] = useState<DedupGroup[]>([]);
+  const [groups, setGroups] = useState<DedupPanelLeadGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,8 +35,8 @@ export function LeadDedupPanel() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api.get<{ groups: DedupGroup[] }>('/api/leads/dedup/preview');
-      setGroups(result.groups);
+      const result = await api.get<{ groups: DedupPanelLeadGroup[] }>('/api/leads/dedup/preview');
+      setGroups(normalizeLeadDedupGroups(result.groups));
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao carregar preview de deduplicação de leads');
       setError(err instanceof Error ? err.message : 'Erro ao carregar duplicados.');
@@ -173,7 +157,7 @@ export function LeadDedupPanel() {
                           </p>
                         </div>
                         <span className="font-bold text-ink shrink-0">
-                          {formatAmount(lead.amount, lead.currency)}
+                          {formatDedupAmount(lead.amount, lead.currency)}
                         </span>
                       </div>
                     ))}

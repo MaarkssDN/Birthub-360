@@ -16,6 +16,59 @@ export const AUTO_ANONYMIZE_QUEUE_NAME = 'auto-anonymize-disqualified-queue';
 // todas as organizações).
 const MAX_LEADS_PER_ORGANIZATION = 100;
 
+/** FIX-LEADS-60: cópia traz fullwidth/zero-width — variante casa a forma limpa, só-invisível vale ausente. */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Organizações da varredura a partir do snapshot: id legado em variante casa a forma limpa
+ * (antes o tenant fantasma não encontrava lead nenhum e a anonimização era pulada em silêncio),
+ * a mesma organização nas duas grafias varre uma vez só e id só-invisível não vira tenant.
+ */
+export function normalizeAutoAnonymizeOrganizationIds(
+  organizations: Array<{ id: unknown }>,
+): string[] {
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  for (const organization of organizations) {
+    const id = cleanCopyText(organization.id);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * Alvos da anonimização a partir dos leads elegíveis: contactId em variante casa a forma limpa
+ * (antes a busca/anonimização ia ao id fantasma), o mesmo contato nas duas grafias anonimiza
+ * uma vez só e contato só-invisível/ausente não dispara anonimização fantasma.
+ */
+export function selectAutoAnonymizeTargets(
+  leads: Array<{ id: unknown; contactId: unknown }>,
+): Array<{ leadId: string; contactId: string }> {
+  const seen = new Set<string>();
+  const targets: Array<{ leadId: string; contactId: string }> = [];
+  for (const lead of leads) {
+    const contactId = cleanCopyText(lead.contactId);
+    if (!contactId || seen.has(contactId)) continue;
+    seen.add(contactId);
+    targets.push({ leadId: cleanCopyText(lead.id), contactId });
+  }
+  return targets;
+}
+
+/** Nome já anonimizado gravado em variante também é reconhecido — não reprocessa o titular. */
+export function isAlreadyAnonymizedContactName(name: unknown): boolean {
+  return cleanCopyText(name) === cleanCopyText(ANONYMIZED_CONTACT_NAME);
+}
+
 export interface AutoAnonymizeSweepResult {
   anonymizedCount: number;
   // Organizações cuja varredura falhou nesta rodada. Uma falha não interrompe as demais; quem ficou
@@ -61,7 +114,7 @@ export async function runAutoAnonymizeSweep(): Promise<AutoAnonymizeSweepResult>
   let anonymizedCount = 0;
   const failedOrganizationIds: string[] = [];
 
-  for (const { id: organizationId } of organizations) {
+  for (const organizationId of normalizeAutoAnonymizeOrganizationIds(organizations)) {
     try {
       anonymizedCount += await requestContext.run({ tenantId: organizationId }, async () => {
         const leads = await prisma.lead.findMany({
@@ -75,16 +128,14 @@ export async function runAutoAnonymizeSweep(): Promise<AutoAnonymizeSweepResult>
         });
 
         let anonymizedInOrganization = 0;
-        for (const lead of leads) {
-          if (!lead.contactId) continue;
-
-          const alreadyAnonymized = await prisma.contact.findFirst({
-            where: { id: lead.contactId, name: ANONYMIZED_CONTACT_NAME },
-            select: { id: true },
+        for (const target of selectAutoAnonymizeTargets(leads)) {
+          const contact = await prisma.contact.findFirst({
+            where: { id: target.contactId },
+            select: { id: true, name: true },
           });
-          if (alreadyAnonymized) continue;
+          if (contact && isAlreadyAnonymizedContactName(contact.name)) continue;
 
-          await eraseDataSubject({ organizationId, contactId: lead.contactId });
+          await eraseDataSubject({ organizationId, contactId: target.contactId });
           anonymizedInOrganization++;
         }
         return anonymizedInOrganization;

@@ -6,6 +6,28 @@ import { vectorStore } from '../../../lib/ai/vectorStore.js';
 const MIN_SEMANTIC_SIMILARITY = 0.7;
 
 /**
+ * FIX-PLAYBOOKS-39: cópia de PDF/planilha/página (ou eco do modelo) traz a
+ * pergunta e o título/conteúdo legado em largura total ou com zero-width —
+ * a palavra-chave não casava o documento limpo, pergunta só-invisível ainda
+ * pagava busca e trecho na variante era citado incasável, duplicado nas
+ * duas grafias ou quebrado. Pergunta/título são rótulo e casam a forma
+ * limpa (NFKC dobra fullwidth/NBSP para ASCII, zero-width/BOM/hífen suave
+ * removidos); conteúdo é texto livre, preserva a grafia e perde só o
+ * invisível.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/g;
+
+function cleanCopyLabel(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').replace(/\s+/g, ' ').trim()
+    : '';
+}
+
+function cleanCopyFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(INVISIBLE_COPY_CHARS, '').trim() : '';
+}
+
+/**
  * Ferramenta para o agente pesquisar regras e matrizes de objeção/qualificação no playbook (Base de
  * Conhecimento / RAG).
  *
@@ -16,8 +38,12 @@ const MIN_SEMANTIC_SIMILARITY = 0.7;
  * `src/lib/ai/vectorStore.ts`).
  */
 export const searchPlaybookTool = tool(
-  async ({ query }: { query: string }) => {
+  async ({ query: rawQuery }: { query: string }) => {
     try {
+      const query = cleanCopyLabel(rawQuery);
+      if (!query) {
+        return 'Nenhum trecho do playbook encontrado para esta busca. Não invente uma resposta baseada em conhecimento geral — informe que a Base de Conhecimento não tem esse conteúdo.';
+      }
       const results = await vectorStore.similaritySearch(query, 5);
 
       if (results.length === 0) {
@@ -26,13 +52,26 @@ export const searchPlaybookTool = tool(
 
       // Um hit sem embedding (só bateu por palavra-chave) não tem `similarity` — o limiar
       // semântico não se aplica a ele. Um hit semântico abaixo do limiar é descartado: citar a
-      // fonte errada é pior do que dizer "não encontrei".
-      const usable = results.filter(
-        (r) => r.similarity == null || r.similarity >= MIN_SEMANTIC_SIMILARITY,
-      );
+      // fonte errada é pior do que dizer "não encontrei". Trecho sem conteúdo real ou repetido
+      // nas duas grafias (mesmo documento/posição) também cai, sem derrubar os demais.
+      const seen = new Set<string>();
+      const usable = results.flatMap((r) => {
+        if (r.similarity != null && !(r.similarity >= MIN_SEMANTIC_SIMILARITY)) return [];
+        const content = cleanCopyFreeText(r.content);
+        const documentTitle = cleanCopyLabel(r.documentTitle);
+        if (!content || !documentTitle) return [];
+        const key = `${cleanCopyLabel(r.documentId)}:${r.chunkIndex}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ ...r, content, documentTitle }];
+      });
 
       if (usable.length === 0) {
-        return 'Foram encontrados trechos, mas a relevância era muito baixa para citar com segurança. Tente uma busca mais específica ou com termos diferentes.';
+        return results.some(
+          (r) => r.similarity != null && !(r.similarity >= MIN_SEMANTIC_SIMILARITY),
+        )
+          ? 'Foram encontrados trechos, mas a relevância era muito baixa para citar com segurança. Tente uma busca mais específica ou com termos diferentes.'
+          : 'Nenhum trecho do playbook encontrado para esta busca. Não invente uma resposta baseada em conhecimento geral — informe que a Base de Conhecimento não tem esse conteúdo.';
       }
 
       const lines = usable.map((r, idx) => {

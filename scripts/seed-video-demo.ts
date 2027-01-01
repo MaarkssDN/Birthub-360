@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import { prisma } from '../src/lib/prisma.js';
-import { assertProductionGuard } from './lib/prodGuard.js';
+import { assertSeedNotProduction } from './lib/prodGuard.js';
 
 // A conta de demonstração (video.demo@birthhub360.com.br) é criada pela própria tela de cadastro do
 // produto (Better Auth gera o hash de senha correto e o hook em src/lib/auth.ts já cria a
@@ -10,7 +10,7 @@ import { assertProductionGuard } from './lib/prodGuard.js';
 const DEMO_EMAIL = 'video.demo@birthhub360.com.br';
 
 async function main() {
-  assertProductionGuard('seed-video-demo');
+  assertSeedNotProduction('seed-video-demo');
   await prisma.$transaction(
     async (tx) => {
       await tx.$executeRawUnsafe(`SELECT set_config('app.bypass_rls', 'on', TRUE);`);
@@ -23,56 +23,94 @@ async function main() {
       }
       const org = { id: user.organizationId };
 
-      console.log('Removendo dados de demonstração anteriores desta organização...');
-      await tx.activity.deleteMany({ where: { organizationId: org.id } });
-      await tx.lead.deleteMany({ where: { organizationId: org.id } });
-      await tx.contact.deleteMany({ where: { organizationId: org.id } });
-      await tx.company.deleteMany({ where: { organizationId: org.id } });
+      // B-06: reset DESLIGADO por padrão. Só com opt-in explícito
+      // SEED_VIDEO_DEMO_RESET=true, e mesmo assim escopado SOMENTE a registros
+      // marcados como demonstração/sintéticos — nunca apaga a organização
+      // inteira (dado real que compartilhe a org é preservado).
+      if (process.env.SEED_VIDEO_DEMO_RESET === 'true') {
+        console.log('Removendo dados de demonstração anteriores desta organização...');
+        // O marcador source='Demonstração' sozinho não prova que o registro
+        // é do seed (um registro real pode ter essa origem). O reset só
+        // apaga leads/contatos/atividades ligados às empresas sintéticas
+        // [DEMO-SYNTHETIC] desta organização — e nada, se não houver nenhuma.
+        const syntheticCompanies = await tx.company.findMany({
+          where: { organizationId: org.id, legalName: { startsWith: '[DEMO-SYNTHETIC]' } },
+          select: { id: true },
+        });
+        const syntheticCompanyIds = syntheticCompanies.map((c) => c.id);
+        await tx.activity.deleteMany({
+          where: {
+            organizationId: org.id,
+            lead: { source: 'Demonstração', companyId: { in: syntheticCompanyIds } },
+          },
+        });
+        await tx.lead.deleteMany({
+          where: {
+            organizationId: org.id,
+            source: 'Demonstração',
+            companyId: { in: syntheticCompanyIds },
+          },
+        });
+        await tx.contact.deleteMany({
+          where: {
+            organizationId: org.id,
+            source: 'Demonstração',
+            companyId: { in: syntheticCompanyIds },
+          },
+        });
+        await tx.company.deleteMany({
+          where: { organizationId: org.id, id: { in: syntheticCompanyIds } },
+        });
+      } else {
+        console.log(
+          'Reset desligado (defina SEED_VIDEO_DEMO_RESET=true para remover o demo anterior).',
+        );
+      }
 
       const companySeeds = [
         {
-          legalName: 'Rota Sul Transportes Ltda',
-          tradeName: 'Rota Sul Transportes',
+          legalName: '[DEMO-SYNTHETIC] Rota Sul Transportes Ltda',
+          tradeName: '[DEMO-SYNTHETIC] Rota Sul Transportes',
           segment: 'Transporte Rodoviário de Cargas',
           city: 'Curitiba',
           state: 'PR',
           employeeCount: 210,
         },
         {
-          legalName: 'Nordeste Cargas Especiais S.A.',
-          tradeName: 'Nordeste Cargas Especiais',
+          legalName: '[DEMO-SYNTHETIC] Nordeste Cargas Especiais S.A.',
+          tradeName: '[DEMO-SYNTHETIC] Nordeste Cargas Especiais',
           segment: 'Logística Refrigerada',
           city: 'Recife',
           state: 'PE',
           employeeCount: 340,
         },
         {
-          legalName: 'Vetor Log Distribuição Ltda',
-          tradeName: 'Vetor Log Distribuição',
+          legalName: '[DEMO-SYNTHETIC] Vetor Log Distribuição Ltda',
+          tradeName: '[DEMO-SYNTHETIC] Vetor Log Distribuição',
           segment: 'Distribuição e Armazenagem',
           city: 'Campinas',
           state: 'SP',
           employeeCount: 150,
         },
         {
-          legalName: 'Malha Central Transportes S.A.',
-          tradeName: 'Malha Central Transportes',
+          legalName: '[DEMO-SYNTHETIC] Malha Central Transportes S.A.',
+          tradeName: '[DEMO-SYNTHETIC] Malha Central Transportes',
           segment: 'Transporte Rodoviário de Cargas',
           city: 'Goiânia',
           state: 'GO',
           employeeCount: 480,
         },
         {
-          legalName: 'Cerrado Frotas & Cargas Ltda',
-          tradeName: 'Cerrado Frotas & Cargas',
+          legalName: '[DEMO-SYNTHETIC] Cerrado Frotas & Cargas Ltda',
+          tradeName: '[DEMO-SYNTHETIC] Cerrado Frotas & Cargas',
           segment: 'Gestão de Frotas',
           city: 'Uberlândia',
           state: 'MG',
           employeeCount: 95,
         },
         {
-          legalName: 'Litoral Express Logística Ltda',
-          tradeName: 'Litoral Express Logística',
+          legalName: '[DEMO-SYNTHETIC] Litoral Express Logística Ltda',
+          tradeName: '[DEMO-SYNTHETIC] Litoral Express Logística',
           segment: 'Logística Portuária',
           city: 'Santos',
           state: 'SP',

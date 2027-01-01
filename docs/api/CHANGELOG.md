@@ -9,6 +9,24 @@ Formato das entradas: `## [X.Y.Z] - AAAA-MM-DD` com seções `Added`, `Changed`,
 
 ---
 
+## [1.1.0] - 2026-12-13
+
+### Added
+
+- `GET /api/api-keys/activation-status` (ADMIN, somente leitura): estado das
+  duas travas de ativação do acesso por API key (kill switch global + flag da
+  organização, ambas desligadas por padrão), catálogo de escopos concedíveis e
+  reservados e resumo de chaves legadas inertes da organização. Nenhum
+  endpoint liga as travas; ativação segue decisão separada.
+
+### Notes
+
+- A superfície `/api/v1/*` por API key (escopos explícitos, sem curinga) e o
+  relatório de chaves legadas em `GET /api/api-keys` já estavam documentados em
+  `docs/openapi.yaml`; esta entrada registra o estado real no changelog e no
+  índice `docs/api/README.md`, que ainda afirmava que as chaves não estavam
+  montadas.
+
 ## [1.0.0] - 2026-11-14 — Baseline v1
 
 Primeira versão de contrato formalizada. Todo o tráfego REST sob `/api/*` (sem

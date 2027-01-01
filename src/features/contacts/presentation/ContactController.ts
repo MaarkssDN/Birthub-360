@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { cleanCopyIdentifier } from '../../../lib/zod.js';
 import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
@@ -15,9 +16,13 @@ const CONTACT_SORT_FIELDS: readonly ContactSortField[] = ['name', 'seniority', '
  */
 export function parseContactSort(sort: unknown, dir: unknown): ContactSort | undefined {
   if (typeof sort !== 'string' || typeof dir !== 'string') return undefined;
-  if (!CONTACT_SORT_FIELDS.includes(sort as ContactSortField)) return undefined;
-  if (dir !== 'asc' && dir !== 'desc') return undefined;
-  return { field: sort as ContactSortField, direction: dir };
+  // FIX-LEADS-49: sort/dir copiados fullwidth/invisível caíam no default em
+  // silêncio; limpa antes da allowlist (fora dela segue default).
+  const field = cleanCopyIdentifier(sort);
+  const direction = cleanCopyIdentifier(dir);
+  if (!CONTACT_SORT_FIELDS.includes(field as ContactSortField)) return undefined;
+  if (direction !== 'asc' && direction !== 'desc') return undefined;
+  return { field: field as ContactSortField, direction };
 }
 
 export class ContactController {

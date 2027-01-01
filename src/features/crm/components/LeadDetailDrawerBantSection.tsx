@@ -2,7 +2,11 @@ import { ChevronDown, ChevronUp, ClipboardList, Save } from 'lucide-react';
 import { Button } from '../../../components/ui/Button.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import type { Lead, LeadQualification } from '../../../types/index.js';
-import type { LeadScoreResult } from '../domain/leadScoreCalculator.js';
+import {
+  cleanBantCopyText,
+  type LeadScoreResult,
+  normalizeBantQualification,
+} from '../domain/leadScoreCalculator.js';
 import { TEMPERATURE_EMOJI } from './leadDetailDrawer.constants.js';
 
 const QUALIFICATION_GROUPS = [
@@ -78,6 +82,11 @@ export function LeadDetailDrawerBantSection({
   onQualDraftChange,
   onSaveQualification,
 }: LeadDetailDrawerBantSectionProps) {
+  const cleanDraft = normalizeBantQualification(qualDraft as Record<string, unknown>);
+  const cleanQualification = normalizeBantQualification(
+    (lead.qualification ?? {}) as Record<string, unknown>,
+  );
+  const cleanTemperature = cleanBantCopyText(lead.temperature) || liveScore.temperature;
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
@@ -161,7 +170,7 @@ export function LeadDetailDrawerBantSection({
               </label>
               <select
                 id={`qual-${group.category}`}
-                value={qualDraft[group.category as keyof LeadQualification] || ''}
+                value={(cleanDraft[group.category] as string) || ''}
                 onChange={(e) =>
                   onQualDraftChange({ ...qualDraft, [group.category]: e.target.value })
                 }
@@ -202,20 +211,19 @@ export function LeadDetailDrawerBantSection({
             <span className="text-xs font-bold text-ink-2">
               Temperatura:{' '}
               <b className="text-ink">
-                {TEMPERATURE_EMOJI[lead.temperature || liveScore.temperature]}{' '}
-                {lead.temperature || liveScore.temperature}
+                {TEMPERATURE_EMOJI[cleanTemperature]} {cleanTemperature}
               </b>
             </span>
           </div>
 
-          {Object.keys(lead.qualification || {}).length === 0 ? (
+          {Object.keys(cleanQualification).length === 0 ? (
             <p className="text-xs text-ink-2 italic">
               Nenhuma resposta BANT registrada ainda. Clique em &quot;Editar BANT&quot; para
               qualificar.
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-2 pt-2 border-t border-line/50">
-              {Object.entries(lead.qualification || {}).map(([k, v]) => (
+              {Object.entries(cleanQualification).map(([k, v]) => (
                 <div key={k} className="p-2 rounded-xl bg-surface border border-line/60">
                   <span className="text-[10px] text-ink-2 uppercase font-bold block">{k}</span>
                   <span className="text-xs font-semibold text-ink capitalize">

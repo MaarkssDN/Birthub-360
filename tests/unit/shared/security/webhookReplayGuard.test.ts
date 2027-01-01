@@ -62,6 +62,21 @@ describe('webhookReplayGuard', () => {
       const result = validateWebhookTimestamp(nowStr, 300, now.getTime());
       expect(result.valid).toBe(true);
     });
+
+    // FIX-AUTH-104: NaN não pode validar (comparação com NaN é sempre falsa),
+    // tipo fora de string/number não coage, e tolerância inválida não desliga a janela.
+    it('rejects malformed timestamp shapes without coercing (FIX-AUTH-104)', () => {
+      const now = Date.now();
+      for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, true, [now], { valueOf: () => now }]) {
+        const result = validateWebhookTimestamp(bad as any, 300, now);
+        expect(result.valid).toBe(false);
+        if (!result.valid) expect(result.reason).toBe('malformed');
+      }
+      expect(validateWebhookTimestamp('   ', 300, now)).toEqual({ valid: true, reason: 'missing' });
+      const stale = now - 6 * 60 * 1000;
+      expect(validateWebhookTimestamp(stale, Number.NaN, now).valid).toBe(false);
+      expect(validateWebhookTimestamp(stale, Number.POSITIVE_INFINITY, now).valid).toBe(false);
+    });
   });
 
   describe('webhookDeliveryFingerprint', () => {
@@ -75,6 +90,15 @@ describe('webhookReplayGuard', () => {
       const a = webhookDeliveryFingerprint('foo', 'bar');
       const b = webhookDeliveryFingerprint('foo', 'baz');
       expect(a).not.toBe(b);
+    });
+
+    // FIX-AUTH-104: pares que concatenados com ':' colidiriam não compartilham
+    // fingerprint, e sem parte válida não há fingerprint constante compartilhado.
+    it('does not collide on separator ambiguity and is empty without valid parts (FIX-AUTH-104)', () => {
+      expect(webhookDeliveryFingerprint('a:b', 'c')).not.toBe(webhookDeliveryFingerprint('a', 'b:c'));
+      expect(webhookDeliveryFingerprint()).toBe('');
+      expect(webhookDeliveryFingerprint(null, undefined, '')).toBe('');
+      expect(webhookDeliveryFingerprint(123 as any)).toBe('');
     });
   });
 
@@ -102,6 +126,20 @@ describe('webhookReplayGuard', () => {
       vi.mocked(cacheConnection.set).mockRejectedValueOnce(new Error('Redis connection failed'));
       const result = await claimWebhookDelivery('test-namespace', 'test-fingerprint');
       expect(result).toBe('unavailable');
+    });
+
+    // FIX-AUTH-104: namespace/fingerprint inválidos não reivindicam chave
+    // compartilhada/ambígua no Redis; TTL inválido cai no padrão em vez de
+    // derrubar a proteção (EX inválido viraria fail-open).
+    it('does not claim with invalid namespace/fingerprint and defaults invalid TTL (FIX-AUTH-104)', async () => {
+      for (const [ns, fp] of [['', 'fp'], ['ns', ''], ['a:b', 'c'], ['ns', 'a:b'], [null, 'fp'], ['ns', 123]] as any[]) {
+        expect(await claimWebhookDelivery(ns, fp)).toBe('unavailable');
+      }
+      expect(cacheConnection.set).not.toHaveBeenCalled();
+
+      vi.mocked(cacheConnection.set).mockResolvedValueOnce('OK');
+      expect(await claimWebhookDelivery('ns', 'fp', Number.NaN)).toBe('fresh');
+      expect(cacheConnection.set).toHaveBeenCalledWith('webhook:replay:ns:fp', '1', 'EX', 1800, 'NX');
     });
   });
 });

@@ -1,3 +1,12 @@
+/**
+ * FIX-AUTH-41 (Nera 96, 19/12/2026): ramos da `ResetPasswordScreen` que a
+ * suíte original não exercitava — erro da API sem mensagem (fallback
+ * genérico), botão desabilitado durante o submit em andamento e os
+ * rótulos intermediários de força (Razoável/Segura). Sem isso, trocar o
+ * fallback, liberar duplo submit ou quebrar a escala de força passaria
+ * despercebido. `authClient`/tema/marca mockados — sem Better Auth real,
+ * e-mail nem backend.
+ */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,5 +112,51 @@ describe('ResetPasswordScreen', () => {
     fireEvent.change(screen.getByLabelText('Confirmar Nova Senha'), { target: { value: 'SenhaForte123!' } });
     fireEvent.click(screen.getByRole('button', { name: /Redefinir Senha/ }));
     expect(await screen.findByText('Token expirado')).toBeTruthy();
+  });
+
+  it('usa o fallback genérico quando o erro da API não traz mensagem', async () => {
+    resetPasswordMock.mockResolvedValueOnce({
+      data: null,
+      error: {},
+    } as never);
+    renderScreen();
+    fireEvent.change(screen.getByLabelText('Nova Senha'), { target: { value: 'SenhaForte123!' } });
+    fireEvent.change(screen.getByLabelText('Confirmar Nova Senha'), { target: { value: 'SenhaForte123!' } });
+    fireEvent.click(screen.getByRole('button', { name: /Redefinir Senha/ }));
+    expect(
+      await screen.findByText('Não foi possível redefinir a senha. O link pode ter expirado.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Senha redefinida com sucesso/)).toBeNull();
+  });
+
+  it('desabilita o submit enquanto a redefinição está em andamento', async () => {
+    let resolveReset: (value: { data: { status: boolean } }) => void = () => {};
+    resetPasswordMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveReset = resolve as typeof resolveReset;
+        }),
+    );
+    renderScreen();
+    fireEvent.change(screen.getByLabelText('Nova Senha'), { target: { value: 'SenhaForte123!' } });
+    fireEvent.change(screen.getByLabelText('Confirmar Nova Senha'), { target: { value: 'SenhaForte123!' } });
+    const button = screen.getByRole('button', { name: /Redefinir Senha/ }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.click(button);
+    await waitFor(() => expect(button.disabled).toBe(true));
+    resolveReset({ data: { status: true } });
+    expect(await screen.findByText(/Senha redefinida com sucesso/)).toBeTruthy();
+    expect(resetPasswordMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('mede os rótulos intermediários de força da senha', () => {
+    renderScreen();
+    const input = screen.getByLabelText('Nova Senha');
+    fireEvent.change(input, { target: { value: 'abcdefgh' } });
+    expect(screen.getByText('Senha Fraca')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'Abcdefgh' } });
+    expect(screen.getByText('Senha Razoável')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'Abcdefgh!' } });
+    expect(screen.getByText('Senha Segura')).toBeTruthy();
   });
 });

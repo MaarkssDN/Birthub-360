@@ -17,6 +17,12 @@ export interface SendEmailInput {
   icalEvent?: { filename: string; method: 'REQUEST' | 'CANCEL' | 'REPLY'; content: string };
 }
 
+/** Remetente efetivo de todo envio (`SMTP_FROM` ou, na ausência, `SMTP_USER`) — fonte única
+ * para quem grava o histórico outbound não divergir do `from` real. Null = não configurado. */
+export function effectiveFromEmail(): string | null {
+  return env.SMTP_FROM || env.SMTP_USER || null;
+}
+
 let cachedTransporter: Transporter | null = null;
 
 function getTransporter(): Transporter {
@@ -43,7 +49,7 @@ export interface SendEmailResult {
 export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const transporter = getTransporter();
   const info = await transporter.sendMail({
-    from: env.SMTP_FROM || env.SMTP_USER,
+    from: effectiveFromEmail() ?? undefined,
     to: input.to,
     subject: input.subject,
     text: input.text,

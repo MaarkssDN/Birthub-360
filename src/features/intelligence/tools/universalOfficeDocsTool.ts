@@ -83,6 +83,27 @@ export const universalOfficeDocsTool = new DynamicStructuredTool({
         return JSON.stringify({ error: 'Contexto de organização (tenant) ausente.' });
       }
 
+      // FIX-LEADS-TENANT-7: leadId/companyId vêm dos argumentos da LLM e a Note
+      // era gravada sem validar tenant — documento na timeline de outro tenant.
+      // Valida ANTES de gerar/ingerir qualquer artefato.
+      if (leadId) {
+        const lead = await prisma.lead.findFirst({
+          where: { id: leadId, organizationId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!lead) {
+          return JSON.stringify({ error: 'Lead não encontrado nesta organização.' });
+        }
+      } else if (companyId) {
+        const company = await prisma.company.findFirst({
+          where: { id: companyId, organizationId, deletedAt: null },
+          select: { id: true },
+        });
+        if (!company) {
+          return JSON.stringify({ error: 'Empresa não encontrada nesta organização.' });
+        }
+      }
+
       let renderedContent = '';
       let formatMetadata: Record<string, unknown> = {};
 

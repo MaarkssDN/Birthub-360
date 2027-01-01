@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils.js';
 import { BorderBeam, type BorderBeamProps } from './BorderBeam.js';
 
 const cardVariants = cva(
-  'bh-platform-card relative overflow-hidden rounded-2xl sm:rounded-3xl text-ink transition-all duration-200 ease-out border border-line bg-surface/95 dark:bg-[#16171B]/95 backdrop-blur-xl shadow-[0_4px_24px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.07)] hover:shadow-[0_8px_32px_-4px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_32px_-4px_rgba(0,212,255,0.12)] hover:-translate-y-0.5',
+  'bh-platform-card relative overflow-hidden rounded-2xl sm:rounded-3xl text-ink motion-safe:transition-[border-color,box-shadow,transform,background-color] motion-safe:duration-200 ease-out border border-line bg-surface/95 dark:bg-[#16171B]/95 backdrop-blur-xl shadow-[0_4px_24px_-2px_rgba(0,0,0,0.04),inset_0_1px_0_rgba(255,255,255,0.85)] dark:shadow-[0_4px_24px_-2px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.07)] hover:shadow-[0_8px_32px_-4px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_8px_32px_-4px_rgba(0,212,255,0.12)] motion-safe:hover:-translate-y-0.5',
   {
     variants: {
       variant: {
@@ -131,6 +131,8 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
         }
         className={cn(
           cardVariants({ variant, padding, className }),
+          isInteractive &&
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg',
           (isLoading || borderBeam || spotlight) && 'overflow-hidden isolate',
         )}
         {...(isHoverAware

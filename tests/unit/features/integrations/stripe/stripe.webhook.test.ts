@@ -43,6 +43,12 @@ function signedRequest(payload: Record<string, unknown>, secret = SECRET, timest
   return { body, header: `t=${t},v1=${v1}` };
 }
 
+function signedRaw(body: string, secret = SECRET) {
+  const t = Math.floor(Date.now() / 1000);
+  const v1 = createHmac('sha256', secret).update(`${t}.${body}`).digest('hex');
+  return { body, header: `t=${t},v1=${v1}` };
+}
+
 async function buildApp() {
   const { stripeWebhookRoutes } = await import('@/features/integrations/stripe/stripe.webhook');
   const app = express();
@@ -185,5 +191,97 @@ describe('POST /webhook/:connectionId', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.outcome).toBe('duplicate-delivery');
+  });
+
+  // Correção R3 (item 04/15): forma do evento, janela de dedupe e trilha de auditoria.
+  it.each([
+    ['null', 'null'],
+    ['array', '[{"id":"evt_1","type":"payment_intent.succeeded"}]'],
+    ['string', '"payment_intent.succeeded"'],
+    ['id numérico', JSON.stringify({ id: 123, type: 'payment_intent.succeeded' })],
+    [
+      'id objeto (colidiria no fingerprint)',
+      JSON.stringify({ id: { x: 1 }, type: 'payment_intent.succeeded' }),
+    ],
+    [
+      'data.object não-objeto',
+      JSON.stringify({
+        id: 'evt_1',
+        type: 'payment_intent.succeeded',
+        data: { object: 'pi_1' },
+      }),
+    ],
+  ])('rejeita com 400 (não 500) evento assinado malformado: %s', async (_label, raw) => {
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRaw(raw);
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(400);
+  });
+
+  it('evento ignorado não consome o claim de dedupe', async () => {
+    const { claimWebhookDelivery } = await import('@/shared/security/webhookReplayGuard');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({ id: 'evt_ignorado', type: 'customer.created' });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body.ignored).toBe('customer.created');
+    expect(claimWebhookDelivery).not.toHaveBeenCalled();
+  });
+
+  it('dedupe usa TTL de 4 dias (janela de retry da Stripe é de até 3 dias, não 30min)', async () => {
+    const { claimWebhookDelivery } = await import('@/shared/security/webhookReplayGuard');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({
+      id: 'evt_ttl',
+      type: 'payment_intent.succeeded',
+      data: { object: { id: 'pi_ttl' } },
+    });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(claimWebhookDelivery).toHaveBeenCalledWith('stripe', 'fingerprint-de-teste', 4 * 24 * 60 * 60);
+  });
+
+  it('charge.refunded loga paymentIntentId de object.payment_intent, não o id da Charge', async () => {
+    const { logger } = await import('@/lib/logger');
+    prismaMock.stripeConnection.findUnique.mockResolvedValue(CONNECTION);
+    const app = await buildApp();
+    const { body, header } = signedRequest({
+      id: 'evt_refund_1',
+      type: 'charge.refunded',
+      data: { object: { id: 'ch_123', payment_intent: 'pi_456', amount_refunded: 4990 } },
+    });
+
+    const res = await request(app)
+      .post('/webhook/conn-1')
+      .set('Content-Type', 'application/json')
+      .set('Stripe-Signature', header)
+      .send(body);
+
+    expect(res.status).toBe(200);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentIntentId: 'pi_456', objectId: 'ch_123' }),
+      expect.any(String),
+    );
   });
 });

@@ -8,6 +8,7 @@ const baseProps = {
   onSecondaryCtaClick: vi.fn(),
   onGoToLogin: vi.fn(),
   onOpenRoiSimulator: vi.fn(),
+  onOpenCommandSandbox: vi.fn(),
 };
 
 function renderHeadline(overrides: Partial<typeof baseProps> = {}) {
@@ -19,31 +20,20 @@ beforeEach(() => {
 });
 
 describe('HeroEditorialHeadline', () => {
-  it('renderiza título editorial em 3 linhas, lead e CTAs', () => {
+  it('renderiza proposta principal, assinatura em 3 frases e CTAs separados', () => {
     renderHeadline();
 
-    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
-    expect(screen.getByText('Dados')).toBeInTheDocument();
-    expect(screen.getByText('Inteligência')).toBeInTheDocument();
-    expect(screen.getByText('Execução')).toBeInTheDocument();
-    expect(screen.getByText(/Revenue Intelligence/)).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /Agendar demonstração/i }),
-    ).toHaveAttribute('href', '#demonstracao');
-    expect(
-      screen.getByRole('link', { name: /Conhecer os 11 módulos/i }),
-    ).toHaveAttribute('href', '#destaques');
-    // Variante A: nota de copy do ciclo de vendas
-    expect(
-      screen.getByText(/Acelere o ciclo de vendas e aumente a conversão/i),
-    ).toBeInTheDocument();
-  });
-
-  it('variante B exibe a nota alternativa de copy', () => {
-    renderHeadline({ abVariant: 'B' });
-    expect(
-      screen.getByText(/Multiplique a capacidade de vendas da sua equipe/i),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      /Veja onde suas vendas travam e o que fazer a seguir/i,
+    );
+    expect(screen.getByText('Dados que conectam.')).toBeInTheDocument();
+    expect(screen.getByText('Inteligência que decide.')).toBeInTheDocument();
+    expect(screen.getByText('Execução que acontece.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Solicitar demonstração/i })).toHaveAttribute(
+      'href',
+      '#demonstracao',
+    );
+    expect(screen.getByRole('button', { name: /Ver demo interativa/i })).toBeInTheDocument();
   });
 
   it('CTA primário chama callback, rola até #demonstracao e foca o primeiro input', () => {
@@ -60,28 +50,26 @@ describe('HeroEditorialHeadline', () => {
       </div>,
     );
 
-    fireEvent.click(screen.getByRole('link', { name: /Agendar demonstração/i }));
+    fireEvent.click(screen.getByRole('link', { name: /Solicitar demonstração/i }));
     expect(baseProps.onPrimaryCtaClick).toHaveBeenCalledTimes(1);
     expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
 
-    // Foco programado no primeiro campo do formulário (delay de 650ms)
     vi.advanceTimersByTime(700);
     expect(document.getElementById('lead-nome')).toBe(document.activeElement);
     vi.useRealTimers();
   });
 
-  it('CTA secundário chama callback mesmo sem alvo #destaques no DOM', () => {
+  it('CTA secundário abre a demo interativa', () => {
     renderHeadline();
-    fireEvent.click(screen.getByRole('link', { name: /Conhecer os 11 módulos/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Ver demo interativa/i }));
     expect(baseProps.onSecondaryCtaClick).toHaveBeenCalledTimes(1);
+    expect(baseProps.onOpenCommandSandbox).toHaveBeenCalledTimes(1);
   });
 
-  it('botões de ROI e login disparam os respectivos callbacks', () => {
+  it('mantém hierarquia limpa no hero sem links duplicados de simulador, módulos ou entrar', () => {
     renderHeadline();
-    fireEvent.click(screen.getByRole('button', { name: /Simular ROI/ }));
-    expect(baseProps.onOpenRoiSimulator).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: /Acessar Plataforma/ }));
-    expect(baseProps.onGoToLogin).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /Simular pipeline em risco/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Explorar 11 módulos/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Entrar/i })).not.toBeInTheDocument();
   });
 });

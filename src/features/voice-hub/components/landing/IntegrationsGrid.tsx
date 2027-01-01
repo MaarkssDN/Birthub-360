@@ -1,6 +1,6 @@
+import { ArrowUpRight, Globe } from 'lucide-react';
+import { motion } from 'motion/react';
 import type React from 'react';
-import { motion } from 'framer-motion';
-import { Globe, ArrowUpRight } from 'lucide-react';
 
 interface IntegrationItem {
   name: string;

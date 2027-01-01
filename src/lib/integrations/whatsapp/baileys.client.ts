@@ -69,7 +69,10 @@ export class WhatsAppAntiBanThrottler {
   ): Promise<number> {
     const record = this.organizationRecords.get(organizationId);
     const now = Date.now();
-    const plannedDelay = customDelayMs ?? calculateAntiBanDelay();
+    const plannedDelay =
+      customDelayMs !== undefined && Number.isFinite(customDelayMs) && customDelayMs > 0
+        ? Math.min(customDelayMs, MAX_ANTI_BAN_DELAY_MS)
+        : calculateAntiBanDelay();
 
     if (record) {
       const elapsed = now - record.lastDispatchedAt;

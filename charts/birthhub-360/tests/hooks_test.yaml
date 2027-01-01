@@ -1,0 +1,462 @@
+suite: hooks de migração e cleanup
+templates:
+  - configmap.yaml
+  - secret.yaml
+  - migration-job.yaml
+  - cleanup-hook.yaml
+set:
+  image.tag: abc123
+  secrets.DATABASE_URL: postgres://x
+  secrets.REDIS_URL: redis://x
+tests:
+  - it: configmap e secret são hooks peso -10, antes do job -5
+    templates:
+      - configmap.yaml
+      - secret.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook-weight"]
+          value: "-10"
+  - it: job de migração é hook peso -5
+    template: migration-job.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["helm.sh/hook-weight"]
+          value: "-5"
+  - it: sem migrations, configmap volta a recurso comum
+    template: configmap.yaml
+    set:
+      migrations.enabled: false
+    asserts:
+      - isNull:
+          path: metadata.annotations
+  - it: existingSecret não cria Secret nem cleanup dele
+    template: secret.yaml
+    set:
+      existingSecret: ext-secret
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: cleanup cria ServiceAccount post-delete peso -10
+    template: cleanup-hook.yaml
+    documentIndex: 0
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: kind
+          value: ServiceAccount
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360-cleanup
+      - equal:
+          path: metadata.annotations
+          value:
+            helm.sh/hook: post-delete
+            helm.sh/hook-weight: "-10"
+            helm.sh/hook-delete-policy: before-hook-creation
+  - it: cleanup Role só apaga nomes exatos deste release
+    template: cleanup-hook.yaml
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: kind
+          value: Role
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: post-delete
+      - equal:
+          path: metadata.annotations["helm.sh/hook-weight"]
+          value: "-10"
+      - equal:
+          path: rules
+          value:
+            - apiGroups: [""]
+              resources: ["configmaps", "secrets", "serviceaccounts"]
+              resourceNames:
+                - RELEASE-NAME-birthhub-360-config
+                - RELEASE-NAME-birthhub-360-secret
+                - RELEASE-NAME-birthhub-360-cleanup
+              verbs: ["delete"]
+            - apiGroups: ["rbac.authorization.k8s.io"]
+              resources: ["roles", "rolebindings"]
+              resourceNames:
+                - RELEASE-NAME-birthhub-360-cleanup
+              verbs: ["delete"]
+  - it: cleanup RoleBinding liga só a ServiceAccount temporária à Role
+    template: cleanup-hook.yaml
+    documentIndex: 2
+    asserts:
+      - equal:
+          path: kind
+          value: RoleBinding
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: post-delete
+      - equal:
+          path: metadata.annotations["helm.sh/hook-weight"]
+          value: "-10"
+      - equal:
+          path: roleRef
+          value:
+            apiGroup: rbac.authorization.k8s.io
+            kind: Role
+            name: RELEASE-NAME-birthhub-360-cleanup
+      - equal:
+          path: subjects
+          value:
+            - kind: ServiceAccount
+              name: RELEASE-NAME-birthhub-360-cleanup
+  - it: cleanup Job post-delete apaga Secret e ConfigMap antes do RBAC e da SA
+    template: cleanup-hook.yaml
+    documentIndex: 3
+    asserts:
+      - equal:
+          path: kind
+          value: Job
+      - equal:
+          path: metadata.annotations
+          value:
+            helm.sh/hook: post-delete
+            helm.sh/hook-weight: "0"
+            helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+      - equal:
+          path: spec.backoffLimit
+          value: 1
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 120
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-birthhub-360-cleanup
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: curlimages/curl:8.11.1
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '(?s)del "/api/v1/namespaces/\$NAMESPACE/secrets/\$FULLNAME-secret".*del "/api/v1/namespaces/\$NAMESPACE/configmaps/\$FULLNAME-config".*del "/apis/rbac\.authorization\.k8s\.io/v1/namespaces/\$NAMESPACE/rolebindings/\$FULLNAME-cleanup".*del "/apis/rbac\.authorization\.k8s\.io/v1/namespaces/\$NAMESPACE/roles/\$FULLNAME-cleanup".*del "/api/v1/namespaces/\$NAMESPACE/serviceaccounts/\$FULLNAME-cleanup"'
+  - it: existingSecret mantém cleanup só do ConfigMap gerenciado
+    template: cleanup-hook.yaml
+    documentIndex: 1
+    set:
+      existingSecret: ext-secret
+    asserts:
+      - equal:
+          path: rules[0].resourceNames
+          value:
+            - RELEASE-NAME-birthhub-360-config
+            - RELEASE-NAME-birthhub-360-cleanup
+  - it: existingConfigMap mantém cleanup só do Secret gerenciado
+    template: cleanup-hook.yaml
+    documentIndex: 1
+    set:
+      existingConfigMap: ext-config
+    asserts:
+      - equal:
+          path: rules[0].resourceNames
+          value:
+            - RELEASE-NAME-birthhub-360-secret
+            - RELEASE-NAME-birthhub-360-cleanup
+  - it: existingSecret e existingConfigMap não renderizam cleanup
+    template: cleanup-hook.yaml
+    set:
+      existingSecret: ext-secret
+      existingConfigMap: ext-config
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: sem migrations não renderiza cleanup
+    template: cleanup-hook.yaml
+    set:
+      migrations.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: job de migração roda prisma migrate deploy com defaults seguros
+    template: migration-job.yaml
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360-migrate-0
+      - equal:
+          path: metadata.annotations
+          value:
+            helm.sh/hook: pre-install,pre-upgrade
+            helm.sh/hook-weight: "-5"
+            helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+      - equal:
+          path: spec.backoffLimit
+          value: 0
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 300
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: RELEASE-NAME-birthhub-360
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].name
+          value: prisma-migrate
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/maarkssdn/birthub-360:abc123
+      - equal:
+          path: spec.template.spec.containers[0].imagePullPolicy
+          value: IfNotPresent
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: ["npx", "prisma", "migrate", "deploy"]
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: RELEASE-NAME-birthhub-360-config
+            - secretRef:
+                name: RELEASE-NAME-birthhub-360-secret
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            capabilities:
+              drop: ["ALL"]
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: tmp
+              mountPath: /tmp
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
+  - it: job de migração aceita imagem, resources e limites próprios
+    template: migration-job.yaml
+    set:
+      migrations.backoffLimit: 2
+      migrations.activeDeadlineSeconds: 600
+      migrations.image.repository: registry.example.com/migrator
+      migrations.image.tag: v2
+      migrations.resources.limits.cpu: 250m
+      migrations.resources.limits.memory: 256Mi
+      migrations.resources.requests.cpu: 50m
+      migrations.resources.requests.memory: 128Mi
+      imagePullSecrets:
+        - name: registry-secret
+      serviceAccount.create: false
+      serviceAccount.name: external-sa
+    asserts:
+      - equal:
+          path: spec.backoffLimit
+          value: 2
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 600
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: registry-secret
+      - equal:
+          path: spec.template.spec.serviceAccountName
+          value: external-sa
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/migrator:v2
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 250m
+              memory: 256Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+  - it: job de migração consome ConfigMap e Secret externos via envFrom
+    template: migration-job.yaml
+    set:
+      existingConfigMap: ext-config
+      existingSecret: ext-secret
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ext-config
+            - secretRef:
+                name: ext-secret
+  - it: job de migração cai para appVersion sem tag própria nem do app
+    template: migration-job.yaml
+    set:
+      image.tag: ""
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: ghcr.io/maarkssdn/birthub-360:1.0.0
+  - it: sem migrations não renderiza job de migração
+    template: migration-job.yaml
+    set:
+      migrations.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: job de migração herda nodeSelector, affinity e tolerations
+    template: migration-job.yaml
+    set:
+      nodeSelector:
+        disco: ssd
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: disco
+                    operator: In
+                    values: [ssd]
+      tolerations:
+        - key: dedicado
+          operator: Exists
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            disco: ssd
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key
+          value: disco
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: dedicado
+              operator: Exists
+              effect: NoSchedule
+  - it: job de cleanup herda nodeSelector, affinity e tolerations
+    template: cleanup-hook.yaml
+    documentIndex: 3
+    set:
+      nodeSelector:
+        disco: ssd
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: disco
+                    operator: In
+                    values: [ssd]
+      tolerations:
+        - key: dedicado
+          operator: Exists
+          effect: NoSchedule
+    asserts:
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value:
+            disco: ssd
+      - equal:
+          path: spec.template.spec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms[0].matchExpressions[0].key
+          value: disco
+      - equal:
+          path: spec.template.spec.tolerations
+          value:
+            - key: dedicado
+              operator: Exists
+              effect: NoSchedule
+  - it: job de migração herda podAnnotations
+    template: migration-job.yaml
+    set:
+      podAnnotations:
+        exemplo.com/operador: sim
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations
+          value:
+            exemplo.com/operador: sim
+  - it: job de cleanup herda imagePullSecrets e podAnnotations
+    template: cleanup-hook.yaml
+    documentIndex: 3
+    set:
+      imagePullSecrets:
+        - name: registry-secret
+      podAnnotations:
+        exemplo.com/operador: sim
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: registry-secret
+      - equal:
+          path: spec.template.metadata.annotations
+          value:
+            exemplo.com/operador: sim
+  - it: job de cleanup tem volume /tmp emptyDir e security contexts
+    template: cleanup-hook.yaml
+    documentIndex: 3
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts
+          value:
+            - name: tmp
+              mountPath: /tmp
+      - equal:
+          path: spec.template.spec.volumes
+          value:
+            - name: tmp
+              emptyDir:
+                sizeLimit: 256Mi
+      - equal:
+          path: spec.template.spec.securityContext.fsGroup
+          value: 1000
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true

@@ -1,0 +1,86 @@
+[
+  {
+    "id": "synthetic-key-01",
+    "organizationId": "synthetic-org-a",
+    "scopes": [
+      "leads:read",
+      "contacts:read"
+    ],
+    "expiresAt": null,
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-02",
+    "organizationId": "synthetic-org-a",
+    "scopes": [
+      "leads:read",
+      "leads:write"
+    ],
+    "expiresAt": "2027-06-01T00:00:00.000Z",
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-03",
+    "organizationId": "synthetic-org-a",
+    "scopes": [],
+    "expiresAt": null,
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-04",
+    "organizationId": "synthetic-org-a",
+    "scopes": [
+      "*"
+    ],
+    "expiresAt": null,
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-05",
+    "organizationId": "synthetic-org-a",
+    "scopes": [
+      "deals:read"
+    ],
+    "expiresAt": null,
+    "revokedAt": "2026-12-01T00:00:00.000Z"
+  },
+  {
+    "id": "synthetic-key-06",
+    "organizationId": "synthetic-org-b",
+    "scopes": [
+      "deals:read",
+      "deals:write",
+      "reports:read"
+    ],
+    "expiresAt": null,
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-07",
+    "organizationId": "synthetic-org-b",
+    "scopes": [
+      "webhooks:manage"
+    ],
+    "expiresAt": null,
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-08",
+    "organizationId": "synthetic-org-b",
+    "scopes": [
+      "leads:read",
+      "legacy:unknown"
+    ],
+    "expiresAt": "2026-01-01T00:00:00.000Z",
+    "revokedAt": null
+  },
+  {
+    "id": "synthetic-key-09",
+    "organizationId": "synthetic-org-c",
+    "scopes": [
+      "reports:read"
+    ],
+    "expiresAt": null,
+    "revokedAt": null
+  }
+]

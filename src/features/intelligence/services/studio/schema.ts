@@ -256,89 +256,188 @@ export const trainingResultSchema = z.object({
     .max(5),
 });
 
+// Saída da IA da metodologia (SPIN/SNAP/AIDA/MEDDPICC/Challenger) com
+// artefato de cópia (fullwidth/zero-width): type em variante ('ｓｐｉｎ')
+// reprovava no discriminatedUnion e a estratégia inteira era perdida no
+// invokeStructured; item só-invisível contava para o min() das listas e
+// pergunta nas duas grafias duplicava. Texto livre preserva a grafia e
+// perde só o invisível; type desconhecido segue falhando explícito.
+const METHODOLOGY_INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+
+function cleanMethodologyFreeText(value: string): string {
+  return value.replace(METHODOLOGY_INVISIBLE_COPY_CHARS, '').trim();
+}
+
+function methodologyText(min: number, max: number) {
+  return z.string().transform(cleanMethodologyFreeText).pipe(z.string().min(min).max(max));
+}
+
+function methodologyList(itemMin: number, itemMax: number, min: number, max: number) {
+  return z
+    .array(z.string())
+    .transform((values) => {
+      const seen = new Set<string>();
+      return values.map(cleanMethodologyFreeText).filter((value) => {
+        if (!value) return false;
+        const key = value.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    })
+    .pipe(z.array(z.string().min(itemMin).max(itemMax)).min(min).max(max));
+}
+
 export const methodologyMetaSchema = z.object({
-  persona: shortText,
-  icpSize: shortText,
-  fitAssessment: z.string().trim().min(10).max(300),
+  persona: methodologyText(1, 300),
+  icpSize: methodologyText(1, 300),
+  fitAssessment: methodologyText(10, 300),
 });
 
-export const methodologyResultSchema = z.discriminatedUnion('type', [
+const methodologyUnionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('spin'),
     meta: methodologyMetaSchema,
-    situation: z.array(z.string().trim().min(10).max(700)).min(3).max(5),
-    problem: z.array(z.string().trim().min(10).max(700)).min(3).max(5),
-    implication: z.array(z.string().trim().min(10).max(700)).min(3).max(5),
-    needPayoff: z.array(z.string().trim().min(10).max(700)).min(3).max(5),
+    situation: methodologyList(10, 700, 3, 5),
+    problem: methodologyList(10, 700, 3, 5),
+    implication: methodologyList(10, 700, 3, 5),
+    needPayoff: methodologyList(10, 700, 3, 5),
   }),
   z.object({
     type: z.literal('snap'),
     meta: methodologyMetaSchema,
     simple: z.object({
-      description: z.string().trim().min(20).max(1_000),
-      checklist: z.array(z.string().trim().min(5).max(300)).min(2).max(5),
+      description: methodologyText(20, 1_000),
+      checklist: methodologyList(5, 300, 2, 5),
     }),
     invaluable: z.object({
-      description: z.string().trim().min(20).max(1_000),
-      differentiator: z.string().trim().min(10).max(500),
+      description: methodologyText(20, 1_000),
+      differentiator: methodologyText(10, 500),
     }),
     align: z.object({
-      description: z.string().trim().min(20).max(1_000),
-      strategicFit: z.string().trim().min(10).max(500),
+      description: methodologyText(20, 1_000),
+      strategicFit: methodologyText(10, 500),
     }),
     priorities: z.object({
-      description: z.string().trim().min(20).max(1_000),
-      urgencyTrigger: z.string().trim().min(10).max(500),
+      description: methodologyText(20, 1_000),
+      urgencyTrigger: methodologyText(10, 500),
     }),
   }),
   z.object({
     type: z.literal('aida'),
     meta: methodologyMetaSchema,
-    attention: z.object({ hook: shortText, opening: z.string().trim().min(20).max(1_000) }),
-    interest: z.object({ body: z.string().trim().min(20).max(1_500) }),
-    desire: z.object({ proof: z.string().trim().min(20).max(1_500) }),
-    action: z.object({ cta: z.string().trim().min(10).max(500) }),
+    attention: z.object({
+      hook: methodologyText(1, 300),
+      opening: methodologyText(20, 1_000),
+    }),
+    interest: z.object({ body: methodologyText(20, 1_500) }),
+    desire: z.object({ proof: methodologyText(20, 1_500) }),
+    action: z.object({ cta: methodologyText(10, 500) }),
   }),
   z.object({
     type: z.literal('meddpicc'),
     meta: methodologyMetaSchema,
-    metrics: z.string().trim().min(10).max(700),
-    economicBuyer: z.string().trim().min(10).max(700),
-    decisionCriteria: z.string().trim().min(10).max(700),
-    decisionProcess: z.string().trim().min(10).max(700),
-    paperProcess: z.string().trim().min(10).max(700),
-    identifiedPain: z.string().trim().min(10).max(700),
-    champion: z.string().trim().min(10).max(700),
-    competitors: z.string().trim().min(10).max(700),
+    metrics: methodologyText(10, 700),
+    economicBuyer: methodologyText(10, 700),
+    decisionCriteria: methodologyText(10, 700),
+    decisionProcess: methodologyText(10, 700),
+    paperProcess: methodologyText(10, 700),
+    identifiedPain: methodologyText(10, 700),
+    champion: methodologyText(10, 700),
+    competitors: methodologyText(10, 700),
   }),
   z.object({
     type: z.literal('challenger'),
     meta: methodologyMetaSchema,
-    teach: z.object({ title: shortText, script: z.string().trim().min(20).max(1_500) }),
-    tailor: z.object({ title: shortText, script: z.string().trim().min(20).max(1_500) }),
-    takeControl: z.object({ title: shortText, script: z.string().trim().min(20).max(1_500) }),
+    teach: z.object({ title: methodologyText(1, 300), script: methodologyText(20, 1_500) }),
+    tailor: z.object({ title: methodologyText(1, 300), script: methodologyText(20, 1_500) }),
+    takeControl: z.object({
+      title: methodologyText(1, 300),
+      script: methodologyText(20, 1_500),
+    }),
   }),
 ]);
+
+export const methodologyResultSchema = z.preprocess((value) => {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    if (typeof record.type === 'string') {
+      return {
+        ...record,
+        type: record.type
+          .normalize('NFKC')
+          .replace(METHODOLOGY_INVISIBLE_COPY_CHARS, '')
+          .trim()
+          .toLowerCase(),
+      };
+    }
+  }
+  return value;
+}, methodologyUnionSchema);
 
 export const superagentAiResultSchema = z.object({
   summary: z.string().trim().min(20).max(700),
   systemPrompt: z.string().trim().min(200).max(8_000),
 });
 
+// Saída da IA do roleplay com artefato de cópia (fullwidth/zero-width): nota
+// textual em variante ('８５', '70,0') reprovava no z.number() cru e a
+// avaliação inteira era perdida no invokeStructured; texto só-invisível
+// contava para o min() (trim não remove zero-width) e passava como
+// réplica/resumo válido em branco; força nas duas grafias duplicava.
+// Texto livre preserva a grafia e perde só o invisível; nota só-invisível/
+// fração/fora de 0–100 falha explícito — nunca nota fabricada
+// (roleplay/AGENTS.md: falha de IA explícita e testada).
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+
+function cleanRoleplayFreeText(value: string): string {
+  return value.replace(INVISIBLE_COPY_CHARS, '').trim();
+}
+
+function roleplayFreeText(min: number, max: number) {
+  return z.string().transform(cleanRoleplayFreeText).pipe(z.string().min(min).max(max));
+}
+
+const roleplayScore = z
+  .union([z.number(), z.string()])
+  .transform((value) =>
+    typeof value === 'number'
+      ? value
+      : Number(
+          value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim().replace(',', '.') ||
+            Number.NaN,
+        ),
+  )
+  .pipe(z.number().int().min(0).max(100));
+
+const roleplayFreeTextList = z
+  .array(z.string())
+  .transform((values) => {
+    const seen = new Set<string>();
+    return values.map(cleanRoleplayFreeText).filter((value) => {
+      if (!value) return false;
+      const key = value.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  })
+  .pipe(z.array(z.string().min(3).max(300)).min(1).max(6));
+
 export const roleplayResultSchema = z.object({
-  reply: z.string().trim().min(10).max(1_200),
-  feedback: z.string().trim().min(10).max(800),
-  clarity: z.number().int().min(0).max(100),
-  objectionHandling: z.number().int().min(0).max(100),
+  reply: roleplayFreeText(10, 1_200),
+  feedback: roleplayFreeText(10, 800),
+  clarity: roleplayScore,
+  objectionHandling: roleplayScore,
 });
 
 // Parecer técnico da sessão completa (não de um turno isolado) — ver generateRoleplayEvaluation.
 export const roleplayEvaluationResultSchema = z.object({
-  overallScore: z.number().int().min(0).max(100),
-  clarityScore: z.number().int().min(0).max(100),
-  objectionHandlingScore: z.number().int().min(0).max(100),
-  closingScore: z.number().int().min(0).max(100),
-  strengths: z.array(z.string().trim().min(3).max(300)).min(1).max(6),
-  improvements: z.array(z.string().trim().min(3).max(300)).min(1).max(6),
-  summary: z.string().trim().min(30).max(1_200),
+  overallScore: roleplayScore,
+  clarityScore: roleplayScore,
+  objectionHandlingScore: roleplayScore,
+  closingScore: roleplayScore,
+  strengths: roleplayFreeTextList,
+  improvements: roleplayFreeTextList,
+  summary: roleplayFreeText(30, 1_200),
 });

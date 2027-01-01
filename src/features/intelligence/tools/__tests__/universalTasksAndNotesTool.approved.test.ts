@@ -136,13 +136,21 @@ describe('isTasksAndNotesWrite / findForeignTarget', () => {
   it('empresa de outro tenant é apontada, filtrando pela organização', async () => {
     m.companyFindFirst.mockResolvedValue(null);
     expect(await findForeignTarget(ORG, { companyId: 'co-x' })).toBe('Empresa co-x');
-    expect(m.companyFindFirst.mock.calls[0][0].where).toEqual({ id: 'co-x', organizationId: ORG });
+    expect(m.companyFindFirst.mock.calls[0][0].where).toEqual({
+      id: 'co-x',
+      organizationId: ORG,
+      deletedAt: null,
+    });
   });
 
   it('contato de outro tenant é apontado, filtrando pela organização', async () => {
     m.contactFindFirst.mockResolvedValue(null);
     expect(await findForeignTarget(ORG, { contactId: 'ct-x' })).toBe('Contato ct-x');
-    expect(m.contactFindFirst.mock.calls[0][0].where).toEqual({ id: 'ct-x', organizationId: ORG });
+    expect(m.contactFindFirst.mock.calls[0][0].where).toEqual({
+      id: 'ct-x',
+      organizationId: ORG,
+      deletedAt: null,
+    });
   });
 
   it('todos os vínculos do tenant: null', async () => {

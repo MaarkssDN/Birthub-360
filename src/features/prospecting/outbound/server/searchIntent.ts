@@ -60,6 +60,18 @@ function asNonEmptyString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
+// Número só de number ou string numérica não-branca: ''/'  '/true/[] viram
+// Number(...) 0/1 e fingiam um valor informado (radiusKm '' bloqueava a busca
+// como raio zero; limit '' virava 1 em vez do padrão). Branco = ausente.
+function asFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const num = Number(value);
+    return Number.isFinite(num) ? num : undefined;
+  }
+  return undefined;
+}
+
 // Cargo mal formado no array não invalida a busca inteira - só é descartado.
 function asStringArray(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
@@ -83,11 +95,7 @@ export function parseSearchIntent(body: RawSearchIntentInput): SearchIntent {
 
   // Preserva um radiusKm inválido (ex: negativo) em vez de descartá-lo em silêncio -
   // é o validator, não o parser, quem decide se o valor é aceitável.
-  const radiusKmNum = Number(body.radiusKm);
-  const radiusKm =
-    body.radiusKm !== undefined && body.radiusKm !== null && Number.isFinite(radiusKmNum)
-      ? radiusKmNum
-      : undefined;
+  const radiusKm = asFiniteNumber(body.radiusKm);
 
   const requestedFields: string[] = [];
   if (segment) requestedFields.push('segment');
@@ -102,8 +110,8 @@ export function parseSearchIntent(body: RawSearchIntentInput): SearchIntent {
 
   const derivedQuery = [segment, city, region, companyType].filter(Boolean).join(' ');
 
-  const limitNum = Number(body.limit);
-  const targetCount = Math.min(Math.max(1, Number.isFinite(limitNum) ? limitNum : 3), 10);
+  const limitNum = asFiniteNumber(body.limit);
+  const targetCount = Math.min(Math.max(1, Math.floor(limitNum ?? 3)), 10);
 
   return {
     entity: 'company',

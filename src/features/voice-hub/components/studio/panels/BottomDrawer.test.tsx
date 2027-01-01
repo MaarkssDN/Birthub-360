@@ -19,7 +19,7 @@ describe('BottomDrawer accessibility', () => {
     const user = userEvent.setup();
     render(<BottomDrawer />);
 
-    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }));
 
     const keyField = screen.getByLabelText('Nome da variável de telemetria');
     const valueField = screen.getByLabelText('Valor da variável de telemetria');

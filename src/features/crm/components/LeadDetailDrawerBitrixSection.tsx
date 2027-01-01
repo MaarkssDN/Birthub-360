@@ -1,7 +1,9 @@
 import { Globe } from 'lucide-react';
 import type { Lead } from '../../../types/index.js';
+import { leadBitrixSyncState } from './leadDrawerSectionsCopy.js';
 
 export function LeadDetailDrawerBitrixSection({ lead }: { lead: Lead }) {
+  const bitrix = leadBitrixSyncState(lead);
   return (
     /* Seção de status Bitrix24 — a ação de enviar/reenviar vive na LeadActionBar
        (topo do drawer); esta seção só exibe o estado da sincronização. */
@@ -12,15 +14,13 @@ export function LeadDetailDrawerBitrixSection({ lead }: { lead: Lead }) {
       <div className="bg-surface-2/40 p-4 rounded-2xl border border-line space-y-3">
         <div>
           <span className="text-[10px] text-ink-2 font-bold uppercase block">Status no Portal</span>
-          {lead.bitrixLeadId || lead.bitrixDealId ? (
+          {bitrix.syncedId ? (
             <div className="flex items-center gap-1.5 mt-0.5">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-500/15 border border-sky-500/30 text-sky-700 dark:text-sky-300">
-                🌐 Sincronizado (#{lead.bitrixLeadId || lead.bitrixDealId})
+                🌐 Sincronizado (#{bitrix.syncedId})
               </span>
-              {lead.bitrixSyncedAt && (
-                <span className="text-[10px] text-ink-2">
-                  · {new Date(lead.bitrixSyncedAt).toLocaleDateString('pt-BR')}
-                </span>
+              {bitrix.syncedAtLabel && (
+                <span className="text-[10px] text-ink-2">· {bitrix.syncedAtLabel}</span>
               )}
             </div>
           ) : (
@@ -29,9 +29,9 @@ export function LeadDetailDrawerBitrixSection({ lead }: { lead: Lead }) {
             </span>
           )}
         </div>
-        {lead.bitrixSyncError && (
+        {bitrix.syncError && (
           <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 text-xs">
-            ⚠️ Falha na sincronização: {lead.bitrixSyncError}
+            ⚠️ Falha na sincronização: {bitrix.syncError}
           </div>
         )}
       </div>

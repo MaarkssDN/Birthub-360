@@ -16,7 +16,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/ui/Button.js';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { EmptyState } from '../../../components/ui/EmptyState.js';
@@ -66,7 +66,11 @@ export function ContactList() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
   const [enrichingId, setEnrichingId] = useState<string | null>(null);
-  const [detailContactId, setDetailContactId] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  // Deep link (push/notificação): ?contact=<id> abre o detalhe direto.
+  const [detailContactId, setDetailContactId] = useState<string | null>(() =>
+    searchParams.get('contact'),
+  );
   // Ordenação server-side (piloto TanStack Table): [] = ordem atual do servidor
   // (createdAt desc). Só Contato (name) e Seniority são ordenáveis no piloto.
   const [sorting, setSorting] = useState<DataTableSortingState>([]);

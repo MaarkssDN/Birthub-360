@@ -97,3 +97,63 @@ describe('findPeopleViaDomainSearch — já preenchia `.error` (comportamento de
     expect(result.error).toBeDefined();
   }, 15_000);
 });
+
+describe('hunter — payload fora do contrato (pilha Elisa)', () => {
+  it('email-finder: data nula / email e score fora do tipo viram email null sem error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { data: { email: 42, score: 'alto' } })),
+    );
+    await expect(findEmailViaHunter('empresa.com.br', 'João Silva')).resolves.toEqual({
+      email: null,
+      score: undefined,
+    });
+
+    await resetProviderCacheForTests();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    await expect(findEmailViaHunter('outra.com.br', 'Maria Lima')).resolves.toEqual({
+      email: null,
+      score: undefined,
+    });
+  });
+
+  it('domain-search: emails não-array vira lista vazia sem error', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { data: { emails: 'oops' } })),
+    );
+    await expect(findPeopleViaDomainSearch('empresa.com.br', 5)).resolves.toEqual({
+      contacts: [],
+    });
+  });
+
+  it('domain-search: filtra itens não-objeto e campos fora do tipo não vazam', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          data: {
+            emails: [
+              null,
+              'lixo',
+              42,
+              {
+                first_name: 'Bia',
+                last_name: 'Lima',
+                position: 7,
+                value: { email: 'bia@empresa.com.br' },
+                phone_number: 11999999999,
+                linkedin: ['https://linkedin.com/in/bia'],
+              },
+            ],
+          },
+        }),
+      ),
+    );
+    const result = await findPeopleViaDomainSearch('empresa.com.br', 5);
+    expect(result.error).toBeUndefined();
+    expect(result.contacts).toEqual([
+      { name: 'Bia Lima', title: null, email: null, phone: null, linkedin_url: null },
+    ]);
+  });
+});

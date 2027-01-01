@@ -1,5 +1,5 @@
+import { Mic, MicOff, Play, RotateCcw, Save } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { Play, Mic, MicOff, Save, RotateCcw } from 'lucide-react';
 import { logger } from '../../../../lib/logger.js';
 
 interface SpeechRecognitionResultLike {
@@ -224,7 +224,10 @@ export default function PlaygroundPage() {
     }
 
     if (!('SpeechRecognition' in window || 'webkitSpeechRecognition' in window)) {
-      alert('Seu navegador não suporta reconhecimento de voz.');
+      setMessages((prev) => [
+        ...prev,
+        { role: 'agent', text: 'Seu navegador não suporta reconhecimento de voz.' },
+      ]);
       return;
     }
 
@@ -285,7 +288,9 @@ export default function PlaygroundPage() {
           </button>
           <button
             type="button"
-            className="px-4 py-2 bg-brand text-white rounded-lg hover:opacity-95 text-sm font-medium flex items-center gap-2 transition-opacity"
+            disabled
+            title="Salvar versão ainda não disponível — sem integração real"
+            className="px-4 py-2 bg-brand text-white rounded-lg text-sm font-medium flex items-center gap-2 opacity-40 cursor-not-allowed"
           >
             <Save className="h-4 w-4" /> Salvar Versão
           </button>
@@ -301,6 +306,7 @@ export default function PlaygroundPage() {
             onChange={(e) => setPrompt(e.target.value)}
             className="w-full h-[400px] p-4 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-brand outline-none resize-none"
             placeholder="Digite o System Prompt aqui..."
+            aria-label="System Prompt do agente em teste"
           />
           <div className="mt-4 space-y-4">
             <div>
@@ -308,11 +314,13 @@ export default function PlaygroundPage() {
                 htmlFor={`${fieldId}-modelo`}
                 className="block text-xs font-bold text-slate-500 mb-1"
               >
-                Modelo
+                Modelo (padrão do servidor)
               </label>
               <select
                 id={`${fieldId}-modelo`}
-                className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm"
+                disabled
+                title="Seleção de modelo ainda não aplicada — o endpoint de chat usa o modelo padrão"
+                className="w-full p-2 border border-slate-300 rounded-lg bg-white text-sm opacity-50 cursor-not-allowed"
               >
                 <option>GPT-4 Turbo</option>
                 <option>GPT-3.5 Turbo</option>
@@ -323,11 +331,13 @@ export default function PlaygroundPage() {
                 htmlFor={`${fieldId}-temperatura`}
                 className="block text-xs font-bold text-slate-500 mb-1"
               >
-                Temperatura (0.7)
+                Temperatura (não aplicada)
               </label>
               <input
                 id={`${fieldId}-temperatura`}
                 type="range"
+                disabled
+                title="Temperatura ainda não aplicada — o endpoint de chat não recebe este parâmetro"
                 className="w-full accent-brand"
                 min="0"
                 max="1"

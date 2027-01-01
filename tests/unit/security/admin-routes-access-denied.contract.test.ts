@@ -19,7 +19,10 @@ const { authGetSessionMock } = vi.hoisted(() => ({ authGetSessionMock: vi.fn() }
 vi.mock('@/lib/auth.js', () => ({
   auth: { api: { getSession: (...args: unknown[]) => authGetSessionMock(...args) } },
 }));
-vi.mock('@/config/access-policy.js', () => ({ isAuthorizedLoginEmail: () => true }));
+vi.mock('@/config/access-policy.js', () => ({
+  isAuthorizedLoginEmail: () => true,
+  normalizeLoginEmail: (email: string) => email.trim().toLowerCase(),
+}));
 
 import { applyRateLimiters } from '@/bootstrap/rateLimiters.js';
 import { mountFeatureRoutes } from '@/bootstrap/routes.js';

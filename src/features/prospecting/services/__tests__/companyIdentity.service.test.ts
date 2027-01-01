@@ -33,6 +33,7 @@ describe('resolveCompanyIdentity — fallback por nome não reabre empresa soft-
 
     expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
       where: expect.objectContaining({ organizationId: 'org-1', deletedAt: null }),
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
   });
 
@@ -46,5 +47,68 @@ describe('resolveCompanyIdentity — fallback por nome não reabre empresa soft-
     });
 
     expect(result).toEqual({ company: activeCompany, method: 'name-heuristic' });
+  });
+});
+
+describe('resolveCompanyIdentity — limites (FIX-PROSPECCAO-10)', () => {
+  it('tenant ou nome vazios não consultam o banco nem casam empresa vazia', async () => {
+    const result = await resolveCompanyIdentity({ organizationId: ' ', tradeName: '  ' });
+    expect(result).toEqual({ company: null, method: 'none' });
+    expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveCompanyIdentity — artefato de cópia (FIX-PROSPECCAO-43)', () => {
+  it('tenant/nome fullwidth ou com zero-width consultam a forma limpa', async () => {
+    prismaMock.company.findFirst.mockResolvedValue(null);
+
+    await resolveCompanyIdentity({
+      organizationId: 'ｏｒｇ-１\u200b',
+      tradeName: 'Ａｃｍｅ\ufeff Ｌｔｄａ',
+      legalName: 'Ａｃｍｅ Ｓ．Ａ．',
+    });
+
+    expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
+      where: {
+        organizationId: 'org-1',
+        deletedAt: null,
+        OR: [
+          { tradeName: { equals: 'Acme Ltda', mode: 'insensitive' } },
+          { legalName: { equals: 'Acme S.A.', mode: 'insensitive' } },
+        ],
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+  });
+
+  it('tenant ou nome só-invisível não consulta tenant/empresa fantasma; legalName só-invisível cai para o tradeName', async () => {
+    const ghostTenant = await resolveCompanyIdentity({
+      organizationId: '\u200b\ufeff',
+      tradeName: 'Acme Ltda',
+    });
+    const ghostName = await resolveCompanyIdentity({
+      organizationId: 'org-1',
+      tradeName: '\u200b\ufeff',
+    });
+    expect(ghostTenant).toEqual({ company: null, method: 'none' });
+    expect(ghostName).toEqual({ company: null, method: 'none' });
+    expect(prismaMock.company.findFirst).not.toHaveBeenCalled();
+
+    prismaMock.company.findFirst.mockResolvedValue(null);
+    await resolveCompanyIdentity({
+      organizationId: 'org-1',
+      tradeName: 'Acme Ltda',
+      legalName: '\u200b\ufeff',
+    });
+    expect(prismaMock.company.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [
+            { tradeName: { equals: 'Acme Ltda', mode: 'insensitive' } },
+            { legalName: { equals: 'Acme Ltda', mode: 'insensitive' } },
+          ],
+        }),
+      }),
+    );
   });
 });

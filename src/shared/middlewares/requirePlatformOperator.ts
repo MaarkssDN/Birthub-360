@@ -22,19 +22,26 @@ function timingSafeStringEqual(a: string, b: string): boolean {
  * montar este middleware diretamente).
  */
 export function isPlatformOperatorTokenConfigured(): boolean {
-  return Boolean(env.PLATFORM_OPERATOR_TOKEN);
+  // FIX-AUTH-99 — token só de espaços é "não configurado" (mesma semântica
+  // do preprocess de env.ts e do operator-token-rotation): Boolean('   ')
+  // tratava branco como segredo válido e quem apresentasse branco passava.
+  const token: unknown = env.PLATFORM_OPERATOR_TOKEN;
+  return typeof token === 'string' && token.trim().length > 0;
 }
 
 export function isValidPlatformOperatorToken(candidate: string | null | undefined): boolean {
-  if (!env.PLATFORM_OPERATOR_TOKEN) return false;
-  if (!candidate) return false;
-  return timingSafeStringEqual(candidate, env.PLATFORM_OPERATOR_TOKEN);
+  if (!isPlatformOperatorTokenConfigured()) return false;
+  // FIX-AUTH-99 — candidato fora da forma string (array de header repetido
+  // do http cru, número/objeto de contexto parcial) lançava TypeError em
+  // Buffer.from em vez de negar fail-closed.
+  if (typeof candidate !== 'string' || candidate.length === 0) return false;
+  return timingSafeStringEqual(candidate, env.PLATFORM_OPERATOR_TOKEN as string);
 }
 
 // Este app não monta `cookie-parser` globalmente (`req.cookies` não existe) — em vez de adicionar
 // uma dependência nova só para um único cookie de uso estreito, parseia o header `Cookie` cru.
-function readRawCookie(req: Request, name: string): string | null {
-  const header = req.headers.cookie;
+function readRawCookie(headers: Record<string, unknown>, name: string): string | null {
+  const header = headers.cookie;
   if (typeof header !== 'string') return null;
   for (const part of header.split(';')) {
     const separatorIndex = part.indexOf('=');
@@ -74,8 +81,14 @@ export function requirePlatformOperator(req: Request, res: Response, next: NextF
     return;
   }
 
-  const headerToken = req.headers[HEADER_NAME];
-  const cookieToken = readRawCookie(req, COOKIE_NAME);
+  // FIX-AUTH-99 — headers ausentes/não-objeto (mount sem o Express
+  // canônico) lançavam TypeError em vez do 403 fail-closed.
+  const headers: Record<string, unknown> =
+    req.headers != null && typeof req.headers === 'object' && !Array.isArray(req.headers)
+      ? (req.headers as Record<string, unknown>)
+      : {};
+  const headerToken = headers[HEADER_NAME];
+  const cookieToken = readRawCookie(headers, COOKIE_NAME);
 
   const candidate =
     (typeof headerToken === 'string' && headerToken) ||
@@ -91,12 +104,18 @@ export function requirePlatformOperator(req: Request, res: Response, next: NextF
   // cookie a cada requisição quando ele já é a própria fonte da validação.
   // Query parameter ?operator_token= foi proibido para evitar vazamento em logs/Referer/histórico.
   if (candidate !== cookieToken) {
-    res.cookie(COOKIE_NAME, candidate, {
-      httpOnly: true,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: COOKIE_MAX_AGE_MS,
-    });
+    // FIX-AUTH-99 — cookie é só conveniência: se setar lançar (headers já
+    // enviados), o operador já validado não vira 500; next segue.
+    try {
+      res.cookie(COOKIE_NAME, candidate, {
+        httpOnly: true,
+        secure: env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: COOKIE_MAX_AGE_MS,
+      });
+    } catch {
+      // best-effort, mesma classe do logger das FIX-AUTH-75/78/81/92/94
+    }
   }
 
   next();

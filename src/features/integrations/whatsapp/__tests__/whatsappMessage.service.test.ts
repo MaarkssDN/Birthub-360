@@ -485,6 +485,24 @@ describe('persistWhatsAppMessage — opt-out inbound sem lead aberto + purga de 
     expect(whatsappCommandQueueMock.getJobs).not.toHaveBeenCalled();
   });
 
+  it('STOP duplicado com o MESMO waMessageId (reentrega do Baileys) não gera segundo OptOutRecord', async () => {
+    // Idempotência ponta a ponta: a reentrega do mesmo evento para antes do bloco de
+    // opt-out, então nem create de mensagem nem create de OptOutRecord acontecem de novo.
+    messageMock.findUnique.mockResolvedValue({ id: 'existing-stop' });
+
+    await persistWhatsAppMessage({
+      organizationId: ORG,
+      waMessageId: 'm-stop-reentrega',
+      direction: 'inbound',
+      remoteJid: STOP_JID,
+      body: 'STOP',
+    });
+
+    expect(messageMock.create).not.toHaveBeenCalled();
+    expect(optOutRecordMock.create).not.toHaveBeenCalled();
+    expect(whatsappCommandQueueMock.getJobs).not.toHaveBeenCalled();
+  });
+
   it('STOP em mensagem OUTBOUND (enviada por nós) não registra opt-out', async () => {
     queryRawMock.mockResolvedValue([{ id: 'cont-1', email: null }]);
     leadMock.findFirst.mockResolvedValue(null);

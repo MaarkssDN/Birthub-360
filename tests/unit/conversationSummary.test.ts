@@ -1,7 +1,10 @@
 // Destino no repo (após destrave do clone): tests/unit/conversationSummary.test.ts
 // Fixtures sintéticas inline para não criar caminho novo sem convenção confirmada.
 import { describe, expect, it } from 'vitest';
-import { analyzeConversationPtBr } from '../../src/lib/ai/nlp/conversationSummary.js';
+import {
+  analyzeConversationPtBr,
+  redactBasicPii,
+} from '../../src/lib/ai/nlp/conversationSummary.js';
 
 describe('75 Yara — resumo e sentimento de conversa pt-BR', () => {
   it('classifica conversa positiva e extrai ação', () => {
@@ -30,6 +33,18 @@ describe('75 Yara — resumo e sentimento de conversa pt-BR', () => {
       },
     ]);
     expect(result.summary).not.toContain('cliente.exemplo@teste.invalid');
+  });
+
+  it('redige CPF formatado e telefone; CPF cru, nome e endereço ficam no contrato Teca/Gaia', () => {
+    const formatted = redactBasicPii('CPF 000.000.000-00 e fone (11) 98888-7777.');
+    expect(formatted).toContain('[cpf removido]');
+    expect(formatted).toContain('[telefone removido]');
+    expect(formatted).not.toContain('000.000.000-00');
+    expect(formatted).not.toContain('98888-7777');
+    const raw = redactBasicPii('CPF 00000000000 da Maria Exemplo na Rua das Flores 10');
+    expect(raw).toContain('00000000000');
+    expect(raw).toContain('Maria Exemplo');
+    expect(raw).toContain('Rua das Flores');
   });
 
   it('conversa vazia é NEUTRAL com resumo explícito', () => {
@@ -123,14 +138,11 @@ describe('75 Yara — urgência derivada dos sinais', () => {
 
   it('MEDIA com insatisfação sem churn e BAIXA em conversa positiva', () => {
     expect(
-      analyzeConversationPtBr([
-        { role: 'cliente', text: 'Isso foi um descaso comigo.' },
-      ]).urgency,
+      analyzeConversationPtBr([{ role: 'cliente', text: 'Isso foi um descaso comigo.' }]).urgency,
     ).toBe('MEDIA');
     expect(
-      analyzeConversationPtBr([
-        { role: 'cliente', text: 'Achei ótimo, muito bom o retorno.' },
-      ]).urgency,
+      analyzeConversationPtBr([{ role: 'cliente', text: 'Achei ótimo, muito bom o retorno.' }])
+        .urgency,
     ).toBe('BAIXA');
   });
 });
@@ -164,9 +176,8 @@ describe('75 Yara — próximo passo sugerido', () => {
 
   it('pergunta em aberto vira próximo passo; sem pendência, acompanhamento', () => {
     expect(
-      analyzeConversationPtBr([
-        { role: 'cliente', text: 'O desconto vale até quando?' },
-      ]).suggestedNextStep,
+      analyzeConversationPtBr([{ role: 'cliente', text: 'O desconto vale até quando?' }])
+        .suggestedNextStep,
     ).toContain('perguntas em aberto');
     expect(
       analyzeConversationPtBr([

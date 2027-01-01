@@ -1,5 +1,10 @@
 import type { CadenceRateLimitPort } from '../application/rateLimitService.js';
-import { extractEmailDomain, type LastSentTouch } from '../domain/rateLimit.js';
+import { normalizeOptOutChannel } from '../domain/optOut.js';
+import {
+  cleanRateLimitCopyText,
+  extractEmailDomain,
+  type LastSentTouch,
+} from '../domain/rateLimit.js';
 import type { InMemoryCadenceRunRepository } from './InMemoryCadenceRunRepository.js';
 
 /**
@@ -15,6 +20,18 @@ import type { InMemoryCadenceRunRepository } from './InMemoryCadenceRunRepositor
  * existe via `Lead.contact.email` no schema real) — por isso o construtor recebe um resolvedor de
  * e-mail por `leadId`, equivalente ao `LeadSubjectResolver` já usado pelo resto do teste.
  */
+function countsAsDeliveredTouch(attempt: { result: string; providerMessageId?: string | null }) {
+  // 'pending' (voz aguardando webhook) e sua forma persistida skipped+providerMessageId
+  // já atingiram o contato — contam para cap/espaçamento igual a 'sent'.
+  // FIX-CADENCIAS-47: resultado legado em variante conta igual.
+  const result = cleanRateLimitCopyText(attempt.result)?.toLowerCase();
+  return (
+    result === 'sent' ||
+    result === 'pending' ||
+    (result === 'skipped' && attempt.providerMessageId != null)
+  );
+}
+
 export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
   constructor(
     private readonly runRepo: InMemoryCadenceRunRepository,
@@ -30,10 +47,10 @@ export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
     const runs = await this.runRepo.listByOrganization(organizationId);
     let count = 0;
     for (const run of runs) {
-      if (run.leadId !== leadId) continue;
+      if (cleanRateLimitCopyText(run.leadId) !== cleanRateLimitCopyText(leadId)) continue;
       for (const attempt of run.attempts) {
         if (
-          attempt.result === 'sent' &&
+          countsAsDeliveredTouch(attempt) &&
           attempt.attemptedAt >= since &&
           attempt.attemptedAt <= until
         )
@@ -54,19 +71,22 @@ export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
     const distinctLeadIds = new Set<string>();
     for (const run of runs) {
       const email = this.resolveEmail(run.leadId);
-      if (extractEmailDomain(email) !== emailDomain) continue;
+      if (extractEmailDomain(email) !== extractEmailDomain(`x@${emailDomain}`)) continue;
       const hasSentEmailInWindow = run.attempts.some(
         (a) =>
-          a.channel === 'email' &&
-          a.result === 'sent' &&
+          normalizeOptOutChannel(a.channel) === 'email' &&
+          cleanRateLimitCopyText(a.result)?.toLowerCase() === 'sent' &&
           a.attemptedAt >= since &&
           a.attemptedAt <= until,
       );
-      if (hasSentEmailInWindow) distinctLeadIds.add(run.leadId);
+      if (hasSentEmailInWindow) {
+        const cleanLeadId = cleanRateLimitCopyText(run.leadId);
+        if (cleanLeadId) distinctLeadIds.add(cleanLeadId);
+      }
     }
     return {
       distinctRecipientsToday: distinctLeadIds.size,
-      currentLeadAlreadyCounted: distinctLeadIds.has(leadId),
+      currentLeadAlreadyCounted: distinctLeadIds.has(cleanRateLimitCopyText(leadId) ?? ''),
     };
   }
 
@@ -74,11 +94,12 @@ export class InMemoryCadenceRateLimitPort implements CadenceRateLimitPort {
     const runs = await this.runRepo.listByOrganization(organizationId);
     let last: LastSentTouch | null = null;
     for (const run of runs) {
-      if (run.leadId !== leadId) continue;
+      if (cleanRateLimitCopyText(run.leadId) !== cleanRateLimitCopyText(leadId)) continue;
       for (const attempt of run.attempts) {
-        if (attempt.result !== 'sent') continue;
+        if (!countsAsDeliveredTouch(attempt)) continue;
         if (!last || attempt.attemptedAt > last.attemptedAt) {
-          last = { channel: attempt.channel, attemptedAt: attempt.attemptedAt };
+          const channel = normalizeOptOutChannel(attempt.channel);
+          if (channel) last = { channel, attemptedAt: attempt.attemptedAt };
         }
       }
     }

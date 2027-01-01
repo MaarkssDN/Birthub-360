@@ -64,10 +64,52 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             return
         }
         if SceneDelegate.validTabs.contains(tab) {
-            navigateWebView(to: "/app/\(tab)")
+            // Caminho profundo + query allowlistada (FIX-PUSH-MOBILE-20261215),
+            // espelhando handler.ts/MainActivity.java: o push abre a entidade
+            // (ex.: birthhub360://crm?lead=<id>), não só a aba. Segmento inseguro
+            // ou query fora da allowlist não é preservado.
+            guard let suffix = SceneDelegate.deepLinkSuffix(from: url) else {
+                showInvalidDeepLinkError(tab: tab)
+                return
+            }
+            navigateWebView(to: "/app/\(tab)\(suffix)")
         } else {
             showInvalidDeepLinkError(tab: tab)
         }
+    }
+
+    private static let queryAllowlist: Set<String> = [
+        "lead", "deal", "contact", "company", "activity", "tab", "filtro", "funnel",
+    ]
+
+    private static func deepLinkSuffix(from url: URL) -> String? {
+        let segments = url.pathComponents.filter { $0 != "/" }
+        if segments.count > 6 { return nil }
+        var suffix = ""
+        for segment in segments {
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "._~-"))
+            if segment.isEmpty || segment == "." || segment == ".."
+                || segment.unicodeScalars.contains(where: { !allowed.contains($0) }) {
+                return nil
+            }
+            suffix += "/" + segment
+        }
+        if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let queryItems = components.queryItems {
+            var kept: [String] = []
+            for item in queryItems where queryAllowlist.contains(item.name) {
+                guard let value = item.value, !value.isEmpty, value.count <= 200,
+                      !value.contains(" "), !value.contains("\\") else { continue }
+                let encoded = value.addingPercentEncoding(
+                    withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+                ) ?? ""
+                kept.append("\(item.name)=\(encoded)")
+            }
+            if !kept.isEmpty {
+                suffix += "?" + kept.joined(separator: "&")
+            }
+        }
+        return suffix
     }
 
     private func navigateWebView(to path: String) {

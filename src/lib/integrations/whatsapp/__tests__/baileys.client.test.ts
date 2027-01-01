@@ -57,6 +57,16 @@ describe('WhatsAppAntiBanThrottler — serialização por organização', () => 
     expect(throttler.getRecord('org-rapida')?.totalDispatched).toBe(1);
   });
 
+  it('delay customizado inválido não contorna o anti-ban (cai no jitter padrão)', async () => {
+    const throttler = new WhatsAppAntiBanThrottler();
+    const nan = await throttler.throttle('org-nan', Number.NaN);
+    const negative = await throttler.throttle('org-negativa', -100);
+    expect(nan).toBeGreaterThanOrEqual(3000);
+    expect(nan).toBeLessThanOrEqual(8000);
+    expect(negative).toBeGreaterThanOrEqual(3000);
+    expect(negative).toBeLessThanOrEqual(8000);
+  });
+
   it('primeiro disparo de uma organização não dorme (sem histórico)', async () => {
     const throttler = new WhatsAppAntiBanThrottler();
     const startedAt = Date.now();

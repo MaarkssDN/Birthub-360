@@ -67,21 +67,37 @@ function hmac(normalized: string): string {
   return createHmac(ALGORITHM, getIndexKey()).update(normalized).digest('hex');
 }
 
-/** E-mail normalizado (trim + lowercase) — mesma tolerância que `mode: 'insensitive'` já dava em
+/**
+ * Artefato de cópia (PDF/planilha/página/importação) não é outra identidade:
+ * largura total dobra para ASCII (NFKC, incl. NBSP→espaço) e zero-width/BOM/
+ * hífen suave somem antes do HMAC. Sem isso, e-mail/telefone copiado gerava
+ * índice distinto do gravado limpo — a busca exata (incl. resolução do lead
+ * para registrar opt-out) não casava o titular. Só-invisível vale como
+ * ausente: nunca um índice fantasma compartilhado por todos os vazios.
+ */
+function cleanCopyValue(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+/** E-mail normalizado (cópia limpa + lowercase) — mesma tolerância que `mode: 'insensitive'` já dava em
  * todo WHERE de igualdade por e-mail antes deste índice existir (ver call sites atualizados). */
-function normalizeEmail(email: string): string {
-  return email.trim().toLowerCase();
+function normalizeEmail(email: string): string | null {
+  return cleanCopyValue(email)?.toLowerCase() ?? null;
 }
 
 /** Domínio (parte após `@`) normalizado — usado por matching de "mesmo domínio de e-mail" que
  * antes era um `endsWith('@dominio')`, não uma igualdade exata de e-mail inteiro. */
 function emailDomainOf(email: string): string | null {
-  const at = email.lastIndexOf('@');
-  if (at === -1 || at === email.length - 1) return null;
-  return email
-    .slice(at + 1)
-    .trim()
-    .toLowerCase();
+  const cleaned = normalizeEmail(email);
+  if (!cleaned) return null;
+  const at = cleaned.lastIndexOf('@');
+  if (at === -1 || at === cleaned.length - 1) return null;
+  return cleaned.slice(at + 1).trim() || null;
 }
 
 /**
@@ -94,14 +110,14 @@ function emailDomainOf(email: string): string | null {
  * valor novo escolhido aqui.
  */
 function lastNDigits(value: string, n: number): string | null {
-  const digits = value.replace(/\D/g, '');
+  const digits = (cleanCopyValue(value) ?? '').replace(/\D/g, '');
   if (digits.length === 0) return null;
   return digits.length >= n ? digits.slice(-n) : digits;
 }
 
 export function contactEmailIndex(email: string | null | undefined): string | null {
-  if (!email) return null;
-  return hmac(normalizeEmail(email));
+  const normalized = email ? normalizeEmail(email) : null;
+  return normalized ? hmac(normalized) : null;
 }
 
 export function contactEmailDomainIndex(email: string | null | undefined): string | null {
@@ -114,8 +130,8 @@ export function contactEmailDomainIndex(email: string | null | undefined): strin
  * vez de um e-mail completo — usado por quem já recebe só o domínio (ex.:
  * `PrismaCadenceRateLimitPort.countDistinctEmailRecipientsForDomain`). */
 export function emailDomainIndexOf(domain: string | null | undefined): string | null {
-  if (!domain) return null;
-  return hmac(domain.trim().toLowerCase());
+  const cleaned = cleanCopyValue(domain)?.toLowerCase();
+  return cleaned ? hmac(cleaned) : null;
 }
 
 /** Índice de igualdade EXATA sobre o telefone/whatsapp exatamente como armazenado (sem
@@ -123,13 +139,13 @@ export function emailDomainIndexOf(domain: string | null | undefined): string | 
  * crua que já existia antes deste índice (ver ownershipGuard.ts), sem mudar semântica de
  * matching. */
 export function contactPhoneIndex(phone: string | null | undefined): string | null {
-  if (!phone) return null;
-  return hmac(phone);
+  const cleaned = cleanCopyValue(phone);
+  return cleaned ? hmac(cleaned) : null;
 }
 
 export function contactWhatsappIndex(whatsapp: string | null | undefined): string | null {
-  if (!whatsapp) return null;
-  return hmac(whatsapp);
+  const cleaned = cleanCopyValue(whatsapp);
+  return cleaned ? hmac(cleaned) : null;
 }
 
 export function contactPhoneLast8Index(phone: string | null | undefined): string | null {
@@ -185,11 +201,12 @@ export function last9DigitsIndex(rawPhoneNumber: string | null | undefined): str
  */
 export function contactSearchIndexClauses(query: string): Array<Record<string, string>> {
   const clauses: Array<Record<string, string>> = [];
-  if (query.includes('@')) {
-    const emailIndex = contactEmailIndex(query);
+  const cleaned = cleanCopyValue(query) ?? '';
+  if (cleaned.includes('@')) {
+    const emailIndex = contactEmailIndex(cleaned);
     if (emailIndex) clauses.push({ emailIndex });
   }
-  const digits = query.replace(/\D/g, '');
+  const digits = cleaned.replace(/\D/g, '');
   if (digits.length >= 4) {
     const idx = last8DigitsIndex(digits);
     if (idx) {

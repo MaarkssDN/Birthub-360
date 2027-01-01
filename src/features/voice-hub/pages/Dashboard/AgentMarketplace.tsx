@@ -1,5 +1,5 @@
-import { Card, Button, Badge } from '../../components/design-system/index.js';
-import { Sparkles, DownloadCloud, Star, FlaskConical } from 'lucide-react';
+import { DownloadCloud, FlaskConical, Sparkles, Star } from 'lucide-react';
+import { Badge, Button, Card } from '../../components/design-system/index.js';
 
 // Template catalog and ratings/downloads below are illustrative — there is no marketplace backend
 // yet (no endpoint lists/installs a template), so these are labeled as example data per
@@ -81,8 +81,13 @@ export default function AgentMarketplace() {
               </div>
 
               <div className="mt-auto pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Button variant="outline" className="w-full text-xs py-2">
-                  Ver Detalhes
+                <Button
+                  variant="outline"
+                  className="w-full text-xs py-2"
+                  disabled
+                  title="Marketplace ainda sem backend — catálogo de exemplo"
+                >
+                  Em breve — dados de exemplo
                 </Button>
               </div>
             </div>

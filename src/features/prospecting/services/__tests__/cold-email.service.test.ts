@@ -8,6 +8,10 @@ import type { ColdEmailCampaign } from '../cold-email.service.js';
  * em enrichment.service.ts/enrichmentCascade.service.ts) agora bloqueia o disparo quando o status
  * é 'invalid'.
  */
+vi.mock('../../../../config/env.js', () => ({
+  env: { SMTP_FROM: 'vendas@empresa.com', SMTP_USER: undefined },
+}));
+
 vi.mock('../../../../lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
@@ -43,6 +47,7 @@ vi.mock('../../../../lib/prisma.js', () => ({
       findUnique: (...args: unknown[]) => emailMessageFindUniqueMock(...args),
       create: (...args: unknown[]) => emailMessageCreateMock(...args),
     },
+    lead: { findFirst: async (a: any) => ({ id: a.where.id }) },
     activity: { create: (...args: unknown[]) => activityCreateMock(...args) },
     timelineEvent: { create: (...args: unknown[]) => timelineEventCreateMock(...args) },
   },

@@ -1,5 +1,6 @@
 import { getPaidProspectingKey } from '../../../../config/prospecting-integrations.js';
 import { fetchWithTimeout } from '../../../../lib/http.js';
+import { sanitizeProviderError } from '../../../../lib/enrichment/sanitizeProviderError.js';
 
 export const APOLLO_SEARCH_URL = 'https://api.apollo.io/api/v1/mixed_companies/search';
 export const APOLLO_ORG_ENRICH_URL = 'https://api.apollo.io/api/v1/organizations/enrich';
@@ -80,7 +81,7 @@ export async function checkApolloConnection(): Promise<ApolloConnectionStatus> {
       connected: false,
       configured: true,
       providerMode: 'hunter',
-      message: `Apollo respondeu ${res.status} ao validar a API key: ${text.slice(0, 150)}`,
+      message: `Apollo respondeu ${res.status} ao validar a API key: ${sanitizeProviderError(text)}`,
     };
   } catch (error: any) {
     return {

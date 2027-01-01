@@ -20,9 +20,25 @@ export function cleanDomain(url: string): string {
     .split('/')[0];
 }
 
+/**
+ * Parte de chave de cache vinda de cópia (PDF/planilha/página): dobra
+ * fullwidth ASCII para ASCII e remove invisíveis, sem tocar acento
+ * composto/decomposto — a chave legada de entrada limpa não muda.
+ * Só-invisível vale como ausente.
+ */
+export function cleanCacheKeyPart(value?: string | null): string {
+  if (!value) return '';
+  return value
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0))
+    .replace(/[\u3000\u00a0]/g, ' ')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff\u00ad]/g, '')
+    .trim();
+}
+
 export function cleanDomainForCache(url?: string): string {
-  if (!url) return '';
-  return url
+  const cleaned = cleanCacheKeyPart(url);
+  if (!cleaned) return '';
+  return cleaned
     .replace(/^https?:\/\//i, '')
     .replace(/^www\./i, '')
     .split('/')[0]
@@ -78,14 +94,16 @@ export function isCnpjLookupIncomplete(result: CnpjData): boolean {
 export function buildApolloTitlesCacheKeyPart(titles: readonly string[] = []): string {
   // Preserve the legacy UTF-16 ordering. Locale collation can compare distinct titles as equal,
   // making a stable sort retain input order and produce different keys for permutations.
-  return [...titles].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)).join(',');
+  const cleaned = [...new Set(titles.map(cleanCacheKeyPart).filter(Boolean))];
+  return cleaned.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0)).join(',');
 }
 
 export function buildCnpjCacheKey(lead: { name: string; domain?: string; cnpj?: string }): string {
-  const cnpjDigits = (lead.cnpj || '').replace(/\D/g, '');
+  const cnpjDigits = cleanCacheKeyPart(lead.cnpj).replace(/\D/g, '');
   if (cnpjDigits.length >= 14) return `cnpj:${cnpjDigits}`;
-  if (lead.domain) return `cnpj:domain:${lead.domain.toLowerCase()}`;
-  return `cnpj:name:${lead.name.toLowerCase()}`;
+  const domain = cleanDomainForCache(lead.domain);
+  if (domain) return `cnpj:domain:${domain}`;
+  return `cnpj:name:${cleanCacheKeyPart(lead.name).toLowerCase()}`;
 }
 
 export async function resolveCnpjWithResilience(

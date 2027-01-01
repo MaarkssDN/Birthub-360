@@ -38,6 +38,12 @@ class FakeSpeechRecognition implements SpeechRecognitionLike {
       results: [{ 0: { transcript }, isFinal: true }],
     });
   }
+
+  emitInterim(transcript: string) {
+    this.onresult?.({
+      results: [{ 0: { transcript }, isFinal: false }],
+    });
+  }
 }
 
 let fakeRecognition: FakeSpeechRecognition;
@@ -60,11 +66,11 @@ afterEach(() => {
 });
 
 describe('VoiceCommandWidget — contrato honesto de navegação', () => {
-  it('anuncia sucesso quando navigationBus confirma que a navegação foi disparada', () => {
+  it('anuncia sucesso quando navigationBus confirma que a navegação foi disparada', async () => {
     requestNavigationMock.mockReturnValue(true);
     render(<VoiceCommandWidget />);
 
-    act(() => {
+    await act(async () => {
       fakeRecognition.emit('abrir crm');
     });
 
@@ -72,11 +78,11 @@ describe('VoiceCommandWidget — contrato honesto de navegação', () => {
     expect(screen.getByText('Navegou para o CRM Board')).toBeInTheDocument();
   });
 
-  it('NUNCA anuncia sucesso quando navigationBus reporta que a navegação falhou', () => {
+  it('NUNCA anuncia sucesso quando navigationBus reporta que a navegação falhou', async () => {
     requestNavigationMock.mockReturnValue(false);
     render(<VoiceCommandWidget />);
 
-    act(() => {
+    await act(async () => {
       fakeRecognition.emit('abrir crm');
     });
 
@@ -85,14 +91,29 @@ describe('VoiceCommandWidget — contrato honesto de navegação', () => {
     expect(screen.getByText(/Não consegui navegar/)).toBeInTheDocument();
   });
 
-  it('avisa quando o comando não é reconhecido, em vez de ficar em silêncio (sem falso positivo nem botão morto)', () => {
+  it('avisa quando o comando não é reconhecido, em vez de ficar em silêncio (sem falso positivo nem botão morto)', async () => {
     render(<VoiceCommandWidget />);
 
-    act(() => {
+    await act(async () => {
       fakeRecognition.emit('faça o café da manhã');
     });
 
     expect(requestNavigationMock).not.toHaveBeenCalled();
     expect(screen.getByText(/Não entendi o comando/)).toBeInTheDocument();
+  });
+
+  it('NUNCA executa sobre transcrição interina', async () => {
+    requestNavigationMock.mockReturnValue(true);
+    render(<VoiceCommandWidget />);
+    await act(async () => { fakeRecognition.emitInterim('abrir crm'); });
+    expect(requestNavigationMock).not.toHaveBeenCalled();
+  });
+
+  it('comando negado não executa', async () => {
+    requestNavigationMock.mockReturnValue(true);
+    render(<VoiceCommandWidget />);
+    await act(async () => { fakeRecognition.emit('não abrir crm'); });
+    expect(requestNavigationMock).not.toHaveBeenCalled();
+    expect(screen.getByText(/nenhuma ação foi executada/)).toBeInTheDocument();
   });
 });

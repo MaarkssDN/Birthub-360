@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import 'dotenv/config';
 import { logger } from '../lib/logger.js';
+import { productionHttpsUrlViolation } from './network.js';
 
 const envSchema = z
   .object({
@@ -103,6 +104,10 @@ const envSchema = z
     // Limite do agendamento público /api/calendar/book, por IP — 10/15min contém scraping
     // de slots e spam de reservas sem atrapalhar um convidado real.
     PUBLIC_BOOKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    // Limite dedicado do POST /api/integrations/external-crm/:id/test, por tenant+usuário —
+    // cada teste dispara chamada autenticada ao CRM externo com a credencial do tenant;
+    // 10/15min é folgado para validar conexão e contém abuso/enumeração de credenciais.
+    EXTERNAL_CRM_TEST_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     // Organização dona dos leads da landing institucional. O endpoint público NÃO aceita
     // tenantId/organizationId do cliente — só este valor, configurado no servidor, resolve o
     // tenant. Sem ele o POST responde 503 (fail-closed). Use o id (cuid) da Organization, não um
@@ -148,6 +153,13 @@ const envSchema = z
     // DOC-002: documentação OpenAPI (/api-docs, Swagger UI). Default false — a rota só é montada
     // explicitamente (ver server.ts), nunca implicitamente por NODE_ENV !== 'production' sozinho.
     EXPOSE_API_DOCS: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
+    // Kill switch global do acesso por API key (/api/v1, spec Ciro 20). Default false:
+    // mesmo com a feature flag API_KEY_ACCESS_ENABLED ligada por uma organização, nenhuma
+    // chave autentica sem esta env explicitamente 'true' (ativação controlada).
+    API_KEY_ACCESS_ENABLED: z
       .enum(['true', 'false'])
       .default('false')
       .transform((value) => value === 'true'),
@@ -206,6 +218,24 @@ const envSchema = z
       .transform((value) => value === 'true'),
     N8N_WEBHOOK_URL: z.string().url().optional(),
 
+    // ── WhatsApp: transporte Baileys embutido (default) ou Evolution API 2.3.8 ──
+    // Blueprint 45 Onda 1 (Agente 56): a Evolution é só transporte atrás de
+    // whatsapp.service.ts; consentimento/opt-out/janela continuam no Birthub. Default
+    // 'baileys' = comportamento atual, rollback é voltar a flag. As EVOLUTION_* são
+    // opcionais aqui para a aplicação subir sem a Evolution; com WHATSAPP_TRANSPORT=evolution
+    // e sem URL/chave, o envio falha fechado (503) em vez de cair para o Baileys em silêncio.
+    WHATSAPP_TRANSPORT: z.enum(['baileys', 'evolution']).default('baileys'),
+    EVOLUTION_API_URL: z.string().url().optional(),
+    EVOLUTION_API_KEY: z.string().optional(),
+    // Segredo compartilhado do webhook de entrada da Evolution (header
+    // x-evolution-webhook-secret, comparado em tempo constante). Sem ele, o webhook
+    // responde 503 e nada é escrito.
+    EVOLUTION_WEBHOOK_SECRET: z.string().optional(),
+    // URL interna que a Evolution usa para devolver eventos ao Birthub
+    // (ex.: http://app:3005/api/whatsapp/evolution/webhook). Sem ela, a instância é
+    // criada sem webhook e a entrada não chega — configurar junto da flag.
+    EVOLUTION_WEBHOOK_URL: z.string().url().optional(),
+
     // ── SDR de voz (Birth Voices Hub) ────────────────────────────────────────
     // Todas opcionais: sem elas a integração fica inerte (nenhuma ligação é disparada e o webhook
     // responde 503), em vez de impedir a aplicação inteira de subir.
@@ -244,6 +274,37 @@ const envSchema = z
     SDR_CALL_TIMEZONE: z.string().default('America/Sao_Paulo'),
     SDR_MAX_CALLS_PER_RUN: z.coerce.number().int().positive().default(10),
     SDR_MAX_ATTEMPTS_PER_LEAD: z.coerce.number().int().positive().default(3),
+
+    // ── Feature flags: kill-switch global (fatia B1) ─────────────────────────
+    // Chaves do catálogo (src/features/feature-flags/domain/FeatureFlag.ts) separadas por
+    // vírgula, desligadas para TODAS as organizações em emergência — vence override de
+    // tenant, rollout percentual e default global. Não existe papel de plataforma, então
+    // quem aciona é quem opera o deploy (editar a env + restart/redeploy); de propósito
+    // NÃO há rota para isso, para nenhum ADMIN de tenant desligar flag dos demais.
+    // Vazio/ausente = nenhum kill-switch. Desligar restaura o estado anterior intacto.
+    FEATURE_KILL_SWITCHES: z
+      .string()
+      .optional()
+      .transform((value) =>
+        (value ?? '')
+          .split(',')
+          .map((key) => key.trim())
+          .filter((key) => key.length > 0),
+      ),
+    // Kill-switch total DEC-06 (todas as flags): `1`/`true` (trim + case-insensitive)
+    // desliga TODAS as flags para TODAS as organizações — emergência de quem opera o
+    // deploy (editar a env + restart/redeploy); sem rota nem UI. Ausente ou qualquer
+    // outro valor = inativo, sem falhar o boot. Normalizado aqui para boolean e
+    // injetado via DI (src/shared/di/setup.ts) como globalKillSwitchActive; a
+    // resolução não lê process.env. Precedência: total OR por chave > override >
+    // rollout > default; os dois só desligam, nenhum liga nada.
+    FEATURE_FLAGS_KILL_SWITCH: z
+      .string()
+      .optional()
+      .transform((value) => {
+        const normalized = value?.trim().toLowerCase();
+        return normalized === '1' || normalized === 'true';
+      }),
 
     // Segredo do webhook /api/webhooks/voice-result (Bland AI). Fail-closed: sem ele o webhook
     // responde 503 (ver voiceResult.webhook.ts) — nunca cai para um valor default versionado.
@@ -296,6 +357,12 @@ const envSchema = z
      * (/api/public/lead-capture). Vazio = cai para SMTP_FROM/SMTP_USER; sem nenhum
      * dos três a rota responde 503 (nunca finge captura). */
     LEAD_CAPTURE_EMAIL: z.string().optional(),
+    /** Sync IMAP de caixa por organização (Ícaro 55 F2). Desligado por padrão;
+     * ligar exige decisão de Marcelo + custódia da credencial (Safira 98). */
+    IMAP_MAILBOX_SYNC_ENABLED: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((value) => value === 'true'),
 
     // Segredo do webhook /api/webhooks/email/inbound (CYC-003, onda 26) — transporte de e-mail de
     // ENTRADA, hoje um stub (nenhum provedor real de inbound-parse plugado, ver
@@ -467,6 +534,31 @@ if (_env.success && _env.data.NODE_ENV === 'production') {
       if (process.env.NODE_ENV !== 'test') {
         process.exit(1);
       }
+    }
+  }
+}
+
+// FIX-AUTH-17: em produção, BETTER_AUTH_URL/PUBLIC_BASE_URL configuradas precisam ser https://
+// (resíduo da FIX-AUTH-16: a origem http da própria aplicação entrava em trustedOrigins e nos
+// callbacks/webhooks sem TLS). Sem exceção loopback/LAN: o .env.example só documenta
+// http://localhost em desenvolvimento e os docs de deploy fixam https:// em produção. Mesmo
+// padrão fail-fast das travas acima; a mensagem nomeia a variável, sem ecoar o valor bruto.
+if (_env.success && _env.data.NODE_ENV === 'production') {
+  const violations = [
+    productionHttpsUrlViolation('BETTER_AUTH_URL', _env.data.BETTER_AUTH_URL, {
+      production: true,
+    }),
+    productionHttpsUrlViolation('PUBLIC_BASE_URL', _env.data.PUBLIC_BASE_URL, {
+      production: true,
+    }),
+  ].filter((violation): violation is string => violation !== null);
+
+  if (violations.length > 0) {
+    logger.error(
+      `❌ Configuração inválida em produção: ${violations.join('; ')}. Abortando inicialização.`,
+    );
+    if (process.env.NODE_ENV !== 'test') {
+      process.exit(1);
     }
   }
 }

@@ -70,6 +70,19 @@ export interface VoiceCallListPage {
   nextCursor: string | null;
 }
 
+export interface DailyCallPoint {
+  /** Dia civil em America/Sao_Paulo, formato YYYY-MM-DD. */
+  date: string;
+  /** Chamadas registradas (VoiceCallLog) naquele dia, no tenant da sessão. */
+  calls: number;
+}
+
+export interface DailyCallsReport {
+  days: number;
+  timezone: string;
+  series: DailyCallPoint[];
+}
+
 export interface VoiceCadenceRunSummary {
   id: string;
   leadId: string;
@@ -171,6 +184,24 @@ export const voiceHubApi = {
         ? ((payload as VoiceCallListPage).nextCursor ?? null)
         : null;
     return { calls, nextCursor };
+  },
+
+  /** Volume diário real de chamadas registradas do tenant (ADMIN/GESTOR no backend).
+   *  Erro propaga: engolir aqui faria a tela mostrar zero como se fosse dado real. */
+  getDailyCalls: async (days = 30): Promise<DailyCallsReport> => {
+    const clamped = Math.min(Math.max(Math.trunc(days) || 30, 1), 90);
+    const response = await api.get<DailyCallsReport | { data?: DailyCallsReport }>(
+      `/api/integrations/birth-voice/calls/daily?days=${clamped}`,
+    );
+    const report =
+      response && typeof response === 'object' && 'data' in response && response.data
+        ? response.data
+        : (response as DailyCallsReport);
+    return {
+      days: report?.days ?? clamped,
+      timezone: report?.timezone ?? 'America/Sao_Paulo',
+      series: Array.isArray(report?.series) ? report.series : [],
+    };
   },
 
   /** Detalhe de uma chamada (inclui transcrição integral e URL de gravação). */

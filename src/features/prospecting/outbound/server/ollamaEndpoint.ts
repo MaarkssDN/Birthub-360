@@ -1,13 +1,23 @@
 const DEFAULT_OLLAMA_BASE_URL = 'http://localhost:11434';
 const OLLAMA_ENDPOINT_ERROR = 'Endpoint Ollama não autorizado pela configuração do servidor.';
 
+/** Artefato de cópia (fullwidth/zero-width) na env do operador casa a forma limpa. */
+export function cleanOllamaCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+}
+
 function normalizeBaseUrl(value: unknown): string {
-  if (typeof value !== 'string' || !value.trim()) {
+  const cleaned = cleanOllamaCopyText(value);
+  if (!cleaned) {
     throw new Error(OLLAMA_ENDPOINT_ERROR);
   }
   let url: URL;
   try {
-    url = new URL(value.trim());
+    url = new URL(cleaned);
   } catch {
     throw new Error(OLLAMA_ENDPOINT_ERROR);
   }
@@ -30,8 +40,8 @@ function normalizeBaseUrl(value: unknown): string {
  */
 export function buildOllamaEndpoint(path: 'api/tags' | 'api/chat'): string {
   const base = normalizeBaseUrl(
-    process.env.OLLAMA_BASE_URL?.trim() ||
-      process.env.OLLAMA_HOST?.trim() ||
+    cleanOllamaCopyText(process.env.OLLAMA_BASE_URL) ||
+      cleanOllamaCopyText(process.env.OLLAMA_HOST) ||
       DEFAULT_OLLAMA_BASE_URL,
   );
   return `${base}/${path}`;

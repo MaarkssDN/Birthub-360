@@ -71,3 +71,46 @@ describe('Nominatim prospecting provider', () => {
     );
   });
 });
+
+describe('Nominatim — payload fora do contrato (pilha Elisa)', () => {
+  it('objeto de erro (não-array) vira lista vazia, sem derrubar', async () => {
+    server.use(
+      http.get('https://nominatim.openstreetmap.org/search', () =>
+        HttpResponse.json({ error: 'Unable to geocode' }),
+      ),
+    );
+    await expect(searchNominatimCandidates('empresa inexistente', 5)).resolves.toEqual([]);
+    await expect(searchNominatimPlace('Empresa Inexistente', 'São Paulo')).resolves.toBeNull();
+  });
+
+  it('filtra itens não-objeto do array', async () => {
+    server.use(
+      http.get('https://nominatim.openstreetmap.org/search', () =>
+        HttpResponse.json([
+          null,
+          'lixo',
+          {
+            osm_type: 'node',
+            osm_id: 789,
+            display_name: 'Empresa Real, Curitiba, Paraná',
+            namedetails: { name: 'Empresa Real' },
+            address: { city: 'Curitiba', state: 'Paraná' },
+          },
+        ]),
+      ),
+    );
+    const result = await searchNominatimCandidates('empresa em Curitiba', 5);
+    expect(result).toHaveLength(1);
+    expect(result[0].tradeName).toBe('Empresa Real');
+  });
+
+  it('corpo não-JSON vira lista vazia', async () => {
+    server.use(
+      http.get(
+        'https://nominatim.openstreetmap.org/search',
+        () => new HttpResponse('<html>erro</html>', { status: 200 }),
+      ),
+    );
+    await expect(searchNominatimCandidates('empresa qualquer', 5)).resolves.toEqual([]);
+  });
+});

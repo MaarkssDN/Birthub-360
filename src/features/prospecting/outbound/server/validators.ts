@@ -90,21 +90,25 @@ export function isUrlSafeForOutboundWebhook(rawUrl: string): UrlSafetyResult {
     return { safe: false, reason: 'URL de webhook não pode apontar para localhost.' };
   }
 
+  const isPrivateOrReservedIpv4 = (octets: number[]): boolean => {
+    const [a, b] = octets;
+    return (
+      a === 127 || // 127.0.0.0/8 - loopback
+      a === 10 || // 10.0.0.0/8 - privado
+      (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12 - privado
+      (a === 192 && b === 168) || // 192.168.0.0/16 - privado
+      (a === 169 && b === 254) || // 169.254.0.0/16 - link-local
+      a === 0 // 0.0.0.0/8 - "esta rede"
+    );
+  };
+
   const ipv4Match = hostname.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4Match) {
     const octets = ipv4Match.slice(1).map(Number);
     if (octets.some((o) => o > 255)) {
       return { safe: false, reason: 'URL de webhook com endereço IPv4 inválido.' };
     }
-    const [a, b] = octets;
-    const isPrivateOrReserved =
-      a === 127 || // 127.0.0.0/8 - loopback
-      a === 10 || // 10.0.0.0/8 - privado
-      (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12 - privado
-      (a === 192 && b === 168) || // 192.168.0.0/16 - privado
-      (a === 169 && b === 254) || // 169.254.0.0/16 - link-local
-      a === 0; // 0.0.0.0/8 - "esta rede"
-    if (isPrivateOrReserved) {
+    if (isPrivateOrReservedIpv4(octets)) {
       return {
         safe: false,
         reason: 'URL de webhook não pode apontar para um IP privado, de loopback ou link-local.',
@@ -114,20 +118,47 @@ export function isUrlSafeForOutboundWebhook(rawUrl: string): UrlSafetyResult {
   }
 
   if (hostname.includes(':')) {
-    // Literal IPv6.
-    if (hostname === '::1' || hostname === '::') {
+    // Literal IPv6 (o parser de URL já normaliza: sem colchetes, grupos em hex,
+    // IPv4 embutido vira dois grupos hex — ex. ::ffff:127.0.0.1 → ::ffff:7f00:1).
+    const [head, tail] = hostname.split('::');
+    const headGroups = head ? head.split(':') : [];
+    const tailGroups = tail ? tail.split(':') : [];
+    const groups = [
+      ...headGroups,
+      ...Array.from({ length: 8 - headGroups.length - tailGroups.length }, () => '0'),
+      ...tailGroups,
+    ].map((group) => Number.parseInt(group, 16));
+    if (groups.length !== 8 || groups.some((group) => Number.isNaN(group))) {
+      return { safe: false, reason: 'URL de webhook com endereço IPv6 inválido.' };
+    }
+    const isLoopbackOrUnspecified =
+      groups.every((group, idx) => group === (idx === 7 ? 1 : 0)) ||
+      groups.every((group) => group === 0);
+    if (isLoopbackOrUnspecified) {
       return {
         safe: false,
         reason:
           'URL de webhook não pode apontar para um endereço IPv6 de loopback/não especificado.',
       };
     }
-    if (hostname.startsWith('fe80:') || hostname.startsWith('fc') || hostname.startsWith('fd')) {
-      // fe80::/10 (link-local) e fc00::/7 (unique local, "IPv6 privado").
+    // fe80::/10 (link-local: fe80–febf) e fc00::/7 (unique local, "IPv6 privado").
+    if ((groups[0] & 0xffc0) === 0xfe80 || (groups[0] & 0xfe00) === 0xfc00) {
       return {
         safe: false,
         reason: 'URL de webhook não pode apontar para um endereço IPv6 privado/link-local.',
       };
+    }
+    // IPv4-mapeado ::ffff:a.b.c.d: o destino real é o IPv4 embutido nos dois
+    // últimos grupos — sem isto, ::ffff:127.0.0.1 furava o bloqueio de loopback.
+    const isIpv4Mapped = groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff;
+    if (isIpv4Mapped) {
+      const octets = [groups[6] >> 8, groups[6] & 0xff, groups[7] >> 8, groups[7] & 0xff];
+      if (isPrivateOrReservedIpv4(octets)) {
+        return {
+          safe: false,
+          reason: 'URL de webhook não pode apontar para um IP privado, de loopback ou link-local.',
+        };
+      }
     }
   }
 

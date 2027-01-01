@@ -7,6 +7,21 @@ import { OPEN_COMMAND_PALETTE_EVENT } from '@/lib/paletteIntent';
 
 const apiGet = vi.fn();
 const navigateMock = vi.fn();
+const useAuthMock = vi.fn();
+
+// A palette consome useAuth() para filtrar comandos gated por papel (PR #832):
+// sem AuthProvider/mock ela quebra na renderização. Fixture espelha a derivação
+// do AuthContext real (isAdmin/commercial/copiloto a partir do papel).
+vi.mock('@/contexts/AuthContext.js', () => ({ useAuth: () => useAuthMock() }));
+
+function authForRole(role: string) {
+  return {
+    currentUser: { name: 'Usuária Teste', role },
+    isAdmin: role === 'ADMIN',
+    canAccessCommercialIntelligence: role === 'ADMIN' || role === 'GESTOR',
+    canAccessCopilotoIa: ['ADMIN', 'GESTOR', 'CLOSER', 'SDR'].includes(role),
+  };
+}
 
 vi.mock('@/lib/api.js', () => ({
   api: { get: (...args: unknown[]) => apiGet(...args) },
@@ -21,7 +36,8 @@ vi.mock('@/lib/soundEffects', () => ({
   SoundFX: { play: vi.fn(), isEnabled: vi.fn(() => true) },
 }));
 
-function renderPaletteAt(route = '/') {
+function renderPaletteAt(route = '/', role = 'ADMIN') {
+  useAuthMock.mockReturnValue(authForRole(role));
   return render(
     <MemoryRouter initialEntries={[route]}>
       <CommandPalette />
@@ -216,6 +232,83 @@ describe('CommandPalette', () => {
       fireEvent.change(input, { target: { value: 'contatos' } });
       await waitFor(() => expect(screen.getByText('Ir para contatos')).toBeInTheDocument());
       expect(screen.queryByText('Ir para empresas')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('visibilidade por papel (PR #832)', () => {
+    function search(text: string) {
+      const input = screen.getByPlaceholderText(/Buscar empresa/);
+      fireEvent.change(input, { target: { value: text } });
+    }
+
+    it('ADMIN vê comandos admin, operations e qa-ai', () => {
+      renderPaletteAt('/', 'ADMIN');
+      openWithCtrlK();
+      expect(screen.getByText('Chamar copiloto de IA')).toBeInTheDocument();
+      search('ajustes globais');
+      expect(screen.getByText('Ajustes Globais')).toBeInTheDocument();
+      search('integrações');
+      expect(screen.getByText('Integrações')).toBeInTheDocument();
+    });
+
+    it('acionar qa-ai dispara o evento do copiloto e fecha a palette', () => {
+      const onOpenAiChat = vi.fn();
+      window.addEventListener('birthhub:open-ai-chat', onOpenAiChat);
+      try {
+        renderPaletteAt('/', 'ADMIN');
+        openWithCtrlK();
+        fireEvent.click(screen.getByText('Chamar copiloto de IA'));
+        expect(onOpenAiChat).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      } finally {
+        window.removeEventListener('birthhub:open-ai-chat', onOpenAiChat);
+      }
+    });
+
+    it('GESTOR vê operations e qa-ai, mas não comandos admin', () => {
+      renderPaletteAt('/', 'GESTOR');
+      openWithCtrlK();
+      expect(screen.getByText('Chamar copiloto de IA')).toBeInTheDocument();
+      search('ajustes globais');
+      expect(screen.queryByText('Ajustes Globais')).not.toBeInTheDocument();
+      search('equipe');
+      expect(screen.queryByText('Equipe')).not.toBeInTheDocument();
+      search('integrações');
+      expect(screen.getByText('Integrações')).toBeInTheDocument();
+      search('automações');
+      expect(screen.getByText('Automações')).toBeInTheDocument();
+    });
+
+    it('CLOSER vê qa-ai, mas não admin nem operations', () => {
+      renderPaletteAt('/', 'CLOSER');
+      openWithCtrlK();
+      expect(screen.getByText('Chamar copiloto de IA')).toBeInTheDocument();
+      search('ajustes globais');
+      expect(screen.queryByText('Ajustes Globais')).not.toBeInTheDocument();
+      search('integrações');
+      expect(screen.queryByText('Integrações')).not.toBeInTheDocument();
+    });
+
+    it('VISUALIZADOR não vê qa-ai nem comandos gated', () => {
+      renderPaletteAt('/', 'VISUALIZADOR');
+      openWithCtrlK();
+      expect(screen.queryByText('Chamar copiloto de IA')).not.toBeInTheDocument();
+      search('copiloto');
+      expect(screen.queryByText('Copiloto IA')).not.toBeInTheDocument();
+      search('ajustes');
+      expect(screen.queryByText('Ajustes Globais')).not.toBeInTheDocument();
+    });
+
+    it('contextual settings → integrações exige canManageOperations (M-2)', () => {
+      renderPaletteAt('/app/settings', 'CLOSER');
+      openWithCtrlK();
+      expect(screen.getByText('Voltar ao dashboard')).toBeInTheDocument();
+      expect(screen.queryByText('Abrir integrações')).not.toBeInTheDocument();
+
+      cleanup();
+      renderPaletteAt('/app/settings', 'GESTOR');
+      openWithCtrlK();
+      expect(screen.getByText('Abrir integrações')).toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,16 @@
+const COPY_INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff\u00ad]/g;
+
+/** Artefato de cópia (fullwidth/NBSP/invisível) casa a forma limpa; só-invisível vale ausente. */
+function cleanCopyText(value: string): string {
+  return value.normalize('NFKC').replace(COPY_INVISIBLE, '').trim();
+}
+
+function cleanTimeZone(value: string): string {
+  return cleanCopyText(value) || 'America/Sao_Paulo';
+}
+
 export function normalizeTaskDateToUtcIso(inputDate: Date | string): string {
-  const parsed = typeof inputDate === 'string' ? new Date(inputDate) : inputDate;
+  const parsed = typeof inputDate === 'string' ? new Date(cleanCopyText(inputDate)) : inputDate;
   if (Number.isNaN(parsed.getTime())) {
     throw new Error('Data de tarefa inválida para normalização UTC.');
   }
@@ -56,7 +67,8 @@ export function wallTimeInZoneToUtcIso(
   time?: string | null,
   timeZone: string = 'America/Sao_Paulo',
 ): string {
-  const dateMatch = DATE_ONLY_PATTERN.exec(date.trim());
+  const cleanDate = cleanCopyText(date);
+  const dateMatch = DATE_ONLY_PATTERN.exec(cleanDate);
   if (!dateMatch) {
     throw new Error(`Data de tarefa inválida para conversão de fuso: "${date}".`);
   }
@@ -73,8 +85,9 @@ export function wallTimeInZoneToUtcIso(
   let hour = 0;
   let minute = 0;
   let second = 0;
-  if (time != null && String(time).trim() !== '') {
-    const timeMatch = TIME_PATTERN.exec(String(time).trim());
+  const cleanTime = time == null ? '' : cleanCopyText(String(time));
+  if (cleanTime !== '') {
+    const timeMatch = TIME_PATTERN.exec(cleanTime);
     if (!timeMatch) {
       throw new Error(`Horário de tarefa inválido para conversão de fuso: "${time}".`);
     }
@@ -91,8 +104,9 @@ export function wallTimeInZoneToUtcIso(
     // do fuso naquele instante. A segunda passagem cobre a borda de DST em que o offset muda
     // entre o palpite e o resultado.
     const wallAsUtc = Date.UTC(y, mo - 1, d, hour, minute, second);
-    const firstGuess = wallAsUtc - zoneOffsetMs(new Date(wallAsUtc), timeZone);
-    const utcMs = wallAsUtc - zoneOffsetMs(new Date(firstGuess), timeZone);
+    const cleanZone = cleanTimeZone(timeZone);
+    const firstGuess = wallAsUtc - zoneOffsetMs(new Date(wallAsUtc), cleanZone);
+    const utcMs = wallAsUtc - zoneOffsetMs(new Date(firstGuess), cleanZone);
     return new Date(utcMs).toISOString();
   } catch (err) {
     if (err instanceof RangeError) {
@@ -106,12 +120,12 @@ export function formatUtcTaskToClientTimezone(
   utcIsoString: string,
   clientTimezone: string = 'America/Sao_Paulo',
 ): string {
-  const date = new Date(utcIsoString);
+  const date = new Date(cleanCopyText(utcIsoString));
   if (Number.isNaN(date.getTime())) {
     throw new Error('String ISO UTC inválida.');
   }
   const formatter = new Intl.DateTimeFormat('pt-BR', {
-    timeZone: clientTimezone,
+    timeZone: cleanTimeZone(clientTimezone),
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

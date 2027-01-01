@@ -90,7 +90,7 @@ export const createLeadsWorker = () => {
             score != null ? (score >= 75 ? 'Quente' : score >= 45 ? 'Morno' : 'Frio') : undefined;
 
           await prisma.lead.update({
-            where: { id: leadId },
+            where: { id: leadId, organizationId },
             data: {
               score: score ?? undefined,
               temperature: temperature as unknown as Prisma.LeadUpdateInput['temperature'],

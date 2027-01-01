@@ -1,0 +1,82 @@
+# CI do IaC Terraform (auditoria IaC 15/12/2026: sem fmt/validate no CI).
+# Somente leitura: fmt -check + validate com backend desligado + testes
+# nativos com mock_provider (FIX-IAC-AWS-13, sem credencial AWS) +
+# contract checks de texto (FIX-IAC-AWS-22, bloqueantes aqui; no CI
+# geral o test:unit roda sem bloquear PR).
+# NUNCA plan/apply aqui — provisionamento exige decisão de Marcelo
+# (DEC-004/região/orçamento) e credenciais próprias fora do CI.
+name: Terraform CI
+
+on:
+  pull_request:
+    paths:
+      - "infrastructure/terraform/**"
+      - "tests/unit/infra/terraformBackendLock.test.ts"
+      - ".github/workflows/terraform-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    name: fmt + validate + test mock + contract (sem plan/apply)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: terraform fmt -check
+        run: terraform fmt -check -recursive infrastructure/terraform
+
+      - name: Validate módulo principal (backend desligado)
+        working-directory: infrastructure/terraform
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      # Testes nativos com mock_provider: sem credencial, sem AWS real.
+      # Reaproveita o init -backend=false do passo de validate acima.
+      - name: Testes nativos módulo principal (mock, sem credencial)
+        working-directory: infrastructure/terraform
+        run: terraform test
+
+      - name: Validate bootstrap (backend local)
+        working-directory: infrastructure/terraform/bootstrap
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      # FIX-IAC-AWS-14: mesma suíte mock no bootstrap (bucket de state +
+      # tabela de locks), reaproveitando o init acima, sem credencial.
+      - name: Testes nativos bootstrap (mock, sem credencial)
+        working-directory: infrastructure/terraform/bootstrap
+        run: terraform test
+
+      # FIX-IAC-AWS-22: contract checks de texto do IaC como gate
+      # bloqueante deste workflow. No CI geral eles rodam dentro do
+      # test:unit sem bloquear PR.
+      # Ressalva de governança: pipelines são do Agente 08
+      # (.github/AGENTS.md); passo entra por critério expresso desta
+      # frente, para ciência/G4. Sem credencial AWS; --ignore-scripts
+      # evita postinstall (Prisma) desnecessário para ler texto.
+      - name: Setup Node (contract checks)
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Contract checks do Terraform (bloqueante, sem credencial)
+        run: |
+          npm ci --ignore-scripts
+          npx vitest run -c vitest.unit.config.ts tests/unit/infra/terraformBackendLock.test.ts
