@@ -81,7 +81,13 @@ async function connectFakeSession(orgId: string): Promise<void> {
 async function seedEligibleLead(
   orgId: string,
   phone: string,
-  overrides: { status?: string; lastInteraction?: Date; customFields?: object } = {},
+  overrides: {
+    status?: string;
+    lastInteraction?: Date;
+    customFields?: object;
+    optIn?: boolean;
+    withoutContact?: boolean;
+  } = {},
 ) {
   return asOrg(orgId, async () => {
     const company = await prisma.company.create({
@@ -103,7 +109,7 @@ async function seedEligibleLead(
     const lead = await prisma.lead.create({
       data: {
         companyId: company.id,
-        contactId: contact.id,
+        contactId: overrides.withoutContact ? null : contact.id,
         organizationId: orgId,
         status: (overrides.status ?? 'Lead_Recebido') as never,
         lastInteraction:
@@ -114,7 +120,9 @@ async function seedEligibleLead(
     // PEND-135: o follow-up diário agora exige consentimento opt-in do titular
     // (requireOptInConsent em sendWhatsAppMessage) — o seed registra o grant para os cenários
     // de envio seguirem representando "titular que consentiu".
-    await recordWhatsAppOptIn(orgId, { leadId: lead.id, source: 'test_seed' });
+    if (overrides.optIn !== false) {
+      await recordWhatsAppOptIn(orgId, { leadId: lead.id, source: 'test_seed' });
+    }
     return { company, contact, lead };
   });
 }
@@ -262,5 +270,62 @@ describe('runDailyFollowUpScan — job real de follow-up de WhatsApp (Postgres +
     );
     expect(updatedA.lastInteraction!.getTime()).toBeGreaterThan(Date.now() - 60_000);
     expect(updatedB.lastInteraction!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('A14 ID163: sem consentimento opt-in registrado não envia (prova negativa PEND-135)', async () => {
+    const org = await createTestOrg();
+    const { lead } = await seedEligibleLead(org, '11900000004', { optIn: false });
+    await connectFakeSession(org);
+
+    const result = await runDailyFollowUpScan();
+
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+    expect(result.skippedNoConsent).toBeGreaterThanOrEqual(1);
+    const untouched = await asOrg(org, () =>
+      prisma.lead.findUniqueOrThrow({ where: { id: lead.id } }),
+    );
+    expect(untouched.lastInteraction!.getTime()).toBeLessThan(Date.now() - 60_000);
+  });
+
+  it('A14 ID163: cap reduzido por organização envia só o mais antigo; o restante segue elegível', async () => {
+    const org = await createTestOrg();
+    const older = await seedEligibleLead(org, '11900000005', {
+      lastInteraction: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000),
+    });
+    const newer = await seedEligibleLead(org, '11900000006', {
+      lastInteraction: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+    });
+    await connectFakeSession(org);
+
+    await runDailyFollowUpScan({ maxProcessablePerOrganization: 1, pageSize: 1 });
+
+    const updatedOlder = await asOrg(org, () =>
+      prisma.lead.findUniqueOrThrow({ where: { id: older.lead.id } }),
+    );
+    const untouchedNewer = await asOrg(org, () =>
+      prisma.lead.findUniqueOrThrow({ where: { id: newer.lead.id } }),
+    );
+    expect(updatedOlder.lastInteraction!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(untouchedNewer.lastInteraction!.getTime()).toBeLessThan(Date.now() - 60_000);
+  });
+
+  it('A14 ID163: inelegível antigo (sem contato) não bloqueia o processável seguinte (anti-starvation)', async () => {
+    const org = await createTestOrg();
+    await seedEligibleLead(org, '11900000007', {
+      withoutContact: true,
+      lastInteraction: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000),
+    });
+    const processable = await seedEligibleLead(org, '11900000008', {
+      lastInteraction: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+    });
+    await connectFakeSession(org);
+
+    const result = await runDailyFollowUpScan({ maxProcessablePerOrganization: 1, pageSize: 1 });
+
+    expect(result.skippedNoContact).toBeGreaterThanOrEqual(1);
+    const updated = await asOrg(org, () =>
+      prisma.lead.findUniqueOrThrow({ where: { id: processable.lead.id } }),
+    );
+    expect(updated.lastInteraction!.getTime()).toBeGreaterThan(Date.now() - 60_000);
   });
 });

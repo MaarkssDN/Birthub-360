@@ -286,3 +286,9 @@ tfplan.json
 *.tfvars.json
 *.tf.json
 !*.tfvars.example
+
+# Chaves de acesso à nuvem (nunca versionar) — recorte #812/ORD039
+*.pem
+*accessKeys*.csv
+# Chaves de integração do servidor de instalação
+infrastructure/aws-single-node/app.env

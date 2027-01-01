@@ -327,6 +327,14 @@ const Settings = lazy(() =>
   import('../../features/settings/components/Settings.js').then((m) => ({ default: m.Settings })),
 );
 
+// Composição Settings + painel de API keys (feature api-keys): o AppLayout é
+// a raiz que injeta o painel, sem import cross-feature dentro de Settings.
+const ApiKeysPanel = lazy(() =>
+  import('../../features/api-keys/components/ApiKeysPanel.js').then((m) => ({
+    default: m.ApiKeysPanel,
+  })),
+);
+
 const OnboardingTour = lazy(() =>
   import('../../features/onboarding/components/OnboardingTour.js').then((m) => ({
     default: m.OnboardingTour,
@@ -574,7 +582,7 @@ export function AppLayout() {
               path="settings"
               element={
                 <RequireRole allowedRoles={['ADMIN']}>
-                  <Settings />
+                  <Settings apiKeysPanel={<ApiKeysPanel />} />
                 </RequireRole>
               }
             />

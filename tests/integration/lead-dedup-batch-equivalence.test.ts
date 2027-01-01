@@ -1,6 +1,9 @@
 import { Client } from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
-import { LeadDeduplicationService } from '../../src/features/crm/application/LeadDeduplicationService';
+import {
+  LeadDeduplicationService,
+  sortLeadsBySurvivorCriteria,
+} from '../../src/features/crm/application/LeadDeduplicationService';
 import { requestContext } from '../../src/lib/async-context';
 import { prisma } from '../../src/lib/prisma';
 
@@ -40,7 +43,7 @@ const pad = (n: number) => String(n).padStart(5, '0');
 type SeedLead = { id: string; contactId: string | null; amount: number | null };
 
 /** Chave de ordenação equivalente a ORDER BY amount DESC do Postgres (NULLS FIRST). */
-const pgDescKey = (amount: number | null) => (amount == null ? Number.POSITIVE_INFINITY : amount);
+const pgDescKey = (amount: number | null) => (amount == null ? Number.NEGATIVE_INFINITY : amount);
 
 /** Leads empatados no topo (os que o Postgres pode legitimamente devolver primeiro). */
 function topSet(leads: Array<{ id: string; amount: number | null }>): Set<string> {
@@ -63,7 +66,7 @@ async function legacyPreview(organizationId: string) {
     const groups = [];
     for (const dup of duplicates) {
       if (!dup.contactId) continue;
-      const leads = await prisma.lead.findMany({
+      const rawLeads = await prisma.lead.findMany({
         where: { organizationId, contactId: dup.contactId },
         orderBy: { amount: 'desc' },
         select: {
@@ -75,7 +78,9 @@ async function legacyPreview(organizationId: string) {
           createdAt: true,
         },
       });
-      if (leads.length <= 1) continue;
+      if (rawLeads.length <= 1) continue;
+      // FIX-DEDUP-46: critério determinístico (maior amount primeiro, NULL por último, createdAt asc, id asc).
+      const leads = sortLeadsBySurvivorCriteria(rawLeads);
       const [survivor, ...duplicateLeads] = leads;
       groups.push({
         contactId: dup.contactId,

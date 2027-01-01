@@ -25,9 +25,9 @@ export default function PrivacyPolicy() {
             1. Categorias de Dados e Finalidade
           </h2>
           <p className="text-sm text-ink-2 leading-relaxed">
-            O Birth Hub 360° processa dados pessoais de leads, contatos e clientes, que podem incluir
-            nome, e-mail, telefone, cargo e dados corporativos, com a finalidade exclusiva de gestão
-            comercial, prospecção e relacionamento (CRM) para o Birth Hub 360°.
+            O Birth Hub 360° processa dados pessoais de leads, contatos e clientes, que podem
+            incluir nome, e-mail, telefone, cargo e dados corporativos, com a finalidade exclusiva
+            de gestão comercial, prospecção e relacionamento (CRM) para o Birth Hub 360°.
           </p>
         </section>
 

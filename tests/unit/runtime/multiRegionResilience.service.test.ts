@@ -3,8 +3,26 @@ import { multiRegionResilienceService } from '../../../src/lib/runtime/services/
 import { domainEventMesh } from '../../../src/lib/queue/domainEventMesh.service.js';
 
 describe('MultiRegionResilienceService — Evolução 19', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     multiRegionResilienceService.clear();
+    // Sem seed inventado (AUDIT-RECUPERACAO-20261215): região só existe com telemetria
+    // registrada por um coletor; o teste registra a medição que ele mesmo afirma.
+    const now = new Date().toISOString();
+    for (const [region, latencyMs] of [
+      ['sa-east-1', 35],
+      ['us-east-1', 120],
+      ['us-west-2', 160],
+    ] as const) {
+      await multiRegionResilienceService.registerTelemetry({
+        region,
+        status: 'healthy',
+        latencyMs,
+        errorRatePercent: 0.02,
+        activeWorkersCount: 24,
+        cacheHitRatio: 0.97,
+        lastHealthCheckIso: now,
+      });
+    }
   });
 
   it('deve consultar e listar o health check de todas as regiões configuradas', async () => {
@@ -33,7 +51,7 @@ describe('MultiRegionResilienceService — Evolução 19', () => {
     expect(updated.latencyMs).toBe(380);
   });
 
-  it('deve executar o chaveamento de failover controlado para região saudável preservando estado', async () => {
+  it('deve iniciar o failover controlado sem fabricar redirecionamento concluído', async () => {
     const failover = await multiRegionResilienceService.triggerFailover({
       fromRegion: 'sa-east-1',
       toRegion: 'us-east-1',
@@ -42,14 +60,18 @@ describe('MultiRegionResilienceService — Evolução 19', () => {
     });
 
     expect(failover.failoverId).toBeDefined();
-    expect(failover.status).toBe('completed');
+    // Este serviço não redireciona tráfego: o evento nasce 'initiated', 0% e sem
+    // completedAt/durationMs fabricados (AUDIT-RECUPERACAO-20261215).
+    expect(failover.status).toBe('initiated');
     expect(failover.fromRegion).toBe('sa-east-1');
     expect(failover.toRegion).toBe('us-east-1');
-    expect(failover.statePreserved).toBe(true);
-    expect(failover.reroutedTrafficPercent).toBe(100);
+    expect(failover.statePreserved).toBe(false);
+    expect(failover.reroutedTrafficPercent).toBe(0);
+    expect(failover.completedAt).toBeUndefined();
+    expect(failover.durationMs).toBeUndefined();
 
     const status = await multiRegionResilienceService.getFailoverStatus(failover.failoverId);
-    expect(status?.status).toBe('completed');
+    expect(status?.status).toBe('initiated');
   });
 
   it('publica MULTI_REGION_FAILOVER_TRIGGERED com idempotencyKey determinística por failover', async () => {
