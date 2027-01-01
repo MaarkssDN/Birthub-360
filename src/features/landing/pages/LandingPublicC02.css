@@ -568,6 +568,18 @@
 }
 
 /* Public-only protections against motion/layout drift in historic styles. */
+/* Surface and conversion controls are never hidden, even during the optional replay. */
+#birthhub-public.b360-adaptive-landing[data-theme]
+  .bh-n1-hero
+  :is(.bh-n1-copy, .bh-n1-lead, .bh-n1-cta-row, .bh-n1-plate, .bh-n1-band) {
+  opacity: 1 !important;
+}
+
+#birthhub-public.b360-adaptive-landing[data-theme] .bh-n1-hero :is(.bh-n1-lead, .bh-n1-cta-row) {
+  animation: none !important;
+  transform: none !important;
+}
+
 #birthhub-public.b360-adaptive-landing[data-theme] .b360-spotlight-surface::after,
 #birthhub-public.b360-adaptive-landing[data-theme] .b360-ambient {
   display: none !important;
