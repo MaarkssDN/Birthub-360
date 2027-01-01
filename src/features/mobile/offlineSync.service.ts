@@ -868,9 +868,7 @@ export class OfflineSyncService {
         succeeded: 0,
         failed: 0,
         remaining: this.getPendingCount(),
-        errors: [
-          { id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' },
-        ],
+        errors: [{ id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' }],
       };
     }
     if (!this.isOnline()) {
@@ -1117,9 +1115,7 @@ export class OfflineSyncService {
         succeeded: 0,
         failed: 0,
         remaining: this.getPendingCount(),
-        errors: [
-          { id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' },
-        ],
+        errors: [{ id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' }],
       };
     }
     for (const item of this.queue) {
@@ -1247,9 +1243,7 @@ export class OfflineSyncService {
         succeeded: 0,
         failed: 0,
         remaining: this.getPendingCount(),
-        errors: [
-          { id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' },
-        ],
+        errors: [{ id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' }],
       };
     }
     const item = this.queue.find((q) => q.id === id && q.status === 'conflict');

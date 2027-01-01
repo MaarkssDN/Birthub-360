@@ -245,9 +245,11 @@ describe('AuthContext.logout — offlineScopeGuard ID223 (rebase sobre main)', (
     );
     // Guarda só libera depois de setTenantScope('org_1:user_1') concluir:
     // antes disso enqueue/sync seguem fechados (sem janela no escopo global).
-    await waitFor(() => expect(offlineScopeGuard.isInvalidated()).toBe(false));
+    // owner só é carimbado pela liberação do efeito (beforeEach libera sem
+    // dono): esperar owner prova que o efeito concluiu, sem race com o clique.
+    await waitFor(() => expect(offlineScopeGuard.currentOwner()).toBe('user_1'));
+    expect(offlineScopeGuard.isInvalidated()).toBe(false);
     expect(setTenantScopeMock).toHaveBeenCalledWith('org_1:user_1');
-    expect(offlineScopeGuard.currentOwner()).toBe('user_1');
 
     fireEvent.click(screen.getByRole('button', { name: 'sair' }));
     // Fechamento síncrono: já invalidada antes de signOut/purge resolverem.
@@ -266,6 +268,7 @@ describe('AuthContext.logout — offlineScopeGuard ID223 (rebase sobre main)', (
         <LogoutButton />
       </AuthProvider>,
     );
+    await waitFor(() => expect(offlineScopeGuard.currentOwner()).toBe('user_1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'sair' }));
     expect(offlineScopeGuard.isInvalidated()).toBe(true);

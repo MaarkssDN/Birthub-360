@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -147,13 +147,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ? `${currentUser.organizationId}:${currentUser.id}`
       : null;
   const sessionUserId = sessionUser?.id ?? null;
+  // Logout iniciado para este usuário: o efeito de sessão não pode religar
+  // o escopo/guarda depois do fechamento síncrono do logout, mesmo se o
+  // efeito/import resolver tarde e a sessão ainda constar autenticada.
+  const loggedOutUserRef = useRef<string | null>(null);
   useEffect(() => {
     const guardToken = offlineScopeGuard.invalidate();
+    if (loggedOutUserRef.current && loggedOutUserRef.current !== sessionUserId) {
+      loggedOutUserRef.current = null;
+    }
     let cancelled = false;
     void import('../features/mobile/offlineSync.service.js')
       .then(async ({ offlineSyncService }) => {
         await offlineSyncService.setTenantScope(offlineScope);
-        if (!cancelled && offlineScope && sessionUserId) {
+        if (
+          !cancelled &&
+          offlineScope &&
+          sessionUserId &&
+          loggedOutUserRef.current !== sessionUserId
+        ) {
           offlineScopeGuard.release(guardToken, sessionUserId);
         }
       })
@@ -170,6 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     // Fechamento síncrono antes de qualquer await/import/timeout (ID223).
+    loggedOutUserRef.current = sessionUserId;
     offlineScopeGuard.invalidate();
     // OP-005: desregistra o aparelho de push ainda autenticado, para o token
     // não seguir recebendo push da conta anterior em aparelho compartilhado.
