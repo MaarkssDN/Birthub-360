@@ -89,9 +89,6 @@ export function RoiSimulatorModal({
       ref={modalRef}
       tabIndex={-1}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md overflow-y-auto"
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
-      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           SoundFX.play('click');

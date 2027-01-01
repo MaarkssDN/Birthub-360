@@ -25,8 +25,9 @@ export function normalizeCompany(value: unknown): string | null {
     .trim()
     .toLowerCase();
   if (!v) return null;
-  // Normaliza para birthhub360
-  if (v.includes('birthhub') || v.includes('birth hub') || v.includes('360')) return 'birthhub360';
+  // Aliases exatos — substring colapsava tenants distintos (ex.: 'empresa360x')
+  if (v === 'birthhub' || v === 'birth hub' || v === 'birthhub360' || v === 'birth hub 360')
+    return 'birthhub360';
   return v;
 }
 

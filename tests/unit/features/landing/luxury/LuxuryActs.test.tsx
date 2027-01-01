@@ -38,7 +38,7 @@ describe('Act1Hero', () => {
     expect(await screen.findByTestId('birthhub-orbit-360')).toBeInTheDocument();
   });
 
-  it('CTA primário dispara som e onOpenPrivateAccess; link secundário toca som de foco', () => {
+  it('CTA primário dispara som e onOpenPrivateAccess; link secundário não toca som de foco (Leo 36)', () => {
     const onOpenPrivateAccess = vi.fn();
     render(<Act1Hero onOpenPrivateAccess={onOpenPrivateAccess} />);
 
@@ -49,7 +49,7 @@ describe('Act1Hero', () => {
     const secondary = screen.getByRole('link', { name: /Compreender a Arquitetura/i });
     expect(secondary).toHaveAttribute('href', '#tese');
     fireEvent.pointerDown(secondary);
-    expect(playMock).toHaveBeenCalledWith('focus');
+    expect(playMock).not.toHaveBeenCalledWith('focus');
   });
 });
 

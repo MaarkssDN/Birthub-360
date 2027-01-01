@@ -64,9 +64,11 @@ export function SocialSellingViewer({ theme = 'dark' }: PillarViewerProps) {
         <p
           className={`text-[10px] leading-relaxed ${isDark ? 'text-slate-300' : 'text-slate-700'}`}
         >
-          “Olá {'{nome}'}, vi que a {'{empresa}'} expandiu a operação comercial no Sul — exatamente
-          o cenário em que ajudamos empresas como a sua a estruturar cadências multicanal em 30
-          dias…”
+          <q>
+            Olá {'{nome}'}, vi que a {'{empresa}'} expandiu a operação comercial no Sul — exatamente
+            o cenário em que ajudamos empresas como a sua a estruturar cadências multicanal em 30
+            dias…
+          </q>
         </p>
         <div className="flex items-center justify-between text-[9px] font-sans">
           <span className={isDark ? 'text-slate-500' : 'text-slate-400'}>

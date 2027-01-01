@@ -9,6 +9,7 @@
 
 import type { Job, Queue } from 'bullmq';
 import { logger } from '../logger.js';
+import { maskPiiInText } from '../security/piiMask.js';
 
 export const MAX_WEBHOOK_RETRIES = 5;
 export const PAYMENT_WEBHOOK_DLQ_NAME = 'payment-webhooks-dlq';
@@ -49,7 +50,12 @@ export async function executeWebhookJobWithDlq<T>(
       sentToDlq: false,
     };
   } catch (err: unknown) {
-    const errorMessage = err instanceof Error ? err.message : String(err);
+    // Erro persistido/logado nunca carrega segredo nem PII em texto livre.
+    const errorMessage = maskPiiInText(
+      (err instanceof Error ? err.message : String(err))
+        .replace(/Bearer\s+[A-Za-z0-9._~+/-]+/gi, 'Bearer [REDACTED]')
+        .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,}]+/gi, '$1=[REDACTED]'),
+    ).slice(0, 500);
 
     // Se ainda não atingiu o limite de 5 tentativas, relança para o BullMQ aplicar backoff
     if (attempts < MAX_WEBHOOK_RETRIES) {
@@ -71,19 +77,33 @@ export async function executeWebhookJobWithDlq<T>(
       failedAt: new Date().toISOString(),
     };
 
-    logger.fatal(
-      { jobId: job.id, attemptsMade: attempts, dlqEntry },
-      'CRITICAL_ALERT [Ivo]: Webhook de pagamento falhou 5 vezes consecutivas. Encaminhado para a DLQ!',
-    );
-
+    // Sem fila DLQ configurada ou com falha ao enfileirar, NÃO declarar
+    // sentToDlq: falso sucesso aqui perde o webhook sem rastro. O jobId
+    // determinístico torna o enqueue idempotente em replay do mesmo job.
+    let sentToDlq = false;
     if (dlqQueue) {
-      await dlqQueue.add('dead-letter-webhook', dlqEntry);
+      try {
+        await dlqQueue.add('dead-letter-webhook', dlqEntry, {
+          jobId: `dlq:${dlqEntry.queueName}:${dlqEntry.originalJobId}`,
+        });
+        sentToDlq = true;
+      } catch (dlqErr) {
+        logger.error(
+          { jobId: job.id, attemptsMade: attempts, err: dlqErr },
+          'WebhookResilience: falha ao enfileirar na DLQ — webhook NÃO foi para a DLQ.',
+        );
+      }
     }
+
+    logger.fatal(
+      { jobId: job.id, attemptsMade: attempts, sentToDlq },
+      'CRITICAL_ALERT [Ivo]: Webhook de pagamento falhou 5 vezes consecutivas.',
+    );
 
     return {
       success: false,
       attemptsMade: attempts,
-      sentToDlq: true,
+      sentToDlq,
       dlqEntry,
       error: errorMessage,
     };

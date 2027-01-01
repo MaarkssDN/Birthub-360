@@ -51,16 +51,16 @@ export function EngajamentoViewer({ theme = 'dark' }: PillarViewerProps) {
             Duração: 04:18 • WebRTC
           </span>
         </div>
-        <div
+        <blockquote
           className={`p-2 rounded-lg border font-sans text-[11px] leading-relaxed ${
             isDark
               ? 'bg-slate-900/90 border-slate-700/60 text-slate-300'
               : 'bg-slate-50 border-slate-200 text-slate-800'
           }`}
         >
-          &quot;Perfeito. Gostei da integração nativa com o nosso CRM e da segurança com LGPD.
-          Podemos agendar a demonstração técnica para quinta-feira às 14h.&quot;
-        </div>
+          Perfeito. Gostei da integração nativa com o nosso CRM e da segurança com LGPD. Podemos
+          agendar a demonstração técnica para quinta-feira às 14h.
+        </blockquote>
         <div
           className={`flex items-center justify-between text-[10px] pt-1 font-sans ${
             isDark ? 'text-slate-400' : 'text-slate-500'
