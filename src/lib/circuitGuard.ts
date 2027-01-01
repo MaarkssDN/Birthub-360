@@ -11,6 +11,8 @@ export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 export interface CircuitConfig {
   failureThreshold: number;
   cooldownMs: number;
+  /** Janela deslizante em que as falhas contam para o threshold (default 60s). */
+  failureWindowMs?: number;
 }
 
 export interface CircuitStatusSnapshot {
@@ -25,17 +27,20 @@ export interface CircuitStatusSnapshot {
 }
 
 interface InternalCircuitEntry {
-  config: CircuitConfig;
+  config: Required<CircuitConfig>;
   failures: number;
+  failureTimestampsMs: number[];
+  halfOpenProbeInFlight: boolean;
   state: CircuitState;
   openedAtMs: number | null;
   openUntilMs: number | null;
   lastError: string | null;
 }
 
-const DEFAULT_CIRCUIT_CONFIG: CircuitConfig = {
+const DEFAULT_CIRCUIT_CONFIG: Required<CircuitConfig> = {
   failureThreshold: 3,
   cooldownMs: 30_000,
+  failureWindowMs: 60_000,
 };
 
 // MEL-42 (Onda 6 / DEM-20261114-007): o registry cobre todas as integrações externas que o
@@ -89,20 +94,21 @@ export class CircuitGuardRegistry {
           failureThreshold:
             customConfig?.failureThreshold ?? DEFAULT_CIRCUIT_CONFIG.failureThreshold,
           cooldownMs: customConfig?.cooldownMs ?? DEFAULT_CIRCUIT_CONFIG.cooldownMs,
+          failureWindowMs: customConfig?.failureWindowMs ?? DEFAULT_CIRCUIT_CONFIG.failureWindowMs,
         },
         failures: 0,
+        failureTimestampsMs: [],
+        halfOpenProbeInFlight: false,
         state: 'CLOSED',
         openedAtMs: null,
         openUntilMs: null,
         lastError: null,
       };
       this.circuits.set(service, entry);
-    } else if (customConfig) {
-      entry.config = {
-        failureThreshold: customConfig.failureThreshold ?? entry.config.failureThreshold,
-        cooldownMs: customConfig.cooldownMs ?? entry.config.cooldownMs,
-      };
     }
+    // Config é imutável após a criação da entrada: um chamador não pode reconfigurar
+    // silenciosamente o circuito global de um serviço que outros também usam
+    // (AUDIT-RECUPERACAO-20261215). customConfig só vale na primeira criação.
     return entry;
   }
 
@@ -126,6 +132,8 @@ export class CircuitGuardRegistry {
   public recordSuccess(service: DownstreamCircuitName): void {
     const entry = this.ensureEntry(service);
     entry.failures = 0;
+    entry.failureTimestampsMs = [];
+    entry.halfOpenProbeInFlight = false;
     entry.state = 'CLOSED';
     entry.openedAtMs = null;
     entry.openUntilMs = null;
@@ -140,7 +148,12 @@ export class CircuitGuardRegistry {
     const entry = this.ensureEntry(service);
     this.refreshState(entry, nowMs);
 
-    entry.failures += 1;
+    // Janela deslizante: falhas antigas expiram e não abrem o circuito sozinhas.
+    entry.failureTimestampsMs = entry.failureTimestampsMs.filter(
+      (ts) => nowMs - ts < entry.config.failureWindowMs,
+    );
+    entry.failureTimestampsMs.push(nowMs);
+    entry.failures = entry.failureTimestampsMs.length;
     entry.lastError = err instanceof Error ? err.message : err ? String(err) : 'Unknown failure';
 
     if (entry.state === 'HALF_OPEN' || entry.failures >= entry.config.failureThreshold) {
@@ -165,6 +178,16 @@ export class CircuitGuardRegistry {
       throw new CircuitOpenError(service, entry.openUntilMs);
     }
 
+    // HALF_OPEN admite UM probe por vez: sem isso, todo o tráfego represado bate no
+    // provedor que está voltando (thundering herd) e o derruba de novo.
+    const isHalfOpenProbe = currentState === 'HALF_OPEN';
+    if (isHalfOpenProbe) {
+      if (entry.halfOpenProbeInFlight) {
+        throw new CircuitOpenError(service, entry.openUntilMs);
+      }
+      entry.halfOpenProbeInFlight = true;
+    }
+
     try {
       const result = await operation();
       this.recordSuccess(service);
@@ -172,6 +195,8 @@ export class CircuitGuardRegistry {
     } catch (err) {
       this.recordFailure(service, err, Date.now());
       throw err;
+    } finally {
+      if (isHalfOpenProbe) entry.halfOpenProbeInFlight = false;
     }
   }
 
