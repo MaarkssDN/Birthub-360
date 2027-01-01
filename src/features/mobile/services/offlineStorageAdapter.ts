@@ -9,6 +9,12 @@ export interface StorageAdapter {
   getItem(key: string): string | null | Promise<string | null>;
   setItem(key: string, value: string): void | Promise<void>;
   removeItem(key: string): void | Promise<void>;
+  /**
+   * Enumera chaves com o prefixo dado (expurgo total multi-escopo no
+   * logout). Opcional: adaptadores sem enumeração caem para os escopos
+   * conhecidos em memória pelo serviço.
+   */
+  listKeys?(prefix: string): string[] | Promise<string[]>;
 }
 
 /**
@@ -54,5 +60,23 @@ export class LocalStorageAdapter implements StorageAdapter {
       if (typeof window !== 'undefined' && window.localStorage) throw err;
     }
     this.inMemoryFallback.delete(key);
+  }
+
+  listKeys(prefix: string): string[] {
+    const keys = new Set<string>();
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const key = window.localStorage.key(i);
+          if (key?.startsWith(prefix)) keys.add(key);
+        }
+      }
+    } catch {
+      // Sandbox/SecurityError: enumeração indisponível, vale o fallback.
+    }
+    for (const key of this.inMemoryFallback.keys()) {
+      if (key.startsWith(prefix)) keys.add(key);
+    }
+    return [...keys];
   }
 }

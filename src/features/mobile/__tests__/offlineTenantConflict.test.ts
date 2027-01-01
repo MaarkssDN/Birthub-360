@@ -220,4 +220,39 @@ describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
     expect(() => storage.setItem('k', 'v')).toThrow('QuotaExceededError');
     spy.mockRestore();
   });
+
+  it('expurgo de logout é total multi-escopo mesmo se setTenantScope(null) rodar antes (B1)', async () => {
+    const s = svc('orgA:user1');
+    await s.ready;
+    await s.enqueueCreateLead({ name: 'Lead A' });
+    await s.setTenantScope('orgB:user1');
+    await s.enqueueCreateLead({ name: 'Lead B' });
+    expect(window.localStorage.getItem('birthhub_offline_sync_queue_v1:orgA:user1')).not.toBeNull();
+    // Ordem adversa: efeito signed-out desliga o escopo antes do expurgo.
+    offlineScopeGuard.invalidate();
+    await s.setTenantScope(null);
+    await s.clearQueue();
+    const remaining = Object.keys(window.localStorage).filter((k) =>
+      k.startsWith('birthhub_offline_'),
+    );
+    expect(remaining).toEqual([]);
+    s.destroy();
+  });
+
+  it('expurgo sob sessão ativa remove só itens do dono vigente; logout remove tudo', async () => {
+    const token = offlineScopeGuard.invalidate();
+    offlineScopeGuard.release(token, 'user1');
+    const s = svc('orgA:user1');
+    await s.ready;
+    await s.enqueueCreateLead({ name: 'Do dono' });
+    const other = await s.enqueueCreateLead({ name: 'De outro dono' });
+    other.ownerId = 'user2';
+    await s.clearQueue();
+    expect(s.getQueue().map((i) => i.payload)).toEqual([{ name: 'De outro dono' }]);
+    offlineScopeGuard.invalidate();
+    await s.clearQueue();
+    expect(s.getQueue()).toEqual([]);
+    expect(window.localStorage.getItem('birthhub_offline_sync_queue_v1:orgA:user1')).toBeNull();
+    s.destroy();
+  });
 });

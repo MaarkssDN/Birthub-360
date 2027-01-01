@@ -261,6 +261,11 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   public async removeItem(key: string): Promise<void> {
     await this.base.removeItem(key);
   }
+
+  /** Chaves não são cifradas (só valores): delega a enumeração à base. */
+  public async listKeys(prefix: string): Promise<string[]> {
+    return (await this.base.listKeys?.(prefix)) ?? [];
+  }
 }
 
 /**

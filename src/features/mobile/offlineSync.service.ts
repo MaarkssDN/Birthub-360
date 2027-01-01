@@ -410,6 +410,8 @@ export class OfflineSyncService {
    * assim que um escopo é ligado).
    */
   private suspended = false;
+  /** Escopos já ligados nesta instância (fallback do expurgo sem listKeys). */
+  private knownScopes = new Set<string>();
 
   private queue: OfflineQueueItem[] = [];
   private idMap = new Map<string, string>();
@@ -433,6 +435,7 @@ export class OfflineSyncService {
     // fila é namespacado por tenant — mutações pendentes de uma conta nunca são
     // reenviadas sob a sessão de outra conta no mesmo dispositivo.
     this.tenantScope = options.tenantId;
+    if (options.tenantId) this.knownScopes.add(options.tenantId);
     this.explicitKeys = Boolean(options.storageKey || options.idMapKey);
     const tenantSuffix = options.tenantId ? `:${options.tenantId}` : '';
     this.storageKey = options.storageKey || `${DEFAULT_STORAGE_KEY}${tenantSuffix}`;
@@ -566,6 +569,7 @@ export class OfflineSyncService {
     this.scopeGeneration++;
     const generation = this.scopeGeneration;
     this.tenantScope = next;
+    if (next) this.knownScopes.add(next);
     this.suspended = next === undefined;
     if (!this.explicitKeys) {
       const suffix = next ? `:${next}` : '';
@@ -1106,6 +1110,18 @@ export class OfflineSyncService {
    */
   public async retryFailed(): Promise<SyncResult> {
     await this.ready;
+    if (offlineScopeGuard.isInvalidated() || this.suspended) {
+      // Sem sessão/escopo confirmado nada muta (nem failed→pending).
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [
+          { id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' },
+        ],
+      };
+    }
     for (const item of this.queue) {
       if (item.status === 'failed') {
         item.status = 'pending';
@@ -1118,7 +1134,17 @@ export class OfflineSyncService {
   }
 
   /**
-   * Limpa todas as operações e mapeamentos da fila offline.
+   * Expurgo da fila offline (EXP-03 + ID223 + tenant):
+   * - Sessão ativa identificada (guarda liberada com dono): remove somente
+   *   os itens do dono vigente na fila corrente; itens em quarentena de
+   *   outro dono/escopo e filas de outros escopos são preservados.
+   * - Guarda invalidada (logout/transição): expurgo TOTAL determinístico —
+   *   fila e idMap da chave global legada e de TODOS os escopos
+   *   namespacados, independente de o efeito de sessão já ter rodado
+   *   setTenantScope(null) antes do finally do logout. Enumera as chaves
+   *   no adapter (listKeys) e soma os escopos conhecidos em memória como
+   *   fallback para adaptadores sem enumeração. Quarentena impede envio,
+   *   mas não é expurgo PII/LGPD: resíduo de outra conta não fica no aparelho.
    */
   public async clearQueue(): Promise<void> {
     const generation = offlineScopeGuard.currentToken();
@@ -1130,17 +1156,35 @@ export class OfflineSyncService {
     if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
       return;
     }
-    // Invalida operações em voo e captura as chaves do escopo atual: o
-    // expurgo nunca remove chaves de outro escopo ligado depois. Aguarda a
-    // cadeia de escrita: persist em voo não ressuscita a fila após o expurgo.
+    const sessionOwner = offlineScopeGuard.currentOwner();
+    if (!offlineScopeGuard.isInvalidated() && sessionOwner) {
+      this.queue = this.queue.filter((item) => item.ownerId !== sessionOwner);
+      await this.persistQueue();
+      this.emit({ type: 'queue_cleared' });
+      return;
+    }
+    // Invalida operações em voo. Aguarda a cadeia de escrita: persist em
+    // voo não ressuscita a fila após o expurgo.
     this.scopeGeneration++;
-    const storageKey = this.storageKey;
-    const idMapKey = this.idMapKey;
+    const keys = new Set<string>([this.storageKey, this.idMapKey]);
+    if (!this.explicitKeys) {
+      keys.add(DEFAULT_STORAGE_KEY);
+      keys.add(DEFAULT_ID_MAP_KEY);
+      for (const scope of this.knownScopes) {
+        keys.add(`${DEFAULT_STORAGE_KEY}:${scope}`);
+        keys.add(`${DEFAULT_ID_MAP_KEY}:${scope}`);
+      }
+      if (this.storage.listKeys) {
+        for (const key of await this.storage.listKeys(DEFAULT_STORAGE_KEY)) keys.add(key);
+        for (const key of await this.storage.listKeys(DEFAULT_ID_MAP_KEY)) keys.add(key);
+      }
+    }
     this.queue = [];
     this.idMap.clear();
     await this.persistChain;
-    await this.storage.removeItem(storageKey);
-    await this.storage.removeItem(idMapKey);
+    for (const key of keys) {
+      await this.storage.removeItem(key);
+    }
     this.emit({ type: 'queue_cleared' });
   }
 
@@ -1177,6 +1221,19 @@ export class OfflineSyncService {
    */
   public async resolveConflict(id: string, resolution?: ConflictResolution): Promise<SyncResult> {
     await this.ready;
+    if (offlineScopeGuard.isInvalidated() || this.suspended) {
+      // Sem sessão/escopo confirmado nada muta: conflito segue preservado e
+      // nenhuma precondição é gravada para envio futuro sem nova resolução.
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [
+          { id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' },
+        ],
+      };
+    }
     const item = this.queue.find((q) => q.id === id && q.status === 'conflict');
     if (!item) {
       return {
@@ -1205,8 +1262,13 @@ export class OfflineSyncService {
     if (resolution.payload !== undefined) {
       item.payload = sanitizePayload(resolution.payload);
     }
+    // Precondições são substituídas, não acumuladas: resolver só com
+    // version não pode reter um If-Match velho de resolução anterior.
+    const restMeta = { ...(item.meta ?? {}) };
+    delete restMeta.ifMatch;
+    delete restMeta.entityVersion;
     item.meta = {
-      ...item.meta,
+      ...restMeta,
       ...(resolution.etag ? { ifMatch: resolution.etag } : {}),
       ...(resolution.version ? { entityVersion: resolution.version } : {}),
       conflictResolvedAt: Date.now(),

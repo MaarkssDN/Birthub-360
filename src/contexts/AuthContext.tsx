@@ -217,9 +217,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Storage module indisponível — segue o logout normalmente.
       }
       // EXP-03: expurgo da fila offline criptografada (PII/LGPD e isolamento entre
-      // usuários no mesmo dispositivo). `clearQueue()` remove as chaves
-      // `birthhub_offline_sync_queue_v1` e `birthhub_offline_id_mappings_v1` do
-      // storage criptografado (AES-GCM via EncryptedStorageAdapter).
+      // usuários no mesmo dispositivo). Com a guarda invalidada no início do
+      // logout, `clearQueue()` é total e determinístico: remove fila+idMap da
+      // chave global legada e de todos os escopos namespacados
+      // (`birthhub_offline_sync_queue_v1[:org:usuário]` e id_mappings), mesmo
+      // se o efeito de sessão já tiver desligado o escopo antes deste finally.
       // Import dinâmico: mantém o subsistema mobile fora do bundle inicial de auth.
       // Ressalva Agente 24: `clearQueue()` aguarda `service.ready`, que depende de
       // IndexedDB/crypto — se travar, o logout ficaria pendurado SEM redirect.
