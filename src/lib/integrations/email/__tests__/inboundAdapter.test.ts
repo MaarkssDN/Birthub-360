@@ -83,3 +83,22 @@ describe('toInboundEmailReply', () => {
     expect(reply.receivedAt).toBeInstanceOf(Date);
   });
 });
+
+describe('robustez frente 2 (reposicao 16/12)', () => {
+  it('fallback sem Message-ID difere por caixa de destino', () => {
+    const raw = 'From: a@b.com\r\nSubject: sem id\r\n\r\ncorpo';
+    const p1 = buildInboundEmailPayload(parseRawEmail(raw), OPTS)!;
+    const p2 = buildInboundEmailPayload(parseRawEmail(raw), {
+      organizationId: 'org-1',
+      toEmail: 'suporte@empresa.com',
+    })!;
+    expect(p1.providerMessageId).not.toBe(p2.providerMessageId);
+  });
+
+  it('rejeita from/to que nao sao e-mail', () => {
+    const ok = parseRawEmail('From: a@b.com\r\n\r\ncorpo');
+    expect(buildInboundEmailPayload(ok, { organizationId: 'o', toEmail: 'nao-e-email' })).toBeNull();
+    const parsed = { ...ok, from: { email: 'sem-arroba', name: null } };
+    expect(buildInboundEmailPayload(parsed, OPTS)).toBeNull();
+  });
+});

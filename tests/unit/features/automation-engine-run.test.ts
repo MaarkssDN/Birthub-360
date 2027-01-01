@@ -18,6 +18,10 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 const sendEmailMock = vi.fn();
+const guardMock = vi.fn();
+vi.mock('@/lib/integrations/email/emailOptOutGuard', () => ({
+  sendEmailWithOptOutGuard: (...args: unknown[]) => guardMock(...args),
+}));
 class MailerNotConfiguredErrorMock extends Error {}
 vi.mock('@/lib/email/mailer', () => ({
   sendEmail: (...args: unknown[]) => sendEmailMock(...args),
@@ -65,6 +69,10 @@ beforeEach(() => {
   activityMock.create.mockResolvedValue({ id: 'act-1' });
   auditLogMock.create.mockResolvedValue({ id: 'audit-1' });
   sendEmailMock.mockResolvedValue(undefined);
+  guardMock.mockImplementation(async (_input: unknown, deps: { send: () => Promise<unknown> }) => ({
+    status: 'sent',
+    result: await deps.send(),
+  }));
 });
 
 describe('AutomationEngine.handle — execução real', () => {
@@ -351,6 +359,31 @@ describe('AutomationEngine.handle — execução real', () => {
       const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
       expect(details.status).toBe('failed');
       expect(details.error).toContain('não configurado');
+    });
+
+    it('opt-out de e-mail do destinatário: guarda bloqueia, transporte nunca é chamado', async () => {
+      automationMock.findMany.mockResolvedValue([
+        regra({
+          actionConfig: { title: 'Aviso', channel: 'email', to: '{{email}}' },
+        }),
+      ]);
+      guardMock.mockResolvedValue({ status: 'blocked_opt_out' });
+
+      const executadas = await automationEngine.handle({
+        ...eventoLead,
+        data: { ...eventoLead.data, email: 'lead@empresa.com.br' },
+      });
+
+      expect(executadas).toBe(0);
+      expect(guardMock).toHaveBeenCalledWith(
+        { organizationId: ORG, toEmail: 'lead@empresa.com.br' },
+        expect.objectContaining({ send: expect.any(Function) }),
+      );
+      expect(sendEmailMock).not.toHaveBeenCalled();
+      expect(notificationMock.create).toHaveBeenCalledTimes(1);
+      const details = JSON.parse(auditLogMock.create.mock.calls[0][0].data.details);
+      expect(details.error).toContain('opt-out');
+      expect(details.error).not.toContain('lead@empresa.com.br');
     });
   });
 });

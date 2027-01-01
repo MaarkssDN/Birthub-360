@@ -163,4 +163,34 @@ describe('sendEmail', () => {
       }),
     );
   });
+
+  it('lança EmailDeliveryRejectedError quando o SMTP recusa o destinatário (verdade de envio)', async () => {
+    mockedEnv = { SMTP_HOST: 'smtp.example.com', SMTP_PORT: 587, SMTP_SECURE: false };
+    sendMailMock.mockResolvedValueOnce({ messageId: '<x@y>', accepted: [], rejected: ['lead@empresa.com'] });
+    const { sendEmail, EmailDeliveryRejectedError } = await import('../mailer.js');
+    await expect(
+      sendEmail({ to: 'lead@empresa.com', subject: 'Proposta', text: 'Corpo' }),
+    ).rejects.toBeInstanceOf(EmailDeliveryRejectedError);
+  });
+
+  it('lança EmailDeliveryRejectedError com accepted vazio mesmo sem rejected', async () => {
+    mockedEnv = { SMTP_HOST: 'smtp.example.com', SMTP_PORT: 587, SMTP_SECURE: false };
+    sendMailMock.mockResolvedValueOnce({ messageId: '<x@y>', accepted: [] });
+    const { sendEmail, EmailDeliveryRejectedError } = await import('../mailer.js');
+    await expect(
+      sendEmail({ to: 'lead@empresa.com', subject: 'Proposta', text: 'Corpo' }),
+    ).rejects.toBeInstanceOf(EmailDeliveryRejectedError);
+  });
+
+  it('rejeita CRLF em destinatário/assunto sem chamar o transporte (header injection)', async () => {
+    mockedEnv = { SMTP_HOST: 'smtp.example.com', SMTP_PORT: 587, SMTP_SECURE: false };
+    const { sendEmail, EmailDeliveryRejectedError } = await import('../mailer.js');
+    await expect(
+      sendEmail({ to: 'a@b.com\r\nBcc: x@y.com', subject: 'Oi', text: 'Corpo' }),
+    ).rejects.toBeInstanceOf(EmailDeliveryRejectedError);
+    await expect(
+      sendEmail({ to: 'a@b.com', subject: 'Oi\nBcc: x@y.com', text: 'Corpo' }),
+    ).rejects.toBeInstanceOf(EmailDeliveryRejectedError);
+    expect(sendMailMock).not.toHaveBeenCalled();
+  });
 });

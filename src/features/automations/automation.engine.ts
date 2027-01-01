@@ -461,8 +461,23 @@ export class AutomationEngine {
           );
         }
         const { sendEmail, MailerNotConfiguredError } = await import('../../lib/email/mailer.js');
+        const { sendEmailWithOptOutGuard } = await import(
+          '../../lib/integrations/email/emailOptOutGuard.js'
+        );
         try {
-          await sendEmail({ to, subject: title, text: body || title });
+          // Guarda de opt-out fail-closed: `to` vem de template do evento e pode apontar
+          // para o titular (lead) — sem a guarda, "Notificar equipe" virava envio
+          // comercial sem checagem. Bloqueio é permanente (retry não muda o opt-out);
+          // a notificação in-app já foi criada acima.
+          const outcome = await sendEmailWithOptOutGuard(
+            { organizationId: event.organizationId, toEmail: to },
+            { send: () => sendEmail({ to, subject: title, text: body || title }) },
+          );
+          if (outcome.status !== 'sent') {
+            throw new PermanentAutomationError(
+              'E-mail da automação bloqueado pela guarda de opt-out (destinatário com descadastro ou checagem indisponível); notificação interna criada normalmente.',
+            );
+          }
         } catch (error: any) {
           // Sem SMTP configurado, a notificação interna já foi criada acima (o time não
           // fica sem aviso nenhum) — só o e-mail extra não sai. Propaga um erro claro para

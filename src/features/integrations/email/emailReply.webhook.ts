@@ -3,6 +3,7 @@ import express, { type Request, type Response, Router } from 'express';
 import { env } from '../../../config/env.js';
 import { requestContext } from '../../../lib/async-context.js';
 import { findOpenLeadByEmail } from '../../../lib/integrations/email/leadByEmail.js';
+import { normalizeMessageId } from '../../../lib/integrations/email/messageId.js';
 import type { SenderAuthResults } from '../../../lib/integrations/email/rawEmailParser.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
@@ -18,7 +19,8 @@ import {
   validateWebhookTimestamp,
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
-import { isOptOutKeyword, recordOptOut } from '../../../shared/services/optOutService.js';
+import { isOptOutKeyword } from '../../../shared/services/optOutService.js';
+import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
 import { emailIntentClassifier } from '../../cadence/infra/emailIntentClassifier.js';
 import { prismaConversationSignalPort } from '../../cadence/infra/PrismaConversationSignalPort.js';
 import { sanitizeInboundEmailBody } from './emailSanitizer.js';
@@ -120,7 +122,7 @@ async function recordInboundEmail(
   // Porta programática (sync IMAP) também normaliza: quem chama direto não
   // pode consultar/gravar tenant, lead ou Message-Id fantasma.
   const organizationId = cleanCopyValue(rawOrganizationId);
-  const providerMessageId = cleanCopyValue(rawEmail.providerMessageId);
+  const providerMessageId = normalizeMessageId(cleanCopyValue(rawEmail.providerMessageId));
   const fromEmail = cleanCopyEmail(rawEmail.fromEmail);
   if (!organizationId || !providerMessageId || !fromEmail) {
     throw new Error(
@@ -132,7 +134,7 @@ async function recordInboundEmail(
     organizationId,
     leadId: cleanCopyValue(rawEmail.leadId) ?? '',
     providerMessageId,
-    inReplyTo: cleanCopyValue(rawEmail.inReplyTo),
+    inReplyTo: normalizeMessageId(cleanCopyValue(rawEmail.inReplyTo)),
     fromEmail,
     subject: cleanFreeText(rawEmail.subject),
     body: cleanFreeText(rawEmail.body) ?? '',
@@ -182,16 +184,19 @@ async function recordInboundEmail(
 
     const isOptOut = isOptOutKeyword(email.subject) || isOptOutKeyword(email.body);
     if (isOptOut) {
-      await recordOptOut(prismaOptOutRepository, {
+      // Registro + expurgo de jobs pendentes (mesmo caminho do WhatsApp inbound):
+      // só registrar deixava disparos já enfileirados vivos para quem pediu para parar.
+      // Evidence minimizada (sem assunto/corpo do titular) e log sem PII.
+      await recordOptOutAndPurgePendingJobs(prismaOptOutRepository, {
         organizationId,
         scope: 'global',
         subject: { leadId: lead?.id ?? null, email: email.fromEmail },
         originChannel: 'email',
         reason: 'Solicitação de descadastro/opt-out via réplica de e-mail',
-        evidence: email.subject || email.body?.slice(0, 500) || null,
+        evidence: 'keyword de opt-out detectada em réplica de e-mail (conteúdo não retido)',
       }).catch((err) => {
         logger.error(
-          { err, leadId: lead?.id, email: email.fromEmail },
+          { err, organizationId, leadId: lead?.id ?? null },
           'Falha ao registrar opt-out vindo de e-mail.',
         );
       });
@@ -359,7 +364,7 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
   }
 
   const organizationId = asString(payload.organizationId);
-  const providerMessageId = asString(payload.providerMessageId);
+  const providerMessageId = normalizeMessageId(asString(payload.providerMessageId));
   const fromEmail = cleanCopyEmail(payload.fromEmail);
   const toEmail = cleanCopyEmail(payload.toEmail) ?? '';
   const body = cleanFreeText(payload.body);

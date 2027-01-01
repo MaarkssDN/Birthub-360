@@ -2,6 +2,7 @@ import { requestContext } from '../../async-context.js';
 import { logger } from '../../logger.js';
 import { prisma } from '../../prisma.js';
 import { findOpenLeadByEmail } from './leadByEmail.js';
+import { normalizeMessageId } from './messageId.js';
 
 /**
  * Registro de e-mail OUTBOUND no histórico (`EmailMessage`, `direction: 'outbound'`).
@@ -37,11 +38,14 @@ export interface RecordOutboundEmailInput {
 
 export type RecordOutboundEmailOutcome = 'recorded' | 'duplicate' | 'invalid';
 
+/** Message-ID do SMTP vem como `<id@host>`; o parser inbound grava sem colchetes.
+ * Normalizar aqui é o que faz o threading (inReplyTo) casar com o histórico. */
+
 export async function recordOutboundEmailMessage(
   input: RecordOutboundEmailInput,
 ): Promise<RecordOutboundEmailOutcome> {
   const organizationId = input.organizationId?.trim();
-  const providerMessageId = input.providerMessageId?.trim();
+  const providerMessageId = normalizeMessageId(input.providerMessageId);
   const toEmail = input.toEmail?.trim();
   const fromEmail = input.fromEmail?.trim();
   if (!organizationId || !providerMessageId || !toEmail || !fromEmail) return 'invalid';
@@ -73,7 +77,7 @@ export async function recordOutboundEmailMessage(
         data: {
           organizationId,
           providerMessageId,
-          inReplyTo: input.inReplyTo ?? null,
+          inReplyTo: normalizeMessageId(input.inReplyTo),
           direction: 'outbound',
           fromEmail,
           toEmail,

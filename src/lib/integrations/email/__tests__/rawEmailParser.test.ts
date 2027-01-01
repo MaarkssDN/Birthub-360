@@ -219,3 +219,34 @@ describe('parseRawEmail', () => {
     expect(parsed.bodyText).toBe('preço início');
   });
 });
+
+describe('robustez FIX-EMAIL-CONECTORES-20261215', () => {
+  it('entidade HTML com codepoint inválido não derruba o parse', () => {
+    expect(htmlToPlainText('<p>antes &#x110000; depois</p>')).toContain('antes');
+    const raw = [
+      'From: lead@exemplo.com',
+      'To: v@empresa.com',
+      'Subject: entidade invalida',
+      'Message-ID: <m8@x>',
+      'Content-Type: text/html; charset=utf-8',
+      '',
+      '<p>resposta &#999999999; ok</p>',
+    ].join('\r\n');
+    const parsed = parseRawEmail(raw);
+    expect(parsed.messageId).toBe('m8@x');
+    expect(parsed.bodyText).toContain('resposta');
+  });
+
+  it('In-Reply-To com comentário/múltiplos IDs extrai o primeiro id (threading)', () => {
+    const raw = [
+      'From: lead@exemplo.com',
+      'To: v@empresa.com',
+      'Subject: Re: proposta',
+      'Message-ID: <resp@x>',
+      'In-Reply-To: (resposta a) <orig@empresa.com> <outro@empresa.com>',
+      '',
+      'corpo',
+    ].join('\r\n');
+    expect(parseRawEmail(raw).inReplyTo).toBe('orig@empresa.com');
+  });
+});

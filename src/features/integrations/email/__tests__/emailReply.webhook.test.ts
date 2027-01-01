@@ -57,9 +57,17 @@ vi.mock('@/features/cadence/infra/PrismaConversationSignalPort', () => ({
   prismaConversationSignalPort: { record: vi.fn().mockResolvedValue(undefined) },
 }));
 
-vi.mock('@/shared/services/optOutService', () => ({
+const optOutMocks = vi.hoisted(() => ({
   isOptOutKeyword: vi.fn().mockReturnValue(false),
-  recordOptOut: vi.fn().mockResolvedValue(undefined),
+  recordOptOutAndPurgePendingJobs: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock('@/shared/services/optOutService', () => ({
+  isOptOutKeyword: optOutMocks.isOptOutKeyword,
+}));
+
+vi.mock('@/features/notifications/opt-out/optout.service', () => ({
+  recordOptOutAndPurgePendingJobs: optOutMocks.recordOptOutAndPurgePendingJobs,
 }));
 
 vi.mock('@/shared/infra/PrismaOptOutRepository', () => ({
@@ -74,6 +82,8 @@ describe('[55 · Ícaro] Sanitização de e-mail inbound (emailSanitizer + email
     prismaMock.emailMessage.findMany.mockResolvedValue([]);
     prismaMock.lead.findFirst.mockResolvedValue({ id: 'lead-1' });
     prismaMock.timelineEvent.create.mockResolvedValue({});
+    optOutMocks.isOptOutKeyword.mockReturnValue(false);
+    optOutMocks.recordOptOutAndPurgePendingJobs.mockResolvedValue(undefined);
   });
 
   it('remove tags <script>, <iframe>, handlers on* e URIs javascript: preservando texto legítimo', () => {
@@ -146,5 +156,90 @@ describe('[55 · Ícaro] Sanitização de e-mail inbound (emailSanitizer + email
     expect(prismaMock.emailMessage.create).toHaveBeenCalledTimes(1);
     const persistedBody = prismaMock.emailMessage.create.mock.calls[0][0].data.body as string;
     expect(persistedBody).toBe('<div>Segue retorno.</div>');
+  });
+
+  it('canonicaliza Message-ID/In-Reply-To com colchetes antes de dedup e persistência', async () => {
+    const { emailReplyWebhookRoutes } = await import('../emailReply.webhook.js');
+    const app = express();
+    app.use(emailReplyWebhookRoutes);
+
+    const payload = {
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      providerMessageId: '<msg-inbound-99@mail.example.com>',
+      inReplyTo: '<out-9@smtp.example.com>',
+      fromEmail: 'cliente@empresa.com.br',
+      toEmail: 'vendas@birthhub.com.br',
+      subject: 'Re: Proposta Comercial',
+      body: 'Segue retorno.',
+    };
+    const raw = JSON.stringify(payload);
+    const sig = createHmac('sha256', SECRET).update(Buffer.from(raw, 'utf8')).digest('hex');
+
+    const res = await request(app)
+      .post('/webhook')
+      .set('Content-Type', 'application/json')
+      .set('x-email-inbound-signature', sig)
+      .set('x-email-timestamp', String(Math.floor(Date.now() / 1000)))
+      .send(raw);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.emailMessage.findUnique).toHaveBeenCalledWith({
+      where: {
+        organizationId_providerMessageId: {
+          organizationId: 'org-1',
+          providerMessageId: 'msg-inbound-99@mail.example.com',
+        },
+      },
+      select: { id: true },
+    });
+    expect(prismaMock.emailMessage.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        providerMessageId: 'msg-inbound-99@mail.example.com',
+        inReplyTo: 'out-9@smtp.example.com',
+      }),
+    });
+  });
+
+  it('réplica SAIR registra opt-out global E expurga jobs pendentes, evidence sem conteúdo', async () => {
+    optOutMocks.isOptOutKeyword.mockReturnValue(true);
+    prismaMock.lead.findFirst
+      .mockResolvedValueOnce({ id: 'lead-1' })
+      .mockResolvedValueOnce({ contactId: null, customFields: {} });
+    prismaMock.lead.update.mockResolvedValue({});
+    const { emailReplyWebhookRoutes } = await import('../emailReply.webhook.js');
+    const app = express();
+    app.use(emailReplyWebhookRoutes);
+
+    const payload = {
+      organizationId: 'org-1',
+      leadId: 'lead-1',
+      providerMessageId: 'msg-sair-1@mail.example.com',
+      fromEmail: 'cliente@empresa.com.br',
+      toEmail: 'vendas@birthhub.com.br',
+      subject: 'SAIR',
+      body: 'SAIR, não quero mais receber.',
+    };
+    const raw = JSON.stringify(payload);
+    const sig = createHmac('sha256', SECRET).update(Buffer.from(raw, 'utf8')).digest('hex');
+
+    const res = await request(app)
+      .post('/webhook')
+      .set('Content-Type', 'application/json')
+      .set('x-email-inbound-signature', sig)
+      .set('x-email-timestamp', String(Math.floor(Date.now() / 1000)))
+      .send(raw);
+
+    expect(res.status).toBe(200);
+    expect(optOutMocks.recordOptOutAndPurgePendingJobs).toHaveBeenCalledTimes(1);
+    const call = optOutMocks.recordOptOutAndPurgePendingJobs.mock.calls[0][1];
+    expect(call).toMatchObject({
+      organizationId: 'org-1',
+      scope: 'global',
+      originChannel: 'email',
+      subject: { leadId: 'lead-1', email: 'cliente@empresa.com.br' },
+    });
+    expect(call.evidence).not.toContain('não quero mais');
+    expect(call.evidence).not.toContain('cliente@empresa.com.br');
   });
 });

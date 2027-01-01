@@ -119,6 +119,33 @@ describe('recordOutboundEmailMessage', () => {
     expect(await recordOutboundEmailMessage({ ...BASE, toEmail: '' })).toBe('invalid');
     expect(findUnique).not.toHaveBeenCalled();
   });
+
+  it('normaliza Message-ID/In-Reply-To com colchetes para casar com o inbound', async () => {
+    findUnique.mockResolvedValue(null);
+    create.mockResolvedValue({ id: 'em-4' });
+    const outcome = await recordOutboundEmailMessage({
+      ...BASE,
+      providerMessageId: '<smtp-msg-9@smtp.empresa.com>',
+      inReplyTo: '<orig@exemplo.com>',
+    });
+    expect(outcome).toBe('recorded');
+    expect(findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          organizationId_providerMessageId: {
+            organizationId: 'org-1',
+            providerMessageId: 'smtp-msg-9@smtp.empresa.com',
+          },
+        },
+      }),
+    );
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        providerMessageId: 'smtp-msg-9@smtp.empresa.com',
+        inReplyTo: 'orig@exemplo.com',
+      }),
+    });
+  });
 });
 
 describe('recordSentEmailBestEffort (F1 — porta dos envios comerciais)', () => {
@@ -144,8 +171,28 @@ describe('recordSentEmailBestEffort (F1 — porta dos envios comerciais)', () =>
   it('usa o Message-ID real do SMTP como providerMessageId', async () => {
     expect(await recordSentEmailBestEffort(SENT)).toBe('recorded');
     expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ providerMessageId: '<smtp-9@mailer>', leadId: 'lead-1' }),
+      data: expect.objectContaining({ providerMessageId: 'smtp-9@mailer', leadId: 'lead-1' }),
     });
+  });
+
+  it('variante com colchetes consulta a mesma chave canônica (dedup/threading)', async () => {
+    findUnique.mockResolvedValue({ id: 'em-existing' });
+    const outcome = await recordOutboundEmailMessage({
+      ...BASE,
+      providerMessageId: '<smtp-msg-1>',
+      inReplyTo: '<out-0@mailer>',
+    });
+    expect(outcome).toBe('duplicate');
+    expect(findUnique).toHaveBeenCalledWith({
+      where: {
+        organizationId_providerMessageId: {
+          organizationId: 'org-1',
+          providerMessageId: 'smtp-msg-1',
+        },
+      },
+      select: { id: true },
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it('sem Message-ID usa a chave determinística do disparo (retry não duplica)', async () => {

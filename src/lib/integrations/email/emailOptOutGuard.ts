@@ -10,9 +10,11 @@ import { isOptedOut } from '../../../shared/services/optOutService.js';
  * (`sendEmail` legado + registro outbound F1) não consultava nada antes de disparar — um
  * descadastro registrado não bloqueava um envio comercial direto.
  *
- * Esta fatia é a guarda reutilizável, sintética e SEM fiação em produção: nenhum chamador
- * real passa por aqui ainda (ligar no mailer/cadência é lote próprio com G4). O transporte
- * é injetado — em teste, provedor falso; nenhum envio real acontece neste módulo.
+ * Fiação: automação "Notificar equipe" (canal e-mail) passa por aqui — `to` vem de
+ * template do evento e pode ser o titular. Cadência/cold e-mail/IA já consultam
+ * `isOptOut`/`checkOptOutStatus` nos próprios chamadores (guarda equivalente provada);
+ * transacionais (auth/booking/DSR/convite) ficam fora por desenho. O transporte é
+ * injetado — em teste, provedor falso; nenhum envio real acontece neste módulo.
  *
  * Fail-closed: se a consulta de opt-out falhar, o envio NÃO acontece
  * (`blocked_check_failed`) — opt-out é a trava mais forte do domínio, e enviar sem saber
