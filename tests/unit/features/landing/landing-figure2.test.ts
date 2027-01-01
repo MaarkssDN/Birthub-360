@@ -23,7 +23,7 @@ describe('figure/figcaption mockups Act4/Pillar (id4142)', () => {
   it('Pillar: visualizador é figure nomeada pela figcaption com a ressalva', () => {
     expect(pillar).toContain('<figure aria-labelledby={captionId}');
     expect(pillar).toContain('<figcaption id={captionId} className="sr-only">');
-    expect(pillar).toContain('Interface operacional — simulação baseada em dados operacionais.');
+    expect(pillar).toContain('Interface operacional simulada a partir de dados da operação.');
     expect(pillar.indexOf('</figcaption>')).toBeLessThan(pillar.indexOf('</figure>'));
     expect(
       pillar.slice(pillar.indexOf('</figcaption>'), pillar.indexOf('</figure>')),

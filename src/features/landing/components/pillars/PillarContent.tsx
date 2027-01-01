@@ -284,7 +284,7 @@ export function PillarContent({
           {/* Renderização do Mockup Realístico Contextualizado */}
           <div className="transition-all duration-300">{pillar.renderVisualizer(theme)}</div>
           <figcaption id={captionId} className="sr-only">
-            Interface operacional — simulação baseada em dados operacionais.
+            Interface operacional simulada a partir de dados da operação.
           </figcaption>
         </figure>
 
