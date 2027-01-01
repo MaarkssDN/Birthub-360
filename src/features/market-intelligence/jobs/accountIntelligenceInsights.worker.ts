@@ -335,56 +335,41 @@ export async function scanAndGenerateAccountInsights(
           MAX_ACCOUNTS_PER_TICK - accounts.length,
         );
 
-        const cutoffHot = new Date(now.getTime() - 1 * 60 * 60 * 1000); // 1 hora
-        const cutoffWarm = new Date(now.getTime() - 12 * 60 * 60 * 1000); // 12 horas
-        const cutoffCold = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // 7 dias
-
-        // HOT (lookalikeScore >= 80)
-        const hotCompanies = await prisma.company.findMany({
-          where: {
-            organizationId,
-            deletedAt: null,
-            lookalikeScore: { gte: 80 },
-            intelligenceSnapshots: { none: { createdAt: { gte: cutoffHot } } },
+        // HOT (>= 80, 1h), WARM (50-79, 12h), COLD (< 50 ou null, 7d): mesma consulta
+        // por faixa, preenchendo o limite da organização em ordem de prioridade.
+        const tiers: Array<{
+          scoreWhere:
+            | { lookalikeScore: { gte: number; lt?: number } }
+            | { OR: Array<{ lookalikeScore: { lt: number } | null }> };
+          cutoff: Date;
+        }> = [
+          { scoreWhere: { lookalikeScore: { gte: 80 } }, cutoff: new Date(now.getTime() - 3600000) },
+          {
+            scoreWhere: { lookalikeScore: { gte: 50, lt: 80 } },
+            cutoff: new Date(now.getTime() - 12 * 3600000),
           },
-          select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
-          orderBy: [{ lookalikeScore: 'desc' }, { id: 'asc' }],
-          take: takeLimit,
-        });
-
-        if (hotCompanies.length >= takeLimit) return hotCompanies;
-
-        // WARM (lookalikeScore >= 50 && < 80)
-        const warmCompanies = await prisma.company.findMany({
-          where: {
-            organizationId,
-            deletedAt: null,
-            lookalikeScore: { gte: 50, lt: 80 },
-            intelligenceSnapshots: { none: { createdAt: { gte: cutoffWarm } } },
+          {
+            scoreWhere: { OR: [{ lookalikeScore: { lt: 50 } }, { lookalikeScore: null }] },
+            cutoff: new Date(now.getTime() - 7 * 24 * 3600000),
           },
-          select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
-          orderBy: [{ lookalikeScore: 'desc' }, { id: 'asc' }],
-          take: takeLimit - hotCompanies.length,
-        });
-
-        if (hotCompanies.length + warmCompanies.length >= takeLimit) {
-          return [...hotCompanies, ...warmCompanies];
+        ];
+        const companies: EconomicGroupCompanyInputExtended[] = [];
+        for (const tier of tiers) {
+          if (companies.length >= takeLimit) break;
+          const tierCompanies = await prisma.company.findMany({
+            where: {
+              organizationId,
+              deletedAt: null,
+              ...tier.scoreWhere,
+              intelligenceSnapshots: { none: { createdAt: { gte: tier.cutoff } } },
+            },
+            select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
+            orderBy: [{ lookalikeScore: 'desc' }, { id: 'asc' }],
+            take: takeLimit - companies.length,
+          });
+          companies.push(...tierCompanies);
         }
-
-        // COLD (lookalikeScore < 50 ou null)
-        const coldCompanies = await prisma.company.findMany({
-          where: {
-            organizationId,
-            deletedAt: null,
-            OR: [{ lookalikeScore: { lt: 50 } }, { lookalikeScore: null }],
-            intelligenceSnapshots: { none: { createdAt: { gte: cutoffCold } } },
-          },
-          select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
-          orderBy: [{ lookalikeScore: 'desc' }, { id: 'asc' }],
-          take: takeLimit - hotCompanies.length - warmCompanies.length,
-        });
-
-        return [...hotCompanies, ...warmCompanies, ...coldCompanies];
+        return companies;
       });
       for (const company of companies) {
         accounts.push({
