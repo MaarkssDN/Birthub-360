@@ -2,6 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Mocks de import: o módulo cria Queue/QueueEvents na carga quando as filas
 // estão habilitadas; aqui só a derivação de organização interessa (B1).
+const hoisted = vi.hoisted(() => ({
+  processor: null as null | ((job: unknown) => Promise<unknown>),
+  addDocuments: vi.fn(async () => undefined),
+  updateDocuments: vi.fn(async () => undefined),
+  deleteDocuments: vi.fn(async () => undefined),
+}));
+
 vi.mock('bullmq', () => {
   class MockQueue {
     on() {}
@@ -10,6 +17,9 @@ vi.mock('bullmq', () => {
     on() {}
   }
   class MockWorker {
+    constructor(_name: string, processor: (job: unknown) => Promise<unknown>) {
+      hoisted.processor = processor;
+    }
     on() {}
   }
   return { Queue: MockQueue, QueueEvents: MockQueueEvents, Worker: MockWorker };
@@ -20,7 +30,13 @@ vi.mock('../../../../src/lib/logger.js', () => ({
 }));
 
 vi.mock('../../../../src/lib/search/index.js', () => ({
-  meili: { index: vi.fn() },
+  meili: {
+    index: vi.fn(() => ({
+      addDocuments: hoisted.addDocuments,
+      updateDocuments: hoisted.updateDocuments,
+      deleteDocuments: hoisted.deleteDocuments,
+    })),
+  },
 }));
 
 vi.mock('../../../../src/lib/queue/deadLetter.js', () => ({
@@ -38,7 +54,7 @@ vi.mock('../../../../src/lib/queue/redis.js', () => ({
   queuesEnabled: false,
 }));
 
-const { assertSearchJobData, organizationIdFromSearchJob } = await import(
+const { assertSearchJobData, createSearchWorker, organizationIdFromSearchJob } = await import(
   '../../../../src/lib/queue/search.queue.js'
 );
 
@@ -149,5 +165,28 @@ describe('assertSearchJobData — action desconhecida nunca é sucesso silencios
       'Missing required job data',
     );
     expect(() => assertSearchJobData(null)).toThrow('Missing required job data');
+  });
+});
+
+describe('createSearchWorker — processor fail-closed', () => {
+  it('add/update/delete chamam o Meilisearch; action desconhecida lança sem chamar', async () => {
+    createSearchWorker();
+    const processor = hoisted.processor;
+    if (!processor) throw new Error('processor não capturado');
+    const job = (action: string) => ({
+      id: 'job-1',
+      name: 'index',
+      data: { index: 'leads', action, data: [{ id: '1', organizationId: 'org-a' }] },
+    });
+    await expect(processor(job('add'))).resolves.toMatchObject({ success: true });
+    await expect(processor(job('update'))).resolves.toMatchObject({ success: true });
+    await expect(processor(job('delete'))).resolves.toMatchObject({ success: true });
+    expect(hoisted.addDocuments).toHaveBeenCalledTimes(1);
+    expect(hoisted.updateDocuments).toHaveBeenCalledTimes(1);
+    expect(hoisted.deleteDocuments).toHaveBeenCalledTimes(1);
+    await expect(processor(job('upsert'))).rejects.toThrow(
+      'Unknown search indexing action: upsert',
+    );
+    expect(hoisted.addDocuments).toHaveBeenCalledTimes(1);
   });
 });
