@@ -28,6 +28,7 @@ const state = vi.hoisted(() => ({
   queuesEnabled: false,
   configs: [] as Array<Record<string, unknown>>,
   redisStoreInstances: 0,
+  redisStorePrefixes: [] as Array<string | undefined>,
 }));
 
 vi.mock('../../config/env.js', () => ({ env: state.env }));
@@ -51,8 +52,9 @@ vi.mock('express-rate-limit', () => ({
 
 vi.mock('rate-limit-redis', () => ({
   RedisStore: class {
-    constructor() {
+    constructor(options?: { prefix?: string }) {
       state.redisStoreInstances += 1;
+      state.redisStorePrefixes.push(options?.prefix);
     }
   },
 }));
@@ -68,6 +70,7 @@ async function loadAndApply(): Promise<Mount[]> {
   vi.resetModules();
   state.configs = [];
   state.redisStoreInstances = 0;
+  state.redisStorePrefixes = [];
   const { applyRateLimiters } = await import('../rateLimiters.js');
   const mounts: Mount[] = [];
   const app = {
@@ -172,5 +175,28 @@ describe('applyRateLimiters — authLimiter (FIX-AUTH-27)', () => {
     mounts = await loadAndApply();
     expect(configOf(mounts, '/api/auth').store).toBeUndefined();
     expect(state.redisStoreInstances).toBe(0);
+  });
+
+  it('em produção cada limitador usa prefix Redis distinto e fail-closed (sem colisão de cota)', async () => {
+    state.env.NODE_ENV = 'production';
+    state.queuesEnabled = true;
+    await loadAndApply();
+    expect([...state.redisStorePrefixes].sort()).toEqual(
+      [
+        'rl:ai:',
+        'rl:api:',
+        'rl:auth:',
+        'rl:bug-report:',
+        'rl:dsr:',
+        'rl:export:',
+        'rl:external-crm-test:',
+        'rl:lead-capture:',
+        'rl:public-booking:',
+        'rl:public-lead:',
+        'rl:voice-commands:',
+      ].sort(),
+    );
+    expect(state.configs).toHaveLength(11);
+    expect(state.configs.every((config) => config.passOnStoreError === false)).toBe(true);
   });
 });

@@ -94,15 +94,15 @@ describe('Sidebar', () => {
       resolveGet = resolve;
     });
     const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
-      init?.method === 'PUT'
-        ? Promise.resolve({ ok: true, json: async () => ({}) })
-        : getPromise,
+      init?.method === 'PUT' ? Promise.resolve({ ok: true, json: async () => ({}) }) : getPromise,
     );
     vi.stubGlobal('fetch', fetchMock);
     renderSidebar();
     // Antes do GET resolver, nenhum PUT de recentRoutes pode sair.
     expect(
-      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'PUT'),
+      fetchMock.mock.calls.filter(
+        ([, init]) => (init as RequestInit | undefined)?.method === 'PUT',
+      ),
     ).toHaveLength(0);
     resolveGet({
       ok: true,
@@ -125,7 +125,21 @@ describe('Sidebar', () => {
       vi.fn().mockResolvedValue({
         ok: true,
         json: async () => ({
-          settings: { favorites: 'não-array', recentRoutes: ['/dashboard/agents', '/dashboard/agents', '/dashboard/agents x', 42, '/DASHBOARD/agents', '/dashboard/agents?tab=x', '/dashboard/agents#x', '/dashboard/agents?tab=x', '/dashboard/agents', null] },
+          settings: {
+            favorites: 'não-array',
+            recentRoutes: [
+              '/dashboard/agents',
+              '/dashboard/agents',
+              '/dashboard/agents x',
+              42,
+              '/DASHBOARD/agents',
+              '/dashboard/agents?tab=x',
+              '/dashboard/agents#x',
+              '/dashboard/agents?tab=x',
+              '/dashboard/agents',
+              null,
+            ],
+          },
         }),
       }),
     );
@@ -134,60 +148,112 @@ describe('Sidebar', () => {
   });
 
   it('favoritos duplicados do servidor aparecem uma única vez', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ settings: { favorites: [' /dashboard/agents ', '/dashboard/agents', '/dashboard/agents'], recentRoutes: [] } }),
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          settings: {
+            favorites: [' /dashboard/agents ', '/dashboard/agents', '/dashboard/agents'],
+            recentRoutes: [],
+          },
+        }),
+      }),
+    );
     renderSidebar();
     // Um na seção Favoritos e um no Workspace, sem duplicata.
     await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(2));
   });
 
   it('favorito fora do dashboard não entra na seção Favoritos', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ settings: { favorites: ['/dashboard/agents x', '', 'https://externo.example', '/DASHBOARD/agents', '/dashboardx', '/dashboard/agents#x', '/dashboard/agents?tab=x', `/dashboard/${'x'.repeat(200)}`, '/dashboard/agents'], recentRoutes: [] } }),
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          settings: {
+            favorites: [
+              '/dashboard/agents x',
+              '',
+              'https://externo.example',
+              '/DASHBOARD/agents',
+              '/dashboardx',
+              '/dashboard/agents#x',
+              '/dashboard/agents?tab=x',
+              `/dashboard/${'x'.repeat(200)}`,
+              '/dashboard/agents',
+            ],
+            recentRoutes: [],
+          },
+        }),
+      }),
+    );
     renderSidebar();
     await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(2));
   });
 
   it('favoritos acima do limite são cortados', async () => {
-    const favorites = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
-    }));
+    const favorites = [
+      ...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`),
+      '/dashboard/agents',
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+      }),
+    );
     renderSidebar();
     await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
   });
 
   it('recentes acima do limite são cortados', async () => {
-    const recentRoutes = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents'];
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ settings: { favorites: [], recentRoutes } }),
-    }));
+    const recentRoutes = [
+      ...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`),
+      '/dashboard/agents',
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ settings: { favorites: [], recentRoutes } }),
+      }),
+    );
     renderSidebar();
     await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
   });
 
   it('favoritos acima do limite com duplicado são cortados e deduplicados', async () => {
-    const favorites = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents', '/dashboard/agents'];
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ settings: { favorites, recentRoutes: [] } }),
-    }));
+    const favorites = [
+      ...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`),
+      '/dashboard/agents',
+      '/dashboard/agents',
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ settings: { favorites, recentRoutes: [] } }),
+      }),
+    );
     renderSidebar();
     await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
   });
 
   it('recentes acima do limite com duplicado são cortados e deduplicados', async () => {
-    const recentRoutes = [...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`), '/dashboard/agents', '/dashboard/agents'];
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ settings: { favorites: [], recentRoutes } }),
-    }));
+    const recentRoutes = [
+      ...Array.from({ length: 60 }, (_, i) => `/dashboard/x${i}`),
+      '/dashboard/agents',
+      '/dashboard/agents',
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ settings: { favorites: [], recentRoutes } }),
+      }),
+    );
     renderSidebar();
     await waitFor(() => expect(screen.getAllByText('Agent Registry')).toHaveLength(1));
   });

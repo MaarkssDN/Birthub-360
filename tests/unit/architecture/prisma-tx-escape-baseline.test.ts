@@ -162,10 +162,11 @@ describe('parecer 15 (#40 L1): baseline de usos legados de no-prisma-tx-escape',
     const file = 'src/features/billing/infra/PrismaUsageRepository.ts';
     const original = readFileSync(path.join(ROOT, file), 'utf8');
     const lines = original.split('\n');
-    // A supressão de groupByDay (linha ~28) e a linha que ela cobre.
-    const target = lines.findIndex(
-      (l, i) => i >= 20 && i <= 40 && l.includes('const rows = await prisma.$queryRaw<'),
-    );
+    // A supressão de groupByDay e a linha que ela cobre. Sem janela fixa de
+    // linhas: o método se move quando o arquivo cresce (foi o que quebrou
+    // este fixture); o que importa é existir exatamente uma linha suprimida
+    // desse uso, precedida pela supressão nomeada.
+    const target = lines.findIndex((l) => l.includes('const rows = await prisma.$queryRaw<'));
     expect(target, 'linha suprimida de groupByDay não encontrada').toBeGreaterThan(0);
     expect(lines[target - 1]).toMatch(SUPPRESSION_RE);
     const base = analyzeSource(file, original);

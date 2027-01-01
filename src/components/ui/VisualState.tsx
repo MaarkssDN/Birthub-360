@@ -148,9 +148,7 @@ function PulseLoader({ className }: { className?: string }) {
     <motion.span
       animate={reduceMotion ? { opacity: 1 } : { opacity: [0.4, 1, 0.4] }}
       transition={
-        reduceMotion
-          ? { duration: 0 }
-          : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
+        reduceMotion ? { duration: 0 } : { duration: 1.4, repeat: Infinity, ease: 'easeInOut' }
       }
       className={cn('inline-flex', className)}
     >

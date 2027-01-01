@@ -160,9 +160,9 @@ describe('rehashLegacyPasswordOnLogin', () => {
       { userId: 42, password: 'x' },
     ];
     for (const input of malformedInputs) {
-      await expect(
-        rehashLegacyPasswordOnLogin(input as never, deps),
-      ).resolves.toBe('invalid-input');
+      await expect(rehashLegacyPasswordOnLogin(input as never, deps)).resolves.toBe(
+        'invalid-input',
+      );
     }
     expect(deps.findCredentialAccount).not.toHaveBeenCalled();
 
