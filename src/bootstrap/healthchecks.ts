@@ -24,9 +24,13 @@ export async function handleReadiness(_req: Request, res: Response): Promise<voi
   const dependencies: Record<string, string> = {};
   let isReady = true;
 
-  const [dbResult, redisResult] = await Promise.allSettled([
+  // Statement legado mantido idêntico (baseline no-prisma-tx-escape); o teto envolve a promise.
+  const dbProbe = (async () => {
     // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-    withTimeout(prisma.$queryRaw`SELECT 1`, READINESS_PROBE_TIMEOUT_MS),
+    await prisma.$queryRaw`SELECT 1`;
+  })();
+  const [dbResult, redisResult] = await Promise.allSettled([
+    withTimeout(dbProbe, READINESS_PROBE_TIMEOUT_MS),
     queuesEnabled
       ? withTimeout(connection.ping(), READINESS_PROBE_TIMEOUT_MS)
       : Promise.resolve(null),

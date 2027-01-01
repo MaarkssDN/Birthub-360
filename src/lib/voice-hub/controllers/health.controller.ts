@@ -25,9 +25,13 @@ export async function checkPlatformHealth(redisClient: Redis): Promise<PlatformH
 
   // Probes em paralelo com teto: dependência pendurada vira 'error' em 2,5s, não trava o
   // readiness nem o amostrador de SLA que compartilha esta função.
-  const [dbResult, redisResult] = await Promise.allSettled([
+  // Statement legado mantido idêntico (baseline no-prisma-tx-escape); o teto envolve a promise.
+  const dbProbe = (async () => {
     // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-    withTimeout(prisma.$queryRaw`SELECT 1`, 2_500),
+    await prisma.$queryRaw`SELECT 1`;
+  })();
+  const [dbResult, redisResult] = await Promise.allSettled([
+    withTimeout(dbProbe, 2_500),
     withTimeout(redisClient.ping(), 2_500),
   ]);
   checks.database = dbResult.status === 'fulfilled' ? 'ok' : 'error';
