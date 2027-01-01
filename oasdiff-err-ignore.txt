@@ -3,4 +3,4 @@
 # (externalCrm.routes.ts responde 501 NOT_IMPLEMENTED ate o importador existir, ja na main);
 # o patch docs 4/5 corrige a documentacao removendo o 200 falso e documentando o 501 real.
 # Nao e quebra de contrato em runtime; e correcao de contrato documentado.
-POST /integrations/external-crm/{id}/sync removed the success response with the status '200'
+POST /integrations/external-crm/{id}/sync removed the success response with the status `200`
