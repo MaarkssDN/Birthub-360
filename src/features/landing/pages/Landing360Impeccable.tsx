@@ -27,6 +27,7 @@ import { authClient } from '@/lib/auth-client';
 import { SoundFX } from '@/lib/soundEffects';
 import { PillarDetailModal } from '../components/PillarDetailModal.js';
 import { RoiSimulatorModal } from '../components/RoiSimulatorModal.js';
+import { useScrollSpy } from '../hooks/useScrollSpy.js';
 import './Landing360Impeccable.css';
 import {
   CM,
@@ -69,10 +70,17 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
   const abV: HeroVariant = 'A';
   const { scrollYProgress } = useScroll();
   const smoothProgress = useSpring(scrollYProgress, { stiffness: 80, damping: 30 });
+  // Reduced motion: progresso direto, sem spring autônomo.
+  const progress = reduce ? scrollYProgress : smoothProgress;
   const cardsRef = useRef<HTMLDivElement>(null);
   const cardsInView = useInView(cardsRef, { once: true, margin: '-100px' });
   const cmdRef = useRef<HTMLDivElement>(null);
   const cmdInView = useInView(cmdRef, { once: true, margin: '-80px' });
+  // Scrollspy das âncoras do header/rodapé (ordem do documento).
+  const { activeId: activeSectionId, lockToSection } = useScrollSpy(
+    ['modules', 'how', 'security'],
+    { enabled: screen === 'intro' },
+  );
 
   // Effects
   useEffect(() => {
@@ -260,6 +268,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                     <input
                       id="landing-auth-name"
                       name="name"
+                      type="text"
                       autoComplete="name"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
@@ -392,8 +401,16 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             ) : (
               <div>
                 <div className="lp-fld">
-                  <label>Domínio corporativo</label>
+                  <label htmlFor="landing-sso-domain">Domínio corporativo</label>
                   <input
+                    id="landing-sso-domain"
+                    name="sso-domain"
+                    type="text"
+                    autoComplete="organization"
+                    inputMode="url"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
@@ -427,7 +444,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
     <main className="lp">
       {/* Scroll progress bar */}
       <motion.div className="lp-progress">
-        <motion.div className="lp-progress-bar" style={{ scaleX: smoothProgress }} />
+        <motion.div className="lp-progress-bar" style={{ scaleX: progress }} />
       </motion.div>
 
       {/* Header */}
@@ -436,10 +453,29 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
           <a href="/" className="lp-logo">
             <BirthHubLogo className="w-9 h-9" /> Birth Hub 360°
           </a>
-          <nav className="lp-nav">
-            <a href="#modules">Módulos</a>
-            <a href="#how">Como funciona</a>
-            <a href="#security">Segurança</a>
+          <nav className="lp-nav" aria-label="Navegação principal">
+            <a
+              href="#modules"
+              aria-current={activeSectionId === 'modules' ? 'location' : undefined}
+              onClick={() => lockToSection('modules')}
+            >
+              Módulos
+            </a>
+            <a
+              href="#how"
+              aria-current={activeSectionId === 'how' ? 'location' : undefined}
+              onClick={() => lockToSection('how')}
+            >
+              Como funciona
+            </a>
+            <a
+              href="#security"
+              aria-label="Segurança da plataforma"
+              aria-current={activeSectionId === 'security' ? 'location' : undefined}
+              onClick={() => lockToSection('security')}
+            >
+              Segurança
+            </a>
           </nav>
           <div className="lp-hdr-acts">
             <button className="lp-btn lp-btn-i" onClick={toggleTheme} aria-label="Alternar tema">
@@ -645,9 +681,10 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
             <h2>Como funciona</h2>
             <p>Da conexão de dados à previsibilidade de receita em quatro passos.</p>
           </motion.div>
-          <div className="lp-flow">
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari/VoiceOver descarta semântica de lista com list-style:none (id4116) */}
+          <ol role="list" className="lp-flow">
             {FLOW.map((s, i) => (
-              <motion.div
+              <motion.li
                 key={s.title}
                 className="lp-flow-step"
                 initial={{ opacity: 0, y: 24 }}
@@ -657,9 +694,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               >
                 <h3>{s.title}</h3>
                 <p>{s.desc}</p>
-              </motion.div>
+              </motion.li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
 
@@ -781,13 +818,25 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </p>
             </div>
             <div>
-              <h4>Produto</h4>
+              <h3>Produto</h3>
               <ul className="lp-ft-links">
                 <li>
-                  <a href="#modules">Módulos</a>
+                  <a
+                    href="#modules"
+                    aria-current={activeSectionId === 'modules' ? 'location' : undefined}
+                    onClick={() => lockToSection('modules')}
+                  >
+                    Módulos
+                  </a>
                 </li>
                 <li>
-                  <a href="#how">Como funciona</a>
+                  <a
+                    href="#how"
+                    aria-current={activeSectionId === 'how' ? 'location' : undefined}
+                    onClick={() => lockToSection('how')}
+                  >
+                    Como funciona
+                  </a>
                 </li>
                 <li>
                   <button onClick={openSim}>Simulador ROI</button>
@@ -795,10 +844,12 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </ul>
             </div>
             <div>
-              <h4>Empresa</h4>
+              <h3>Empresa</h3>
               <ul className="lp-ft-links">
                 <li>
-                  <a href="/about">Sobre</a>
+                  <a href="/about" aria-label="Sobre a Birth Hub 360°">
+                    Sobre
+                  </a>
                 </li>
                 <li>
                   <a href="/careers">Carreiras</a>
@@ -809,7 +860,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               </ul>
             </div>
             <div>
-              <h4>Legal</h4>
+              <h3>Legal</h3>
               <ul className="lp-ft-links">
                 <li>
                   <a href="/privacy">Privacidade</a>
@@ -818,7 +869,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                   <a href="/terms">Termos</a>
                 </li>
                 <li>
-                  <a href="/security">Segurança</a>
+                  <a href="/security" aria-label="Política de segurança">
+                    Segurança
+                  </a>
                 </li>
               </ul>
             </div>
@@ -833,7 +886,7 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
       {/* Scroll to top */}
       <button
         className={`lp-scroll-top${showTop ? ' lp-scroll-top--vis' : ''}`}
-        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onClick={() => window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })}
         aria-label="Voltar ao topo"
       >
         <ArrowUp className="w-5 h-5" />

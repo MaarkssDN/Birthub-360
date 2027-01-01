@@ -17,7 +17,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { AuditService } from '../../lib/audit/audit.service.js';
 import { logger } from '../../lib/logger.js';
-import { requestContext } from '../../lib/async-context.js';
+import { requestContext, runApiKeyVerification } from '../../lib/async-context.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { AppError } from '../../shared/middlewares/errorHandler.js';
 import {
@@ -186,7 +186,7 @@ export function apiKeyAuth(requiredScope?: ApiKeyScope, depsOverride?: Partial<A
     }
 
     // 2. Chave existente, não revogada, não expirada.
-    const verification = await requestContext.run({ bypassRls: true }, () => deps.verify(rawKey));
+    const verification = await runApiKeyVerification(() => deps.verify(rawKey));
     const key = verification.key;
     if (!key) {
       await deny(

@@ -103,7 +103,7 @@ export function Notifications() {
     (item: NotificationItem) => {
       void markRead(item);
       const route = notificationEntityRoute(item.entity, item.entityId);
-      if (route) navigate(route);
+      if (route) void navigate(route);
     },
     [markRead, navigate],
   );

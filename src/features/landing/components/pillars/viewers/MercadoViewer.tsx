@@ -76,7 +76,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
           }`}
         >
           <div>
-            <span className={`text-[10px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[10px] block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               CNAE Principal
             </span>
             <span className={`font-semibold ${isDark ? 'text-slate-200' : 'text-slate-800'}`}>
@@ -84,7 +84,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
             </span>
           </div>
           <div>
-            <span className={`text-[10px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[10px] block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               Decisor no QSA
             </span>
             <span className={`font-semibold ${isDark ? 'text-pink-300' : 'text-pink-700'}`}>
@@ -92,7 +92,7 @@ export function MercadoViewer({ theme = 'dark' }: PillarViewerProps) {
             </span>
           </div>
           <div className="col-span-2 sm:col-span-1">
-            <span className={`text-[10px] block ${isDark ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className={`text-[10px] block ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
               Canal Corporativo
             </span>
             <span className={`font-semibold ${isDark ? 'text-emerald-400' : 'text-emerald-700'}`}>

@@ -848,6 +848,10 @@
      explícito, e como as duas seleções empatam em especificidade, ganharia por ordem de
      declaração. */
   --color-info: var(--info);
+  --color-success-text: var(--color-heading-success);
+  --color-warning-text: var(--color-heading-gold);
+  --color-danger-text: var(--color-heading-danger);
+  --color-info-text: var(--color-heading-blue);
 
   /* Neutros do produto — ver :root/.dark acima (âncora Obsidian / Snow White) */
   --color-bg: var(--bg);

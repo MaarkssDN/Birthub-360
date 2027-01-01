@@ -194,9 +194,9 @@ function LandingInnovativeContent() {
               <BirthHubLogo variant="symbol" className="h-8 w-8" />
             </motion.div>
             <div className="text-left">
-              <h1 className="text-lg font-bold tracking-tight text-slate-950 dark:text-white font-display">
+              <p className="text-lg font-bold tracking-tight text-slate-950 dark:text-white font-display">
                 Birth Hub <span className="text-brand font-semibold">360º</span>
-              </h1>
+              </p>
               <span className="text-[10px] text-brand font-bold uppercase tracking-widest font-mono">
                 Command Center
               </span>
