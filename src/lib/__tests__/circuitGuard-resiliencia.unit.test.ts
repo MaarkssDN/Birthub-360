@@ -59,9 +59,16 @@ describe('CircuitGuard — verify regra 43 (stale success + config)', () => {
     const guard = new CircuitGuardRegistry([]);
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
-    const stale = guard.execute('svc', async () => { await gate; return 'late'; });
+    const stale = guard.execute('svc', async () => {
+      await gate;
+      return 'late';
+    });
     for (let i = 0; i < 3; i++) {
-      await expect(guard.execute('svc', async () => { throw new Error('down'); })).rejects.toThrow('down');
+      await expect(
+        guard.execute('svc', async () => {
+          throw new Error('down');
+        }),
+      ).rejects.toThrow('down');
     }
     expect(guard.getState('svc')).toBe('OPEN');
     release();
@@ -75,12 +82,20 @@ describe('CircuitGuard — verify regra 43 (stale success + config)', () => {
     { failureThreshold: 0 },
     { cooldownMs: -1 },
     { cooldownMs: 0 },
-    { windowMs: 0 },
-    { windowMs: Number.NaN },
+    { failureWindowMs: 0 },
+    { failureWindowMs: Number.NaN },
   ])('config inválida %o cai para default e circuito abre', async (cfg) => {
     const guard = new CircuitGuardRegistry([]);
     for (let i = 0; i < 3; i++) {
-      await expect(guard.execute('svc', async () => { throw new Error('down'); }, cfg)).rejects.toThrow('down');
+      await expect(
+        guard.execute(
+          'svc',
+          async () => {
+            throw new Error('down');
+          },
+          cfg,
+        ),
+      ).rejects.toThrow('down');
     }
     expect(guard.getState('svc')).toBe('OPEN');
     const snap = guard.getSnapshot().svc;
