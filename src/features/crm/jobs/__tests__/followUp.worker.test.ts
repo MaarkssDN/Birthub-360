@@ -434,13 +434,19 @@ describe('runDailyFollowUpScan — cap 500/org anti-starvation com cursor (A14 I
     paginate(rows);
     sendWhatsAppMessageMock
       .mockRejectedValueOnce(
-        new Error(
-          'Envio de WhatsApp bloqueado: destinatário não possui consentimento opt-in registrado.',
+        Object.assign(
+          new Error(
+            'Envio de WhatsApp bloqueado: destinatário não possui consentimento opt-in registrado.',
+          ),
+          { statusCode: 409 },
         ),
       )
       .mockRejectedValueOnce(
-        new Error(
-          'Envio de WhatsApp bloqueado: fora do horário comercial permitido para o destinatário.',
+        Object.assign(
+          new Error(
+            'Envio de WhatsApp bloqueado: fora do horário comercial permitido para o destinatário.',
+          ),
+          { statusCode: 409 },
         ),
       )
       .mockRejectedValueOnce(new Error('transporte fora'))
