@@ -35,7 +35,7 @@ function dbRow(overrides: Record<string, unknown> = {}) {
     organizationId: ORG_A,
     keyHash: 'hash',
     name: 'ci-key',
-    scopes: ['crm:read'],
+    scopes: ['leads:read'],
     createdByUserId: 'user-1',
     createdAt: new Date('2026-01-01T00:00:00Z'),
     expiresAt: null,
@@ -65,7 +65,7 @@ describe('createApiKey', () => {
       organizationId: ORG_A,
       createdByUserId: 'user-1',
       name: 'ci',
-      scopes: ['crm:read'],
+      scopes: ['leads:read'],
     });
 
     expect(rawKey).toMatch(/^bhk_[A-Za-z0-9_-]{43}$/);
@@ -77,7 +77,7 @@ describe('createApiKey', () => {
     expect(createArg.data.keyHash).not.toBe(rawKey);
     expect(JSON.stringify(createArg.data)).not.toContain(rawKey);
     expect(key.id).toBe('key-1');
-    expect(key.scopes).toEqual(['crm:read']);
+    expect(key.scopes).toEqual(['leads:read']);
   });
 
   it('expiresInDays ausente/<=0 resulta em expiresAt null (chave sem expiração)', async () => {
@@ -89,21 +89,21 @@ describe('createApiKey', () => {
       organizationId: ORG_A,
       createdByUserId: 'u',
       name: 'k',
-      scopes: [],
+      scopes: ['leads:read'],
       expiresInDays: null,
     });
     await createApiKey({
       organizationId: ORG_A,
       createdByUserId: 'u',
       name: 'k2',
-      scopes: [],
+      scopes: ['leads:read'],
       expiresInDays: 0,
     });
     await createApiKey({
       organizationId: ORG_A,
       createdByUserId: 'u',
       name: 'k3',
-      scopes: [],
+      scopes: ['leads:read'],
       expiresInDays: 30,
     });
 
@@ -132,7 +132,7 @@ describe('listApiKeys', () => {
 
   it('scopes persistidos em formato inesperado viram lista vazia (fail-safe)', async () => {
     vi.mocked(prisma.aPIKey.findMany).mockResolvedValue([
-      dbRow({ scopes: 'crm:read' as unknown as string[] }),
+      dbRow({ scopes: 'leads:read' as unknown as string[] }),
       dbRow({ id: 'k2', scopes: [1, 'ok', null] as unknown as string[] }),
     ]);
     const keys = await listApiKeys(ORG_A);
@@ -187,7 +187,7 @@ describe('verifyApiKey — anti-enumeração', () => {
   it('chave válida retorna id+organizationId+scopes e dispara lastUsedAt só se stale', async () => {
     vi.mocked(prisma.aPIKey.findUnique).mockResolvedValueOnce(dbRow() as never);
     const key = await verifyApiKey('bhk_valid');
-    expect(key).toEqual({ id: 'key-1', organizationId: ORG_A, scopes: ['crm:read'] });
+    expect(key).toEqual({ id: 'key-1', organizationId: ORG_A, scopes: ['leads:read'] });
     // lastUsedAt null → stale → update fire-and-forget agendado
     await vi.waitFor(() => {
       expect(vi.mocked(prisma.aPIKey.update)).toHaveBeenCalledWith({
@@ -210,15 +210,15 @@ describe('verifyApiKey — anti-enumeração', () => {
 describe('apiKeyMatchesScope', () => {
   const key = (scopes: string[]) => ({ id: 'k', organizationId: ORG_A, scopes });
 
-  it('lista vazia = acesso total (chaves legadas)', () => {
-    expect(apiKeyMatchesScope(key([]), 'qualquer:coisa')).toBe(true);
+  it('lista vazia é legado inerte e não concede acesso', () => {
+    expect(apiKeyMatchesScope(key([]), 'qualquer:coisa')).toBe(false);
   });
-  it("'*' = acesso total", () => {
-    expect(apiKeyMatchesScope(key(['*']), 'crm:write')).toBe(true);
+  it("'*' é legado inerte, não concede acesso", () => {
+    expect(apiKeyMatchesScope(key(['*']), 'leads:write')).toBe(false);
   });
   it('match exato de escopo', () => {
-    expect(apiKeyMatchesScope(key(['crm:read']), 'crm:read')).toBe(true);
-    expect(apiKeyMatchesScope(key(['crm:read']), 'crm:write')).toBe(false);
-    expect(apiKeyMatchesScope(key(['crm:read']), 'crm')).toBe(false); // sem prefixo coringa
+    expect(apiKeyMatchesScope(key(['leads:read']), 'leads:read')).toBe(true);
+    expect(apiKeyMatchesScope(key(['leads:read']), 'leads:write')).toBe(false);
+    expect(apiKeyMatchesScope(key(['leads:read']), 'leads')).toBe(false); // sem prefixo coringa
   });
 });

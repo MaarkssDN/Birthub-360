@@ -139,3 +139,75 @@ describe('Health Checks (src/bootstrap/healthchecks.ts)', () => {
     });
   });
 });
+
+describe('handleReadiness — probe pendurado (FIX-TIMEOUT-LLM-20261215)', () => {
+  it('retorna 503 dentro do teto quando o probe do banco nunca resolve', async () => {
+    vi.useFakeTimers();
+    try {
+      queryRawMock.mockReturnValue(new Promise(() => {}));
+      pingMock.mockResolvedValue('PONG');
+      const res = createMockResponse();
+      const pending = handleReadiness({} as Request, res);
+      await vi.advanceTimersByTimeAsync(2_500);
+      await pending;
+      expect(res.status).toHaveBeenCalledWith(503);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dependencies: expect.objectContaining({ database: 'unavailable', redis: 'connected' }),
+        }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('handleReadiness — storage sondado e status degraded (FIX-SERVICOS-2-20261215)', () => {
+  it('storage inalcançável degrada (200 degraded), não derruba o readiness', async () => {
+    process.env.STORAGE_ENDPOINT = 'http://storage.invalid:9000';
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('ECONNREFUSED')));
+    try {
+      queryRawMock.mockResolvedValue([{ 1: 1 }]);
+      pingMock.mockResolvedValue('PONG');
+      const res = createMockResponse();
+      await handleReadiness({} as Request, res);
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: 'degraded',
+          dependencies: expect.objectContaining({ storage: 'unavailable' }),
+        }),
+      );
+    } finally {
+      delete process.env.STORAGE_ENDPOINT;
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe('handleReadiness — storage alcançável (FIX-SERVICOS-2-20261215)', () => {
+  it('storage que responde ao HEAD entra como connected e status ok', async () => {
+    process.env.STORAGE_ENDPOINT = 'http://storage.local:9000';
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      queryRawMock.mockResolvedValue([{ 1: 1 }]);
+      pingMock.mockResolvedValue('PONG');
+      const res = createMockResponse();
+      await handleReadiness({} as Request, res);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://storage.local:9000',
+        expect.objectContaining({ method: 'HEAD' }),
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dependencies: expect.objectContaining({ storage: 'connected' }),
+        }),
+      );
+    } finally {
+      delete process.env.STORAGE_ENDPOINT;
+      vi.unstubAllGlobals();
+    }
+  });
+});

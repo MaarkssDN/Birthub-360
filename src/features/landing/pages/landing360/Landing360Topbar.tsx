@@ -1,6 +1,7 @@
 import { Menu, Moon, Sun, X } from 'lucide-react';
 import type React from 'react';
 import { BRAND } from '@/config/brand';
+import { useScrollSpy } from '@/features/landing/hooks/useScrollSpy';
 
 interface Landing360TopbarProps {
   viewMode: 'public' | 'command';
@@ -23,6 +24,10 @@ export function Landing360Topbar({
   handleSwitchView,
   handleOpenRoiSimulator,
 }: Landing360TopbarProps) {
+  const { activeId, lockToSection } = useScrollSpy(
+    ['cenario-demonstrativo', 'ganhos', 'destaques', 'ecossistema'],
+    { enabled: viewMode === 'public' },
+  );
   return (
     <header className="b360-topbar">
       <div className="b360-shell">
@@ -55,7 +60,9 @@ export function Landing360Topbar({
           <nav className="b360-topnav" aria-label="Navegação principal">
             <a
               href="#cenario-demonstrativo"
+              aria-current={activeId === 'cenario-demonstrativo' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('cenario-demonstrativo');
                 if (viewMode !== 'public') handleSwitchView('public');
               }}
             >
@@ -63,7 +70,9 @@ export function Landing360Topbar({
             </a>
             <a
               href="#ganhos"
+              aria-current={activeId === 'ganhos' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('ganhos');
                 if (viewMode !== 'public') handleSwitchView('public');
               }}
             >
@@ -71,7 +80,9 @@ export function Landing360Topbar({
             </a>
             <a
               href="#destaques"
+              aria-current={activeId === 'destaques' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('destaques');
                 if (viewMode !== 'public') handleSwitchView('public');
               }}
             >
@@ -79,17 +90,15 @@ export function Landing360Topbar({
             </a>
             <a
               href="#ecossistema"
+              aria-current={activeId === 'ecossistema' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('ecossistema');
                 if (viewMode !== 'public') handleSwitchView('public');
               }}
             >
               Integrações
             </a>
-            <button
-              type="button"
-              onClick={handleOpenRoiSimulator}
-              className="b360-topnav-btn"
-            >
+            <button type="button" onClick={handleOpenRoiSimulator} className="b360-topnav-btn">
               Simulador
             </button>
             <button
@@ -122,11 +131,7 @@ export function Landing360Topbar({
               )}
             </button>
 
-            <button
-              className="b360-login-btn"
-              type="button"
-              onClick={handleGoToLogin}
-            >
+            <button className="b360-login-btn" type="button" onClick={handleGoToLogin}>
               Entrar
             </button>
 
@@ -152,7 +157,9 @@ export function Landing360Topbar({
           <nav id="b360-mobile-nav" className="b360-mobile-nav" aria-label="Navegação móvel">
             <a
               href="#cenario-demonstrativo"
+              aria-current={activeId === 'cenario-demonstrativo' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('cenario-demonstrativo');
                 if (viewMode !== 'public') handleSwitchView('public');
                 setMobileNavOpen(false);
               }}
@@ -161,7 +168,9 @@ export function Landing360Topbar({
             </a>
             <a
               href="#ganhos"
+              aria-current={activeId === 'ganhos' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('ganhos');
                 if (viewMode !== 'public') handleSwitchView('public');
                 setMobileNavOpen(false);
               }}
@@ -170,7 +179,9 @@ export function Landing360Topbar({
             </a>
             <a
               href="#destaques"
+              aria-current={activeId === 'destaques' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('destaques');
                 if (viewMode !== 'public') handleSwitchView('public');
                 setMobileNavOpen(false);
               }}
@@ -179,7 +190,9 @@ export function Landing360Topbar({
             </a>
             <a
               href="#ecossistema"
+              aria-current={activeId === 'ecossistema' ? 'location' : undefined}
               onClick={() => {
+                lockToSection('ecossistema');
                 if (viewMode !== 'public') handleSwitchView('public');
                 setMobileNavOpen(false);
               }}

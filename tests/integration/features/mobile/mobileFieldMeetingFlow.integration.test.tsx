@@ -4,11 +4,14 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { FieldMeetingRecorder } from '../../../../src/features/mobile/components/FieldMeetingRecorder.js';
 import { audioRecordingService } from '../../../../src/features/mobile/audioRecording.service.js';
 import { offlineSyncService } from '../../../../src/features/mobile/offlineSync.service.js';
+import { offlineScopeGuard } from '../../../../src/features/mobile/offlineScopeGuard.js';
 
 describe('Fluxo Integrado de Gravação de Reunião de Campo (Capacidade 6 - Mobile)', () => {
   let mockMediaRecorderInstance: any;
 
   beforeEach(() => {
+    // ID223: guarda nasce fechada; simula sessão autenticada liberando o escopo.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
     mockMediaRecorderInstance = {
       state: 'inactive',
       mimeType: 'audio/webm',

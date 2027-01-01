@@ -40,7 +40,8 @@ html.light .b360-adaptive-landing,
 .b360-sectionhead h2,
 .b360-hero-title:not(.bh-n1-title),
 .b360-final-cta h2,
-.login-antessala-backdrop :is(h1, h2) {
+.login-antessala-backdrop :is(h1, h2),
+.login-antessala-backdrop .login-dossier-title {
   font-family: "Sora", system-ui, sans-serif !important;
   background: linear-gradient(135deg, #00d4ff 0%, #8b7dff 50%, #ff2d9b 100%) !important;
   -webkit-background-clip: text !important;
@@ -2501,4 +2502,16 @@ html:not(.dark) .b360-adaptive-landing .b360-sectionhead h2,
   background-clip: text !important;
   -webkit-text-fill-color: transparent !important;
   color: transparent !important;
+}
+
+/* Secoes escuras fixas no tema claro: texto secundario legivel sobre #0a162b. */
+[data-theme="light"] .b360-footer p,
+[data-theme="light"] .b360-footer span,
+[data-theme="light"] .b360-footer div,
+[data-theme="light"] .b360-footer a,
+[data-theme="light"] .b360-footer button,
+[data-theme="light"] .b360-dark-card p,
+[data-theme="light"] .b360-dark-card span,
+[data-theme="light"] .b360-dark-card div {
+  color: #a8bdd6;
 }

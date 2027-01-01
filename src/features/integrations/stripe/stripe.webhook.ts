@@ -70,7 +70,8 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     prisma.stripeConnection.findUnique({ where: { id: connectionId } }),
   );
 
-  if (!connection || !cleanStripeWebhookCopyText(connection.webhookSecret)) {
+  const webhookSecret = connection?.webhookSecret;
+  if (!connection || !webhookSecret || !cleanStripeWebhookCopyText(webhookSecret)) {
     // 404 genérico — não confirma nem nega se o connectionId existe, para não dar pista a quem
     // estiver testando URLs às cegas (mesmo raciocínio de bitrix.webhook.ts).
     res.status(404).json({ success: false, error: 'Não encontrado.' });
@@ -78,7 +79,7 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
   }
 
   const signatureHeader = req.header('stripe-signature');
-  if (!isValidStripeSignature({ rawBody, signatureHeader, secret: connection.webhookSecret })) {
+  if (!isValidStripeSignature({ rawBody, signatureHeader, secret: webhookSecret })) {
     logger.warn(
       { connectionId },
       '[stripe] Webhook de entrada com assinatura inválida ou timestamp fora da janela — descartado',

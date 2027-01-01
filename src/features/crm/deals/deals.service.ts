@@ -147,7 +147,11 @@ function assertReturnedRecord(
 ): DealRecord {
   // Não confiar cegamente no port: registro de outro tenant/deal ou sem o
   // incremento de version é falso sucesso, não atualização comprovada.
-  if (record.tenantId !== tenantId || record.id !== dealId || record.version !== expectedVersion + 1) {
+  if (
+    record.tenantId !== tenantId ||
+    record.id !== dealId ||
+    record.version !== expectedVersion + 1
+  ) {
     throw new Error(
       `Repositório retornou registro inconsistente para o Deal "${dealId}" do tenant informado.`,
     );

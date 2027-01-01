@@ -21,11 +21,7 @@ import type {
   ActivityPage,
   ActivityRepository,
 } from '../domain/Activity.js';
-import {
-  civilDateInZone,
-  civilDayRangeUtc,
-  parseActivityDate,
-} from '../domain/activityDate.js';
+import { civilDateInZone, civilDayRangeUtc, parseActivityDate } from '../domain/activityDate.js';
 import {
   cleanActivityId,
   cleanActivityListFilter,
@@ -290,9 +286,7 @@ export class PrismaActivityRepository implements ActivityRepository {
         // organizationId/deletedAt/id fora do contrato.
         data: {
           type: toPrismaActivityType(type) as unknown as Prisma.ActivityCreateInput['type'],
-          status: toPrismaActivityStatus(
-            status,
-          ) as unknown as Prisma.ActivityCreateInput['status'],
+          status: toPrismaActivityStatus(status) as unknown as Prisma.ActivityCreateInput['status'],
           owner: cleanOwner(data.owner),
           time: cleanTime(data.time),
           observations: cleanObservations(data.observations),
@@ -336,7 +330,9 @@ export class PrismaActivityRepository implements ActivityRepository {
     // PUT aceita leadId via activitySchema.partial() — mesma validação de tenant do create.
     if (leadId) await assertActivityLeadInTenant(organizationId, leadId);
 
-    const updateData: Prisma.ActivityUpdateInput = {};
+    // updateMany não aceita relação (lead: { connect }); o input unchecked
+    // de updateMany é quem carrega o escalar leadId já validado no tenant.
+    const updateData: Prisma.ActivityUncheckedUpdateManyInput = {};
     if (data.owner !== undefined) updateData.owner = cleanOwner(data.owner);
     if (data.time !== undefined) updateData.time = cleanTime(data.time);
     if (data.observations !== undefined)
@@ -346,11 +342,11 @@ export class PrismaActivityRepository implements ActivityRepository {
     if (type)
       updateData.type = toPrismaActivityType(
         type,
-      ) as unknown as Prisma.ActivityUpdateInput['type'];
+      ) as unknown as Prisma.ActivityUncheckedUpdateManyInput['type'];
     if (status)
       updateData.status = toPrismaActivityStatus(
         status,
-      ) as unknown as Prisma.ActivityUpdateInput['status'];
+      ) as unknown as Prisma.ActivityUncheckedUpdateManyInput['status'];
 
     // Escrita escopada por tenant+soft-delete (não só o pré-check): updateMany com
     // count fecha a janela TOCTOU entre checar e gravar.
@@ -383,14 +379,14 @@ export class PrismaActivityRepository implements ActivityRepository {
     });
     if (!existing) throw new AppError('Activity not found', 404);
 
+    const deletedAt = new Date();
     const { count } = await prisma.activity.updateMany({
       where: { id, organizationId, deletedAt: null },
-      data: { deletedAt: new Date() },
+      data: { deletedAt },
     });
     if (count === 0) throw new AppError('Activity not found', 404);
-    const deleted = await prisma.activity.findFirstOrThrow({
-      where: { id, organizationId },
-    });
-    return serializeActivity(deleted) as unknown as Activity;
+    // Não reler após soft-delete: o interceptor injeta deletedAt:null e
+    // findFirstOrThrow lançaria P2025 (404 genérico) com delete gravado.
+    return serializeActivity({ ...existing, deletedAt }) as unknown as Activity;
   }
 }

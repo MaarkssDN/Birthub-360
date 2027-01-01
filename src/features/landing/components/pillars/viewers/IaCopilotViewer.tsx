@@ -46,7 +46,7 @@ export function IaCopilotViewer({ theme = 'dark' }: PillarViewerProps) {
         <div className="flex items-center gap-2">
           <Sparkles className={`w-4 h-4 shrink-0 ${isDark ? 'text-pink-400' : 'text-pink-600'}`} />
           <span className={`text-[11px] font-bold ${isDark ? 'text-slate-200' : 'text-slate-900'}`}>
-            Objeção Detectada: &quot;Orçamento congelado até o próximo trimestre&quot;
+            Objeção Detectada: <q>Orçamento congelado até o próximo trimestre</q>
           </span>
         </div>
         <p
