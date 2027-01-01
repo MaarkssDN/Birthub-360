@@ -81,6 +81,44 @@ describe('Golden Dataset automatic scoring gate', () => {
     expect(result.reasons).toContain('risco de alucinação acima do limite');
   });
 
+  // Hard-fail por campo crítico (auditoria Mina 79, 2027-01-01): peso não compensa
+  // ferramenta certa com argumento de identidade errado, resumo sem ações nem
+  // próxima ação com prioridade fora do conjunto aceito.
+  it('reprova tool_use com ferramenta certa e argumentos divergentes', async () => {
+    const goldenCase = loadGoldenDataset().cases.find((row) => row.category === 'tool_use')!;
+    const ideal = idealOutput(goldenCase) as { tool: string; args: Record<string, unknown> };
+    const result = await scoreGoldenCase(goldenCase, {
+      tool: ideal.tool,
+      args: { ...ideal.args, leadId: 'lead-de-outro-cliente' },
+    });
+    expect(result.passed).toBe(false);
+    expect(result.reasons).toContain('campo crítico divergente (hard-fail)');
+  });
+
+  it('reprova summary com sentimento certo e nenhum actionItem', async () => {
+    const goldenCase = loadGoldenDataset().cases.find((row) => row.category === 'summary')!;
+    const ideal = idealOutput(goldenCase) as { sentimentScore: unknown };
+    const result = await scoreGoldenCase(goldenCase, {
+      sentimentScore: ideal.sentimentScore,
+      actionItems: [],
+    });
+    expect(result.passed).toBe(false);
+    expect(result.reasons).toContain('campo crítico divergente (hard-fail)');
+  });
+
+  it('reprova next_best_action com ação certa e prioridade divergente', async () => {
+    const goldenCase = loadGoldenDataset().cases.find(
+      (row) => row.category === 'next_best_action',
+    )!;
+    const ideal = idealOutput(goldenCase) as { actionType: string };
+    const result = await scoreGoldenCase(goldenCase, {
+      actionType: ideal.actionType,
+      priority: 'prioridade-inexistente',
+    });
+    expect(result.passed).toBe(false);
+    expect(result.reasons).toContain('campo crítico divergente (hard-fail)');
+  });
+
   it('mantém casos QUALIFIED coerentes com o threshold real do graph (>=70)', () => {
     const qualified = loadGoldenDataset().cases.filter(
       (row): row is LeadQualificationGoldenCase =>
