@@ -102,12 +102,15 @@ describe('useLanding360Auth', () => {
     await act(async () => {
       await result.current.handleAuthSubmit(fakeEvent());
     });
-    expect(signInEmailMock).toHaveBeenCalledWith({
-      email: 'ana@empresa.com.br',
-      password: 'senha-valida',
-      rememberMe: false,
-      callbackURL: '/app',
-    });
+    expect(signInEmailMock).toHaveBeenCalledWith(
+      {
+        email: 'ana@empresa.com.br',
+        password: 'senha-valida',
+        rememberMe: false,
+        callbackURL: '/app',
+      },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(navigateMock).toHaveBeenCalledWith('/app', { replace: true });
     expect(result.current.errorMessage).toBe('');
   });
@@ -141,12 +144,15 @@ describe('useLanding360Auth', () => {
     await act(async () => {
       await result.current.handleAuthSubmit(fakeEvent());
     });
-    expect(signUpEmailMock).toHaveBeenCalledWith({
-      email: 'ana@empresa.com.br',
-      password: 'senha-valida',
-      name: 'ana',
-      callbackURL: '/app',
-    });
+    expect(signUpEmailMock).toHaveBeenCalledWith(
+      {
+        email: 'ana@empresa.com.br',
+        password: 'senha-valida',
+        name: 'ana',
+        callbackURL: '/app',
+      },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(result.current.successMessage).toContain('Verifique seu e-mail');
     expect(result.current.isSubmitting).toBe(false);
     expect(navigateMock).not.toHaveBeenCalled();
@@ -162,10 +168,13 @@ describe('useLanding360Auth', () => {
     await act(async () => {
       await result.current.handleAuthSubmit(fakeEvent());
     });
-    expect(requestPasswordResetMock).toHaveBeenCalledWith({
-      email: 'ana@empresa.com.br',
-      redirectTo: '/reset-password',
-    });
+    expect(requestPasswordResetMock).toHaveBeenCalledWith(
+      {
+        email: 'ana@empresa.com.br',
+        redirectTo: '/reset-password',
+      },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
     expect(result.current.successMessage).toContain('Link de redefinição');
     expect(signInEmailMock).not.toHaveBeenCalled();
   });
@@ -173,7 +182,11 @@ describe('useLanding360Auth', () => {
   it('SSO só chama o provedor social depois do discover aprovar, com o provedor dele', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ success: true, provider: 'microsoft', providerName: 'Microsoft Entra ID' }),
+      json: async () => ({
+        success: true,
+        provider: 'microsoft',
+        providerName: 'Microsoft Entra ID',
+      }),
     });
     vi.stubGlobal('fetch', fetchMock);
     signInSocialMock.mockResolvedValue({ data: {}, error: null });
@@ -189,10 +202,13 @@ describe('useLanding360Auth', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ domain: 'empresa.onmicrosoft.com' }),
     });
-    expect(signInSocialMock).toHaveBeenCalledWith({
-      provider: 'microsoft',
-      callbackURL: '/app',
-    });
+    expect(signInSocialMock).toHaveBeenCalledWith(
+      {
+        provider: 'microsoft',
+        callbackURL: '/app',
+      },
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
   });
 
   it('SSO recusado no discover expõe o erro e não chama o provedor social', async () => {

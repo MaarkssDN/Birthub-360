@@ -29,7 +29,7 @@ export function useLanding360Auth({
   // Timeout com cancelamento real: o AbortSignal vai no fetchOptions do
   // better-auth (better-fetch), entao a tentativa antiga e abortada, nao
   // apenas ignorada por um Promise.race sobre chamada ja iniciada.
-  const withAuthTimeout = <T,>(start: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+  const withAuthTimeout = <T>(start: (signal: AbortSignal) => Promise<T>): Promise<T> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
     return start(controller.signal)
@@ -84,7 +84,7 @@ export function useLanding360Auth({
       return;
     }
 
-    if (authMode !== 'forgot' && password.length === 0) {
+    if (authMode !== 'forgot' && password.trim().length === 0) {
       setErrorMessage('Por favor, informe sua senha de acesso.');
       return;
     }
@@ -101,12 +101,15 @@ export function useLanding360Auth({
     try {
       if (authMode === 'signin') {
         const result = await withAuthTimeout((signal) =>
-          authClient.signIn.email({
-            email: trimmedEmail,
-            password,
-            rememberMe,
-            callbackURL: postLoginTarget,
-          }, { signal }),
+          authClient.signIn.email(
+            {
+              email: trimmedEmail,
+              password,
+              rememberMe,
+              callbackURL: postLoginTarget,
+            },
+            { signal },
+          ),
         );
 
         if (result.error) {
@@ -117,12 +120,15 @@ export function useLanding360Auth({
         void navigate(postLoginTarget, { replace: true });
       } else if (authMode === 'signup') {
         const result = await withAuthTimeout((signal) =>
-          authClient.signUp.email({
-            email: trimmedEmail,
-            password,
-            name: name.trim() || email.split('@')[0],
-            callbackURL: postLoginTarget,
-          }, { signal }),
+          authClient.signUp.email(
+            {
+              email: trimmedEmail,
+              password,
+              name: name.trim() || email.split('@')[0],
+              callbackURL: postLoginTarget,
+            },
+            { signal },
+          ),
         );
 
         if (result.error) {
@@ -137,10 +143,13 @@ export function useLanding360Auth({
         );
       } else if (authMode === 'forgot') {
         const result = await withAuthTimeout((signal) =>
-          authClient.requestPasswordReset({
-            email: trimmedEmail,
-            redirectTo: '/reset-password',
-          }, { signal }),
+          authClient.requestPasswordReset(
+            {
+              email: trimmedEmail,
+              redirectTo: '/reset-password',
+            },
+            { signal },
+          ),
         );
 
         if (result.error) {
@@ -196,10 +205,13 @@ export function useLanding360Auth({
 
       setSuccessMessage(`Conectando ao provedor empresarial ${data.providerName}...`);
       await withAuthTimeout((signal) =>
-        authClient.signIn.social({
-          provider: data.provider,
-          callbackURL: postLoginTarget,
-        }, { signal }),
+        authClient.signIn.social(
+          {
+            provider: data.provider,
+            callbackURL: postLoginTarget,
+          },
+          { signal },
+        ),
       );
     } catch (err: any) {
       setErrorMessage(
@@ -224,7 +236,9 @@ export function useLanding360Auth({
         authClient.signIn.social({ provider, callbackURL: postLoginTarget }, { signal }),
       );
       if (result?.error) {
-        setErrorMessage(result.error.message || 'Falha ao conectar com o provedor. Tente novamente.');
+        setErrorMessage(
+          result.error.message || 'Falha ao conectar com o provedor. Tente novamente.',
+        );
       }
     } catch (err: any) {
       setErrorMessage(err.message || 'Falha ao conectar com o provedor. Tente novamente.');
