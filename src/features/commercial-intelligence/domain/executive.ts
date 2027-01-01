@@ -1,5 +1,9 @@
 import type { CommercialGoalDTO, PeriodMonth } from './core';
-import type { CoverageProtectionEntry, CoverageSnapshot, PreviousPeriodComparison } from './coverage';
+import type {
+  CoverageProtectionEntry,
+  CoverageSnapshot,
+  PreviousPeriodComparison,
+} from './coverage';
 
 export type ForecastConfidenceClassification = 'saudavel' | 'atencao' | 'critico';
 

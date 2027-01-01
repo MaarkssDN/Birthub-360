@@ -21,17 +21,113 @@
  * handoff e o ADR para o raciocínio completo antes de repetir a tentativa.
  */
 
-export type { PeriodMonth, CommercialIntelligenceFilter, GoalMetric, CommercialGoalDTO, FilterOptions } from './core';
-export type { CoverageSnapshot, CoverageProtectionStatus, CoverageProtectionEntry, PreviousPeriodComparison } from './coverage';
-export type { ForecastConfidenceClassification, ForecastConfidence, ExecutiveOverview, PipelineCreationBreakdown, PipelineCreation, PipelineCarryover, OpportunityCounts, AverageTicket, SalesCycleStats, PipelineVelocityStats } from './executive';
-export type { FunnelStageConversion, PerformanceMetrics, FirstContactSlaStats, RevenueConcentrationClient, RevenueConcentrationStats } from './funnel';
-export type { AgingBucket, StageAging, AgingReport, LossReasonBreakdown, LossAnalysis, LeadingIndicatorPoint, LeadingIndicatorsReport } from './aging-loss';
+export type {
+  PeriodMonth,
+  CommercialIntelligenceFilter,
+  GoalMetric,
+  CommercialGoalDTO,
+  FilterOptions,
+} from './core';
+export type {
+  CoverageSnapshot,
+  CoverageProtectionStatus,
+  CoverageProtectionEntry,
+  PreviousPeriodComparison,
+} from './coverage';
+export type {
+  ForecastConfidenceClassification,
+  ForecastConfidence,
+  ExecutiveOverview,
+  PipelineCreationBreakdown,
+  PipelineCreation,
+  PipelineCarryover,
+  OpportunityCounts,
+  AverageTicket,
+  SalesCycleStats,
+  PipelineVelocityStats,
+} from './executive';
+export type {
+  FunnelStageConversion,
+  PerformanceMetrics,
+  FirstContactSlaStats,
+  RevenueConcentrationClient,
+  RevenueConcentrationStats,
+} from './funnel';
+export type {
+  AgingBucket,
+  StageAging,
+  AgingReport,
+  LossReasonBreakdown,
+  LossAnalysis,
+  LeadingIndicatorPoint,
+  LeadingIndicatorsReport,
+} from './aging-loss';
 export type { AlertSeverity, ExecutiveAlert, ForecastTier, ForecastExplain } from './alerts';
-export type { CrmQualityField, BitrixSyncFailure, BitrixSyncHealth, DataReadinessField, DataReadinessScore, CrmQualityIndex } from './quality';
+export type {
+  CrmQualityField,
+  BitrixSyncFailure,
+  BitrixSyncHealth,
+  DataReadinessField,
+  DataReadinessScore,
+  CrmQualityIndex,
+} from './quality';
 export type { DealDrillDownRow, DealDrillDownResult, DealDrillDownQuery } from './drilldown';
-export type { ForecastScenario, ForecastRange, TrendDirection, TrendMomentum, ForecastRulesVersion, ForecastSnapshotRecord, ForecastSnapshotStore, ForecastAccuracyUnavailableReason, ForecastAccuracyResult, ForecastAccuracySummary, ForecastCalibrationUnavailableReason, ForecastBiasDirection, ForecastCalibrationResult } from './forecast';
-export type { HealthPillarKey, HealthPillarScore, HealthScoreResult, LossReasonAiUnavailableReason, LossReasonAiAnalysisResult, MentorRecommendationPriority, MentorRecommendation, MentorPlaybookResult, ExportFormat, ExportKpiRow } from './health-mentor';
-export type { BottleneckSeverity, FunnelBottleneckStage, FunnelBottleneckReport, SellerBenchmarkMetric, SellerBenchmarkSuggestion, SellerBenchmarkRow, SellerBenchmarkTeamAverages, SellerBenchmarkReport } from './bottleneck-benchmark';
-export type { ChannelAttributionBreakdown, ChannelAttributionReport, HiringScenarioUnavailableReason, HiringScenarioResult, HistoricalTrendPoint, HistoricalTrendsReport } from './attribution-hiring';
-export type { MetricDefinition, DealRow, StageDefinition, StageHistoryEntryInput, TrackedLeadField, LeadFieldChangeRow, CommercialIntelligenceRepository } from './repository';
-export type { LiveCallObjectionCategory, LiveCallInsight, LiveCallInsightsSummary } from './live-call';
+export type {
+  ForecastScenario,
+  ForecastRange,
+  TrendDirection,
+  TrendMomentum,
+  ForecastRulesVersion,
+  ForecastSnapshotRecord,
+  ForecastSnapshotStore,
+  ForecastAccuracyUnavailableReason,
+  ForecastAccuracyResult,
+  ForecastAccuracySummary,
+  ForecastCalibrationUnavailableReason,
+  ForecastBiasDirection,
+  ForecastCalibrationResult,
+} from './forecast';
+export type {
+  HealthPillarKey,
+  HealthPillarScore,
+  HealthScoreResult,
+  LossReasonAiUnavailableReason,
+  LossReasonAiAnalysisResult,
+  MentorRecommendationPriority,
+  MentorRecommendation,
+  MentorPlaybookResult,
+  ExportFormat,
+  ExportKpiRow,
+} from './health-mentor';
+export type {
+  BottleneckSeverity,
+  FunnelBottleneckStage,
+  FunnelBottleneckReport,
+  SellerBenchmarkMetric,
+  SellerBenchmarkSuggestion,
+  SellerBenchmarkRow,
+  SellerBenchmarkTeamAverages,
+  SellerBenchmarkReport,
+} from './bottleneck-benchmark';
+export type {
+  ChannelAttributionBreakdown,
+  ChannelAttributionReport,
+  HiringScenarioUnavailableReason,
+  HiringScenarioResult,
+  HistoricalTrendPoint,
+  HistoricalTrendsReport,
+} from './attribution-hiring';
+export type {
+  MetricDefinition,
+  DealRow,
+  StageDefinition,
+  StageHistoryEntryInput,
+  TrackedLeadField,
+  LeadFieldChangeRow,
+  CommercialIntelligenceRepository,
+} from './repository';
+export type {
+  LiveCallObjectionCategory,
+  LiveCallInsight,
+  LiveCallInsightsSummary,
+} from './live-call';

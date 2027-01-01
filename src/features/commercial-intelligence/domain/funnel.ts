@@ -1,5 +1,10 @@
 import type { PeriodMonth } from './core';
-import type { AverageTicket, OpportunityCounts, PipelineVelocityStats, SalesCycleStats } from './executive';
+import type {
+  AverageTicket,
+  OpportunityCounts,
+  PipelineVelocityStats,
+  SalesCycleStats,
+} from './executive';
 
 export interface FunnelStageConversion {
   stageId: string;
