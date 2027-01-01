@@ -55,6 +55,32 @@ describe('SipWebRtcBridgeService', () => {
     expect(bridgeService.getActiveSessionsCount()).toBe(1);
   });
 
+  it('should reject a second handshake for an active sessionId (no orphan/tenant swap)', async () => {
+    const base = {
+      sessionId,
+      sipInfo: {
+        callId: 'sip-call-999',
+        extension: '101',
+        pbxUrl: 'https://pbx.birthub.local',
+        destinationNumber: '+5511988887777',
+        organizationId,
+        leadId,
+      },
+    };
+    await bridgeService.handshake(base);
+
+    await expect(
+      bridgeService.handshake({
+        sessionId,
+        sipInfo: { ...base.sipInfo, callId: 'sip-call-outra', organizationId: 'org-outra' },
+      }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    expect(bridgeService.getActiveSessionsCount()).toBe(1);
+    expect(bridgeService.getSession(sessionId)?.sipInfo.organizationId).toBe(organizationId);
+    expect(bridgeService.getSession(sessionId)?.sipInfo.callId).toBe('sip-call-999');
+  });
+
   it('should route inbound and outbound audio packets', async () => {
     await bridgeService.handshake({
       sessionId,
