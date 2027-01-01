@@ -661,7 +661,7 @@ export class OfflineSyncService {
       // confirmada: não enfileirar sem dono/escopo (item sem escopo cairia
       // em quarentena permanente ao ligar uma conta).
       throw new Error(
-        'Fila offline fechada: sessão em transição, encerrada ou sem organização confirmada. Operação não enfileirada.',
+        'Fila offline suspensa (fechada): sessão em transição, encerrada ou sem organização confirmada. Operação não enfileirada.',
       );
     }
     const item: OfflineQueueItem<T> = {
@@ -1175,14 +1175,32 @@ export class OfflineSyncService {
         keys.add(`${DEFAULT_ID_MAP_KEY}:${scope}`);
       }
       if (this.storage.listKeys) {
-        for (const key of await this.storage.listKeys(DEFAULT_STORAGE_KEY)) keys.add(key);
-        for (const key of await this.storage.listKeys(DEFAULT_ID_MAP_KEY)) keys.add(key);
+        // Prefixo exato (global ou global:escopo): nunca apaga chaves
+        // vizinhas tipo `_v1_backup`/`_v10`. Falha de enumeração não aborta
+        // o expurgo: valem os escopos conhecidos em memória.
+        for (const prefix of [DEFAULT_STORAGE_KEY, DEFAULT_ID_MAP_KEY]) {
+          try {
+            for (const key of await this.storage.listKeys(prefix)) {
+              if (key === prefix || key.startsWith(`${prefix}:`)) keys.add(key);
+            }
+          } catch {
+            // Enumeração indisponível: fallback knownScopes acima.
+          }
+        }
       }
+    }
+    await this.persistChain;
+    // Recheca o token após os awaits: login novo completo durante o
+    // expurgo (adapter assíncrono) não pode ter a fila nova apagada.
+    if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
+      return;
     }
     this.queue = [];
     this.idMap.clear();
-    await this.persistChain;
     for (const key of keys) {
+      if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
+        return;
+      }
       await this.storage.removeItem(key);
     }
     this.emit({ type: 'queue_cleared' });
