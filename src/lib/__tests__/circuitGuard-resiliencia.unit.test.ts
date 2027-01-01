@@ -53,3 +53,38 @@ describe('CircuitGuard — janela, half-open e config (FIX-SERVICOS-2-20261215)'
     expect(snap.cooldownMs).toBe(1_000);
   });
 });
+
+describe('CircuitGuard — verify regra 43 (stale success + config)', () => {
+  it('sucesso atrasado não fecha circuito OPEN', async () => {
+    const guard = new CircuitGuardRegistry([]);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const stale = guard.execute('svc', async () => { await gate; return 'late'; });
+    for (let i = 0; i < 3; i++) {
+      await expect(guard.execute('svc', async () => { throw new Error('down'); })).rejects.toThrow('down');
+    }
+    expect(guard.getState('svc')).toBe('OPEN');
+    release();
+    await expect(stale).resolves.toBe('late');
+    expect(guard.getState('svc')).toBe('OPEN');
+    expect(guard.getSnapshot().svc.failures).toBe(3);
+  });
+
+  it.each([
+    { failureThreshold: Number.NaN },
+    { failureThreshold: 0 },
+    { cooldownMs: -1 },
+    { cooldownMs: 0 },
+    { windowMs: 0 },
+    { windowMs: Number.NaN },
+  ])('config inválida %o cai para default e circuito abre', async (cfg) => {
+    const guard = new CircuitGuardRegistry([]);
+    for (let i = 0; i < 3; i++) {
+      await expect(guard.execute('svc', async () => { throw new Error('down'); }, cfg)).rejects.toThrow('down');
+    }
+    expect(guard.getState('svc')).toBe('OPEN');
+    const snap = guard.getSnapshot().svc;
+    expect(snap.failureThreshold).toBe(3);
+    expect(snap.cooldownMs).toBe(30_000);
+  });
+});
