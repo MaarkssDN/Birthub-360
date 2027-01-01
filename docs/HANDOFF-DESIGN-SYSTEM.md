@@ -69,7 +69,7 @@ Rodar tudo a partir da raiz do repo (`C:\Github\Birthub-360`). Abreviação: `T=
 
 ### Passo 0 — Ambiente
 
-1. **Docker:** o projeto usa os containers `birthhub_*`. Outro projeto ("atlasgr", containers `atlas_*`) ocupa as mesmas portas 5434/6379 e já derrubou o stack durante este trabalho. Confirme antes de começar:
+1. **Docker:** o projeto usa os containers `birthhub_*`. Outro projeto ("marca-legada", containers `atlas_*`) ocupa as mesmas portas 5434/6379 e já derrubou o stack durante este trabalho. Confirme antes de começar:
    ```bash
    docker ps --format "{{.Names}} {{.Status}}"
    ```
