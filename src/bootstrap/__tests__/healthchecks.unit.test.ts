@@ -184,3 +184,30 @@ describe('handleReadiness — storage sondado e status degraded (FIX-SERVICOS-2-
     }
   });
 });
+
+describe('handleReadiness — storage alcançável (FIX-SERVICOS-2-20261215)', () => {
+  it('storage que responde ao HEAD entra como connected e status ok', async () => {
+    process.env.STORAGE_ENDPOINT = 'http://storage.local:9000';
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, status: 200 });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      queryRawMock.mockResolvedValue([{ 1: 1 }]);
+      pingMock.mockResolvedValue('PONG');
+      const res = createMockResponse();
+      await handleReadiness({} as Request, res);
+      expect(fetchMock).toHaveBeenCalledWith(
+        'http://storage.local:9000',
+        expect.objectContaining({ method: 'HEAD' }),
+      );
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          dependencies: expect.objectContaining({ storage: 'connected' }),
+        }),
+      );
+    } finally {
+      delete process.env.STORAGE_ENDPOINT;
+      vi.unstubAllGlobals();
+    }
+  });
+});

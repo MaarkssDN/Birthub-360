@@ -41,6 +41,17 @@ describe('checkHealth sem fabricação (FIX-SERVICOS-2-20261215)', () => {
     }
   });
 
+  it('Gemini com credencial reporta healthy', async () => {
+    const prev = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'x';
+    try {
+      await expect(new GeminiLiveProvider().checkHealth()).resolves.toBe(true);
+    } finally {
+      if (prev) process.env.GEMINI_API_KEY = prev;
+      else delete process.env.GEMINI_API_KEY;
+    }
+  });
+
   it('Twilio sem stream conectado reporta unhealthy', async () => {
     await expect(new TwilioProvider().checkHealth()).resolves.toBe(false);
   });
