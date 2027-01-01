@@ -31,6 +31,7 @@ export interface AuthenticatedUser {
   id: string;
   role: UserRole;
   company: string | null;
+  iat?: number;
 }
 
 interface SessionPayload extends AuthenticatedUser {
@@ -160,7 +161,7 @@ export function verifySessionToken(
   // Revogação global (ressalva RBAC #1314): subir SESSION_TOKEN_VERSION invalida snapshots antigos
   if ((payload.ver ?? '1') !== (process.env.SESSION_TOKEN_VERSION ?? '1')) return null;
 
-  return { id: payload.id, role: payload.role, company: payload.company ?? null };
+  return { id: payload.id, role: payload.role, company: payload.company ?? null, iat: payload.iat };
 }
 
 // --- Cookie: parsing/serialização mínimos, sem dependência nova -------------
@@ -291,6 +292,10 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   }
   if (req.outboundUser.role !== 'admin') {
     return res.status(403).json({ error: 'Acesso restrito a administradores.' });
+  }
+  // Rechecagem papel sensível: snapshot admin vale no máximo 1h; depois exige novo login
+  if (!req.outboundUser.iat || Date.now() - req.outboundUser.iat > 60 * 60 * 1000) {
+    return res.status(401).json({ error: 'Sessão administrativa expirada. Faça login novamente.' });
   }
   next();
 }
