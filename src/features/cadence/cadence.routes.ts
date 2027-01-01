@@ -587,6 +587,12 @@ async function withCadenceRunLock<T>(
   runId: string,
   fn: () => Promise<T>,
 ): Promise<T> {
+  // ST101 (Schemathesis): id malformado vindo do cliente nunca chega à trava Redis
+  // (que lança Error genérico fail-closed → 500). Mesmo 404 documentado de id
+  // válido inexistente/cross-tenant, sem vazar distinção.
+  if (!/^[A-Za-z0-9._-]+$/.test(runId)) {
+    throw new AppError('Execução de cadência não encontrada nesta organização.', 404);
+  }
   const lock = await redisCadenceRunLock.acquire(organizationId, runId);
   if (!lock.acquired) {
     throw new AppError(
