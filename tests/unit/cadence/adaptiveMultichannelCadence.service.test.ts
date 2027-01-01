@@ -13,6 +13,12 @@ describe('AdaptiveMultichannelCadenceService — Evolução 10 (Cadência Multic
     service = new AdaptiveMultichannelCadenceService(
       createInMemoryCadenceEnrollmentStore(),
       new InMemoryOptOutRepository(),
+      // Sem resposta do lead: a condição no_reply dos passos 2/3 não encerra.
+      async () => false,
+      // Dispatcher fake que devolve identificador do provedor: sem dispatcher
+      // injetado o serviço é fail-closed (nenhum envio simulado, passo não
+      // avança) — estes testes exercitam o caminho de despacho comprovado.
+      async ({ step }) => ({ messageId: `fake-provider-${step.channel}-${step.stepNumber}` }),
     );
   });
 

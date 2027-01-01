@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { encryptField } from '../../../lib/crypto/secretFields.js';
+import { decryptField, encryptField } from '../../../lib/crypto/secretFields.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 
@@ -334,6 +334,14 @@ export class PushDeviceService {
         id: true,
         platform: true,
         appVersion: true,
+        // Preferências que o plano de despacho consome (opt-out, lock screen,
+        // quiet hours, categorias silenciadas) — sem elas o plano decidia no escuro.
+        enabled: true,
+        showBodyOnLockScreen: true,
+        quietStartHour: true,
+        quietEndHour: true,
+        utcOffsetMinutes: true,
+        disabledKinds: true,
         createdAt: true,
         lastSeenAt: true,
       },
@@ -390,6 +398,62 @@ export class PushDeviceService {
     });
     return count > 0;
   }
+
+  /**
+   * Resolve os tokens dos alvos do plano para o sender (OP-005, integração
+   * Paco 68). Escopado ao dono + habilitado + dentro da retenção: aparelho de
+   * outro tenant/usuário, desabilitado ou vencido simplesmente não volta.
+   * Token só existe decifrado em memória, nunca em log/retorno de API.
+   * Registro ilegível é isolado (fail-closed por aparelho), não derruba os demais.
+   */
+  async resolveTokensForDispatch(
+    organizationId: string,
+    userId: string,
+    deviceIds: string[],
+  ): Promise<ResolvedPushTarget[]> {
+    if (deviceIds.length === 0) return [];
+    const rows = await pushDeviceDelegate().findMany({
+      where: {
+        id: { in: deviceIds },
+        organizationId,
+        userId,
+        enabled: true,
+        lastSeenAt: { gte: pushDeviceRetentionCutoff() },
+      },
+      select: { id: true, platform: true, tokenEncrypted: true },
+    });
+    const targets: ResolvedPushTarget[] = [];
+    for (const row of rows) {
+      try {
+        targets.push({
+          deviceId: String(row.id),
+          platform: String(row.platform),
+          token: decryptField(String(row.tokenEncrypted)),
+        });
+      } catch {
+        logger.warn(
+          { organizationId, userId, deviceId: String(row.id) },
+          'Push device com token ilegível ignorado no despacho (fail-closed).',
+        );
+      }
+    }
+    return targets;
+  }
+
+  /** Poda de token morto (UNREGISTERED): só apaga escopado ao dono. */
+  async pruneDevice(organizationId: string, userId: string, deviceId: string): Promise<boolean> {
+    const { count } = await pushDeviceDelegate().deleteMany({
+      where: { id: deviceId, organizationId, userId },
+    });
+    return count > 0;
+  }
+}
+
+export interface ResolvedPushTarget {
+  deviceId: string;
+  platform: string;
+  /** Token decifrado, só em memória do servidor; nunca logar nem devolver. */
+  token: string;
 }
 
 export const pushDeviceService = new PushDeviceService();

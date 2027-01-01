@@ -43,9 +43,9 @@ describe('[40 · Ravi] calculateWeightedForecast — tenant e verdade de estado'
   });
 
   it('rejeita etapa de outro tenant e stageId duplicado', () => {
-    expect(() =>
-      calculateWeightedForecast([deal()], [{ ...stage, tenantId: 'tenant-2' }]),
-    ).toThrow(/tenants diferentes/);
+    expect(() => calculateWeightedForecast([deal()], [{ ...stage, tenantId: 'tenant-2' }])).toThrow(
+      /tenants diferentes/,
+    );
     expect(() => calculateWeightedForecast([deal()], [stage, { ...stage }])).toThrow(
       /stageId duplicado/,
     );

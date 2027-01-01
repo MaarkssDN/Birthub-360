@@ -7,18 +7,26 @@ import { prisma } from '../../../lib/prisma.js';
 import { buildPushDeepLink } from '../../../mobile/deeplinks/handler.js';
 import { assertSafeExternalUrl, safeFetch } from '../../../shared/security/urlGuard.js';
 import { notificationService } from '../../notifications/notification.service.js';
+import { pushDeviceService } from '../../notifications/push/pushDevice.service.js';
 import { planPushDispatch } from '../../notifications/push/pushDispatch.js';
 import { recordDispatchPlan } from '../../notifications/push/pushDispatchLog.service.js';
-import { pushDeviceService } from '../../notifications/push/pushDevice.service.js';
+import {
+  executePushDispatch,
+  isPushProviderConfigured,
+  type PushDispatchExecution,
+} from '../../notifications/push/pushSender.service.js';
 import { sseService } from '../../notifications/sse.service.js';
 import { reconfigurationPayload } from './integrationConfigState.js';
 
 /**
  * Dispatcher Universal de Notificações Multi-Dispositivo:
  * - Pop-up / Toast em tempo real na plataforma (In-App Notification + SSE stream)
- * - Webhook de push da organização (gateway externo configurado pela org) — NÃO é
- *   FCM/APNS: não há sender nativo nem entrega a dispositivo específico. Alerta
- *   endereçado a um usuário nunca vai para o tópico/webhook da organização.
+ * - Push individual (com userId): sender FCM real via plano/idempotência
+ *   (OP-005) quando a credencial está no ambiente; sem credencial, estado
+ *   `provider_not_configured`, sem fingir fila. Alerta endereçado a um usuário
+ *   nunca vai para o tópico/webhook da organização.
+ * - Webhook de push da organização (broadcast, gateway externo da org) — NÃO é
+ *   FCM/APNS nem entrega a dispositivo específico.
  * - Resumo compacto para relógio via o mesmo webhook (sem canal wearable próprio)
  * - SMS: apenas informa se o gateway está configurado; este dispatcher não envia SMS
  *
@@ -119,11 +127,10 @@ export const universalNotificationsTool = new DynamicStructuredTool({
         };
       }
 
-      // 2. Webhook de push da organização + resumo de relógio.
-      // Broadcast apenas: com userId, o alerta é individual e NÃO pode ir para o
-      // tópico/webhook da org (vazaria título/mensagem para todos os assinantes).
-      // Push individual exige sender FCM/APNS + device token do usuário, que ainda
-      // não existem — o estado retornado diz isso, sem fingir enfileiramento.
+      // 2. Push individual (userId) via sender FCM OP-005, ou webhook da
+      // organização + resumo de relógio no broadcast. Com userId, o alerta é
+      // individual e NÃO pode ir para o tópico/webhook da org (vazaria
+      // título/mensagem para todos os assinantes).
       if (channels.includes('mobile_push') || channels.includes('smartwatch_wrist')) {
         const compactGlance = (wristSummary || `${title}: ${message}`).slice(0, 65);
         const targeted = Boolean(userId);
@@ -140,11 +147,13 @@ export const universalNotificationsTool = new DynamicStructuredTool({
           duplicate?: boolean;
           badge?: number;
         } | null = null;
+        let pushExecution: PushDispatchExecution | null = null;
 
         if (targeted && userId) {
-          // Push individual: sem sender FCM/APNS não sai, mas o plano de despacho
-          // (pushDispatch) distingue sem aparelho/opt-out de aparelho sem provedor
-          // e já entrega dedup/deep link/TTL para o sender futuro — sem fingir fila.
+          // Push individual (OP-005): plano (opt-out/quiet hours/lock screen) +
+          // log idempotente + sender FCM real quando configurado. Sem credencial
+          // o plano nasce provider_not_configured e nada sai — sem fingir fila.
+          deliveryState = 'not_dispatched_provider_not_configured';
           try {
             const devices = await pushDeviceService.listOwn(organizationId, userId);
             const unreadCount = await notificationService
@@ -162,7 +171,7 @@ export const universalNotificationsTool = new DynamicStructuredTool({
               kind,
               unreadCount,
               devices,
-              providerConfigured: false,
+              providerConfigured: isPushProviderConfigured(),
             });
             registeredDeviceCount = plan.deviceCount;
             dispatchPlan = {
@@ -172,10 +181,12 @@ export const universalNotificationsTool = new DynamicStructuredTool({
               ttlSeconds: plan.ttlSeconds,
               badge: plan.payload.badge,
             };
-            // Idempotência persistida: mesmo alerta de novo = duplicate, sem
-            // segundo plano/envio futuro. Falha do log não finge entrega.
+            // Idempotência persistida ANTES do envio: mesmo alerta de novo =
+            // duplicate e não reenvia. Falha do log = idempotência não provada,
+            // então NÃO envia (fail-closed), sem fingir entrega.
+            let recorded: { id: string; duplicate: boolean } | null = null;
             try {
-              const recorded = await recordDispatchPlan({
+              recorded = await recordDispatchPlan({
                 organizationId,
                 userId,
                 notificationId: createdNotificationId,
@@ -186,13 +197,39 @@ export const universalNotificationsTool = new DynamicStructuredTool({
             } catch {
               dispatchPlan.duplicate = false;
             }
+            if (plan.state === 'ready_to_dispatch' && recorded && !recorded.duplicate) {
+              pushExecution = await executePushDispatch({
+                organizationId,
+                userId,
+                plan,
+                priority: kind === 'Alert' ? 'high' : 'normal',
+                duplicate: false,
+              });
+            }
+            deliveryState =
+              plan.state === 'no_registered_devices'
+                ? 'not_dispatched_no_registered_devices'
+                : plan.state === 'muted_by_category'
+                  ? 'not_dispatched_muted_by_category'
+                  : plan.state === 'deferred_quiet_hours'
+                    ? 'not_dispatched_deferred_quiet_hours'
+                    : plan.state === 'provider_not_configured'
+                      ? 'not_dispatched_provider_not_configured'
+                      : recorded?.duplicate
+                        ? 'duplicate_not_dispatched'
+                        : !recorded
+                          ? 'not_dispatched_dispatch_log_unavailable'
+                          : pushExecution?.delivered
+                            ? 'delivered_to_provider'
+                            : pushExecution &&
+                                pushExecution.unsupportedCount > 0 &&
+                                pushExecution.failedCount === 0
+                              ? 'not_dispatched_unsupported_platform'
+                              : 'not_delivered_provider_error';
           } catch {
             registeredDeviceCount = null;
+            deliveryState = 'not_dispatched_dispatch_unavailable';
           }
-          deliveryState =
-            registeredDeviceCount === 0
-              ? 'not_dispatched_no_registered_devices'
-              : 'not_dispatched_provider_not_configured';
         } else {
           // URL do gateway (secret no catálogo — tópico ntfy é capability URL) decifrada
           // só para o fetch; nunca entra em `deliveries` (que volta para o LLM).
@@ -252,12 +289,24 @@ export const universalNotificationsTool = new DynamicStructuredTool({
 
         if (channels.includes('mobile_push')) {
           deliveries.mobile_push = {
-            delivered: false,
+            // delivered só com recibo do provedor FCM (push individual OP-005).
+            delivered: pushExecution?.delivered ?? false,
             deliveryState,
             queuedForMobileApp: false,
             remotePushGatewayDispatched: gatewayDispatched,
             ...(registeredDeviceCount !== null ? { registeredDeviceCount } : {}),
             ...(dispatchPlan ? { dispatchPlan } : {}),
+            ...(pushExecution
+              ? {
+                  pushExecution: {
+                    deliveredCount: pushExecution.deliveredCount,
+                    failedCount: pushExecution.failedCount,
+                    prunedCount: pushExecution.prunedCount,
+                    unsupportedCount: pushExecution.unsupportedCount,
+                    skippedCount: pushExecution.skippedCount,
+                  },
+                }
+              : {}),
             priority: kind === 'Alert' ? 'high' : 'normal',
             ...(reconfiguration ? { remotePushGateway: reconfiguration } : {}),
           };
@@ -266,7 +315,9 @@ export const universalNotificationsTool = new DynamicStructuredTool({
         if (channels.includes('smartwatch_wrist')) {
           deliveries.smartwatch_wrist = {
             delivered: false,
-            deliveryState,
+            // Relógio não herda o estado do push individual: sem canal wearable
+            // próprio, alvo individual não tem entrega de relógio.
+            deliveryState: targeted ? 'not_dispatched_no_wearable_channel' : deliveryState,
             queuedForWearable: false,
             glanceText: compactGlance,
             hapticPattern:

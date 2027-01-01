@@ -25,8 +25,9 @@ export function normalizeCompany(value: unknown): string | null {
     .trim()
     .toLowerCase();
   if (!v) return null;
-  // Normaliza para birthhub360
-  if (v.includes('birthhub') || v.includes('birth hub') || v.includes('360')) return 'birthhub360';
+  // Aliases exatos — substring colapsava tenants distintos (ex.: 'empresa360x')
+  if (v === 'birthhub' || v === 'birth hub' || v === 'birthhub360' || v === 'birth hub 360')
+    return 'birthhub360';
   return v;
 }
 
@@ -101,8 +102,10 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     });
     res.setHeader('Set-Cookie', buildSessionCookie(token));
     res.json({ success: true, user });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.removeHeader('Set-Cookie');
+    console.error('[OUTBOUND_AUTH_LOGIN] Falha interna ao iniciar sessão.');
+    res.status(500).json({ error: 'Não foi possível iniciar a sessão.' });
   }
 });
 
@@ -136,7 +139,9 @@ authRouter.get('/users', requireAuth, requireTenantScope, async (req: Request, r
       role: row[3],
     }));
     res.json(users);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    // Ratificação Eva 2026-12-30: nunca expor err.message (detalhe interno).
+    console.error('[OUTBOUND_AUTH_USERS] Falha interna ao listar usuários.');
+    res.status(500).json({ error: 'Erro interno ao listar usuários.' });
   }
 });

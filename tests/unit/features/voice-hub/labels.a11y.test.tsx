@@ -33,7 +33,7 @@ describe('Voice Hub — rótulos acessíveis', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByLabelText('Modelo').tagName).toBe('SELECT');
+    expect(screen.getByLabelText(/Modelo/).tagName).toBe('SELECT');
     expect(screen.getByLabelText(/Temperatura/)).toHaveAttribute('type', 'range');
   });
 

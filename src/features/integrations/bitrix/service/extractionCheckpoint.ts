@@ -43,6 +43,13 @@ export interface ExtractionEntityProgress {
    * (início, entidade esgotada ou cancelada). É a base da retomada sem refazer a entidade.
    */
   nextStart?: number | null;
+  /**
+   * Janela efetiva (from/to ISO, `null` = sem limite) usada no filtro desta entidade.
+   * Persistida para a retomada após restart reconstruir EXATAMENTE o mesmo filtro —
+   * cursor `start` só é válido dentro do mesmo conjunto filtrado/ordenado.
+   */
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
   /** Presente só quando esta execução de fato retomou de um checkpoint anterior — valor ISO usado como `from` efetivo. Ausente = full-scan do período pedido (primeira vez, ou checkpoint não encontrado/aplicável). */
   resumedFrom?: string;
 }
