@@ -725,6 +725,7 @@ model Lead {
   @@index([organizationId])
   @@index([organizationId, createdAt])
   @@index([organizationId, status])
+  @@index([organizationId, lastInteraction, id])
   @@index([organizationId, funnel])
   @@index([organizationId, pipelineId, pipelineStageId])
   // Onda 3 / MEL-17 (DEM-20261113-004): board Kanban do CRM360
@@ -2367,6 +2368,8 @@ model WhatsAppMessage {
 
   @@unique([organizationId, waMessageId])
   @@index([organizationId, phoneE164])
+  @@index([organizationId, leadId, receivedAt])
+  @@index([organizationId, direction, receivedAt])
   @@index([leadId])
   @@index([contactId])
 }
