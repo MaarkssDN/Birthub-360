@@ -246,7 +246,13 @@ export interface PredictabilitySources {
 export const PREDICTABILITY_DEALS_LIMIT = 200;
 const TOP_DEALS = 10;
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
+// Half-away-from-zero decimal-exato, mesmo contrato de roundMoney no backend —
+// gap/pct negativos arredondam em magnitude igual aos positivos; não-finito vira 0.
+const round2 = (n: number) => {
+  if (!Number.isFinite(n)) return 0;
+  const sign = n < 0 ? -1 : 1;
+  return (sign * Math.round(Number(`${Math.abs(n)}e2`))) / 100;
+};
 const pct = (num: number, den: number) => round2((num / den) * 100);
 
 export function buildPredictabilityOverview(src: PredictabilitySources): PredictabilityOverview {

@@ -34,7 +34,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     key: 'fechado',
     name: 'Fechado (MRR realizado)',
     description: 'Soma do valor dos negócios efetivamente ganhos no período.',
-    formula: 'SOMA(Lead.amount) onde funil=Negócio, etapa isWon=true, closedAt dentro do período.',
+    formula:
+      'SOMA(Lead.amount) onde funil=Negócio, etapa isWon=true, closedAt dentro do período e moeda = moeda da meta (BRL sem meta); outra moeda é contada em excludedByCurrencyCount, nunca somada crua.',
     source: 'Lead + CrmPipelineStage',
     period: 'Mensal',
     inclusionRules:
@@ -60,7 +61,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     source: 'Forecast Ponderado Explicável (application/forecastEngine.ts)',
     period: 'Mensal',
     inclusionRules: 'Valor bruto (não ponderado) — já passou do limiar de alta confiança.',
-    exclusionRules: 'Negócios fechados não entram (já estão em "Fechado").',
+    exclusionRules:
+      'Negócios fechados, com expectedCloseAt fora do mês/sem data ou em moeda distinta da meta não entram.',
   },
   {
     key: 'best_case',
@@ -70,7 +72,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     source: 'Forecast Ponderado Explicável',
     period: 'Mensal',
     inclusionRules: 'Valor bruto (não ponderado).',
-    exclusionRules: 'Negócios fechados não entram.',
+    exclusionRules:
+      'Negócios fechados, com expectedCloseAt fora do mês/sem data ou em moeda distinta da meta não entram.',
   },
   {
     key: 'forecast',
@@ -109,7 +112,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     key: 'pipeline_total',
     name: 'Pipeline Total',
     description: 'Todo valor aberto no funil Negócio, sem nenhum filtro de qualidade.',
-    formula: 'SOMA(Lead.amount) onde funil=Negócio e não fechado.',
+    formula:
+      'SOMA(Lead.amount) onde funil=Negócio, não fechado e moeda = moeda da meta (BRL sem meta), sem recorte de expectedCloseAt.',
     source: 'Lead',
     period: 'Instantâneo (foto do momento da consulta)',
     inclusionRules: '—',

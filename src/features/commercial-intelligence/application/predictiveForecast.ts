@@ -33,20 +33,19 @@ function scenario(label: string, amount: number, goalAmount: number | null): For
  * - Provável: o próprio Forecast ponderado explicável já existente (Fechado + Commit + Best Case +
  *   pipeline ponderado pela probabilidade — inclui uma fração de TODO negócio aberto, não só dos
  *   tiers Commit/BestCase/Upside).
- * - Otimista: Fechado + Pipeline Total (valor cheio de TODO negócio aberto do funil, qualquer
- *   tier). Precisa ser sempre >= Provável — usar só a soma dos tiers Commit/BestCase/Upside (sem o
- *   tier "Pipeline") já causou o cenário Otimista ficar MENOR que o Provável (negócio com
- *   probabilidade baixa/média pesa no forecast ponderado mas não teria seu valor cheio contado
- *   aqui), encontrado via QA real, não por revisão de código — corrigido usando `pipelineTotal`
- *   (todo o funil aberto, não o "elegível", que é um subconjunto por critério de qualidade de dado,
- *   não a base certa para "e se tudo em aberto fechasse").
+ * - Otimista: Fechado + valor cheio de todo negócio aberto com fechamento previsto NO período
+ *   (`openInPeriodAmount`, qualquer tier). Usar `pipelineTotal` inflava o cenário do mês com
+ *   negócios de outros meses/sem data, inconsistentes com Conservador/Provável (recorte mensal).
+ *   Fallback para `pipelineTotal` só em overviews antigos sem o campo. Continua >= Provável:
+ *   inclui o valor cheio do tier Pipeline, do qual o Provável conta só a fração ponderada.
  */
 export function buildForecastRange(overview: ExecutiveOverview): ForecastRange {
   const goalAmount = overview.goal?.amount ?? null;
-  const currency = overview.goal?.currency ?? 'BRL';
+  const currency = overview.reportingCurrency ?? overview.goal?.currency ?? 'BRL';
 
   const conservativeAmount = overview.closedAmount + overview.commitAmount;
-  const optimisticAmount = overview.closedAmount + overview.pipelineTotal;
+  const optimisticAmount =
+    overview.closedAmount + (overview.openInPeriodAmount ?? overview.pipelineTotal);
 
   return {
     conservative: scenario('Conservador', conservativeAmount, goalAmount),

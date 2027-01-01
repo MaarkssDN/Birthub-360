@@ -36,6 +36,6 @@ export function buildForecastSnapshot(
     commitAmount: overview.commitAmount,
     bestCaseAmount: overview.bestCaseAmount,
     forecastAmount: overview.forecastAmount,
-    currency: overview.goal?.currency ?? 'BRL',
+    currency: overview.reportingCurrency ?? overview.goal?.currency?.trim().toUpperCase() ?? 'BRL',
   };
 }

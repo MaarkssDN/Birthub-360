@@ -58,6 +58,37 @@ export function parseFilter(req: Request): CommercialIntelligenceFilter {
 }
 
 const VALID_TIERS: ForecastTier[] = ['Commit', 'BestCase', 'Pipeline', 'Upside'];
+
+/** Teto de Decimal(14,2) — acima disso o Postgres rejeitaria/overflowaria a meta. */
+export const GOAL_AMOUNT_MAX = 999_999_999_999.99;
+
+/**
+ * Valida o corpo de PUT /goals contra o contrato de armazenamento (Decimal(14,2) + ISO 4217):
+ * amount finito, > 0, no máximo 2 casas decimais (nunca arredondar silenciosamente o que o
+ * gestor digitou) e dentro do teto; currency código de 3 letras. Retorna erro legível ou o
+ * input normalizado — puro e testável (controllerParsing.unit.test.ts).
+ */
+export function parseGoalInput(body: unknown):
+  | { ok: true; period: string; amount: number; currency: string }
+  | { ok: false; error: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const amount = Number(b.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return { ok: false, error: 'amount precisa ser um número maior que zero' };
+  }
+  if (amount > GOAL_AMOUNT_MAX) {
+    return { ok: false, error: 'amount excede o máximo suportado (Decimal(14,2))' };
+  }
+  if (Math.abs(Math.round(amount * 100) / 100 - amount) > 1e-9) {
+    return { ok: false, error: 'amount precisa ter no máximo 2 casas decimais' };
+  }
+  const currency =
+    typeof b.currency === 'string' && b.currency.trim() ? b.currency.trim().toUpperCase() : 'BRL';
+  if (!/^[A-Z]{3}$/.test(currency)) {
+    return { ok: false, error: 'currency precisa ser um código ISO 4217 de 3 letras' };
+  }
+  return { ok: true, period: parseMonth(b.period), amount, currency };
+}
 const VALID_EXPORT_FORMATS: ExportFormat[] = ['csv', 'json', 'html'];
 
 export class CommercialIntelligenceController {
@@ -446,19 +477,18 @@ export class CommercialIntelligenceController {
   putGoal = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
-      const period = parseMonth(req.body?.period);
-      const amount = Number(req.body?.amount);
-      if (!Number.isFinite(amount) || amount < 0) {
-        res
-          .status(400)
-          .json({ success: false, error: 'amount precisa ser um número maior ou igual a zero' });
+      const parsed = parseGoalInput(req.body);
+      if (!parsed.ok) {
+        res.status(400).json({ success: false, error: parsed.error });
         return;
       }
-      const currency =
-        typeof req.body?.currency === 'string' && req.body.currency.trim()
-          ? req.body.currency.toUpperCase()
-          : 'BRL';
-      const data = await this.useCases.setGoal(organizationId, period, amount, userId, currency);
+      const data = await this.useCases.setGoal(
+        organizationId,
+        parsed.period,
+        parsed.amount,
+        userId,
+        parsed.currency,
+      );
       res.json({ success: true, data });
     } catch (error: any) {
       next(error);

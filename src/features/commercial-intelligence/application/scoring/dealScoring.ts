@@ -14,7 +14,7 @@ import type {
 } from '../../domain/CommercialIntelligence.js';
 import { type ForecastResult, scoreOpportunity } from '../forecastEngine.js';
 import { agingInStageDays } from '../pipelineEligibility.js';
-import { daysBetween } from '../shared/mathUtils.js';
+import { daysBetween, sanitizeMoneyAmount } from '../shared/mathUtils.js';
 
 export type StageHistoryRow = {
   leadId: string;
@@ -141,7 +141,16 @@ export async function loadScoredDeals(
   const durationStats = buildStageDurationStats(history);
   const closeDateStats = summarizeCloseDateChanges(fieldChanges);
 
-  const scored: ScoredDeal[] = deals.map((deal) => {
+  // Borda única de saneamento monetário (enquanto Lead.amount ainda é Float no schema):
+  // todo relatório a jusante soma valor já em centavos, sem NaN/negativo/>2 casas, e com
+  // moeda normalizada. A migration de Lead.amount para Decimal continua frente de schema.
+  const normalizedDeals = deals.map((deal) => ({
+    ...deal,
+    amount: sanitizeMoneyAmount(deal.amount),
+    currency: deal.currency?.trim() ? deal.currency.trim().toUpperCase() : 'BRL',
+  }));
+
+  const scored: ScoredDeal[] = normalizedDeals.map((deal) => {
     const entry = currentStageEntry(history, deal.id, deal.pipelineStageId);
     const daysInCurrentStage = entry ? daysBetween(entry.enteredAt, now) : null;
     const stageAverageDurationDays = deal.pipelineStageId

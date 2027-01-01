@@ -36,11 +36,12 @@ function unavailable(
   rawForecastAmount: number,
   goalAmount: number | null,
   currency: string,
+  sampleSize = 0,
 ): ForecastCalibrationResult {
   return {
     available: false,
     reason: 'sem_historico_suficiente',
-    sampleSize: 0,
+    sampleSize,
     minSampleSize: MIN_SAMPLES_FOR_CALIBRATION,
     calibrationFactor: null,
     minFactor: MIN_CALIBRATION_FACTOR,
@@ -67,21 +68,34 @@ export function computeForecastCalibration(
   goalAmount: number | null,
   currency: string,
 ): ForecastCalibrationResult {
-  const usable = samples.filter(
-    (
-      s,
-    ): s is ForecastAccuracyResult & {
-      predictedForecastAmount: number;
-      realizedClosedAmount: number;
-    } =>
+  // Amostra inválida (previsto/realizado não-finito ou negativo) é descartada, nunca
+  // envenena a média com NaN/Infinity; período duplicado conta uma vez (última amostra),
+  // para o mesmo mês não pesar em dobro no fator.
+  const byPeriod = new Map<string, ForecastAccuracyResult>();
+  for (const s of samples) {
+    if (
       s.available &&
       s.predictedForecastAmount != null &&
+      Number.isFinite(s.predictedForecastAmount) &&
       s.predictedForecastAmount > 0 &&
-      s.realizedClosedAmount != null,
-  );
+      s.realizedClosedAmount != null &&
+      Number.isFinite(s.realizedClosedAmount) &&
+      s.realizedClosedAmount >= 0
+    ) {
+      byPeriod.set(s.period, s);
+    }
+  }
+  const usable = [...byPeriod.values()] as Array<
+    ForecastAccuracyResult & { predictedForecastAmount: number; realizedClosedAmount: number }
+  >;
+
+  const safeRaw =
+    Number.isFinite(rawForecastAmount) && rawForecastAmount > 0 ? rawForecastAmount : 0;
+  const safeGoal =
+    goalAmount != null && Number.isFinite(goalAmount) && goalAmount > 0 ? goalAmount : null;
 
   if (usable.length < MIN_SAMPLES_FOR_CALIBRATION) {
-    return unavailable(rawForecastAmount, goalAmount, currency);
+    return unavailable(safeRaw, safeGoal, currency, usable.length);
   }
 
   const ratios = usable.map((s) => s.realizedClosedAmount / s.predictedForecastAmount);
@@ -95,9 +109,9 @@ export function computeForecastCalibration(
   else if (calibrationFactor <= 1 - NEUTRAL_BIAS_BAND) biasDirection = 'superestimando';
   else biasDirection = 'neutro';
 
-  const calibratedForecastAmount = roundMoney(rawForecastAmount * calibrationFactor);
+  const calibratedForecastAmount = roundMoney(safeRaw * calibrationFactor);
   const calibratedGapToGoal =
-    goalAmount == null ? null : Math.max(0, roundMoney(goalAmount - calibratedForecastAmount));
+    safeGoal == null ? null : Math.max(0, roundMoney(safeGoal - calibratedForecastAmount));
 
   return {
     available: true,
@@ -108,9 +122,9 @@ export function computeForecastCalibration(
     minFactor: MIN_CALIBRATION_FACTOR,
     maxFactor: MAX_CALIBRATION_FACTOR,
     biasDirection,
-    rawForecastAmount,
+    rawForecastAmount: safeRaw,
     calibratedForecastAmount,
-    goalAmount,
+    goalAmount: safeGoal,
     currency,
     calibratedGapToGoal,
   };
