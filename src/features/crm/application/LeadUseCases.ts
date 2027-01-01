@@ -27,6 +27,34 @@ import { ensureManualDealClosureAllowed } from './dealClosureGate.js';
 /** Mesmo rótulo usado em `LEAD_STATUS_TO_PRISMA`/`LEAD_CLOSING_STATUSES` (src/lib/enumMap.ts) — único status que exige o gate de fechamento determinístico (CYC-007). */
 const WON_STATUS_LABEL = 'Negócios Ganhos';
 
+/**
+ * FIX-LIVIA42: o gate CYC-007 só olhava o status — criar/atualizar com
+ * `pipelineStageId` da etapa ganha fechava o negócio sem ator nem evidência
+ * (o repositório sincroniza status/closedAt/probability a partir da etapa,
+ * FIX-PIPELINES-26/27). Etapa ganha explícita é fechamento: mesma regra do
+ * status "Negócios Ganhos" e de PrismaCrm360Repository.updateLeadStage.
+ * Etapa inexistente/cross-tenant/inativa ou de outro funil devolve false:
+ * quem rejeita é o assertLeadRelationsInTenant do repositório, sem gate órfão.
+ */
+async function isExplicitWonStage(
+  organizationId: string,
+  pipelineStageId: string | null | undefined,
+  funnel?: string | null,
+): Promise<boolean> {
+  if (!pipelineStageId) return false;
+  const { prisma } = await import('../../../lib/prisma.js');
+  const stage = await prisma.crmPipelineStage.findFirst({
+    where: {
+      id: pipelineStageId,
+      pipeline: { organizationId, active: true, deletedAt: null },
+    },
+    select: { isWon: true, leadStatus: true, pipeline: { select: { entity: true } } },
+  });
+  if (!stage) return false;
+  if (funnel && stage.pipeline.entity !== funnel) return false;
+  return stage.isWon === true || stage.leadStatus === 'Negocios_Ganhos';
+}
+
 /** Shape of the company relation when Lead is fetched with `include: { company: true }` */
 interface LeadCompanyRelation {
   cnpj?: string | null;
@@ -235,7 +263,17 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     // — inclusive actor sintético de IA/automação fechava sem evidência.
     // Pré-check do ator antes de gravar qualquer coisa; o lead nasce aberto e
     // só fecha depois do gate com evidência real (abaixo, pós-criação).
-    const closingOnCreate = validated.status === WON_STATUS_LABEL;
+    const closingViaStage =
+      validated.status !== WON_STATUS_LABEL &&
+      (await isExplicitWonStage(
+        organizationId,
+        validated.pipelineStageId,
+        validated.funnel ?? 'Lead',
+      ));
+    const closingOnCreate = validated.status === WON_STATUS_LABEL || closingViaStage;
+    const wonStageId = closingViaStage ? validated.pipelineStageId : undefined;
+    // Nasce aberto (sem a etapa ganha); o fechamento só grava pós-gate, abaixo.
+    if (closingViaStage) validated.pipelineStageId = null;
     if (closingOnCreate) {
       if (!actor?.userId)
         throw new AppError('Fechar um negócio exige um usuário autenticado identificado.', 401);
@@ -320,7 +358,9 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
         leadId: lead.id,
         actorUserId: actor.userId,
       });
-      const closed = await this.repository.updateStatus(organizationId, lead.id, WON_STATUS_LABEL);
+      const closed = wonStageId
+        ? await this.repository.update(organizationId, lead.id, { pipelineStageId: wonStageId })
+        : await this.repository.updateStatus(organizationId, lead.id, WON_STATUS_LABEL);
       Object.assign(lead, closed);
       broadcastEvent({ type: 'DEAL_WON', organizationId, payload: { leadId: lead.id } });
     }
@@ -574,7 +614,18 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
       data = { ...data, currency: cleanedCurrency.toUpperCase() };
     }
     let alreadyWon = false;
-    if (data.status === WON_STATUS_LABEL) {
+    let closingViaStage = false;
+    if (data.status !== WON_STATUS_LABEL && data.pipelineStageId) {
+      // Sem funnel no payload, o funil vigente é o do registro — etapa ganha
+      // de outro funil não é fechamento aqui (o repositório rejeita a ref).
+      const existingForFunnel = data.funnel ? null : await this.findById(organizationId, id);
+      closingViaStage = await isExplicitWonStage(
+        organizationId,
+        data.pipelineStageId,
+        data.funnel ?? existingForFunnel?.funnel,
+      );
+    }
+    if (data.status === WON_STATUS_LABEL || closingViaStage) {
       if (!actorUserId)
         throw new AppError('Fechar um negócio exige um usuário autenticado identificado.', 401);
       const existing = await this.findById(organizationId, id);
@@ -593,7 +644,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     }
     const updated = await this.update(organizationId, id, data);
 
-    if (data.status === WON_STATUS_LABEL && !alreadyWon) {
+    if ((data.status === WON_STATUS_LABEL || closingViaStage) && !alreadyWon) {
       broadcastEvent({ type: 'DEAL_WON', organizationId, payload: { leadId: id } });
     } else if (
       data.status &&
@@ -602,7 +653,7 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     ) {
       broadcastEvent({ type: 'DEAL_LOST', organizationId, payload: { leadId: id } });
     }
-    if (data.status && !alreadyWon) {
+    if ((data.status || closingViaStage) && !alreadyWon) {
       this.syncStatusChangeToCrms(organizationId, id, updated.bitrixLeadId || null, {
         name: 'Lead Atualizado',
         amount: updated.amount ?? undefined,
