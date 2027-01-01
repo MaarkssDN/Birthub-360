@@ -71,6 +71,34 @@ export function organizationIdFromSearchJob(jobData: unknown): string | null {
   return organizationId;
 }
 
+export type SearchIndexingAction = 'add' | 'update' | 'delete';
+
+const SEARCH_INDEXING_ACTIONS: ReadonlySet<string> = new Set(['add', 'update', 'delete']);
+
+/**
+ * Valida o payload antes de tocar o Meilisearch. Action fora do conjunto conhecido
+ * NÃO pode cair em sucesso silencioso: sem throw não há retry nem DLQ e o registro
+ * fica fora do índice sem nenhum sinal. Índice vazio/não-string idem.
+ */
+export function assertSearchJobData(jobData: unknown): {
+  index: string;
+  action: SearchIndexingAction;
+  data: unknown;
+} {
+  const { index, action, data } = (jobData ?? {}) as {
+    index?: unknown;
+    action?: unknown;
+    data?: unknown;
+  };
+  if (typeof index !== 'string' || index.trim() === '' || !data) {
+    throw new Error('Missing required job data for search indexing');
+  }
+  if (typeof action !== 'string' || !SEARCH_INDEXING_ACTIONS.has(action)) {
+    throw new Error(`Unknown search indexing action: ${String(action)}`);
+  }
+  return { index, action: action as SearchIndexingAction, data };
+}
+
 export const createSearchWorker = () => {
   const worker = new Worker(
     SEARCH_QUEUE_NAME,
@@ -81,19 +109,14 @@ export const createSearchWorker = () => {
       );
 
       try {
-        const { index, action, data } = job.data;
-        if (!index || !action || !data) {
-          throw new Error('Missing required job data for search indexing');
-        }
+        const { index, action, data } = assertSearchJobData(job.data);
 
-        if (action === 'add' || action === 'update') {
-          if (action === 'add') {
-            await meili.index(index).addDocuments(data);
-          } else {
-            await meili.index(index).updateDocuments(data);
-          }
-        } else if (action === 'delete') {
-          await meili.index(index).deleteDocuments(data);
+        if (action === 'add') {
+          await meili.index(index).addDocuments(data as never);
+        } else if (action === 'update') {
+          await meili.index(index).updateDocuments(data as never);
+        } else {
+          await meili.index(index).deleteDocuments(data as never);
         }
 
         return { success: true, processedAt: new Date().toISOString() };

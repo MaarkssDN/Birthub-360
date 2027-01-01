@@ -38,7 +38,7 @@ vi.mock('../../../../src/lib/queue/redis.js', () => ({
   queuesEnabled: false,
 }));
 
-const { organizationIdFromSearchJob } = await import(
+const { assertSearchJobData, organizationIdFromSearchJob } = await import(
   '../../../../src/lib/queue/search.queue.js'
 );
 
@@ -112,5 +112,42 @@ describe('organizationIdFromSearchJob (B1 — fail-closed)', () => {
     expect(organizationIdFromSearchJob(null)).toBeNull();
     expect(organizationIdFromSearchJob({})).toBeNull();
     expect(organizationIdFromSearchJob({ data: [] })).toBeNull();
+  });
+});
+
+describe('assertSearchJobData — action desconhecida nunca é sucesso silencioso', () => {
+  it('aceita add/update/delete com índice e data', () => {
+    for (const action of ['add', 'update', 'delete']) {
+      expect(assertSearchJobData({ index: 'leads', action, data: [{ id: '1' }] })).toEqual({
+        index: 'leads',
+        action,
+        data: [{ id: '1' }],
+      });
+    }
+  });
+
+  it('action desconhecida/ausente lança (retry/DLQ)', () => {
+    expect(() => assertSearchJobData({ index: 'leads', action: 'upsert', data: [{}] })).toThrow(
+      'Unknown search indexing action: upsert',
+    );
+    expect(() => assertSearchJobData({ index: 'leads', data: [{}] })).toThrow(
+      'Unknown search indexing action',
+    );
+    expect(() => assertSearchJobData({ index: 'leads', action: 'ADD', data: [{}] })).toThrow(
+      'Unknown search indexing action: ADD',
+    );
+  });
+
+  it('índice vazio/não-string, data ausente ou payload nulo lança', () => {
+    expect(() => assertSearchJobData({ index: '  ', action: 'add', data: [{}] })).toThrow(
+      'Missing required job data',
+    );
+    expect(() => assertSearchJobData({ index: 42, action: 'add', data: [{}] })).toThrow(
+      'Missing required job data',
+    );
+    expect(() => assertSearchJobData({ index: 'leads', action: 'add' })).toThrow(
+      'Missing required job data',
+    );
+    expect(() => assertSearchJobData(null)).toThrow('Missing required job data');
   });
 });
