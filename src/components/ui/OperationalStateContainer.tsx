@@ -35,6 +35,8 @@ export interface OperationalStateContainerProps {
   children: React.ReactNode;
   className?: string;
   loadingSkeleton?: React.ReactNode;
+  /** Rótulo anunciado por leitores de tela no estado loading. */
+  loadingLabel?: string;
   empty?: EmptyStateConfig;
   error?: ErrorStateConfig;
   stale?: StaleStateConfig;
@@ -58,6 +60,7 @@ export function OperationalStateContainer({
   children,
   className,
   loadingSkeleton,
+  loadingLabel = 'Carregando dados…',
   empty,
   error,
   stale,
@@ -68,8 +71,8 @@ export function OperationalStateContainer({
   if (state === 'loading') {
     return (
       <div role="status" aria-live="polite" aria-busy="true" className={cn('w-full', className)}>
-        <span className="sr-only">Carregando dados…</span>
-        {loadingSkeleton ?? <DefaultLoadingSkeleton />}
+        <span className="sr-only">{loadingLabel}</span>
+        <div aria-hidden="true">{loadingSkeleton ?? <DefaultLoadingSkeleton />}</div>
       </div>
     );
   }
@@ -164,6 +167,7 @@ export function OperationalStateContainer({
               type="button"
               onClick={stale.onRefresh}
               disabled={stale.isRefreshing}
+              aria-busy={stale.isRefreshing || undefined}
               className="inline-flex shrink-0 items-center gap-1.5 px-2.5 py-1 rounded-lg border border-warn/40 hover:bg-warn/20 motion-safe:transition-colors font-bold text-[11px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw
