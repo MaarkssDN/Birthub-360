@@ -9580,7 +9580,29 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: Limite dedicado de testes de conexão excedido para o tenant/usuário
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  valid: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [RATE_LIMITED] }
+                  error: { type: string }
         '500': { $ref: '#/components/responses/InternalError' }
+        '502':
+          description: CRM externo indisponível (rede, limite ou falha do provider); não indica credencial inválida
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean, enum: [false] }
+                  valid: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [CRM_PROVIDER_UNAVAILABLE] }
+                  error: { type: string }
   /integrations/external-crm/{id}/sync:
     parameters:
       - name: id
@@ -9591,22 +9613,21 @@ paths:
       tags: [CRM Externo]
       summary: Dispara a sincronização/importação manual de leads do CRM externo (somente ADMIN/GESTOR)
       responses:
-        '200':
-          description: Sincronização executada com sucesso
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+        '501':
+          description: Importação de leads do CRM externo ainda não implementada; nenhuma sincronização é executada
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  success: { type: boolean }
-                  importedCount: { type: integer }
-                  nextCursor: { type: string, nullable: true }
-                  message: { type: string }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-        '500': { $ref: '#/components/responses/InternalError' }
-        '404': { $ref: '#/components/responses/NotFound' }
+                  success: { type: boolean, enum: [false] }
+                  code: { type: string, enum: [NOT_IMPLEMENTED] }
+                  error: { type: string }
 
   /integrations/{id}/ping:
     parameters:
