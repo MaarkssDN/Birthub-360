@@ -10,6 +10,7 @@
 import { api } from '../../lib/api.js';
 import { createDefaultOfflineStorage } from './services/encryptedOfflineStorage.service.js';
 import type { StorageAdapter } from './services/offlineStorageAdapter.js';
+import { offlineScopeGuard } from './offlineScopeGuard.js';
 
 export { LocalStorageAdapter, type StorageAdapter } from './services/offlineStorageAdapter.js';
 
@@ -57,6 +58,12 @@ export interface OfflineQueueItem<TPayload = unknown> {
   lastError?: string;
   temporaryId?: string;
   dependsOnTempId?: string;
+  /**
+   * Dono (userId) da sessão que enfileirou o item (ID223/Sasha 88). Sync sob
+   * sessão de outro dono NÃO envia o item (quarentena fail-closed); item
+   * legado sem dono também não sai sob sessão identificada.
+   */
+  ownerId?: string;
   /** Escopo (tenant:usuário) que enfileirou; item de outro escopo nunca é enviado. */
   tenantScope?: string;
   meta?: Record<string, unknown>;
@@ -645,11 +652,12 @@ export class OfflineSyncService {
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
     await this.ready;
-    if (this.suspended) {
-      // Sessão pendente/sem organização/deslogada: não enfileirar sem dono
-      // (item sem escopo cairia em quarentena permanente ao ligar uma conta).
+    if (offlineScopeGuard.isInvalidated() || this.suspended) {
+      // Sessão pendente/deslogada/em transição (ID223) ou sem organização
+      // confirmada: não enfileirar sem dono/escopo (item sem escopo cairia
+      // em quarentena permanente ao ligar uma conta).
       throw new Error(
-        'Fila offline suspensa: sessão sem organização confirmada. Operação não enfileirada.',
+        'Fila offline fechada: sessão em transição, encerrada ou sem organização confirmada. Operação não enfileirada.',
       );
     }
     const item: OfflineQueueItem<T> = {
@@ -667,6 +675,7 @@ export class OfflineSyncService {
       maxRetries: this.maxRetries,
       temporaryId: params.temporaryId,
       dependsOnTempId: params.dependsOnTempId,
+      ownerId: offlineScopeGuard.currentOwner() ?? undefined,
       tenantScope: this.tenantScope,
       meta: params.meta,
     };
@@ -846,15 +855,17 @@ export class OfflineSyncService {
    */
   public async syncQueue(): Promise<SyncResult> {
     await this.ready;
-    if (this.suspended) {
-      // Sessão pendente/sem organização/deslogada: transporte fechado.
+    if (offlineScopeGuard.isInvalidated() || this.suspended) {
+      // Sessão pendente/deslogada/em transição (ID223) ou sem organização
+      // confirmada: transporte fechado. Erro explícito (não indistinguível
+      // de offline) para a UI/observabilidade saberem que foi a guarda.
       return {
         processed: 0,
         succeeded: 0,
         failed: 0,
         remaining: this.getPendingCount(),
         errors: [
-          { id: 'sync', error: 'Sincronização suspensa: sessão sem organização confirmada.' },
+          { id: 'sync', error: 'Sincronização suspensa: sessão sem escopo confirmado.' },
         ],
       };
     }
@@ -899,6 +910,20 @@ export class OfflineSyncService {
 
     try {
       for (const item of pendingItems) {
+        // Logout/transição de sessão ou troca de escopo no meio do sync:
+        // nenhum item novo sai sob sessão encerrada; o já enviado não é
+        // recolhível. Isolamento entre contas (ID223/Sasha 88): item de
+        // outro dono — ou legado sem dono — nunca sai sob a sessão vigente;
+        // fica em quarentena (não é enviado nem apagado). O vínculo de
+        // tenantScope logo abaixo cobre também troca de organização do
+        // mesmo usuário.
+        if (offlineScopeGuard.isInvalidated()) {
+          break;
+        }
+        const sessionOwner = offlineScopeGuard.currentOwner();
+        if (sessionOwner && item.ownerId !== sessionOwner) {
+          continue;
+        }
         // Verifica se a conexão caiu ou o escopo mudou no meio do processo
         if (!this.isOnline() || scopeChanged()) {
           break;
@@ -1096,9 +1121,18 @@ export class OfflineSyncService {
    * Limpa todas as operações e mapeamentos da fila offline.
    */
   public async clearQueue(): Promise<void> {
+    const generation = offlineScopeGuard.currentToken();
     await this.ready;
+    // Expurgo tardio da sessão anterior não pode apagar a fila da sessão
+    // nova (ID223/Sasha 88): se a guarda já foi liberada para outra sessão
+    // enquanto o expurgo aguardava, aborta — itens do dono anterior ficam
+    // em quarentena pelo vínculo de dono/escopo no sync, sem vazar nem sumir.
+    if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
+      return;
+    }
     // Invalida operações em voo e captura as chaves do escopo atual: o
-    // expurgo nunca remove chaves de outro escopo ligado depois.
+    // expurgo nunca remove chaves de outro escopo ligado depois. Aguarda a
+    // cadeia de escrita: persist em voo não ressuscita a fila após o expurgo.
     this.scopeGeneration++;
     const storageKey = this.storageKey;
     const idMapKey = this.idMapKey;

@@ -117,7 +117,12 @@ export function canAccessCommercialIntelligence(role: string): boolean {
  * (`RequireRole` em `App.tsx`) e o item de navegação condicional (`Sidebar.tsx`) nunca divergirem
  * do que o backend realmente exige — só VISUALIZADOR (e papel desconhecido) ficam de fora.
  */
-export const MESA_TRATAMENTO_ROLES: readonly Role[] = Object.freeze(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
+export const MESA_TRATAMENTO_ROLES: readonly Role[] = Object.freeze([
+  'ADMIN',
+  'GESTOR',
+  'CLOSER',
+  'SDR',
+]);
 
 export function canAccessMesaTratamento(role: string): boolean {
   return hasRequiredRole(role, MESA_TRATAMENTO_ROLES);
@@ -129,7 +134,12 @@ export function canAccessMesaTratamento(role: string): boolean {
  * de papéis de `MESA_TRATAMENTO_ROLES` (ADMIN/GESTOR/CLOSER/SDR). VISUALIZADOR fica de fora porque
  * este módulo cria/altera dado (consentimento, sugestão de campo de CRM), não é só leitura.
  */
-export const COPILOTO_IA_ROLES: readonly Role[] = Object.freeze(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
+export const COPILOTO_IA_ROLES: readonly Role[] = Object.freeze([
+  'ADMIN',
+  'GESTOR',
+  'CLOSER',
+  'SDR',
+]);
 
 export function canAccessCopilotoIa(role: string): boolean {
   return hasRequiredRole(role, COPILOTO_IA_ROLES);

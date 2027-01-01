@@ -155,7 +155,7 @@ const SNAPSHOT_FIELDS = [
   'updatedAt',
 ] as const;
 
-/** Select completo (menos o vetor derivado) para agrupar, mesclar escalares e snapshot. */
+/** Select completo (menos o vetor derivado) só para revalidação/merge/snapshot do grupo. */
 const COMPANY_SELECT = {
   id: true,
   legalName: true,
@@ -203,6 +203,22 @@ const COMPANY_SELECT = {
   bitrixCompanyId: true,
   createdAt: true,
   updatedAt: true,
+} as const;
+
+/**
+ * Select mínimo de agrupamento (FIX-DEDUP-9): findGroups varre TODAS as empresas vivas
+ * da organização — carregar o select completo (telefones, e-mails, endereço, QSA,
+ * customFields...) de cada uma é memória e exposição de PII sem uso: agrupar só precisa
+ * de id/tradeName/cnpj, preview só exibe legalName/tradeName/cnpj/enrichmentStatus/createdAt
+ * e o merge relê o grupo inteiro com COMPANY_SELECT sob lock na revalidação.
+ */
+const COMPANY_GROUPING_SELECT = {
+  id: true,
+  legalName: true,
+  tradeName: true,
+  cnpj: true,
+  enrichmentStatus: true,
+  createdAt: true,
 } as const;
 
 function isEmptyScalar(value: unknown): boolean {
@@ -611,7 +627,7 @@ export function groupDuplicateCompanies(rawCompanies: CompanyRecord[]): CompanyG
     const hasCnpj = cnpjs.size === 1;
     const allHaveCnpj = group.every((c) => normalizeCnpjKey(c.cnpj));
     groups.push({
-      key: hasCnpj ? [...cnpjs][0] : (tradeNameKey(group[0]) as string),
+      key: (hasCnpj ? [...cnpjs][0] : tradeNameKey(group[0])) ?? '',
       matchedBy: !hasCnpj ? 'tradeName' : allHaveCnpj ? 'cnpj' : 'mixed',
       companies: group,
     });
@@ -840,7 +856,7 @@ export class CompanyDeduplicationService {
       async () => {
         const companies = (await prisma.company.findMany({
           where: { organizationId, deletedAt: null },
-          select: COMPANY_SELECT,
+          select: COMPANY_GROUPING_SELECT,
         })) as unknown as CompanyRecord[];
 
         return groupDuplicateCompanies(companies);

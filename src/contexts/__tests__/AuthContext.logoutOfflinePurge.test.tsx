@@ -26,6 +26,7 @@ vi.mock('../../lib/auth-client.js', () => ({
           name: 'Usuário Um',
           email: 'um@birthhub360.com',
           role: 'ADMIN',
+          organizationId: 'org_1',
         },
       },
       isPending: false,
@@ -49,6 +50,7 @@ vi.mock('../../mobile/security/storage.js', () => ({
 }));
 
 import { AuthProvider, useAuth } from '../AuthContext.js';
+import { offlineScopeGuard } from '../../features/mobile/offlineScopeGuard.js';
 
 const originalLocation = window.location;
 let hrefSet: string[];
@@ -70,6 +72,7 @@ beforeEach(() => {
   signOutMock.mockReset();
   signOutMock.mockResolvedValue({});
   scrubMock.mockReset();
+  offlineScopeGuard.release(offlineScopeGuard.currentToken());
   hrefSet = [];
   eventOrder = [];
   Object.defineProperty(window, 'location', {
@@ -111,10 +114,12 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
 
     expect(signOutMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
-    // Escopo desligado após o expurgo (o mount sem organização já chama
-    // setTenantScope(null)). suspendSync fica só no mock: a primeira
+    // Escopo desligado após o expurgo (o mount com organização liga
+    // 'org_1:user_1'; o logout desliga com null). suspendSync fica só no
+    // mock: a primeira
     // importação dinâmica do logout pode resolver o módulo real antes do
     // mock, então contar essa chamada seria flaky.
+    expect(setTenantScopeMock).toHaveBeenCalledWith('org_1:user_1');
     expect(setTenantScopeMock).toHaveBeenCalledWith(null);
     // Expurgo deve ocorrer ANTES do redirect — senão a navegação pode abortar a limpeza.
     expect(eventOrder.indexOf('clearQueue')).toBeLessThan(eventOrder.indexOf('redirect'));
@@ -177,10 +182,7 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'sair' }));
 
     await waitFor(() => expect(hrefSet).toContain('/login'));
-    expect(errorSpy).toHaveBeenCalledWith(
-      'Erro ao encerrar sessão:',
-      expect.any(Error),
-    );
+    expect(errorSpy).toHaveBeenCalledWith('Erro ao encerrar sessão:', expect.any(Error));
     expect(scrubMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
@@ -209,9 +211,7 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
       expect(deleteMock).toHaveBeenCalledTimes(2);
       expect(deleteMock).toHaveBeenCalledWith('app-v1');
       expect(deleteMock).toHaveBeenCalledWith('api-v2');
-      expect(eventOrder.indexOf('cache:api-v2')).toBeLessThan(
-        eventOrder.indexOf('redirect'),
-      );
+      expect(eventOrder.indexOf('cache:api-v2')).toBeLessThan(eventOrder.indexOf('redirect'));
     } finally {
       Object.defineProperty(window, 'caches', { configurable: true, value: undefined });
     }
@@ -233,5 +233,47 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
     await waitFor(() => expect(hrefSet).toContain('/login'));
     expect(scrubMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AuthContext.logout — offlineScopeGuard ID223 (rebase sobre main)', () => {
+  it('sessão autenticada com organização libera a guarda após ligar o escopo; logout invalida sincronamente e mantém fechada', async () => {
+    render(
+      <AuthProvider>
+        <LogoutButton />
+      </AuthProvider>,
+    );
+    // Guarda só libera depois de setTenantScope('org_1:user_1') concluir:
+    // antes disso enqueue/sync seguem fechados (sem janela no escopo global).
+    await waitFor(() => expect(offlineScopeGuard.isInvalidated()).toBe(false));
+    expect(setTenantScopeMock).toHaveBeenCalledWith('org_1:user_1');
+    expect(offlineScopeGuard.currentOwner()).toBe('user_1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'sair' }));
+    // Fechamento síncrono: já invalidada antes de signOut/purge resolverem.
+    expect(offlineScopeGuard.isInvalidated()).toBe(true);
+
+    await waitFor(() => expect(hrefSet).toContain('/login'));
+    expect(offlineScopeGuard.isInvalidated()).toBe(true);
+    expect(clearQueueMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('clearQueue travado não reabre a guarda nem trava o redirect (timeout global)', async () => {
+    clearQueueMock.mockImplementation(() => new Promise<void>(() => {}));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(
+      <AuthProvider>
+        <LogoutButton />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'sair' }));
+    expect(offlineScopeGuard.isInvalidated()).toBe(true);
+    await waitFor(() => expect(hrefSet).toContain('/login'), { timeout: 8000 });
+    expect(offlineScopeGuard.isInvalidated()).toBe(true);
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Expurgo da fila offline excedeu 3s'),
+    );
+    warnSpy.mockRestore();
   });
 });

@@ -14,7 +14,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { IconSliders } from '../../../components/icons/index.js';
 import { Button } from '../../../components/ui/Button.js';
 import {
@@ -32,7 +32,6 @@ import { useI18n } from '../../../i18n/index.js';
 import { hasRequiredRole } from '../../../lib/auth/authorization.js';
 import { authClient } from '../../../lib/auth-client.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
-import { ApiKeysPanel } from '../../api-keys/components/ApiKeysPanel.js';
 import { FeatureFlagsPanel } from '../../feature-flags/components/FeatureFlagsPanel.js';
 import { Integrations } from '../../integrations/components/Integrations.js';
 import { AuditLogs } from '../../lgpd/components/AuditLogs.js';
@@ -47,7 +46,12 @@ import { MultiRegionFailoverPanel } from './MultiRegionFailoverPanel.js';
 // Títulos âmbar M09 (escopo .m09-surface) — ver m09-titles.css (cascata [data-page-accent]).
 import '../../../styles/page-accents/m09-titles.css';
 
-export function Settings() {
+/**
+ * O painel de chaves de API pertence à feature api-keys; quem compõe a tela
+ * (AppLayout, raiz de composição) injeta o painel via prop — importar a
+ * feature vizinha aqui violaria no-cross-feature-imports.
+ */
+export function Settings({ apiKeysPanel }: { apiKeysPanel?: ReactNode } = {}) {
   const { theme, setThemeMode } = useTheme();
   const { locale, setLocale } = useI18n();
   const { currentUser, isAdmin } = useAuth();
@@ -467,9 +471,9 @@ export function Settings() {
                       Segurança e Senha
                     </CardTitle>
                     <CardDescription>
-                      Altere sua senha de acesso ao portal do Birth Hub 360°. Ao trocar, as
-                      sessões abertas em outros dispositivos serão encerradas e precisarão
-                      entrar novamente com a nova senha.
+                      Altere sua senha de acesso ao portal do Birth Hub 360°. Ao trocar, as sessões
+                      abertas em outros dispositivos serão encerradas e precisarão entrar novamente
+                      com a nova senha.
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -693,11 +697,7 @@ export function Settings() {
               </div>
             )}
 
-            {activeTab === 'apiKeys' && isAdmin && (
-              <div className="space-y-6">
-                <ApiKeysPanel />
-              </div>
-            )}
+            {activeTab === 'apiKeys' && isAdmin && <div className="space-y-6">{apiKeysPanel}</div>}
 
             {activeTab === 'audit' && canViewAudit && (
               <div className="space-y-6">

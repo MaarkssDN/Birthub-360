@@ -6,6 +6,7 @@ import {
   OfflineSyncService,
   type StorageAdapter,
 } from '../offlineSync.service.js';
+import { offlineScopeGuard } from '../offlineScopeGuard.js';
 
 /** FIX-OFFLINE-TENANT-20261215 — namespace de tenant, conflito 409, verdade de persistência. */
 describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
@@ -13,6 +14,8 @@ describe('[85 · Bóris] offline tenant/conflito/persistência', () => {
   let api: { request: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
+    // Guarda ID223 nasce fechada; neste recorte o vínculo é o tenantScope.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
     window.localStorage.clear();
     storage = new LocalStorageAdapter();
     api = { request: vi.fn().mockResolvedValue({ id: 'real-1' }) };

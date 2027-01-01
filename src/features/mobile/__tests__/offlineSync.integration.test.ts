@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   LocalStorageAdapter,
   OfflineSyncService,
   type ApiClientAdapter,
   type StorageAdapter,
 } from '../offlineSync.service.js';
+import { offlineScopeGuard } from '../offlineScopeGuard.js';
 
 /**
  * Integração sintética ponta a ponta (API efêmera em memória, sem dados de
@@ -58,6 +59,11 @@ class EphemeralApi implements ApiClientAdapter {
 }
 
 describe('[MEF-20261219-0001] integração offline→online/tenant/replay/conflito', () => {
+  beforeEach(() => {
+    // Guarda ID223 nasce fechada; neste recorte o vínculo é o tenantScope.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
+  });
+
   it('offline enfileira, online sincroniza uma vez e replay não duplica', async () => {
     window.localStorage.clear();
     const api = new EphemeralApi();

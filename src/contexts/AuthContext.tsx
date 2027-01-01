@@ -8,6 +8,7 @@ import {
   type Role,
 } from '../lib/auth/authorization.js';
 import { authClient } from '../lib/auth-client.js';
+import { offlineScopeGuard } from '../features/mobile/offlineScopeGuard.js';
 
 export interface UserSession {
   id: string;
@@ -129,6 +130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // - 'enabled': organizationId + id confirmados → fila namespacada
   //   tenant:usuário (sem isso o singleton usaria a fila global e poderia
   //   reenviar mutações de outra conta sob esta sessão).
+  // A guarda síncrona ID223 só é liberada DEPOIS de setTenantScope concluir:
+  // liberar antes abriria uma janela em que enqueue/sync rodariam no escopo
+  // anterior (ou no global legado) sob a sessão nova. Token monotônico
+  // descarta transições tardias; pendente/sem organização/sem sessão, a
+  // guarda permanece fechada (fail-closed).
   const sessionState = isPending
     ? 'pending'
     : !currentUser
@@ -140,24 +146,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     sessionState === 'enabled' && currentUser
       ? `${currentUser.organizationId}:${currentUser.id}`
       : null;
+  const sessionUserId = sessionUser?.id ?? null;
   useEffect(() => {
+    const guardToken = offlineScopeGuard.invalidate();
     let cancelled = false;
     void import('../features/mobile/offlineSync.service.js')
       .then(async ({ offlineSyncService }) => {
-        if (!cancelled) await offlineSyncService.setTenantScope(offlineScope);
+        await offlineSyncService.setTenantScope(offlineScope);
+        if (!cancelled && offlineScope && sessionUserId) {
+          offlineScopeGuard.release(guardToken, sessionUserId);
+        }
       })
       .catch(() => {
         // Falha operacional de ligação do escopo não é engolida em silêncio
-        // (sem dados de sessão no log): a fila permanece no estado anterior
-        // e o próximo ciclo de sessão tenta de novo.
+        // (sem dados de sessão no log): guarda segue fechada e o próximo
+        // ciclo de sessão tenta de novo.
         console.error('[Auth] Falha ao ligar escopo offline da sessão.');
       });
     return () => {
       cancelled = true;
     };
-  }, [offlineScope, sessionState]);
+  }, [offlineScope, sessionState, sessionUserId]);
 
   const logout = async () => {
+    // Fechamento síncrono antes de qualquer await/import/timeout (ID223).
+    offlineScopeGuard.invalidate();
+    // OP-005: desregistra o aparelho de push ainda autenticado, para o token
+    // não seguir recebendo push da conta anterior em aparelho compartilhado.
+    try {
+      const { unregisterNativePushDevice } = await import(
+        '../features/notifications/pushRegistration.js'
+      );
+      await unregisterNativePushDevice();
+    } catch {
+      // Sem registro de push ou API indisponível — segue o logout normalmente.
+    }
     // Suspende a sincronização ANTES de encerrar a sessão: nenhum envio sai
     // sob uma sessão em encerramento e retornos tardios não mutam a fila.
     try {

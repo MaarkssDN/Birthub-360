@@ -71,9 +71,7 @@ describe('logOperatorTokenUse', () => {
     for (const tokens of [null, undefined, 'token', 42, [CURRENT]]) {
       expect(matchOperatorToken(CURRENT, tokens as never)).toBeNull();
     }
-    expect(
-      matchOperatorToken(CURRENT, { current: 42, previous: PREVIOUS } as never),
-    ).toBeNull();
+    expect(matchOperatorToken(CURRENT, { current: 42, previous: PREVIOUS } as never)).toBeNull();
     const broken = {
       info: vi.fn(() => {
         throw new Error('transporte quebrado');
@@ -82,13 +80,13 @@ describe('logOperatorTokenUse', () => {
         throw new Error('transporte quebrado');
       }),
     };
-    expect(() =>
-      logOperatorTokenUse(broken, { slot: 'current', route: '/metrics' }),
-    ).not.toThrow();
+    expect(() => logOperatorTokenUse(broken, { slot: 'current', route: '/metrics' })).not.toThrow();
     expect(() =>
       logOperatorTokenUse(broken, { slot: 'previous', route: '/metrics' }),
     ).not.toThrow();
-    expect(() => logOperatorTokenUse(null as never, { slot: 'current', route: '/metrics' })).not.toThrow();
+    expect(() =>
+      logOperatorTokenUse(null as never, { slot: 'current', route: '/metrics' }),
+    ).not.toThrow();
     expect(() =>
       logOperatorTokenUse({ info: vi.fn(), warn: vi.fn() }, null as never),
     ).not.toThrow();

@@ -12,6 +12,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CrmPipelineEntity, LeadFunnel, LeadStatus } from '@prisma/client';
+import { DEAL_STAGES, LEAD_STAGES } from '../../../../../src/features/crm360/infra/defaultPipelineStages.js';
 
 const crmPipelineFindUnique = vi.fn();
 const crmPipelineUpsert = vi.fn();
@@ -50,6 +51,8 @@ const ORG = 'org-1';
 // 12 estágios simulados — cobre tanto LEAD_STAGES (6) quanto DEAL_STAGES (12) no arquivo fonte,
 // usado só para provar "já tem estágio suficiente" sem depender do conteúdo exato de cada um.
 function fullPipeline(overrides: Record<string, unknown> = {}) {
+  const entity = overrides.entity ?? CrmPipelineEntity.Lead;
+  const stages = entity === CrmPipelineEntity.Negocio ? DEAL_STAGES : LEAD_STAGES;
   return {
     id: 'pipe-1',
     organizationId: ORG,
@@ -57,11 +60,15 @@ function fullPipeline(overrides: Record<string, unknown> = {}) {
     isDefault: true,
     entity: CrmPipelineEntity.Lead,
     sortOrder: 0,
-    stages: Array.from({ length: 12 }, (_, i) => ({
-      id: `stage-${i}`,
-      leadStatus: LeadStatus.Lead_Recebido,
-      probability: 5,
-    })),
+    stages: Array.from({ length: stages.length }, (_, i) => {
+      const defaultStage = stages[i];
+      return {
+        id: `stage-${i}`,
+        code: defaultStage?.code ?? `mock-stage-${i}`,
+        leadStatus: defaultStage?.leadStatus ?? LeadStatus.Lead_Recebido,
+        probability: defaultStage?.probability ?? 5,
+      };
+    }),
     ...overrides,
   };
 }
@@ -90,7 +97,9 @@ describe('ensureDefaultPipelines — fast path (Onda 43)', () => {
 
   it('organização nova (nenhum pipeline ainda): cai no caminho antigo de provisionamento', async () => {
     crmPipelineFindUnique.mockResolvedValue(null);
-    crmPipelineUpsert.mockResolvedValue(fullPipeline());
+    crmPipelineUpsert
+      .mockResolvedValueOnce(fullPipeline({ entity: CrmPipelineEntity.Lead, sortOrder: 0 }))
+      .mockResolvedValueOnce(fullPipeline({ id: 'pipe-2', entity: CrmPipelineEntity.Negocio, sortOrder: 1 }));
     leadCount.mockResolvedValue(0);
 
     await ensureDefaultPipelines(ORG);
@@ -136,6 +145,7 @@ describe('attachLegacyRecords — pre-check de leads órfãos (TAREFA-SANEAMENTO
         funnel: LeadFunnel.Lead,
         pipelineId: null,
         status: { in: expect.arrayContaining([LeadStatus.Lead_Recebido]) },
+        deletedAt: null,
       },
     });
   });
@@ -147,14 +157,16 @@ describe('attachLegacyRecords — pre-check de leads órfãos (TAREFA-SANEAMENTO
 
     await ensureDefaultPipelines(ORG);
 
-    // 12 estágios simulados × 2 funis — todos os estágios têm leadStatus preenchido.
-    expect(leadUpdateMany).toHaveBeenCalledTimes(24);
+    // 6 estágios de Lead + 12 estágios de Negócio, cada um usa probabilidade e depois atribuição.
+    expect(leadUpdateMany).toHaveBeenCalledTimes(36);
     expect(leadUpdateMany).toHaveBeenCalledWith({
       where: {
         organizationId: ORG,
         funnel: LeadFunnel.Lead,
         status: LeadStatus.Lead_Recebido,
         pipelineId: null,
+        deletedAt: null,
+        probability: null,
       },
       data: { pipelineId: 'pipe-1', pipelineStageId: 'stage-0', probability: 5 },
     });

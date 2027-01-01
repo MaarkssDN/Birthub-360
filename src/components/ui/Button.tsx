@@ -20,15 +20,14 @@ const buttonVariants = cva(
         primary:
           'rounded-2xl bg-brand text-on-brand font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-1)] hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.25),var(--halo-cyan),var(--depth-2)] hover:brightness-110 border-t border-t-white/30',
 
-        // Acento Elétrico Lime/Chartreuse — legado mapeado p/ tokens --neon-lime*
-        // (pendência registrada no de-para 07 §9.1: lime não tem equivalente Neon).
+        // Acento elétrico: brand Neon oficial (lime legado aposentado no P1 a11y).
         electric:
-          'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
-        lime: 'rounded-full bg-[color:var(--neon-lime)] hover:bg-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_35%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:shadow-[0_4px_20px_color-mix(in_srgb,var(--neon-lime)_45%,transparent)] hover:scale-[1.02] border border-[color:color-mix(in_srgb,var(--neon-lime)_70%,black)]',
+          'rounded-full bg-brand hover:brightness-110 text-on-brand font-display font-bold shadow-[var(--halo-cyan),var(--depth-1)] hover:scale-[1.02] border border-brand/40',
+        lime: 'rounded-full bg-brand hover:brightness-110 text-on-brand font-display font-bold shadow-[var(--halo-cyan),var(--depth-1)] hover:scale-[1.02] border border-brand/40',
 
-        // Dourado/Âmbar Executivo — gradiente lime → tokens --neon-lime*/hover
+        // Brand Neon oficial.
         brand:
-          'rounded-2xl bg-gradient-to-b from-[color:var(--neon-lime)] to-[color:var(--neon-lime-hover)] text-obsidian font-display font-bold shadow-[0_2px_12px_color-mix(in_srgb,var(--neon-lime)_30%,transparent),inset_0_1px_0_rgba(255,255,255,0.6)] hover:brightness-105 border-t border-t-white/40',
+          'rounded-2xl bg-brand text-on-brand font-display font-bold shadow-[var(--halo-cyan),var(--depth-1)] hover:brightness-105 border-t border-t-white/40',
 
         // Card Superfície / Secundário Flutuante
         secondary:
@@ -38,10 +37,10 @@ const buttonVariants = cva(
           'aurora-glass-subtle rounded-2xl bg-surface text-ink hover:bg-surface-interactive border border-line shadow-xs',
 
         success:
-          'rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
+          'rounded-2xl bg-[color:var(--color-heading-success)] text-on-brand hover:brightness-110 shadow-sm border-t border-t-white/20',
 
         destructive:
-          'rounded-2xl bg-gradient-to-b from-rose-600 to-rose-700 text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
+          'rounded-2xl bg-[color:var(--color-btn-danger)] hover:bg-[color:var(--color-btn-danger-hover)] text-white shadow-sm hover:brightness-105 border-t border-t-white/20',
 
         outline:
           'aurora-glass-subtle rounded-2xl border border-line bg-transparent text-ink hover:bg-surface hover:border-line-strong',
@@ -51,7 +50,7 @@ const buttonVariants = cva(
         link: 'text-primary underline-offset-4 hover:underline',
 
         cosmic:
-          'rounded-2xl bg-gradient-to-r from-slate-900 via-neon-card to-slate-900 text-white border border-brand/30 shadow-[var(--depth-1),var(--halo-cyan)] hover:border-brand/60 hover:shadow-[var(--depth-2),var(--halo-cyan)]',
+          'rounded-2xl bg-gradient-to-r from-surface via-neon-card to-surface text-ink border border-brand/30 shadow-[var(--depth-1),var(--halo-cyan)] hover:border-brand/60 hover:shadow-[var(--depth-2),var(--halo-cyan)]',
 
         vancouver:
           'aurora-glass-subtle rounded-2xl border border-line bg-surface/40 hover:bg-surface/80 text-ink hover:border-brand/40 shadow-xs',

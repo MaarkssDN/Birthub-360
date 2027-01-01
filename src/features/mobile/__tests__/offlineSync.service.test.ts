@@ -8,6 +8,7 @@ import {
   OfflineSyncService,
   sanitizePayload,
 } from '../offlineSync.service.js';
+import { offlineScopeGuard } from '../offlineScopeGuard.js';
 
 describe('OfflineSyncService (Mobile / Capacitor / PWA)', () => {
   let mockApiClient: {
@@ -17,6 +18,8 @@ describe('OfflineSyncService (Mobile / Capacitor / PWA)', () => {
   let service: OfflineSyncService;
 
   beforeEach(() => {
+    // ID223: guarda nasce fechada; simula sessão autenticada liberando o escopo.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.clear();
     }
