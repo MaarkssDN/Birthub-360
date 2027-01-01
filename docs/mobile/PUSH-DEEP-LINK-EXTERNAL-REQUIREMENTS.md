@@ -3,7 +3,16 @@
 Missão: FIX-PUSH-MOBILE-20261215 (Agente 84 — Pia, a partir de AUDIT-PUSH-MOBILE-20261215).
 Este documento separa o que foi implementado localmente do que **não** pode ser
 concluído sem credencial, conta externa, domínio ou dispositivo real. Nada aqui
-afirma entrega de push: FCM/APNS ainda não enviam nada.
+afirma entrega de push sem validação em dispositivo.
+
+**Atualização OP-005 (23/12/2026, decisão de Marcelo “OP-005 sai da simulação”):**
+sender FCM HTTP v1 real do Paco 68 em `f0a6fde44d` (pilha dele); plugin
+`@capacitor/push-notifications` v8, `POST_NOTIFICATIONS` + pedido runtime e
+registro do aparelho (`src/features/notifications/pushRegistration.ts`, botão
+no `PushDevicesPanel`, desregistro no logout) implementados localmente pela
+Pia 84 sobre `f75578ce`. Continuam externos: `google-services.json` real
+(fora do repo, ignorado em `android/.gitignore`), credencial do sender,
+entitlement APNS e teste em Galaxy/dispositivo real.
 
 ## Implementado localmente (recorte seguro)
 

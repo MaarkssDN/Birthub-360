@@ -12,8 +12,20 @@ import type { CadenceRunLockPort } from '../application/cadenceService.js';
  */
 const LOCK_TTL_SECONDS = 90;
 
+// Segmento de chave válido: sem vazio (trava compartilhada), sem ':' (colisão
+// entre pares distintos, ex. ("a:b","c") × ("a","b:c")) e sem curingas/espaços.
+const LOCK_SEGMENT = /^[A-Za-z0-9._-]+$/;
+
 export const redisCadenceRunLock: CadenceRunLockPort = {
   async acquire(organizationId: string, runId: string) {
+    // Erro de programação: fail-closed (lança) antes de adquirir, em vez de
+    // executar sem exclusão mútua real ou sob chave colidível entre tenants.
+    if (!LOCK_SEGMENT.test(organizationId)) {
+      throw new Error('[CadenceRunLock] organizationId inválido para chave de trava.');
+    }
+    if (!LOCK_SEGMENT.test(runId)) {
+      throw new Error('[CadenceRunLock] runId inválido para chave de trava.');
+    }
     // Chave tenant-scoped: isolamento por organização também na trava distribuída.
     const lock = await acquireDistributedLock(
       `cadence-run:${organizationId}:${runId}`,

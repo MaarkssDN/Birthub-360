@@ -1,7 +1,7 @@
 import { fromNodeHeaders } from 'better-auth/node';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { BRAND } from '../../../config/brand.js';
-import { requestContext } from '../../../lib/async-context.js';
+import { runOwnSessionManagement } from '../../../lib/async-context.js';
 import { auth } from '../../../lib/auth.js';
 import { Cooldown } from '../../../lib/auth/cooldown.js';
 import { MailerNotConfiguredError, sendEmail } from '../../../lib/email/mailer.js';
@@ -65,7 +65,7 @@ router.post(
 
 // ---- Gestão de sessões (DEM-20261113-002 / MEL-06) ----
 // O usuário vê e revoga os próprios dispositivos/sessões. Session tem FORCE RLS,
-// então toda leitura/escrita roda com bypassRls — mesmo padrão de authenticateToken.
+// então toda leitura/escrita roda via runOwnSessionManagement (mecanismo governado, filtro userId autenticado).
 // Respostas nunca expõem o token da sessão.
 
 interface SessionRow {
@@ -78,7 +78,7 @@ interface SessionRow {
 }
 
 async function currentSessionId(req: Request): Promise<string | null> {
-  const result = await requestContext.run({ bypassRls: true }, () =>
+  const result = await runOwnSessionManagement(() =>
     auth.api.getSession({ headers: fromNodeHeaders(req.headers) }),
   );
   return (result?.session as { id?: string } | undefined)?.id ?? null;
@@ -88,7 +88,7 @@ router.get('/sessions', async (req: Request, res: Response, next: NextFunction) 
   try {
     const user = (req as AuthRequest).user;
     const [sessions, currentId] = await Promise.all([
-      requestContext.run({ bypassRls: true }, async () => {
+      runOwnSessionManagement(async () => {
         const rows = await prisma.session.findMany({
           where: { userId: user.id, expiresAt: { gt: new Date() } },
           orderBy: { createdAt: 'desc' },
@@ -123,7 +123,7 @@ router.delete('/sessions/:id', async (req: Request, res: Response, next: NextFun
       res.status(409).json({ success: false, error: 'Use sign-out para encerrar a sessão atual.' });
       return;
     }
-    const deleted = await requestContext.run({ bypassRls: true }, () =>
+    const deleted = await runOwnSessionManagement(() =>
       prisma.session.deleteMany({ where: { id: String(id), userId: user.id } }),
     );
     if (deleted.count === 0) {
@@ -148,7 +148,7 @@ router.post('/sessions/revoke-others', async (req: Request, res: Response, next:
         .json({ success: false, error: 'Não foi possível identificar a sessão atual.' });
       return;
     }
-    const deleted = await requestContext.run({ bypassRls: true }, () =>
+    const deleted = await runOwnSessionManagement(() =>
       prisma.session.deleteMany({
         where: { userId: user.id, id: { not: currentId } },
       }),
