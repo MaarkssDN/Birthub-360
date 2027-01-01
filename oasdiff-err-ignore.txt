@@ -1,0 +1,6 @@
+# Excecao intencional oasdiff (dono: lock vic27-bitrix-patches-drive-20261231, PR #1414).
+# Justificativa: POST /integrations/external-crm/{id}/sync nunca respondeu 200 no codigo
+# (externalCrm.routes.ts responde 501 NOT_IMPLEMENTED ate o importador existir, ja na main);
+# o patch docs 4/5 corrige a documentacao removendo o 200 falso e documentando o 501 real.
+# Nao e quebra de contrato em runtime; e correcao de contrato documentado.
+POST /integrations/external-crm/{id}/sync removed the success response with the status '200'

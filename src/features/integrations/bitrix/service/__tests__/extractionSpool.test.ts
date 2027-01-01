@@ -47,9 +47,13 @@ describe('extractionSpool — escrita incremental JSONL', () => {
   it('close faz sync 1× antes de fechar, sem mudar rowCount nem conteúdo', async () => {
     const { openEntitySpoolWriter } = await import('../extractionSpool.js');
     // Espiona o protótipo de FileHandle (mesma classe do handle interno do writer).
-    const probe = await fs.open(path.join(TMP_ROOT, 'sync-probe.tmp'), 'w');
+    // mkdtemp (nome aleatório, 0700) em vez de caminho previsível no tmpdir — CodeQL
+    // js/insecure-temporary-file.
+    const probeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'bitrix-spool-sync-probe-'));
+    const probe = await fs.open(path.join(probeDir, 'sync-probe.tmp'), 'w');
     const proto = Object.getPrototypeOf(probe) as { sync: () => Promise<void> };
     await probe.close();
+    await fs.rm(probeDir, { recursive: true, force: true });
     const syncSpy = vi.spyOn(proto, 'sync');
     try {
       const spool = await openEntitySpoolWriter(ORG, RUN, 'sync-close');
