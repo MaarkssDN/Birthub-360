@@ -46,18 +46,6 @@ propósito por estar fora de "## Exceções ativas"):
 
 ## Exceções ativas
 
-### `src/features/commercial-intelligence/domain/CommercialIntelligence.ts`
-
-- **Limite excepcional:** 1250 linhas
-- **Dono:** maarkss1 (fora do roster de agentes)
-- **Motivo:** catálogo só de tipos (`interface`/`type` dos DTOs de Inteligência Comercial), sem
-  lógica: passou de 1000 linhas (1193) com forecast auto-calibrado, gargalo de funil, benchmark de
-  vendedor, cenário de contratação, atribuição por canal e motivo de perda por IA. Dividir por
-  subdomínio (mantendo este arquivo como barrel de re-export) é o caminho certo, mas é uma
-  refatoração mecânica ampla que não cabe junto de uma correção de CI.
-- **Registrado em:** 2026-09-23
-- **Reavaliar até:** 2027-01-31 (renovação proposta em 2026-12-30 na frente audit-bump #1407, alinhando ao checkpoint dos demais itens; confirmação do dono maarkss1 pendente para merge)
-
 ### `src/features/activities/components/ActivityList.tsx`
 
 - **Limite excepcional:** 1100 linhas
