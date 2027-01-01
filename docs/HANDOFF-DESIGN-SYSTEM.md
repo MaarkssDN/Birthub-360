@@ -80,7 +80,7 @@ Rodar tudo a partir da raiz do repo (`C:\Github\Birthub-360`). Abreviação: `T=
    Espere `birthhub_postgres` ficar `healthy`.
 2. **Servidor** (não use `preview_start`; ele reportou sucesso sem escutar a porta). Suba em background e espere `curl http://localhost:3024/app` responder (leva alguns minutos na 1ª vez; Vite compila sob demanda):
    ```bash
-   NODE_ENV=development PORT=3024 REDIS_URL="redis://:prospector_redis_pass@localhost:6379" BETTER_AUTH_URL=http://localhost:3024 OTEL_SDK_DISABLED=true DISABLE_HMR=true npx tsx server.ts
+   NODE_ENV=development PORT=3024 REDIS_URL="redis://:<REDIS_PASSWORD>@localhost:6379" BETTER_AUTH_URL=http://localhost:3024 OTEL_SDK_DISABLED=true DISABLE_HMR=true npx tsx server.ts
    ```
    (mesmas variáveis de `.claude/launch.json`, config `prospector-dev-nowatch`).
 3. **Login (só o usuário pode fazer):** não crie conta nem digite senha — é proibido. Rode:

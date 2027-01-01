@@ -68,11 +68,11 @@ jobs:
           --health-retries 5
 
       redis:
-        image: redis:7-alpine
+        image: valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f
         ports:
           - 6379:6379
         options: >-
-          --health-cmd "redis-cli -h 127.0.0.1 ping"
+          --health-cmd "valkey-cli -h 127.0.0.1 ping"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5

@@ -25,7 +25,7 @@
 | `13` | `src/lib/tenant-prisma.ts`, `scripts/security/rls-coverage.ts`, `scripts/security/check-rls-coverage.ts`, `supabase/migrations/**` (se aplicável) |
 | `14` | `prisma/seed.ts`, `tests/fixtures/**` |
 | `15` | `src/lib/db/retention/**` |
-| `16` | `src/lib/db/queries/**` |
+| `16` | `src/lib/db/queries/**`, `src/lib/queue/**`, `src/workers/**` |
 | `17` | `src/lib/cache/**`, `redis.config.ts` |
 | `18` | `src/features/audit-logs/**` |
 | `19` | `scripts/backup/**`, `scripts/verify-integrity.ts` |
@@ -36,7 +36,7 @@
 | `20` | `src/bootstrap/**` (exceto `observability.ts` do 95, `auth.ts` do 96 e `routes.ts` do 22); `src/api/index.ts`, `src/api/router.ts`, `src/api/controllers/**`, `src/api/schemas/**`, `src/api/middlewares/**` = **reservado — não implementado** (superfície HTTP real vive em `src/bootstrap/routes.ts` e `src/features/*/routes/**`) |
 | `21` | `src/api/schemas/**`, `openapi.yaml`, `docs/openapi.yaml`, `postman/specs/**` |
 | `22` | `src/bootstrap/routes.ts`, `src/api/controllers/**`, `src/api/middlewares/**` (exceto `rate-limit.ts` do 25), `src/shared/middlewares/**` (exceto `authenticateToken.ts` e `authorization.ts` do 96/97), `src/middleware/**`, `src/features/integrations/routes/**` |
-| `23` | `src/lib/queue/**`, `src/workers/**` |
+| `23` | revisão de filas/BullMQ (sem propriedade de `src/lib/queue/**`, que é do `16`) |
 | `24` | `src/lib/resilience/**`, `src/lib/queue/dlq/**` |
 | `25` | `src/api/middlewares/rate-limit.ts` |
 | `26` | `src/features/billing/payments/**`, `src/features/billing/webhooks/**`, `src/features/integrations/stripe/**` |

@@ -7,7 +7,7 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-// Testes de unidade não devem depender do Redis real (CI sobe um serviço `redis:7-alpine` para o
+// Testes de unidade não devem depender do Redis real (CI sobe um serviço `valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f` para o
 // job de application gate — ver .github/workflows/ci.yml). Sem este mock, múltiplos `it()` deste
 // arquivo reenviando o mesmo payload/assinatura colidem no mesmo fingerprint de
 // `claimWebhookDelivery` (dedupe de entrega, Task 5) e um teste posterior é tratado como replay de

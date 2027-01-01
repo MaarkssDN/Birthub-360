@@ -99,7 +99,7 @@ export default defineConfig({
       ],
       // ITEM-04: thresholds bloqueantes, medidos rodando `npm run coverage:integration` localmente
       // contra um Postgres/Redis isolados (mesmas imagens do job `build-and-test` do ci.yml:
-      // pgvector/pgvector:pg17 + redis:7-alpine, com o mesmo bootstrap de papel de app) em
+      // pgvector/pgvector:pg17 + valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f, com o mesmo bootstrap de papel de app) em
       // 2026-08-25, depois da correção do `include`/exclusão de `__tests__` acima:
       //   Statements 20.78% · Branches 14.34% · Functions 19.51% · Lines 21.58%
       // Recalibrado em 2026-09-28 após a expansão do voice-hub e novos módulos de backend diluírem

@@ -8,7 +8,7 @@ export interface EphemeralRedisInstance {
   stop: () => Promise<void>;
 }
 
-export const REDIS_TESTCONTAINER_IMAGE = 'redis:7-alpine';
+export const REDIS_TESTCONTAINER_IMAGE = 'valkey/valkey:8.1.13-alpine@sha256:bed06242130285d540e3ab29a3a4128b72a05aeef0753d89320d5c1bd9a3998f';
 export const REDIS_PORT = 6379;
 
 /**
