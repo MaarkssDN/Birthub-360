@@ -615,15 +615,15 @@ export function LiveCopilotHUD({
 
                   <div className="flex items-center gap-0.5" aria-hidden="true">
                     <span
-                      className="h-1.5 w-1 rounded-full bg-brand animate-bounce"
+                      className="h-1.5 w-1 rounded-full bg-brand animate-pulse"
                       style={{ animationDelay: '0ms' }}
                     />
                     <span
-                      className="h-2.5 w-1 rounded-full bg-brand animate-bounce"
+                      className="h-2.5 w-1 rounded-full bg-brand animate-pulse"
                       style={{ animationDelay: '150ms' }}
                     />
                     <span
-                      className="h-1.5 w-1 rounded-full bg-brand animate-bounce"
+                      className="h-1.5 w-1 rounded-full bg-brand animate-pulse"
                       style={{ animationDelay: '300ms' }}
                     />
                   </div>

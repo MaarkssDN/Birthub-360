@@ -14,11 +14,14 @@ export type AuditAction =
   | 'ROLE_CHANGE'
   | 'API_KEY_CREATED'
   | 'API_KEY_REVOKED'
+  | 'API_KEY_ACCESS_DENIED'
+  | 'API_KEY_WRITE'
   | 'PASSWORD_RESET'
   | 'WORKFLOW_EXECUTED'
   | 'AGENT_EXECUTED'
   | 'INTEGRATION_CONNECTED'
-  | 'INTEGRATION_EVENT_DISCARDED';
+  | 'INTEGRATION_EVENT_DISCARDED'
+  | 'COMPANY_MERGE';
 
 export interface AuditLogParams {
   action: AuditAction;

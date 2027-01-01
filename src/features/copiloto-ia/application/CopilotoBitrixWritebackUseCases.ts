@@ -178,6 +178,8 @@ export class CopilotoBitrixWritebackUseCases {
             this.bitrixPort.updateContactFields(organizationId, bitrixContactId, fields),
         };
       }
+      default:
+        return { ok: false, error: `Tipo de entidade não suportado: ${suggestion.entityType}` };
     }
   }
 }

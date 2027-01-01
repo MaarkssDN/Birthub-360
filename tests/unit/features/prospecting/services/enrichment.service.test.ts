@@ -20,6 +20,7 @@ vi.mock('@/lib/prisma', () => ({
     company: {
       findFirst: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     contact: {
       findMany: vi.fn(),
@@ -138,6 +139,8 @@ describe('enrichCompany', () => {
     vi.mocked(prisma.company.update).mockImplementation(
       async ({ data }: never) => ({ ...baseCompany, ...data }) as never,
     );
+    // updateCompany do repositório grava com tenant no WHERE (updateMany id+organizationId).
+    vi.mocked(prisma.company.updateMany).mockResolvedValue({ count: 1 } as never);
     vi.mocked(prisma.contact.findMany).mockResolvedValue([] as never);
     // PrismaEnrichmentRepository.createContacts lê `res.count` do retorno real de
     // `createMany` (mesma forma que o Prisma real devolve) — sem um valor default aqui, o mock
@@ -354,6 +357,14 @@ describe('isEnrichmentFresh', () => {
   it('false quando o último enriquecimento falhou, mesmo com enrichedAt setado', () => {
     expect(isEnrichmentFresh({ enrichmentStatus: 'Falhou', enrichedAt: new Date() })).toBe(false);
   });
+
+  it('enrichedAt no futuro não é cache válido (58 ELISA, 3ª frente)', () => {
+    const now = new Date('2026-12-15T12:00:00Z');
+    const future = new Date(now.getTime() + 60 * 60 * 1000);
+    expect(
+      isEnrichmentFresh({ enrichmentStatus: 'Enriquecido', enrichedAt: future }, now, ONE_DAY_MS),
+    ).toBe(false);
+  });
 });
 
 describe('enrichCompany — cache de reenriquecimento (TTL, evita gastar crédito de provider pago à toa)', () => {
@@ -362,6 +373,8 @@ describe('enrichCompany — cache de reenriquecimento (TTL, evita gastar crédit
     vi.mocked(prisma.company.update).mockImplementation(
       async ({ data }: never) => ({ ...baseCompany, ...data }) as never,
     );
+    // updateCompany do repositório grava com tenant no WHERE (updateMany id+organizationId).
+    vi.mocked(prisma.company.updateMany).mockResolvedValue({ count: 1 } as never);
     vi.mocked(prisma.contact.findMany).mockResolvedValue([] as never);
     vi.mocked(prisma.contact.createMany).mockResolvedValue({ count: 0 } as never);
     vi.mocked(prisma.enrichmentLog.create).mockResolvedValue({} as never);
@@ -382,7 +395,7 @@ describe('enrichCompany — cache de reenriquecimento (TTL, evita gastar crédit
 
     const result = await enrichCompany('org-1', 'comp-1', {});
 
-    expect(prisma.company.update).not.toHaveBeenCalled();
+    expect(prisma.company.updateMany).not.toHaveBeenCalled();
     expect(prisma.enrichmentLog.create).not.toHaveBeenCalled();
     expect(enrichOrganizationWithContacts).not.toHaveBeenCalled();
     expect(result.cached).toBe(true);
@@ -399,8 +412,9 @@ describe('enrichCompany — cache de reenriquecimento (TTL, evita gastar crédit
 
     const result = await enrichCompany('org-1', 'comp-1', { force: true });
 
-    expect(prisma.company.update).toHaveBeenCalledWith(
+    expect(prisma.company.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'comp-1', organizationId: 'org-1' },
         data: expect.objectContaining({ enrichmentStatus: 'Enriquecendo' }),
       }),
     );
@@ -412,8 +426,9 @@ describe('enrichCompany — cache de reenriquecimento (TTL, evita gastar crédit
 
     const result = await enrichCompany('org-1', 'comp-1', {});
 
-    expect(prisma.company.update).toHaveBeenCalledWith(
+    expect(prisma.company.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
+        where: { id: 'comp-1', organizationId: 'org-1' },
         data: expect.objectContaining({ enrichmentStatus: 'Enriquecendo' }),
       }),
     );

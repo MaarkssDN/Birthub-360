@@ -1,5 +1,6 @@
 import type { CadenceRunListFilter, CadenceRunRepository } from '../application/cadenceService.js';
 import type { CadenceRunState } from '../domain/cadence.js';
+import { cleanRateLimitCopyText } from '../domain/rateLimit.js';
 
 /**
  * Implementação em memória usada em testes — o adaptador Prisma real
@@ -14,8 +15,14 @@ export class InMemoryCadenceRunRepository implements CadenceRunRepository {
   }
 
   async findById(organizationId: string, id: string): Promise<CadenceRunState | null> {
-    const run = this.runs.get(id);
-    if (!run || run.organizationId !== organizationId) return null;
+    const cleanId = cleanRateLimitCopyText(id);
+    const run =
+      [...this.runs.values()].find((r) => cleanRateLimitCopyText(r.id) === cleanId) ?? null;
+    if (
+      !run ||
+      cleanRateLimitCopyText(run.organizationId) !== cleanRateLimitCopyText(organizationId)
+    )
+      return null;
     return { ...run };
   }
 
@@ -24,11 +31,25 @@ export class InMemoryCadenceRunRepository implements CadenceRunRepository {
     filter?: CadenceRunListFilter,
   ): Promise<CadenceRunState[]> {
     const statusFilter = filter?.status;
-    return [...this.runs.values()]
-      .filter((run) => run.organizationId === organizationId)
-      .filter((run) => !statusFilter || statusFilter.includes(run.status))
-      .map((run) => ({ ...run }))
-      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime());
+    return (
+      [...this.runs.values()]
+        // FIX-CADENCIAS-47: run legado gravado em variante casa tenant/status limpos.
+        .filter(
+          (run) =>
+            cleanRateLimitCopyText(run.organizationId) === cleanRateLimitCopyText(organizationId),
+        )
+        .filter(
+          (run) =>
+            !statusFilter ||
+            statusFilter.some(
+              (status) =>
+                cleanRateLimitCopyText(status)?.toLowerCase() ===
+                cleanRateLimitCopyText(run.status)?.toLowerCase(),
+            ),
+        )
+        .map((run) => ({ ...run }))
+        .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+    );
   }
 
   /** Só para teste. */

@@ -20,7 +20,7 @@ export function RequireProductModule({ module, children }: Props) {
     return (
       <div className="p-8 flex items-center justify-center min-h-[50vh]">
         <Card padding="lg" className="max-w-md text-center">
-          <Lock className="w-12 h-12 mx-auto mb-4 text-ink-2" />
+          <Lock className="w-12 h-12 mx-auto mb-4 text-ink-2" aria-hidden="true" />
           <h2 className="text-xl font-bold mb-2">Módulo não ativado</h2>
           <p className="text-ink-2 mb-6">
             A sua organização não ativou o módulo correspondente a esta funcionalidade.

@@ -30,12 +30,101 @@ export interface CommitteeAnalysisResult {
   recommendations: string[];
 }
 
+// FIX-LEADS-54: contato copiado de PDF/planilha/página e eco do modelo
+// trazem largura total ou zero-width — nome/e-mail incasáveis iam ao prompt,
+// contato só-invisível virava membro fantasma e buyingRole/urgencyLevel em
+// variante quebravam o domínio tipado. NFKC dobra fullwidth/NBSP e
+// zero-width/BOM/hífen suave são removidos; só-invisível vale como ausente.
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    : '';
+}
+
+// Texto livre: grafia preservada, só o invisível sai.
+function cleanCopyFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '').trim() : '';
+}
+
+const BUYING_ROLES = [
+  'Decisor Econômico',
+  'Decisor Operacional',
+  'Influenciador Técnico',
+  'Usuário Final',
+  'Bloqueador Potencial',
+] as const;
+const URGENCY_LEVELS = ['Alta', 'Média', 'Baixa'] as const;
+
+function matchDomain<T extends string>(value: unknown, domain: readonly T[], fallback: T): T {
+  const cleaned = cleanCopyText(value).toLowerCase();
+  return domain.find((entry) => entry.toLowerCase() === cleaned) ?? fallback;
+}
+
+function cleanContacts(contacts: ContactInput[]): ContactInput[] {
+  const seen = new Set<string>();
+  const cleaned: ContactInput[] = [];
+  for (const contact of contacts ?? []) {
+    const name = cleanCopyText(contact?.name);
+    if (!name) continue;
+    const role = cleanCopyText(contact.role) || undefined;
+    const key = `${name.toLowerCase()}|${(role ?? '').toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push({
+      name,
+      role,
+      email: cleanCopyText(contact.email).toLowerCase() || undefined,
+      phone: cleanCopyText(contact.phone) || undefined,
+      department: cleanCopyText(contact.department) || undefined,
+    });
+  }
+  return cleaned;
+}
+
+function cleanResult(
+  parsed: Partial<CommitteeAnalysisResult> | null | undefined,
+  companyContext: string | undefined,
+): CommitteeAnalysisResult {
+  const seen = new Set<string>();
+  const members: ClassifiedDecisionMaker[] = [];
+  for (const member of parsed?.members ?? []) {
+    const name = cleanCopyText(member?.name);
+    if (!name) continue;
+    const role = cleanCopyText(member.role) || 'Não especificado';
+    const key = `${name.toLowerCase()}|${role.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    members.push({
+      name,
+      role,
+      buyingRole: matchDomain(member.buyingRole, BUYING_ROLES, 'Decisor Operacional'),
+      approachStrategy:
+        cleanCopyFreeText(member.approachStrategy) || 'Validar influência no processo de compras.',
+      urgencyLevel: matchDomain(member.urgencyLevel, URGENCY_LEVELS, 'Média'),
+    });
+  }
+  return {
+    companyContext,
+    members,
+    primaryTarget: cleanCopyText(parsed?.primaryTarget) || members[0]?.name || '',
+    recommendations: (parsed?.recommendations ?? [])
+      .map((entry) => cleanCopyFreeText(entry))
+      .filter(Boolean),
+  };
+}
+
 export class DecisionCommitteeService {
   async mapCommittee(
     contacts: ContactInput[],
     companyContext?: string,
   ): Promise<CommitteeAnalysisResult> {
-    if (!contacts || contacts.length === 0) {
+    const cleanContext = cleanCopyFreeText(companyContext) || undefined;
+    contacts = cleanContacts(contacts);
+    if (contacts.length === 0) {
       return {
         members: [],
         primaryTarget: '',
@@ -77,7 +166,7 @@ Retorne SEMPRE e APENAS um JSON válido no seguinte formato:
       const response = await model.invoke([
         new SystemMessage(systemPrompt),
         new HumanMessage(
-          `Contexto da Empresa: ${companyContext || 'Empresa de Transporte e Logística'}\n\nContatos:\n${JSON.stringify(contacts, null, 2)}`,
+          `Contexto da Empresa: ${cleanContext || 'Empresa de Transporte e Logística'}\n\nContatos:\n${JSON.stringify(contacts, null, 2)}`,
         ),
       ]);
 
@@ -89,14 +178,11 @@ Retorne SEMPRE e APENAS um JSON válido no seguinte formato:
       });
 
       const parsed = cleanAndParseJson<CommitteeAnalysisResult>(response.content);
-      return {
-        ...parsed,
-        companyContext,
-      };
+      return cleanResult(parsed, cleanContext);
     } catch (error: any) {
       logger.error({ err: error }, 'Erro ao mapear comitê de decisão');
       return {
-        companyContext,
+        companyContext: cleanContext,
         members: contacts.map((c) => ({
           name: c.name,
           role: c.role || 'Não especificado',

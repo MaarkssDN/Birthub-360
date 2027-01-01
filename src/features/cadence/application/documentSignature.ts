@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { type DealClosureEvent, evaluateDealClosure } from '../../../shared/domain/dealClosure.js';
 import {
   buildSignatureRequestDraft,
+  cleanSignatureCopyText,
   isValidSignatureTransition,
+  normalizeSignatureStatus,
   type SignatureRequestDraft,
   type SignatureStatus,
 } from '../../../shared/domain/signature.js';
@@ -86,7 +88,12 @@ export async function requestDocumentSignature(
 ): Promise<{ id: string; providerRequestId: string }> {
   const draft = buildSignatureRequestDraft(input);
   const created = await ports.repository.create(draft);
-  const { providerRequestId } = await ports.provider.sendForSignature(draft);
+  const sent = await ports.provider.sendForSignature(draft);
+  // Id do provedor em variante gravava incasável com o webhook (que consulta na forma limpa).
+  const providerRequestId = cleanSignatureCopyText(sent.providerRequestId);
+  if (!providerRequestId) {
+    throw new Error('Provedor de assinatura não devolveu providerRequestId válido.');
+  }
   await ports.repository.markSent(created.id, providerRequestId);
   return { id: created.id, providerRequestId };
 }
@@ -111,21 +118,25 @@ export async function applySignatureStatusUpdate(
     rawWebhookPayload: unknown;
   },
 ): Promise<ApplySignatureStatusUpdateResult> {
-  const existing = await ports.repository.findByProviderRequestId(
-    input.provider,
-    input.providerRequestId,
-  );
+  const provider = cleanSignatureCopyText(input.provider);
+  const providerRequestId = cleanSignatureCopyText(input.providerRequestId);
+  const nextStatus = normalizeSignatureStatus(input.nextStatus);
+  if (!nextStatus) return { applied: false, reason: 'invalid-transition' };
+  if (!provider || !providerRequestId) return { applied: false, reason: 'not-found' };
+
+  const existing = await ports.repository.findByProviderRequestId(provider, providerRequestId);
   if (!existing) return { applied: false, reason: 'not-found' };
 
-  if (!isValidSignatureTransition(existing.status, input.nextStatus)) {
+  if (!isValidSignatureTransition(existing.status, nextStatus)) {
     return { applied: false, reason: 'invalid-transition' };
   }
 
+  const evidenceRef = input.evidenceRef ? cleanSignatureCopyText(input.evidenceRef) : '';
   await ports.repository.updateStatus({
     id: existing.id,
     organizationId: existing.organizationId,
-    status: input.nextStatus,
-    evidenceRef: input.evidenceRef,
+    status: nextStatus,
+    evidenceRef: evidenceRef || null,
     rawWebhookPayload: input.rawWebhookPayload,
   });
 
@@ -134,7 +145,7 @@ export async function applySignatureStatusUpdate(
   // sem lead associado (`leadId` nulo) é tratado como "nada a fechar", nunca como erro: um
   // documento comercial pode existir sem lead vinculado, e isso não deveria derrubar o
   // processamento do webhook.
-  if (input.nextStatus === 'signed' && existing.leadId) {
+  if (nextStatus === 'signed' && existing.leadId) {
     const result = evaluateDealClosure(
       {
         organizationId: existing.organizationId,
@@ -142,7 +153,7 @@ export async function applySignatureStatusUpdate(
         type: 'signature_completed',
         // Id da própria CrmDocumentSignatureRequest — nunca um resumo/texto gerado.
         evidenceRef: existing.id,
-        triggeredBy: `webhook:${input.provider}`,
+        triggeredBy: `webhook:${provider}`,
       },
       () => randomUUID(),
       new Date(),

@@ -152,6 +152,24 @@ describe('POST /api/webhooks/signature/webhook', () => {
     });
   });
 
+  it('FIX-CRM-RECEITA-28: payload em variante fullwidth/invisível aplica na forma limpa', async () => {
+    const res = await post(
+      statusPayload({
+        provider: 'ｇｏｖｂｒ\u200b',
+        providerRequestId: 'ｐｒｏｖｉｄｅｒ-ｒｅｑｕｅｓｔ-１\ufeff',
+        status: 'ｓｉｇｎｅｄ\u200b',
+        evidenceRef: 'ｃｅｒｔ-１２３\u200b',
+      }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, outcome: 'applied' });
+    expect(findByProviderRequestId).toHaveBeenCalledWith('govbr', 'provider-request-1');
+    expect(updateStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'signed', evidenceRef: 'cert-123' }),
+    );
+  });
+
   it('solicitação inexistente: 200 com outcome ignored (nunca 5xx — reentregar não mudaria nada)', async () => {
     findByProviderRequestId.mockResolvedValueOnce(null);
 

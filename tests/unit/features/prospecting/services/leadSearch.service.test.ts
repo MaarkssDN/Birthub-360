@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildApolloTitlesCacheKeyPart,
   buildCnpjCacheKey,
+  cleanCacheKeyPart,
   cleanDomain,
   cleanDomainForCache,
   slugify,
@@ -69,6 +70,39 @@ describe('leadSearch.service utils & cache keys', () => {
       expect(normalizeLinkedInUrl('linkedin.com/in/john')).toBe('https://www.linkedin.com/in/john');
       expect(normalizeLinkedInUrl('http://linkedin.com/in/john')).toBe('https://www.linkedin.com/in/john');
       expect(normalizeLinkedInUrl('')).toBe('');
+    });
+  });
+
+  describe('FIX-PROSPECCAO-47 chave de cache de rede copiada', () => {
+    it('CNPJ com dígitos fullwidth casa a chave limpa, sem cair para domínio/nome', () => {
+      expect(
+        buildCnpjCacheKey({
+          name: 'Empresa X',
+          domain: 'empresax.com.br',
+          cnpj: '１１.２２２.３３３/０００１-８１\u200b',
+        }),
+      ).toBe('cnpj:11222333000181');
+    });
+
+    it('domínio/nome fullwidth/invisível casam a chave limpa; só-invisível vale ausente', () => {
+      expect(buildCnpjCacheKey({ name: 'Empresa X', domain: 'ｅｘａｍｐｌｅ．ｃｏｍ．ｂｒ\u200b' })).toBe(
+        'cnpj:domain:example.com.br',
+      );
+      expect(buildCnpjCacheKey({ name: 'Ｅｍｐｒｅｓａ\ufeff Ｘ', domain: '\u200b\ufeff' })).toBe(
+        'cnpj:name:empresa x',
+      );
+      expect(cleanDomainForCache('ｈｔｔｐｓ：／／ｗｗｗ．ｅｘａｍｐｌｅ．ｃｏｍ／ｐａｇｅ')).toBe(
+        'example.com',
+      );
+      expect(cleanDomainForCache('\u200b\ufeff')).toBe('');
+    });
+
+    it('títulos copiados casam a forma limpa, sem duplicar nem manter só-invisível', () => {
+      expect(buildApolloTitlesCacheKeyPart(['ＣＥＯ\u200b', 'Founder', 'CEO', '\u200b'])).toBe(
+        'CEO,Founder',
+      );
+      expect(cleanCacheKeyPart('Ｄｉｒｅｔｏｒ\u200b Comercial')).toBe('Diretor Comercial');
+      expect(cleanCacheKeyPart('\u200b\ufeff')).toBe('');
     });
   });
 

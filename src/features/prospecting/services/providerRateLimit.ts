@@ -23,7 +23,35 @@ interface TokenBucket {
   lastRefillMs: number;
 }
 
-const buckets = new Map<ProspectingRateLimitedProvider, TokenBucket>();
+const buckets = new Map<string, TokenBucket>();
+
+/** Artefato de cópia (PDF/planilha/página): fullwidth dobra via NFKC, invisível sai. */
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Número textual em variante ('５', '０,５') casa o valor limpo; só-invisível é NaN. */
+function cleanNumber(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return NaN;
+  const cleaned = cleanCopyText(value).replace(/\s/g, '');
+  if (!cleaned) return NaN;
+  return Number(cleaned.includes('.') ? cleaned : cleaned.replace(',', '.'));
+}
+
+/**
+ * Provider em variante ('ａｐｏｌｌｏ' + BOM) é o mesmo provider: sem limpar, ganhava bucket
+ * novo e furava o teto na mesma rajada. Desconhecido/só-invisível mantém a forma limpa como
+ * chave própria — nunca passe livre (ver fallback em `getRateLimitPerMinute`).
+ */
+function cleanProvider(provider: ProspectingRateLimitedProvider): string {
+  return cleanCopyText(provider).toLowerCase();
+}
 
 /**
  * Defaults conservadores, usados só quando a env var específica do provider não está setada (ou
@@ -46,10 +74,20 @@ export const DEFAULT_RATE_LIMIT_PER_MINUTE: Record<ProspectingRateLimitedProvide
   github: 8,
 };
 
-function envVarNameFor(provider: ProspectingRateLimitedProvider): string {
+function envVarNameFor(provider: string): string | null {
   if (provider === 'apollo') return 'APOLLO_RATE_LIMIT_PER_MINUTE';
   if (provider === 'hunter') return 'HUNTER_RATE_LIMIT_PER_MINUTE';
-  return 'GITHUB_RATE_LIMIT_PER_MINUTE';
+  if (provider === 'github') return 'GITHUB_RATE_LIMIT_PER_MINUTE';
+  return null;
+}
+
+/** Chave de env colada em variante ('ＧＩＴＨＵＢ＿…') casa a chave limpa; exata vence. */
+function readEnvironmentValue(environment: NodeJS.ProcessEnv, name: string): string | undefined {
+  if (environment[name] != null) return environment[name];
+  for (const [key, value] of Object.entries(environment)) {
+    if (value != null && cleanCopyText(key).toUpperCase() === name) return value;
+  }
+  return undefined;
 }
 
 /** Lê o limite configurado (env) para o provider, com fallback ao default documentado acima. */
@@ -57,10 +95,19 @@ export function getRateLimitPerMinute(
   provider: ProspectingRateLimitedProvider,
   environment: NodeJS.ProcessEnv = process.env,
 ): number {
-  const raw = environment[envVarNameFor(provider)];
-  const parsed = raw != null ? Number(raw) : NaN;
-  if (Number.isFinite(parsed) && parsed > 0) return parsed;
-  return DEFAULT_RATE_LIMIT_PER_MINUTE[provider];
+  const clean = cleanProvider(provider);
+  const envName = envVarNameFor(clean);
+  const raw = envName ? readEnvironmentValue(environment, envName) : undefined;
+  const parsed = raw != null ? cleanNumber(raw) : NaN;
+  // Teto alto evita env errada desligar a proteção; limite fracionário > 0
+  // (< 1/min) é seguro porque tryConsumeToken garante capacidade mínima de 1 token.
+  if (Number.isFinite(parsed) && parsed > 0) return Math.min(parsed, 10_000);
+  // Provider desconhecido/só-invisível: antes o default era `undefined` e o limite não
+  // finito desligava o bucket (passe livre). Cai no teto mais restritivo documentado.
+  return (
+    DEFAULT_RATE_LIMIT_PER_MINUTE[clean as ProspectingRateLimitedProvider] ??
+    DEFAULT_RATE_LIMIT_PER_MINUTE.github
+  );
 }
 
 export interface TokenBucketResult {
@@ -82,17 +129,36 @@ export function tryConsumeToken(
   limitPerMinute: number,
   now: number,
 ): { bucket: TokenBucket; result: TokenBucketResult } {
-  if (!Number.isFinite(limitPerMinute) || limitPerMinute <= 0) {
+  // Limite/now textuais em variante ('２') casam o valor limpo — antes `Number.isFinite`
+  // reprovava a string e o limite desligava inteiro (fail-open). NaN numérico segue
+  // desligando, como documentado acima.
+  const limit = cleanNumber(limitPerMinute);
+  const nowMs = cleanNumber(now);
+  const at = Number.isFinite(nowMs) ? nowMs : 0;
+  if (!Number.isFinite(limit) || limit <= 0) {
     return {
-      bucket: bucket ?? { tokens: 0, lastRefillMs: now },
+      bucket: bucket ?? { tokens: 0, lastRefillMs: at },
       result: { allowed: true, retryAfterMs: 0 },
     };
   }
+  limitPerMinute = limit;
+  now = at;
 
-  const capacity = limitPerMinute;
+  // Capacidade mínima de 1 token: limite fracionário < 1/min (ex.: env "0.5" = 1 chamada a
+  // cada 2 min) com capacidade = limite nunca acumularia 1 token inteiro e bloquearia 100%
+  // das chamadas para sempre, com retryAfterMs prometendo liberação que nunca chega. A taxa
+  // de reposição segue o limite configurado — só o burst mínimo é 1.
+  const capacity = Math.max(1, limitPerMinute);
   const refillPerMs = limitPerMinute / 60_000;
 
-  const current: TokenBucket = bucket ?? { tokens: capacity, lastRefillMs: now };
+  const storedTokens = bucket ? cleanNumber(bucket.tokens) : NaN;
+  const storedRefill = bucket ? cleanNumber(bucket.lastRefillMs) : NaN;
+  const current: TokenBucket = bucket
+    ? {
+        tokens: Number.isFinite(storedTokens) ? storedTokens : 0,
+        lastRefillMs: Number.isFinite(storedRefill) ? storedRefill : now,
+      }
+    : { tokens: capacity, lastRefillMs: now };
   const elapsedMs = Math.max(0, now - current.lastRefillMs);
   current.tokens = Math.min(capacity, current.tokens + elapsedMs * refillPerMs);
   current.lastRefillMs = now;
@@ -126,10 +192,11 @@ export function checkProviderRateLimit(
   now: number = Date.now(),
   environment: NodeJS.ProcessEnv = process.env,
 ): ProviderRateLimitCheck {
+  const clean = cleanProvider(provider);
   const limitPerMinute = getRateLimitPerMinute(provider, environment);
-  const existing = buckets.get(provider);
+  const existing = buckets.get(clean);
   const { bucket, result } = tryConsumeToken(existing, limitPerMinute, now);
-  buckets.set(provider, bucket);
+  buckets.set(clean, bucket);
 
   if (result.allowed) return { allowed: true, retryAfterMs: 0 };
 
@@ -137,7 +204,7 @@ export function checkProviderRateLimit(
   return {
     allowed: false,
     retryAfterMs: result.retryAfterMs,
-    message: `Rate limit interno do provider ${provider} excedido (${limitPerMinute}/min) — tente novamente em ~${seconds}s.`,
+    message: `Rate limit interno do provider ${clean || 'desconhecido'} excedido (${limitPerMinute}/min) — tente novamente em ~${seconds}s.`,
   };
 }
 

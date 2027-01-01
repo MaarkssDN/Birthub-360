@@ -104,6 +104,11 @@ const DESC_PATTERN = /(?:descri[cç][aã]o|description|motivo|reason)\s*[:=]\s*(
 function extractParameters(transcript: string): Record<string, unknown> {
   const parameters: Record<string, unknown> = {};
 
+  const leadIdMatch = transcript.match(
+    /(?:lead|contato)\s*(?:id|#|n[ºo°.]*)?\s*[:=]\s*([A-Za-z0-9][A-Za-z0-9_-]{2,})/i,
+  );
+  if (leadIdMatch) parameters.leadId = leadIdMatch[1];
+
   const idMatch = transcript.match(ID_PATTERN);
   if (idMatch) parameters.dealId = idMatch[1];
 

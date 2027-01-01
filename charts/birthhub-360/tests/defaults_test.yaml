@@ -1,0 +1,759 @@
+suite: defaults seguros
+templates:
+  - configmap.yaml
+  - secret.yaml
+  - deployment.yaml
+  - ingress.yaml
+  - rollout.yaml
+  - serviceaccount.yaml
+  - service.yaml
+  - hpa.yaml
+  - pdb.yaml
+  - worker-deployment.yaml
+  - worker-hpa.yaml
+set:
+  image.tag: abc123
+  secrets.DATABASE_URL: postgres://x
+  secrets.REDIS_URL: redis://x
+tests:
+  - it: web é Deployment (sem Rollout/Ingress por padrão) com SA sem token
+    template: deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem
+          value: true
+      - equal:
+          path: spec.revisionHistoryLimit
+          value: 3
+  - it: ingress desligado por padrão
+    template: ingress.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: ingress ligado renderiza classe, anotações, TLS e backend do Service
+    template: ingress.yaml
+    set:
+      ingress.enabled: true
+      service.port: 8080
+      ingress.hosts:
+        - host: app.example.com
+          paths:
+            - path: /
+              pathType: Prefix
+            - path: /api
+              pathType: Exact
+        - host: admin.example.com
+          paths:
+            - path: /admin
+              pathType: Prefix
+      ingress.tls:
+        - secretName: app-tls
+          hosts:
+            - app.example.com
+            - admin.example.com
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Ingress
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360
+      - equal:
+          path: metadata.annotations
+          value:
+            kubernetes.io/ingress.class: nginx
+            nginx.ingress.kubernetes.io/limit-connections: '20'
+            nginx.ingress.kubernetes.io/limit-rps: '30'
+            nginx.ingress.kubernetes.io/ssl-redirect: 'true'
+      - equal:
+          path: spec.ingressClassName
+          value: nginx
+      - equal:
+          path: spec.tls
+          value:
+            - hosts:
+                - app.example.com
+                - admin.example.com
+              secretName: app-tls
+      - equal:
+          path: spec.rules
+          value:
+            - host: app.example.com
+              http:
+                paths:
+                  - path: /
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: RELEASE-NAME-birthhub-360
+                        port:
+                          number: 8080
+                  - path: /api
+                    pathType: Exact
+                    backend:
+                      service:
+                        name: RELEASE-NAME-birthhub-360
+                        port:
+                          number: 8080
+            - host: admin.example.com
+              http:
+                paths:
+                  - path: /admin
+                    pathType: Prefix
+                    backend:
+                      service:
+                        name: RELEASE-NAME-birthhub-360
+                        port:
+                          number: 8080
+  - it: ingress mínimo omite classe, anotações e TLS vazios
+    template: ingress.yaml
+    set:
+      ingress.enabled: true
+      ingress.className: ''
+      # annotations {} não limpa os defaults na coalescência do Helm;
+      # null remove o mapa e o template omite o bloco.
+      ingress.annotations: null
+      ingress.hosts:
+        - host: app.example.com
+          paths:
+            - path: /
+              pathType: Prefix
+      ingress.tls: []
+    asserts:
+      - hasDocuments:
+          count: 1
+      - notExists:
+          path: metadata.annotations
+      - notExists:
+          path: spec.ingressClassName
+      - notExists:
+          path: spec.tls
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service
+          value:
+            name: RELEASE-NAME-birthhub-360
+            port:
+              number: 80
+  - it: ingress backend acompanha fullnameOverride e service.port
+    template: ingress.yaml
+    set:
+      fullnameOverride: custom-web
+      ingress.enabled: true
+      service.port: 8081
+      ingress.hosts:
+        - host: app.example.com
+          paths:
+            - path: /
+              pathType: Prefix
+      ingress.tls:
+        - secretName: app-tls
+          hosts:
+            - app.example.com
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-web
+      - equal:
+          path: spec.rules[0].http.paths[0].backend.service
+          value:
+            name: custom-web
+            port:
+              number: 8081
+  - it: service acompanha fullnameOverride e porta do backend do ingress
+    template: service.yaml
+    set:
+      fullnameOverride: custom-web
+      service.port: 8081
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-web
+      - equal:
+          path: spec.ports[0].port
+          value: 8081
+  - it: rollout desligado por padrão
+    template: rollout.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: serviceAccount real sem automount
+    template: serviceaccount.yaml
+    asserts:
+      - equal:
+          path: automountServiceAccountToken
+          value: false
+  - it: rolling update sem indisponibilidade
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.strategy.rollingUpdate.maxUnavailable
+          value: 0
+      - equal:
+          path: spec.strategy.rollingUpdate.maxSurge
+          value: 1
+  - it: service web ClusterIP porta 80 só para pods web
+    template: service.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports[0].port
+          value: 80
+      - equal:
+          path: spec.ports[0].targetPort
+          value: http
+      - equal:
+          path: spec.selector
+          value:
+            app.kubernetes.io/component: web
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: birthhub-360
+  - it: HPA web ligado por padrão (2-10, só CPU 80, alvo Deployment)
+    template: hpa.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.scaleTargetRef.kind
+          value: Deployment
+      - equal:
+          path: spec.minReplicas
+          value: 2
+      - equal:
+          path: spec.maxReplicas
+          value: 10
+      - lengthEqual:
+          path: spec.metrics
+          count: 1
+      - equal:
+          path: spec.metrics[0].resource.name
+          value: cpu
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 80
+      - equal:
+          path: spec.behavior.scaleDown.stabilizationWindowSeconds
+          value: 300
+  - it: PDB web e worker ligados por padrão com minAvailable 1
+    template: pdb.yaml
+    documentIndex: 0
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.minAvailable
+          value: 1
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/component: web
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: birthhub-360
+  - it: PDB do worker é o segundo documento, selector worker
+    template: pdb.yaml
+    documentIndex: 1
+    asserts:
+      - equal:
+          path: spec.minAvailable
+          value: 1
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/component: worker
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: birthhub-360
+  - it: worker ligado por padrão com 2 réplicas e porta health 3006
+    template: worker-deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3006
+      - equal:
+          path: spec.selector.matchLabels
+          value:
+            app.kubernetes.io/component: worker
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: birthhub-360
+  - it: HPA do worker desligado por padrão
+    template: worker-hpa.yaml
+    asserts:
+      - hasDocuments:
+          count: 0
+  # FIX-KUBERNETES-34: conteúdo de HPA/PDB além dos defaults. O HPA web
+  # com blueGreen precisa mirar o Rollout (mirar Deployment inexistente
+  # deixava o HPA sem alvo válido e nada escalava); o HPA do worker só
+  # tinha o estado desligado assertivo.
+  - it: HPA web com blueGreen mira o Rollout com CPU e memória
+    template: hpa.yaml
+    set:
+      blueGreen.enabled: true
+      autoscaling.minReplicas: 3
+      autoscaling.maxReplicas: 12
+      autoscaling.targetCPUUtilizationPercentage: 65
+      autoscaling.targetMemoryUtilizationPercentage: 70
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: argoproj.io/v1alpha1
+            kind: Rollout
+            name: RELEASE-NAME-birthhub-360
+      - equal:
+          path: spec.minReplicas
+          value: 3
+      - equal:
+          path: spec.maxReplicas
+          value: 12
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: cpu
+                target:
+                  type: Utilization
+                  averageUtilization: 65
+            - type: Resource
+              resource:
+                name: memory
+                target:
+                  type: Utilization
+                  averageUtilization: 70
+      - equal:
+          path: spec.behavior
+          value:
+            scaleDown:
+              stabilizationWindowSeconds: 300
+            scaleUp:
+              stabilizationWindowSeconds: 0
+              policies:
+                - type: Percent
+                  value: 100
+                  periodSeconds: 60
+  - it: HPA web só com memória omite a métrica de CPU
+    template: hpa.yaml
+    set:
+      autoscaling.targetCPUUtilizationPercentage: 0
+      autoscaling.targetMemoryUtilizationPercentage: 75
+    asserts:
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: apps/v1
+            kind: Deployment
+            name: RELEASE-NAME-birthhub-360
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: memory
+                target:
+                  type: Utilization
+                  averageUtilization: 75
+  - it: HPA web desligado não renderiza
+    template: hpa.yaml
+    set:
+      autoscaling.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: HPA do worker ligado mira o Deployment do worker
+    template: worker-hpa.yaml
+    set:
+      worker.autoscaling.enabled: true
+      worker.autoscaling.minReplicas: 3
+      worker.autoscaling.maxReplicas: 9
+      worker.autoscaling.targetCPUUtilizationPercentage: 60
+      worker.autoscaling.targetMemoryUtilizationPercentage: 0
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360-worker
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: worker
+      - equal:
+          path: spec.scaleTargetRef
+          value:
+            apiVersion: apps/v1
+            kind: Deployment
+            name: RELEASE-NAME-birthhub-360-worker
+      - equal:
+          path: spec.minReplicas
+          value: 3
+      - equal:
+          path: spec.maxReplicas
+          value: 9
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: cpu
+                target:
+                  type: Utilization
+                  averageUtilization: 60
+      - equal:
+          path: spec.behavior.scaleUp.policies
+          value:
+            - type: Percent
+              value: 100
+              periodSeconds: 60
+  - it: HPA do worker ligado sem worker não renderiza
+    template: worker-hpa.yaml
+    set:
+      worker.enabled: false
+      worker.autoscaling.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: PDB customizado acompanha fullnameOverride e minAvailable
+    template: pdb.yaml
+    documentIndex: 1
+    set:
+      fullnameOverride: custom-app
+      autoscaling.minReplicas: 3
+      podDisruptionBudget.minAvailable: 2
+      worker.replicaCount: 3
+      podDisruptionBudget.workerMinAvailable: 2
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: custom-app-worker
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: worker
+      - equal:
+          path: spec.minAvailable
+          value: 2
+  - it: PDB desligado não renderiza nenhum documento
+    template: pdb.yaml
+    set:
+      podDisruptionBudget.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: PDB sem worker renderiza só o da web
+    template: pdb.yaml
+    set:
+      worker.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/component"]
+          value: web
+  - it: resources e probes web nos defaults
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 30
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 4
+            failureThreshold: 3
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3
+  - it: resources e probes worker nos defaults
+    template: worker-deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 1000m
+              memory: 1024Mi
+            requests:
+              cpu: 200m
+              memory: 512Mi
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            httpGet:
+              path: /health/ready
+              port: health
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 6
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /health/live
+              port: health
+            periodSeconds: 20
+            timeoutSeconds: 4
+            failureThreshold: 3
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /health/ready
+              port: health
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3
+  - it: checksum config e secret web nos defaults
+    template: deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/config"]
+          pattern: ^[0-9a-f]{64}$
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          pattern: ^[0-9a-f]{64}$
+  - it: checksum config e secret worker nos defaults
+    template: worker-deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/config"]
+          pattern: ^[0-9a-f]{64}$
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          pattern: ^[0-9a-f]{64}$
+  # FIX-KUBERNETES-26: paridade do Rollout blue-green com o Deployment web
+  # e comportamento do checksum com ConfigMap/Secret externos. Sem isto,
+  # ligar blueGreen podia rodar a web com resources/probes divergentes e
+  # girar ConfigMap/Secret externo não rola pod (sem checksum) sem aviso.
+  - it: rollout blue-green com resources e probes iguais aos da web
+    template: rollout.yaml
+    set:
+      blueGreen.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 4
+            failureThreshold: 30
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe
+          value:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 4
+            failureThreshold: 3
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe
+          value:
+            httpGet:
+              path: /health/ready
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 4
+            failureThreshold: 3
+  - it: rollout blue-green estratégia manual e pod spec igual à web
+    template: rollout.yaml
+    set:
+      blueGreen.enabled: true
+    asserts:
+      - equal:
+          path: spec.strategy.blueGreen.activeService
+          value: RELEASE-NAME-birthhub-360
+      - equal:
+          path: spec.strategy.blueGreen.previewService
+          value: RELEASE-NAME-birthhub-360-preview
+      - equal:
+          path: spec.strategy.blueGreen.autoPromotionEnabled
+          value: false
+      - equal:
+          path: spec.strategy.blueGreen.autoPromotionSeconds
+          value: 30
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 35
+      - equal:
+          path: spec.template.spec.containers[0].lifecycle.preStop.exec.command
+          value: ["sh", "-c", "sleep 5"]
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: RELEASE-NAME-birthhub-360-config
+            - secretRef:
+                name: RELEASE-NAME-birthhub-360-secret
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/config"]
+          pattern: ^[0-9a-f]{64}$
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          pattern: ^[0-9a-f]{64}$
+  - it: rollout blue-green resources override propaga de values.resources
+    template: rollout.yaml
+    set:
+      blueGreen.enabled: true
+      resources:
+        limits:
+          cpu: 1000m
+          memory: 1024Mi
+        requests:
+          cpu: 250m
+          memory: 512Mi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 1000m
+              memory: 1024Mi
+            requests:
+              cpu: 250m
+              memory: 512Mi
+  - it: existingConfigMap e existingSecret web sem checksum, envFrom externo
+    template: deployment.yaml
+    set:
+      existingConfigMap: ext-config
+      existingSecret: ext-secret
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ext-config
+            - secretRef:
+                name: ext-secret
+  - it: existingConfigMap e existingSecret worker sem checksum
+    template: worker-deployment.yaml
+    set:
+      existingConfigMap: ext-config
+      existingSecret: ext-secret
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ext-config
+            - secretRef:
+                name: ext-secret
+  - it: existingConfigMap e existingSecret rollout sem checksum
+    template: rollout.yaml
+    set:
+      blueGreen.enabled: true
+      existingConfigMap: ext-config
+      existingSecret: ext-secret
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations
+      - equal:
+          path: spec.template.spec.containers[0].envFrom
+          value:
+            - configMapRef:
+                name: ext-config
+            - secretRef:
+                name: ext-secret
+  - it: só existingConfigMap mantém checksum/secret e omite checksum/config
+    template: deployment.yaml
+    set:
+      existingConfigMap: ext-config
+    asserts:
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/config"]
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          pattern: ^[0-9a-f]{64}$
+  - it: só existingSecret mantém checksum/config e omite checksum/secret
+    template: deployment.yaml
+    set:
+      existingSecret: ext-secret
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/config"]
+          pattern: ^[0-9a-f]{64}$
+      - notExists:
+          path: spec.template.metadata.annotations["checksum/secret"]
+  - it: strategy Recreate sem bloco rollingUpdate
+    template: deployment.yaml
+    set:
+      existingSecret: app-secret
+      strategy.type: Recreate
+    asserts:
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+      - notExists:
+          path: spec.strategy.rollingUpdate

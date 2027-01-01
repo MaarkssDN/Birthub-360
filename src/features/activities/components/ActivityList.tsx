@@ -38,7 +38,37 @@ import type { PaletteIntent } from '../../../lib/paletteIntent.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { toast } from '../../../lib/toast.js';
 import type { Activity, Lead } from '../../../types/index.js';
-import { localDateOnlyToIso, toLocalDateInputValue } from '../domain/activityFormDate.js';
+import {
+  ACTIVITY_OBSERVATIONS_MAX,
+  ACTIVITY_OWNER_MAX,
+  civilDateInActivityZone,
+  formatReminderLabel,
+  isActivityOverdue,
+  summarizeReminders,
+  templateTargetCivilDate,
+  validateActivityForm,
+} from '../domain/activityFormDate.js';
+import {
+  activityListSearchKey,
+  cleanActivityListFilter,
+  cleanActivityStatus,
+  matchesActivityListFilter,
+} from '../domain/activityListFilter.js';
+import {
+  activityLeadLabel,
+  activityListDateLabel,
+  normalizeActivityListSnapshots,
+  normalizeDueReminders,
+  normalizeFollowUpTemplates,
+  normalizeLeadSearchResults,
+} from '../domain/activityListSnapshot.js';
+
+interface DueReminder {
+  activity: Activity;
+  dueAt: string;
+  overdue: boolean;
+  minutesUntilDue: number;
+}
 
 const TYPE_ICONS: Record<string, React.JSX.Element> = {
   ligação: <Phone className="w-4 h-4" />,
@@ -127,11 +157,14 @@ interface NewActivityForm {
   owner: string;
   observations: string;
   leadId: string;
+  recurrenceFrequency: '' | 'daily' | 'weekly' | 'monthly';
+  recurrenceCount: number;
 }
 
+const EMPTY_RECURRENCE = { recurrenceFrequency: '' as const, recurrenceCount: 4 };
+
 function leadLabel(lead: Lead): string {
-  const company = lead.company?.tradeName || lead.company?.legalName;
-  return [lead.title || 'Negócio sem título', company].filter(Boolean).join(' — ');
+  return activityLeadLabel(lead);
 }
 
 export function ActivityList() {
@@ -146,6 +179,24 @@ export function ActivityList() {
   const [isSaving, setIsSaving] = useState(false);
   const [templates, setTemplates] = useState<FollowUpTemplate[]>([]);
   const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [reminders, setReminders] = useState<DueReminder[]>([]);
+
+  // Lembretes do próprio usuário (GET /activities/reminders, frente 3): o
+  // endpoint existia sem consumidor de UI. Falha aqui não derruba a agenda —
+  // banner some e o erro fica no log do cliente.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: recarrega quando a lista muda (criar/concluir/adiar)
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get<DueReminder[]>('/api/activities/reminders?withinHours=24')
+      .then((data) => {
+        if (!cancelled) setReminders(Array.isArray(data) ? normalizeDueReminders(data) : []);
+      })
+      .catch((err) => clientLogger.error({ err }, 'Error loading activity reminders'));
+    return () => {
+      cancelled = true;
+    };
+  }, [activities.length]);
   const location = useLocation();
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirmDialog();
@@ -158,7 +209,7 @@ export function ActivityList() {
     setTemplatesLoading(true);
     api
       .get<FollowUpTemplate[]>('/api/activities/templates')
-      .then(setTemplates)
+      .then((data) => setTemplates(normalizeFollowUpTemplates(data)))
       .catch(() => toast.error('Falha ao carregar os modelos de follow-up.'))
       .finally(() => setTemplatesLoading(false));
   }, [isTemplatesOpen, templates.length]);
@@ -173,7 +224,10 @@ export function ActivityList() {
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
   useEffect(() => {
-    if (!isFormOpen || selectedLead || !leadSearch.trim()) {
+    // Busca colada com artefato de cópia: só-invisível não consulta e
+    // fullwidth/invisível vai limpo à API (FIX-AGENDA-43).
+    const cleanLeadSearch = cleanActivityListFilter(leadSearch) ?? '';
+    if (!isFormOpen || selectedLead || !cleanLeadSearch) {
       setLeadResults([]);
       return;
     }
@@ -181,9 +235,9 @@ export function ActivityList() {
     setLeadSearchLoading(true);
     const timer = window.setTimeout(() => {
       leadsDB
-        .list({ search: leadSearch, limit: 8 })
+        .list({ search: cleanLeadSearch, limit: 8 })
         .then((res) => {
-          if (!cancelled) setLeadResults(res.data);
+          if (!cancelled) setLeadResults(normalizeLeadSearchResults(res.data));
         })
         .catch(() => {
           if (!cancelled) setLeadResults([]);
@@ -209,39 +263,48 @@ export function ActivityList() {
   const [form, setForm] = useState<NewActivityForm>({
     type: 'Ligação',
     // toISOString().split('T')[0] escorregava um dia em fusos negativos à noite (vira UTC).
-    date: toLocalDateInputValue(new Date()),
+    date: civilDateInActivityZone(new Date()), // hoje civil em São Paulo
     time: '',
     owner: currentUser?.name || '',
     observations: '',
     leadId: '',
+    ...EMPTY_RECURRENCE,
   });
 
   // MEL-32 (Agente 23): memoizado — o grid renderiza até 100 cards com motion e
   // `filtered` era recomputado a cada render (inclusive digitação no formulário,
   // que não depende do filtro).
+  const normalizedActivities = useMemo(
+    () => normalizeActivityListSnapshots(activities),
+    [activities],
+  );
   const filtered = useMemo(() => {
-    return activities.filter((a) => {
-      if (filterMineOnly && currentUser?.name) {
-        if (a.owner?.toLowerCase() !== currentUser.name.toLowerCase()) return false;
-      }
-      const q = searchTerm.toLowerCase();
-      return (
-        !q ||
-        a.owner?.toLowerCase().includes(q) ||
-        a.type?.toLowerCase().includes(q) ||
-        a.observations?.toLowerCase().includes(q)
-      );
-    });
-  }, [activities, filterMineOnly, currentUser?.name, searchTerm]);
+    // Owner/tipo/observações legados e termo colado com artefato de cópia
+    // (fullwidth/invisível) casam a forma limpa (FIX-AGENDA-43).
+    return normalizedActivities.filter((a) =>
+      matchesActivityListFilter(a, {
+        mineOnly: filterMineOnly,
+        currentUserName: currentUser?.name,
+        searchTerm,
+      }),
+    );
+  }, [normalizedActivities, filterMineOnly, currentUser?.name, searchTerm]);
 
   const handleToggleStatus = async (a: Activity) => {
-    const isDone = a.status === 'Concluída';
-    if (!isDone) {
-      SoundFX.play('success');
-    } else {
-      SoundFX.play('confirm');
+    // Status legado com artefato de cópia é o status real: sem limpar,
+    // concluída era concluída de novo em vez de reabrir (FIX-AGENDA-43).
+    const isDone = cleanActivityStatus(a.status) === 'Concluída';
+    try {
+      await updateActivity(a.id, { status: isDone ? 'Pendente' : 'Concluída' });
+      // Som de sucesso só depois de gravar — antes tocava mesmo se a
+      // atualização falhasse (rejeição não tratada, sem feedback).
+      SoundFX.play(isDone ? 'confirm' : 'success');
+    } catch (error) {
+      clientLogger.error({ err: error }, 'Error toggling activity status');
+      toast.error(
+        error instanceof Error ? error.message : 'Falha ao atualizar o status da atividade.',
+      );
     }
-    await updateActivity(a.id, { status: isDone ? 'Pendente' : 'Concluída' });
   };
 
   const handleSnooze = async (activityId: string, duration: '2h' | 'tomorrow' | 'next_week') => {
@@ -262,15 +325,16 @@ export function ActivityList() {
   };
 
   const handleApplyTemplate = (tpl: FollowUpTemplate) => {
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + tpl.suggestedOffsetDays);
     setForm({
       type: tpl.type,
-      date: toLocalDateInputValue(targetDate),
+      // Dia civil de São Paulo + offset: setDate/toLocalDateInputValue usavam
+      // o fuso do navegador e deslocavam o alvo à noite/fora do Brasil.
+      date: templateTargetCivilDate(tpl.suggestedOffsetDays),
       time: tpl.defaultTime,
       owner: currentUser?.name || form.owner,
       observations: `[${tpl.title}] ${tpl.description}`,
       leadId: '',
+      ...EMPTY_RECURRENCE,
     });
     setSelectedLead(null);
     setLeadSearch('');
@@ -299,35 +363,58 @@ export function ActivityList() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.leadId) {
-      toast.error('Selecione o negócio ao qual esta atividade pertence.');
+    const validationError = validateActivityForm({
+      leadId: form.leadId,
+      owner: form.owner || currentUser?.name || '',
+      observations: form.observations,
+      date: form.date,
+    });
+    if (validationError) {
+      toast.error(validationError);
       return;
     }
     setIsSaving(true);
     try {
       await createActivity({
         type: form.type as import('../../../lib/zod.js').ActivityType,
-        // `form.date` é YYYY-MM-DD do <input type="date"> — enviá-lo cru virava meia-noite UTC
-        // no backend e a atividade caía no dia anterior em America/Sao_Paulo. Envia o instante
-        // da meia-noite NO FUSO LOCAL do usuário.
-        date: localDateOnlyToIso(form.date),
+        // Data CIVIL crua: o backend interpreta date-only como dia civil em
+        // America/Sao_Paulo. Converter para instante no fuso do navegador
+        // deslocava o dia para quem está fora desse fuso.
+        date: form.date,
         time: form.time || null,
-        owner: form.owner || currentUser?.name || 'Vendedor',
+        // Sem fallback fabricado: owner vazio é rejeitado pelo backend (ownerGuard)
+        // em vez de gravar um responsável fictício.
+        owner: form.owner || currentUser?.name || '',
         observations: form.observations || null,
         leadId: form.leadId,
         status: 'Pendente' as import('../../../lib/zod.js').ActivityStatus,
+        ...(form.recurrenceFrequency
+          ? {
+              recurrence: {
+                frequency: form.recurrenceFrequency,
+                interval: 1,
+                count: Math.min(52, Math.max(2, form.recurrenceCount || 2)),
+              },
+            }
+          : {}),
       });
       setIsFormOpen(false);
       setForm({
         type: 'Ligação',
-        date: toLocalDateInputValue(new Date()),
+        date: civilDateInActivityZone(new Date()), // hoje civil em São Paulo
         time: '',
         owner: currentUser?.name || '',
         observations: '',
         leadId: '',
+        ...EMPTY_RECURRENCE,
       });
       setSelectedLead(null);
       setLeadSearch('');
+    } catch (error) {
+      // Sem catch, a rejeição do POST era silenciosa: formulário aberto, sem
+      // toast e sem saber se gravou (toggle/delete/snooze já tratavam).
+      clientLogger.error({ err: error }, 'Error creating activity');
+      toast.error(error instanceof Error ? error.message : 'Falha ao salvar a atividade.');
     } finally {
       setIsSaving(false);
     }
@@ -441,6 +528,32 @@ export function ActivityList() {
           </div>
         </div>
 
+        {/* Lembretes: vencidas e vencendo em 24h, só do usuário autenticado */}
+        {reminders.length > 0 &&
+          (() => {
+            const summary = summarizeReminders(reminders);
+            return (
+              <div className="p-4 rounded-2xl bg-surface/75 border border-brand/25 space-y-2">
+                <p className="text-xs font-black text-ink">
+                  ⏰ {summary.overdue > 0 && `${summary.overdue} vencida(s)`}
+                  {summary.overdue > 0 && summary.upcoming > 0 && ' · '}
+                  {summary.upcoming > 0 && `${summary.upcoming} vencendo em 24h`}
+                </p>
+                <ul className="space-y-1">
+                  {reminders.slice(0, 3).map((r) => (
+                    <li key={r.activity.id} className="text-xs font-semibold text-ink-2">
+                      {r.activity.type}
+                      {r.activity.time ? ` às ${r.activity.time}` : ''} —{' '}
+                      <span className={r.overdue ? 'text-danger-active dark:text-danger' : ''}>
+                        {formatReminderLabel(r.minutesUntilDue)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
+
         {/* Error State */}
         {error && (
           <div className="p-4 rounded-2xl bg-danger/10 border border-danger/20 flex items-center gap-3 text-danger-active dark:text-danger text-sm font-semibold">
@@ -495,23 +608,17 @@ export function ActivityList() {
         {!loading && !error && filtered.length > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filtered.map((a, idx) => {
-              const typeKey = a.type?.toLowerCase();
+              const typeKey = activityListSearchKey(a.type);
               const typeIcon = TYPE_ICONS[typeKey] ?? <ActivityIcon className="w-4 h-4" />;
               const typeColor = TYPE_COLORS[typeKey] ?? 'bg-surface-2 text-ink-2 border-line';
-              const statusStyle = STATUS_STYLES[a.status] ?? 'bg-surface-2 text-ink-2 border-line';
-              const isDone = a.status === 'Concluída';
+              const cleanStatus = cleanActivityStatus(a.status);
+              const statusStyle =
+                STATUS_STYLES[cleanStatus] ?? 'bg-surface-2 text-ink-2 border-line';
+              const isDone = cleanStatus === 'Concluída';
               // `a.date` chega como ISO completo do banco — `new Date(`${a.date}T12:00:00`)`
               // gerava "Invalid Date" em todo card. O instante gravado já é a meia-noite local
               // do dia combinado, então formatar direto no fuso do navegador dá o dia certo.
-              const activityInstant = a.date ? new Date(a.date) : null;
-              const formattedDate =
-                activityInstant && !Number.isNaN(activityInstant.getTime())
-                  ? activityInstant.toLocaleDateString('pt-BR', {
-                      weekday: 'short',
-                      day: '2-digit',
-                      month: 'short',
-                    })
-                  : '—';
+              const formattedDate = activityListDateLabel(a.date);
 
               return (
                 <motion.div
@@ -530,7 +637,13 @@ export function ActivityList() {
                     <span
                       className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${statusStyle}`}
                     >
-                      {isDone ? 'Concluída' : a.status === 'Cancelada' ? 'Cancelada' : 'Pendente'}
+                      {isDone
+                        ? 'Concluída'
+                        : cleanStatus === 'Cancelada'
+                          ? 'Cancelada'
+                          : isActivityOverdue(a)
+                            ? 'Vencida'
+                            : 'Pendente'}
                     </span>
                   </div>
 
@@ -765,7 +878,7 @@ export function ActivityList() {
                       </div>
                     )}
                     {!leadSearchLoading &&
-                      leadSearch.trim().length > 0 &&
+                      (cleanActivityListFilter(leadSearch) ?? '').length > 0 &&
                       leadResults.length === 0 && (
                         <p className="text-[11px] text-ink-2 mt-1">
                           Nenhum negócio encontrado para &quot;{leadSearch}&quot;.
@@ -840,12 +953,59 @@ export function ActivityList() {
                 <input
                   id="activity-owner"
                   type="text"
+                  maxLength={ACTIVITY_OWNER_MAX}
                   value={form.owner}
                   onChange={(e) => setForm({ ...form, owner: e.target.value })}
                   placeholder="Nome do responsável"
                   className="w-full bg-surface-2 border border-line rounded-2xl px-4 py-3 text-xs font-semibold text-ink focus:ring-2 focus:ring-brand focus:outline-none"
                   required
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label
+                    htmlFor="activity-recurrence"
+                    className="block text-[11px] font-black text-ink-2 uppercase mb-1"
+                  >
+                    Repetir
+                  </label>
+                  <select
+                    id="activity-recurrence"
+                    value={form.recurrenceFrequency}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        recurrenceFrequency: e.target
+                          .value as NewActivityForm['recurrenceFrequency'],
+                      })
+                    }
+                    className="w-full bg-surface-2 border border-line rounded-2xl px-4 py-3 text-xs font-semibold text-ink focus:ring-2 focus:ring-brand focus:outline-none"
+                  >
+                    <option value="">Não repetir</option>
+                    <option value="daily">Diariamente</option>
+                    <option value="weekly">Semanalmente</option>
+                    <option value="monthly">Mensalmente</option>
+                  </select>
+                </div>
+                <div>
+                  <label
+                    htmlFor="activity-recurrence-count"
+                    className="block text-[11px] font-black text-ink-2 uppercase mb-1"
+                  >
+                    Ocorrências (2-52)
+                  </label>
+                  <input
+                    id="activity-recurrence-count"
+                    type="number"
+                    min={2}
+                    max={52}
+                    disabled={!form.recurrenceFrequency}
+                    value={form.recurrenceCount}
+                    onChange={(e) => setForm({ ...form, recurrenceCount: Number(e.target.value) })}
+                    className="w-full bg-surface-2 border border-line rounded-2xl px-4 py-3 text-xs font-semibold text-ink focus:ring-2 focus:ring-brand focus:outline-none disabled:opacity-50"
+                  />
+                </div>
               </div>
 
               <div>
@@ -857,6 +1017,7 @@ export function ActivityList() {
                 </label>
                 <textarea
                   id="activity-observations"
+                  maxLength={ACTIVITY_OBSERVATIONS_MAX}
                   value={form.observations}
                   onChange={(e) => setForm({ ...form, observations: e.target.value })}
                   placeholder="Detalhes da atividade..."

@@ -88,6 +88,64 @@ describe('buildProviderCacheKey', () => {
     expect(anonymous).not.toBe(orgA);
     expect(anonymous).toContain('no-tenant');
   });
+
+  // FIX-PROSPECCAO-46 — cópia de PDF/planilha/página traz domínio/nome/critério em
+  // largura total ou com zero-width: a mesma busca real gerava chave distinta e o
+  // provider pago (Apollo/Hunter) era chamado de novo dentro do TTL.
+  it('parâmetro copiado fullwidth/invisível casa a mesma chave da forma limpa', () => {
+    const copied = buildProviderCacheKey('apollo', 'people-match', {
+      domain: 'ｅｘａｍｐｌｅ．ｃｏｍ．ｂｒ\u200b',
+      fullName: 'Ｊｏãｏ\ufeff Ｓｉｌｖａ',
+      organizationName: 'Ａｃｍｅ\u200b Ｌｔｄａ',
+    });
+    const clean = buildProviderCacheKey('apollo', 'people-match', {
+      domain: 'example.com.br',
+      fullName: 'joão silva',
+      organizationName: 'acme ltda',
+    });
+    expect(copied).toBe(clean);
+  });
+
+  it('critério aninhado copiado (chave/valor/array) casa a mesma chave e ordem não importa', () => {
+    const copied = buildProviderCacheKey('apollo', 'people-search-advanced', {
+      domain: 'ｅｘａｍｐｌｅ．ｃｏｍ',
+      limit: 10,
+      criteria: { ｓｅｎｉｏｒｉｔｙ: ['Ｄｉｒｅｔｏｒ\u200b'], department: 'Ｖｅｎｄａｓ' },
+    });
+    const clean = buildProviderCacheKey('apollo', 'people-search-advanced', {
+      criteria: { department: 'vendas', seniority: ['diretor'] },
+      limit: 10,
+      domain: 'example.com',
+    });
+    expect(copied).toBe(clean);
+  });
+
+  it('tenant copiado cai no bucket da org limpa; tenant só-invisível nunca cai numa org real', () => {
+    const copiedTenant = requestContext.run({ tenantId: 'ｏｒｇ-ａ\u200b' }, () =>
+      buildProviderCacheKey('hunter', 'email-finder', { domain: 'x.com' }),
+    );
+    const cleanTenant = requestContext.run({ tenantId: 'org-a' }, () =>
+      buildProviderCacheKey('hunter', 'email-finder', { domain: 'x.com' }),
+    );
+    const invisibleTenant = requestContext.run({ tenantId: '\u200b\ufeff' }, () =>
+      buildProviderCacheKey('hunter', 'email-finder', { domain: 'x.com' }),
+    );
+    expect(copiedTenant).toBe(cleanTenant);
+    expect(invisibleTenant).not.toBe(cleanTenant);
+    expect(invisibleTenant).toContain('no-tenant');
+  });
+
+  it('valor só-invisível vale como ausente (mesma chave de null)', () => {
+    const invisible = buildProviderCacheKey('apollo', 'people-match', {
+      domain: 'example.com',
+      organizationName: '\u200b\ufeff',
+    });
+    const absent = buildProviderCacheKey('apollo', 'people-match', {
+      domain: 'example.com',
+      organizationName: null,
+    });
+    expect(invisible).toBe(absent);
+  });
 });
 
 describe('withProviderCache — fallback em memória (Redis não configurado)', () => {
@@ -180,5 +238,18 @@ describe('withProviderCache — Redis configurado', () => {
     await withProviderCache('k4', fetcher, { ttlSeconds: 300 });
 
     expect(cacheSet).toHaveBeenCalledWith('k4', JSON.stringify({ v: 'y' }), 'EX', 300);
+  });
+});
+
+describe('buildProviderCacheKey — PII fora da chave (58 ELISA, 9ª frente)', () => {
+  it('nome/e-mail buscados não aparecem na chave do cache', () => {
+    const key = buildProviderCacheKey('hunter', 'email-finder', {
+      domain: 'empresa.com.br',
+      firstName: 'Maria',
+      email: 'maria@empresa.com.br',
+    });
+    expect(key).not.toContain('maria');
+    expect(key).not.toContain('empresa.com.br');
+    expect(key).toContain('hunter:email-finder:');
   });
 });

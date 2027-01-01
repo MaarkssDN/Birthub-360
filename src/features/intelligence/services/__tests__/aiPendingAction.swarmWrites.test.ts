@@ -380,6 +380,7 @@ describe('universal_tasks_and_notes (escrita de risco: CRM + plataformas externa
     expect(m.leadFindFirst.mock.calls[0][0].where).toEqual({
       id: 'lead-de-a',
       organizationId: 'org-b',
+      deletedAt: null,
     });
     expect(m.pendingCreate).not.toHaveBeenCalled();
   });
@@ -533,5 +534,25 @@ describe('tipo desconhecido', () => {
       payload: {},
     });
     expect(result).toEqual({ sent: false, reason: 'unsupported_action' });
+  });
+});
+
+describe('start_cadence (FIX-LEADS-TENANT-6)', () => {
+  it('lead estrangeiro/soft-deletado: nenhuma Note gravada', async () => {
+    m.leadUpdateMany.mockResolvedValue({ count: 0 });
+
+    const result = await executeAction({
+      id: 'pending-1',
+      action: 'start_cadence',
+      payload: { leadId: 'lead-estrangeiro', cadenceType: 'outbound' },
+      organizationId: ORG,
+    } as never);
+
+    expect(result).toEqual({ sent: false, reason: 'target_not_found' });
+    expect(m.leadUpdateMany).toHaveBeenCalledWith({
+      where: { id: 'lead-estrangeiro', organizationId: ORG, deletedAt: null },
+      data: { status: 'Cadencia_Iniciada' },
+    });
+    expect(m.noteCreate).not.toHaveBeenCalled();
   });
 });

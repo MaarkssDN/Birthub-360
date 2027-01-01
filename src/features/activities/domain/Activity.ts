@@ -24,7 +24,12 @@ export interface ActivityRepository extends Repository<Activity> {
     limit?: number,
     filters?: ActivityListFilters,
   ): Promise<ActivityPage>;
-  findRange(organizationId: string, from: Date, to: Date): Promise<Activity[]>;
+  findRange(
+    organizationId: string,
+    from: Date,
+    to: Date,
+    filters?: ActivityListFilters,
+  ): Promise<Activity[]>;
   createWithTimeline(
     organizationId: string,
     data: Partial<Activity> & {

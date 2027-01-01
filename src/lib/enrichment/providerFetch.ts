@@ -1,4 +1,4 @@
-import { fetchWithTimeout, HttpTimeoutError } from '../http.js';
+import { DisallowedHostError, fetchWithTimeout, HttpTimeoutError } from '../http.js';
 import { logger } from '../logger.js';
 
 /**
@@ -137,6 +137,16 @@ export async function fetchWithProviderRetry(
       // res.status aqui é sempre transitório (429/5xx) e ainda restam tentativas.
       const retryAfterMs =
         res.status === 429 ? parseRetryAfterMs(res.headers.get('retry-after')) : null;
+      // Retry-After acima do teto de espera: NÃO dormir horas travando o worker nem
+      // retentar antes do prazo que o provider pediu — devolve o 429 ao chamador
+      // (fila/job retenta depois) com a verdade do rate limit.
+      if (retryAfterMs !== null && retryAfterMs > maxDelayMs) {
+        logger.warn(
+          { provider: providerName, status: res.status, retryAfterMs, maxDelayMs },
+          `Retry-After de ${providerName} acima do teto — devolvendo 429 sem retentar`,
+        );
+        return res;
+      }
       const delay = retryAfterMs ?? computeBackoffDelayMs(attempt, baseDelayMs, maxDelayMs);
       logger.warn(
         {
@@ -150,6 +160,9 @@ export async function fetchWithProviderRetry(
       );
       await sleep(delay);
     } catch (error: any) {
+      // Host fora da allowlist é erro definitivo de configuração — retentar a mesma
+      // chamada nunca muda o resultado e só mascara o problema.
+      if (error instanceof DisallowedHostError) throw error;
       lastError = error;
       const isTimeout = error instanceof HttpTimeoutError;
       if (attempt === retries) throw error;

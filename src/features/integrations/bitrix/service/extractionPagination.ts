@@ -56,7 +56,7 @@ export async function extractEntityPages(
   filter: Record<string, unknown>,
   select: string[] | undefined,
   correlationId: string,
-  onPage: (processedSoFar: number) => Promise<boolean>,
+  onPage: (processedSoFar: number, nextStart: number | null) => Promise<boolean>,
   signal?: AbortSignal,
   /**
    * ONDA-022/P1-03 item 5 (OOM): quando presente, cada página é entregue ao callback (ex.:
@@ -64,22 +64,32 @@ export async function extractEntityPages(
    * entidade em vez de todas as páginas de todas as entidades.
    */
   onRows?: (pageRows: Record<string, unknown>[]) => Promise<void>,
+  /**
+   * Retomada por cursor (FIX-BITRIX-BATCH-20261215): uma retentativa da entidade após falha
+   * transitória continua do `next` da última página já gravada no spool, em vez de refazer a
+   * entidade inteira. `initialTotalRows` mantém a contagem acumulada entre segmentos e
+   * `maxPages` é o saldo do teto de segurança já consumido pelos segmentos anteriores.
+   */
+  resume?: { initialStart?: number; initialTotalRows?: number; maxPages?: number },
 ): Promise<{
   rows: Record<string, unknown>[];
   totalRows: number;
   pagesScanned: number;
   pagesExhausted: boolean;
   cancelled: boolean;
+  nextStart: number | null;
 }> {
   const method = EXTRACTION_ENTITY_SPECS[entity].listMethod;
   const rows: Record<string, unknown>[] = [];
-  let totalRows = 0;
-  let start = 0;
+  let totalRows = resume?.initialTotalRows ?? 0;
+  let start = resume?.initialStart ?? 0;
+  const maxPages = resume?.maxPages ?? PAGE_SAFETY_CAP;
   let pagesScanned = 0;
   let pagesExhausted = false;
   let cancelled = false;
+  let nextStart: number | null = start;
 
-  while (pagesScanned < PAGE_SAFETY_CAP) {
+  while (pagesScanned < maxPages) {
     // Cancelamento cooperativo (TAREFA-SANEAMENTO-046): abort entre páginas encerra sem nova
     // chamada de rede — o signal também é propagado a cada `callBitrix` abaixo.
     if (signal?.aborted) throw new BitrixCallAbortedError();
@@ -140,6 +150,19 @@ export async function extractEntityPages(
       throw new AppError(`Falha ao obter dados da página start=${start} do Bitrix24.`, 502);
     }
 
+    // FIX-BITRIX-BATCH-7 (frente 8): cursor que não avança (next <= start, não inteiro ou
+    // result malformado) faria o loop repetir a mesma página até o teto de 500, duplicando
+    // registros no spool. Falha antes de entregar a página — retomada não grava duplicado.
+    if (!Array.isArray(data.result)) {
+      throw new AppError(`Resposta inválida do Bitrix24 na página start=${start}.`, 502);
+    }
+    if (data.next != null && (!Number.isInteger(data.next) || data.next <= start)) {
+      throw new AppError(
+        `Cursor de paginação inválido do Bitrix24 (start=${start}, next=${data.next}).`,
+        502,
+      );
+    }
+
     totalRows += data.result.length;
     if (onRows) {
       await onRows(data.result);
@@ -147,16 +170,20 @@ export async function extractEntityPages(
       rows.push(...data.result);
     }
     pagesScanned++;
+    // Cursor só avança DEPOIS de a página ser entregue (onRows/spool) — se a gravação falhar,
+    // o cursor persistido continua apontando para esta página e a retomada não pula registros.
+    nextStart = data.next ?? null;
 
-    cancelled = await onPage(totalRows);
+    cancelled = await onPage(totalRows, nextStart);
     if (cancelled) break;
 
     if (data.next == null || data.result.length === 0) {
       pagesExhausted = true;
+      nextStart = null;
       break;
     }
     start = data.next;
   }
 
-  return { rows, totalRows, pagesScanned, pagesExhausted, cancelled };
+  return { rows, totalRows, pagesScanned, pagesExhausted, cancelled, nextStart };
 }

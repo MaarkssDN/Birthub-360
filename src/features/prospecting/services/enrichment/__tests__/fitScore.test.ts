@@ -213,4 +213,48 @@ describe('computeFitScore', () => {
       expect(result.temperature).toBe('Frio');
     });
   });
+
+  describe('entradas inválidas não geram falso sucesso (FIX-PROSPECCAO-SCORING-20261215)', () => {
+    it('capital/porte NaN, Infinity, negativos, zero ou fracionários são ignorados', () => {
+      for (const input of [
+        { capitalSocial: Number.NaN },
+        { capitalSocial: Number.POSITIVE_INFINITY },
+        { capitalSocial: -50_000 },
+        { employeeCountEstimate: Number.NaN },
+        { employeeCountEstimate: Number.POSITIVE_INFINITY },
+        { employeeCountEstimate: 0 },
+        { employeeCountEstimate: -3 },
+        { employeeCountEstimate: 9.5 },
+      ]) {
+        const result = computeFitScore(input);
+        expect(result.score).toBe(25);
+        expect(result.breakdown).toEqual([]);
+      }
+    });
+
+    it('keyword vazia/espaços não casa com qualquer CNAE', () => {
+      const result = computeFitScore({
+        segmentKeywords: ['', '   '],
+        cnaeDescription: 'Comércio varejista',
+      });
+      expect(result.score).toBe(25);
+      expect(result.breakdown).toEqual([]);
+    });
+
+    it('situação cadastral com espaços é normalizada', () => {
+      expect(computeFitScore({ situacaoCadastral: '  ativa  ' }).score).toBe(55);
+      expect(computeFitScore({ situacaoCadastral: '   ' }).breakdown).toEqual([]);
+    });
+
+    it('é determinístico: mesma entrada, mesma saída', () => {
+      const input = {
+        situacaoCadastral: 'ATIVA',
+        capitalSocial: 50_000,
+        employeeCountEstimate: 20,
+        segmentKeywords: ['transporte'],
+        cnaeDescription: 'Transporte rodoviário',
+      };
+      expect(computeFitScore(input)).toEqual(computeFitScore(input));
+    });
+  });
 });

@@ -9,6 +9,7 @@ import { fetchWithProviderRetry } from '@/lib/enrichment/providerFetch.js';
 import {
   type CrmConnectionConfig,
   type CrmProvider,
+  handleValidateConnectionError,
   type NormalizedLead,
   registerCrmProvider,
 } from '../shared/CrmProvider.js';
@@ -145,8 +146,8 @@ const HubSpotProvider: CrmProvider = {
     try {
       await hubspotRequest('/crm/v3/objects/deals?limit=1', config);
       return true;
-    } catch {
-      return false;
+    } catch (err) {
+      return handleValidateConnectionError(err, 'hubspot');
     }
   },
 };

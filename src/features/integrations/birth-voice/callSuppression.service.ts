@@ -32,6 +32,43 @@ import { prismaOptOutRepository } from '../../cadence/infra/PrismaOptOutReposito
 
 type SuppressionSource = 'call-opt-out' | 'manual' | 'import';
 
+const SUPPRESSION_SOURCES: SuppressionSource[] = ['call-opt-out', 'manual', 'import'];
+
+/**
+ * FIX-CADENCIAS-44: cópia de PDF/planilha/página ou chamador interno/IA traz
+ * tenant/lead/origem em largura total ou com zero-width. O opt-out unificado
+ * já limpa a identidade, mas a `CallSuppression` consultava/gravava crus —
+ * bloqueio legado só nela escapava da consulta em variante e registro novo
+ * em variante gravava em tenant fantasma (bypass de consentimento, R626-2).
+ * NFKC dobra largura total/NBSP para ASCII; zero-width/BOM/hífen suave somem.
+ * Só-invisível vale como ausente.
+ */
+function cleanCopyText(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+function cleanCopyEmail(value: string | null | undefined): string | null {
+  return cleanCopyText(value)?.toLowerCase() ?? null;
+}
+
+/** Motivo/evidência são texto livre: grafia preservada, só o invisível sai. */
+function cleanCopyFreeText(value: string | null | undefined): string | null {
+  if (value == null) return null;
+  const cleaned = value.replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').trim();
+  return cleaned ? cleaned : null;
+}
+
+function cleanSuppressionSource(value: string | null | undefined): SuppressionSource {
+  const cleaned = cleanCopyText(value)?.toLowerCase();
+  return SUPPRESSION_SOURCES.includes(cleaned as SuppressionSource)
+    ? (cleaned as SuppressionSource)
+    : 'manual';
+}
+
 export interface RecordOptOutInput {
   organizationId: string;
   /** Aceita nulo para o chamador não precisar decidir sozinho: `recordOptOut` já recusa e loga. */
@@ -76,19 +113,25 @@ export async function isSuppressed(
   context: SuppressionCheckContext = {},
 ): Promise<boolean> {
   const phoneE164 = normalizeSuppressionKey(phone);
-  const leadId = context.leadId ?? null;
-  const email = context.email ?? null;
+  const leadId = cleanCopyText(context.leadId);
+  const email = cleanCopyEmail(context.email);
+  const cleanOrganizationId = cleanCopyText(organizationId);
+  // Sem tenant real não há prova de elegibilidade para discar: fail-closed,
+  // nunca liberar consultando tenant fantasma/só-invisível.
+  if (!cleanOrganizationId) return true;
 
   if (!phoneE164 && !leadId && !email) return false;
 
   const [suppressionHit, optedOut] = await Promise.all([
     phoneE164
       ? prisma.callSuppression.findUnique({
-          where: { organizationId_phoneE164: { organizationId, phoneE164 } },
+          where: {
+            organizationId_phoneE164: { organizationId: cleanOrganizationId, phoneE164 },
+          },
           select: { id: true },
         })
       : Promise.resolve(null),
-    isOptedOut(prismaOptOutRepository, organizationId, { leadId, email, phoneE164 }, 'voice'),
+    isOptedOut(prismaOptOutRepository, cleanOrganizationId, { leadId, email, phoneE164 }, 'voice'),
   ]);
 
   return suppressionHit !== null || optedOut;
@@ -104,25 +147,30 @@ export async function isSuppressed(
  */
 export async function recordOptOut(input: RecordOptOutInput): Promise<boolean> {
   const phoneE164 = normalizeSuppressionKey(input.phone);
-  if (!phoneE164) {
+  const organizationId = cleanCopyText(input.organizationId);
+  const leadId = cleanCopyText(input.leadId);
+  const source = cleanSuppressionSource(input.source);
+  const reason = cleanCopyFreeText(input.reason);
+  const evidence = cleanCopyFreeText(input.evidence);
+  if (!phoneE164 || !organizationId) {
     logger.warn(
-      { organizationId: input.organizationId, leadId: input.leadId },
+      { organizationId, leadId },
       'Pedido de opt-out recebido para um telefone não normalizável — nada foi bloqueado.',
     );
     return false;
   }
 
   await prisma.callSuppression.upsert({
-    where: { organizationId_phoneE164: { organizationId: input.organizationId, phoneE164 } },
+    where: { organizationId_phoneE164: { organizationId, phoneE164 } },
     // Reentrega do mesmo evento não sobrescreve o motivo original: o primeiro registro é o que
     // tem a evidência mais próxima do pedido real.
     update: {},
     create: {
-      organizationId: input.organizationId,
+      organizationId,
       phoneE164,
-      source: input.source,
-      reason: input.reason ?? null,
-      leadId: input.leadId ?? null,
+      source,
+      reason,
+      leadId,
     },
   });
 
@@ -132,23 +180,23 @@ export async function recordOptOut(input: RecordOptOutInput): Promise<boolean> {
   // de valer porque a escrita unificada falhou (ex.: banco momentaneamente indisponível).
   try {
     await recordUnifiedOptOut(prismaOptOutRepository, {
-      organizationId: input.organizationId,
+      organizationId,
       scope: 'voice',
-      subject: { leadId: input.leadId ?? null, phoneE164 },
+      subject: { leadId, phoneE164 },
       originChannel: 'voice',
-      reason: input.reason ?? null,
-      evidence: input.evidence ?? null,
+      reason,
+      evidence,
       requestedBy: null,
     });
   } catch (error: any) {
     logger.error(
-      { err: error, organizationId: input.organizationId },
+      { err: error, organizationId },
       'Falha ao gravar opt-out unificado (OptOutRecord) — a lista de bloqueio de voz (CallSuppression) já foi gravada e continua valendo.',
     );
   }
 
   logger.info(
-    { organizationId: input.organizationId, leadId: input.leadId, source: input.source },
+    { organizationId, leadId, source },
     'Número adicionado à lista de bloqueio de discagem (opt-out).',
   );
   return true;
@@ -168,8 +216,10 @@ export async function listSuppressions(
   organizationId: string,
   limit = 200,
 ): Promise<SuppressionEntry[]> {
+  const cleanOrganizationId = cleanCopyText(organizationId);
+  if (!cleanOrganizationId) return [];
   return prisma.callSuppression.findMany({
-    where: { organizationId },
+    where: { organizationId: cleanOrganizationId },
     orderBy: { createdAt: 'desc' },
     take: Math.min(Math.max(limit, 1), 500),
     select: {

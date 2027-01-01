@@ -2,5 +2,7 @@ apiVersion: v2
 name: birthhub-360
 description: A Helm chart for Birth Hub 360 B2B Logistics CRM
 type: application
-version: 0.2.0
+version: 0.3.0
+# APIs usadas: policy/v1 PDB, autoscaling/v2, networking.k8s.io/v1.
+kubeVersion: '>=1.25.0-0'
 appVersion: '1.0.0'

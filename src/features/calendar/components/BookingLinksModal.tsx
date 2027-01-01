@@ -5,6 +5,13 @@ import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { Dialog } from '../../../components/ui/Dialog.js';
 import { api } from '../../../lib/api.js';
 import { toast } from '../../../lib/toast.js';
+import {
+  cleanCalendarLabel,
+  cleanCalendarObservations,
+  normalizeBookingLinksSnapshot,
+  normalizeBookingSlugInput,
+  validateBookingLinkForm,
+} from '../calendar.util.js';
 
 interface BookingLink {
   id: string;
@@ -76,7 +83,8 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
     setLoading(true);
     try {
       const res = await api.get<BookingLink[]>('/api/calendar/booking-links');
-      setLinks(res);
+      // Snapshot legado em variante normalizado na carga (FIX-AGENDA-55).
+      setLinks(normalizeBookingLinksSnapshot(res));
     } catch {
       toast.error('Erro ao carregar links de agendamento');
     } finally {
@@ -92,9 +100,19 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validationError = validateBookingLinkForm(form);
+    if (validationError) {
+      toast.error(validationError);
+      return;
+    }
     setCreating(true);
     try {
-      await api.post('/api/calendar/booking-links', form);
+      await api.post('/api/calendar/booking-links', {
+        ...form,
+        title: cleanCalendarLabel(form.title),
+        slug: normalizeBookingSlugInput(form.slug),
+        description: cleanCalendarObservations(form.description),
+      });
       toast.success('Link de agendamento criado com sucesso!');
       fetchLinks();
       setForm({
@@ -145,12 +163,18 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
     }
   };
 
-  const handleCopy = (slug: string) => {
+  const handleCopy = async (slug: string) => {
     const fullUrl = `${window.location.origin}/book/${slug}`;
-    navigator.clipboard.writeText(fullUrl);
-    setCopiedSlug(slug);
-    toast.success('Link público copiado! Envie para o lead no WhatsApp.');
-    setTimeout(() => setCopiedSlug(null), 2500);
+    try {
+      // Sem await, o sucesso era anunciado mesmo quando a cópia falhava
+      // (permissão/contexto inseguro) — falso sucesso.
+      await navigator.clipboard.writeText(fullUrl);
+      setCopiedSlug(slug);
+      toast.success('Link público copiado! Envie para o lead no WhatsApp.');
+      setTimeout(() => setCopiedSlug(null), 2500);
+    } catch {
+      toast.error(`Não foi possível copiar. Link: ${fullUrl}`);
+    }
   };
 
   return (
@@ -230,7 +254,7 @@ export function BookingLinksModal({ isOpen, onClose }: BookingLinksModalProps) {
                     onChange={(e) =>
                       setForm({
                         ...form,
-                        slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                        slug: normalizeBookingSlugInput(e.target.value),
                       })
                     }
                     required

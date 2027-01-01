@@ -34,30 +34,40 @@ export interface AuthenticatedUser {
 }
 
 interface SessionPayload extends AuthenticatedUser {
+  ver?: string;
   iat: number; // emitido em (epoch ms)
   exp: number; // expira em (epoch ms)
 }
 
-function getSessionSecret(): string {
+const MIN_SESSION_SECRET_LENGTH = 32;
+
+function resolveSessionSecret(): string | null {
   const secret = process.env.SESSION_SECRET;
-  if (secret && secret.trim().length >= 16) {
+  if (secret && secret.trim().length >= MIN_SESSION_SECRET_LENGTH) {
     return secret.trim();
   }
-  // Sem SESSION_SECRET (ou segredo curto demais) configurado no ambiente: cai
-  // para um segredo fixo de DESENVOLVIMENTO. Nunca usar isto em produção —
-  // qualquer pessoa com o código-fonte poderia forjar um cookie de admin. O
-  // aviso é impresso a cada processo iniciado sem a variável setada, para não
-  // passar despercebido num deploy real.
+  // AUDIT-AUTH-20261215 (Nera 96) + política MEFESTO (Marcelo, 2026-12-18):
+  // fail-closed fora de development/test, mínimo de 32 caracteres. Antes, sem
+  // SESSION_SECRET válido, o fallback era um segredo fixo conhecido de quem
+  // tem o código-fonte — em produção isso permitia forjar um cookie de admin
+  // (só havia um console.warn). Agora qualquer ambiente que não seja
+  // explicitamente development/test (production, staging, NODE_ENV ausente
+  // ou desconhecido) sem segredo válido não emite nem aceita sessão alguma;
+  // o segredo fixo só existe em development/test.
+  const nodeEnv = process.env.NODE_ENV;
+  if (nodeEnv !== 'development' && nodeEnv !== 'test') {
+    return null;
+  }
   console.warn(
-    '[AUTH] SESSION_SECRET não configurado (ou com menos de 16 caracteres) em process.env — ' +
-      'usando segredo de DESENVOLVIMENTO. Isso é INSEGURO em produção: configure ' +
+    '[AUTH] SESSION_SECRET não configurado (ou com menos de 32 caracteres) em process.env — ' +
+      'usando segredo de DESENVOLVIMENTO (somente em development/test). Configure ' +
       'SESSION_SECRET (string aleatória longa) nas variáveis de ambiente do servidor.',
   );
   return 'dev-insecure-session-secret-do-not-use-in-production';
 }
 
-function sign(data: string): string {
-  return crypto.createHmac('sha256', getSessionSecret()).update(data).digest('base64url');
+function sign(data: string, secret: string): string {
+  return crypto.createHmac('sha256', secret).update(data).digest('base64url');
 }
 
 // --- Emissão / verificação do token (payload.assinatura) --------------------
@@ -71,11 +81,18 @@ export function createSessionToken(
     id: user.id,
     role: user.role,
     company: user.company ?? null,
+    ver: process.env.SESSION_TOKEN_VERSION ?? '1',
     iat: now,
     exp: now + ttlMs,
   };
+  const secret = resolveSessionSecret();
+  if (!secret) {
+    throw new Error(
+      'SESSION_SECRET ausente ou com menos de 32 caracteres fora de development/test — sessão outbound recusada (fail-closed).',
+    );
+  }
   const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const signature = sign(encodedPayload);
+  const signature = sign(encodedPayload, secret);
   return `${encodedPayload}.${signature}`;
 }
 
@@ -96,7 +113,9 @@ export function verifySessionToken(
   const signature = token.slice(dotIndex + 1);
   if (!encodedPayload || !signature) return null;
 
-  const expectedSignature = sign(encodedPayload);
+  const secret = resolveSessionSecret();
+  if (!secret) return null;
+  const expectedSignature = sign(encodedPayload, secret);
   const signatureBuffer = Buffer.from(signature);
   const expectedBuffer = Buffer.from(expectedSignature);
   if (
@@ -113,17 +132,33 @@ export function verifySessionToken(
     return null;
   }
 
+  // FIX-AUTH-8-20261216 (Nera 96): validação estrita do payload. Antes, `iat` não era
+  // conferido (token com vida útil arbitrariamente longa era aceito se assinado) e
+  // `company` aceitava qualquer tipo — um objeto virava '[object Object]' no escopo de
+  // tenant em vez de ser rejeitado. Agora: tipos exatos, iat não-futuro (tolerância de
+  // 60s) e vida útil máxima de SESSION_TTL_MS entre iat e exp.
   if (
     !payload ||
+    typeof payload !== 'object' ||
     typeof payload.exp !== 'number' ||
+    !Number.isFinite(payload.exp) ||
+    typeof payload.iat !== 'number' ||
+    !Number.isFinite(payload.iat) ||
     typeof payload.id !== 'string' ||
     !payload.id ||
     typeof payload.role !== 'string' ||
-    !payload.role
+    !payload.role ||
+    (payload.company !== null &&
+      payload.company !== undefined &&
+      typeof payload.company !== 'string')
   ) {
     return null;
   }
+  if (payload.iat > now + 60_000) return null;
+  if (payload.exp <= payload.iat || payload.exp - payload.iat > SESSION_TTL_MS) return null;
   if (now > payload.exp) return null;
+  // Revogação global (ressalva RBAC #1314): subir SESSION_TOKEN_VERSION invalida snapshots antigos
+  if ((payload.ver ?? '1') !== (process.env.SESSION_TOKEN_VERSION ?? '1')) return null;
 
   return { id: payload.id, role: payload.role, company: payload.company ?? null };
 }
@@ -232,7 +267,8 @@ export function normalizeTenantCompany(value: unknown): string {
     .trim()
     .toLowerCase();
   if (!trimmed) return '';
-  if (trimmed.includes('birthhub') || trimmed.includes('birth hub') || trimmed.includes('360')) {
+  // Aliases exatos: substring colapsava tenants distintos (ressalva RBAC #1314)
+  if (['birthhub', 'birth hub', 'birthhub360', 'birth hub 360'].includes(trimmed)) {
     return 'birthhub360';
   }
   return trimmed;

@@ -1,4 +1,9 @@
-import { MailerNotConfiguredError, sendEmail } from '../../../../lib/email/mailer.js';
+import {
+  effectiveFromEmail,
+  MailerNotConfiguredError,
+  sendEmail,
+} from '../../../../lib/email/mailer.js';
+import { recordSentEmailBestEffort } from '../../../../lib/integrations/email/outboundEmailLog.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
 import {
@@ -50,31 +55,69 @@ export interface VoiceCallPort {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Campo de contato/empresa gravado só com espaços (importação/IA) não é
+ * valor: sem aparar, `whatsapp: '  '` bloqueava o fallback para `phone`
+ * (`??` só cai em null/undefined) e o toque falhava "sem telefone" com
+ * telefone válido cadastrado; `email: '  '` é truthy e ia cru ao provedor.
+ */
+function nonBlank(value: string | null | undefined): string | null {
+  // Idem para artefato invisível de cópia (zero-width/BOM/hífen suave):
+  // contato só com invisível bloqueava o fallback e id de provedor só
+  // com invisível provava envio fantasma (`trim()` não os remove).
+  // FIX-CADENCIAS-39: NFKC dobra largura total/NBSP para ASCII — tenant/lead/
+  // contato/telefone/e-mail copiados de PDF/planilha/página casam a forma
+  // limpa em vez de consultar fantasma (e pular a checagem de opt-out) ou
+  // ir crus ao provedor; só-invisível vale como ausente.
+  const trimmed = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return trimmed ? trimmed : null;
+}
+
+/**
+ * Run com tenant/lead limpos, ou `null` quando algum dos dois é só-invisível:
+ * sem tenant/lead real não há como verificar opt-out nem resolver contato —
+ * fail-closed (R626-2), nunca envio consultando fantasma.
+ */
+function cleanRunIdentity(run: CadenceRunState): CadenceRunState | null {
+  const organizationId = nonBlank(run.organizationId);
+  const leadId = nonBlank(run.leadId);
+  if (!organizationId || !leadId) return null;
+  return { ...run, organizationId, leadId };
+}
+
 async function resolveLeadPhone(organizationId: string, leadId: string): Promise<string | null> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { contact: { select: { whatsapp: true, phone: true } } },
   });
-  return lead?.contact?.whatsapp ?? lead?.contact?.phone ?? null;
+  return nonBlank(lead?.contact?.whatsapp) ?? nonBlank(lead?.contact?.phone);
 }
 
 async function resolveLeadEmail(organizationId: string, leadId: string): Promise<string | null> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { contact: { select: { email: true } } },
   });
-  return lead?.contact?.email ?? null;
+  return nonBlank(lead?.contact?.email);
 }
 
 async function resolveLeadContactId(
   organizationId: string,
   leadId: string,
-): Promise<string | null> {
+): Promise<{ contactId: string | null; unverifiable: boolean }> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: { contactId: true },
   });
-  return lead?.contactId ?? null;
+  const rawContactId = lead?.contactId ?? null;
+  const contactId = nonBlank(rawContactId);
+  // contactId presente mas só-invisível/branco: o interceptor consultaria um
+  // contato fantasma e liberaria — opt-out não verificável é fail-closed,
+  // diferente de lead sem contato vinculado (null), que segue o fluxo atual.
+  return { contactId, unverifiable: rawContactId !== null && contactId === null };
 }
 
 const MEETING_TIME_FORMAT = new Intl.DateTimeFormat('pt-BR', {
@@ -114,16 +157,19 @@ async function resolveCadenceTemplateContext(
   leadId: string,
 ): Promise<Record<string, unknown>> {
   const lead = await prisma.lead.findFirst({
-    where: { id: leadId, organizationId },
+    where: { id: leadId, organizationId, deletedAt: null },
     select: {
       owner: true,
       contact: { select: { name: true } },
       company: { select: { tradeName: true, legalName: true } },
     },
   });
+  // Próxima reunião futura: sem o recorte, um evento 'scheduled' já passado
+  // (nunca marcado como concluído) ou a reunião mais distante preenchiam
+  // meeting_time/meeting_url da confirmação com data/link errados.
   const meeting = await prisma.cadenceCalendarEvent.findFirst({
-    where: { organizationId, leadId, status: 'scheduled' },
-    orderBy: { scheduledStart: 'desc' },
+    where: { organizationId, leadId, status: 'scheduled', scheduledStart: { gte: new Date() } },
+    orderBy: { scheduledStart: 'asc' },
     select: { meetUrl: true, scheduledStart: true },
   });
 
@@ -132,13 +178,13 @@ async function resolveCadenceTemplateContext(
     where: {
       organizationId,
       active: true,
-      ...(lead?.owner ? { userId: lead.owner } : {}),
+      ...(nonBlank(lead?.owner) ? { userId: nonBlank(lead?.owner) as string } : {}),
     },
     select: { slug: true },
   });
-  if (bookingLink?.slug) {
+  if (nonBlank(bookingLink?.slug)) {
     const baseUrl = process.env.APP_URL?.replace(/\/$/, '') || 'https://app.birthub360.com.br';
-    bookingLinkUrl = `${baseUrl}/book/${bookingLink.slug}`;
+    bookingLinkUrl = `${baseUrl}/book/${nonBlank(bookingLink?.slug)}`;
   }
 
   // ONDA-022/P1-01b (templates sanitizados): todo valor interpolado no template passa por
@@ -150,7 +196,10 @@ async function resolveCadenceTemplateContext(
 
   return {
     contact_name: sanitized(lead?.contact?.name ?? null),
-    company_name: sanitized(lead?.company?.tradeName ?? lead?.company?.legalName ?? null),
+    // tradeName só-espaços não bloqueia o fallback para a razão social.
+    company_name: sanitized(
+      nonBlank(lead?.company?.tradeName) ?? nonBlank(lead?.company?.legalName),
+    ),
     meeting_url: sanitized(meeting?.meetUrl ?? null),
     meeting_time: meeting ? MEETING_TIME_FORMAT.format(meeting.scheduledStart) : null,
     booking_link: sanitized(bookingLinkUrl),
@@ -195,14 +244,30 @@ async function renderCadenceTouchContent(
 
 /** Rotas para WhatsApp real. Opt-out é verificado pelo interceptor checkOptOutStatus antes do envio para assegurar bloqueio instantâneo e ausência de vazamento multi-tenant (B-13 e §27). */
 export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
-  async dispatch(touch: CadenceTouch, run: CadenceRunState) {
-    if (!touch.templateRef?.trim()) {
+  async dispatch(touch: CadenceTouch, rawRun: CadenceRunState) {
+    // Template só-invisível é truthy no trim() e enviaria só o sufixo de opt-out.
+    if (!nonBlank(touch.templateRef)) {
       return {
         result: 'failed' as const,
         error: 'Conteúdo da mensagem de cadência não configurado.',
       };
     }
-    const contactId = await resolveLeadContactId(run.organizationId, run.leadId);
+    const run = cleanRunIdentity(rawRun);
+    if (!run) {
+      return {
+        result: 'failed' as const,
+        error:
+          'Run de cadência sem tenant/lead verificável — opt-out não checável, toque não enviado.',
+      };
+    }
+    const { contactId, unverifiable } = await resolveLeadContactId(run.organizationId, run.leadId);
+    if (unverifiable) {
+      return {
+        result: 'failed' as const,
+        error:
+          'Contato do lead sem identificador verificável — opt-out não checável, toque não enviado.',
+      };
+    }
     if (contactId) {
       const optOutCheck = await checkOptOutStatus(contactId, 'whatsapp', run.organizationId);
       if (optOutCheck.blocked) {
@@ -225,6 +290,14 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
     const rendered = await renderCadenceTouchContent(touch, run);
     if ('error' in rendered) {
       return { result: 'failed' as const, error: rendered.error };
+    }
+    // Template não-vazio pode renderizar vazio (placeholder com default ""):
+    // sem esta trava, o lead receberia só o sufixo de opt-out, sem conteúdo.
+    if (!nonBlank(rendered.content)) {
+      return {
+        result: 'failed' as const,
+        error: 'Conteúdo da mensagem de cadência renderizou vazio.',
+      };
     }
     // DEBT-0010: sufixo de opt-out é anexado ao conteúdo REALMENTE enviado — e, por isso, também
     // é o que fica registrado em Activity/TimelineEvent/Bitrix abaixo (registro honesto).
@@ -259,7 +332,7 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
             status: 'Concluida' as never,
             owner: 'Cadência Multicanal',
             date: new Date(),
-            observations: `Toque de cadência WhatsApp enviado (ordem ${touch.order}):\n${messageBody}`,
+            observations: `Toque de cadência WhatsApp despachado para envio, sem confirmação do provedor (ordem ${touch.order}):\n${messageBody}`,
           },
         })
         .catch((err) =>
@@ -273,7 +346,7 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
         .create({
           data: {
             type: 'whatsapp',
-            description: `Disparo de cadência via WhatsApp: "${messageBody.slice(0, 150)}"`,
+            description: `Despacho de cadência via WhatsApp (confirmação do provedor pendente): "${messageBody.slice(0, 150)}"`,
             leadId: run.leadId,
           },
         })
@@ -297,6 +370,15 @@ export const whatsAppCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
         ),
       );
 
+      // sendWhatsAppMessage devolve `true` tanto para envio direto quanto para comando
+      // apenas enfileirado no broker, sem identificador do provedor (contrato de
+      // integrações — residual Luna/G4). O toque avança como despachado, mas NENHUM
+      // registro acima afirma entrega confirmada; providerMessageId segue null de
+      // propósito para não fabricar prova.
+      logger.warn(
+        { organizationId: run.organizationId, leadId: run.leadId, touchOrder: touch.order },
+        'Toque WhatsApp despachado sem identificador/confirmação do provedor (enfileirado ou enviado).',
+      );
       return { result: 'sent' as const, providerMessageId: null };
     } catch (err: any) {
       const message = err instanceof Error ? err.message : String(err);
@@ -326,14 +408,29 @@ function splitSubjectAndBody(
 
 /** Rotas para e-mail real via SMTP (`sendEmail`). Interceptor checkOptOutStatus valida opt-out e consentimento antes do disparo (B-13 e §27). */
 export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
-  async dispatch(touch: CadenceTouch, run: CadenceRunState) {
-    if (!touch.templateRef?.trim()) {
+  async dispatch(touch: CadenceTouch, rawRun: CadenceRunState) {
+    if (!nonBlank(touch.templateRef)) {
       return {
         result: 'failed' as const,
         error: 'Conteúdo da mensagem de cadência não configurado.',
       };
     }
-    const contactId = await resolveLeadContactId(run.organizationId, run.leadId);
+    const run = cleanRunIdentity(rawRun);
+    if (!run) {
+      return {
+        result: 'failed' as const,
+        error:
+          'Run de cadência sem tenant/lead verificável — opt-out não checável, toque não enviado.',
+      };
+    }
+    const { contactId, unverifiable } = await resolveLeadContactId(run.organizationId, run.leadId);
+    if (unverifiable) {
+      return {
+        result: 'failed' as const,
+        error:
+          'Contato do lead sem identificador verificável — opt-out não checável, toque não enviado.',
+      };
+    }
     if (contactId) {
       const optOutCheck = await checkOptOutStatus(contactId, 'email', run.organizationId);
       if (optOutCheck.blocked) {
@@ -363,11 +460,40 @@ export const emailCadenceDispatcher: Pick<CadenceDispatcher, 'dispatch'> = {
       return { result: 'failed' as const, error: 'Lead sem e-mail cadastrado no contato.' };
     }
     const { subject, body: renderedBody } = splitSubjectAndBody(rendered.content, run.sequenceId);
+    // Idem WhatsApp: placeholder com default "" pode esvaziar assunto ou corpo
+    // depois da renderização — e-mail sem assunto/corpo não é toque válido.
+    if (!nonBlank(subject) || !nonBlank(renderedBody)) {
+      return {
+        result: 'failed' as const,
+        error: 'Assunto ou corpo do e-mail de cadência renderizou vazio.',
+      };
+    }
     // DEBT-0010: sufixo de opt-out no corpo — processável pelo webhook de e-mail
     // (`isOptOutKeyword` reconhece "SAIR"/"descadastrar" na réplica do lead).
     const body = `${renderedBody}${EMAIL_OPTOUT_SUFFIX}`;
     try {
-      const { messageId } = await sendEmail({ to: email, subject, text: body });
+      const sendResult = await sendEmail({ to: email, subject, text: body });
+      // messageId só-espaços é truthy mas não é prova do provedor.
+      const messageId = nonBlank(sendResult?.messageId);
+      if (!messageId) {
+        return {
+          result: 'failed' as const,
+          error: 'Envio de e-mail não comprovado: provedor não devolveu messageId.',
+        };
+      }
+
+      // F1 (Agente 55): histórico outbound real em EmailMessage — sem isto a classificação
+      // de resposta só enxergava inbound/cold. Best-effort: o e-mail já saiu.
+      await recordSentEmailBestEffort({
+        organizationId: run.organizationId,
+        messageId,
+        fallbackKey: `cadence:${run.id}:${touch.order}`,
+        fromEmail: effectiveFromEmail(),
+        toEmail: email,
+        subject,
+        body,
+        leadId: run.leadId,
+      });
 
       // Registra Activity e TimelineEvent de saída para visualização no CRM
       await prisma.activity
@@ -444,8 +570,26 @@ export function buildVoiceCadenceDispatcher(
   voicePort: VoiceCallPort,
 ): Pick<CadenceDispatcher, 'dispatch'> {
   return {
-    async dispatch(touch: CadenceTouch, run: CadenceRunState) {
-      const contactId = await resolveLeadContactId(run.organizationId, run.leadId);
+    async dispatch(touch: CadenceTouch, rawRun: CadenceRunState) {
+      const run = cleanRunIdentity(rawRun);
+      if (!run) {
+        return {
+          result: 'failed' as const,
+          error:
+            'Run de cadência sem tenant/lead verificável — opt-out não checável, toque não enviado.',
+        };
+      }
+      const { contactId, unverifiable } = await resolveLeadContactId(
+        run.organizationId,
+        run.leadId,
+      );
+      if (unverifiable) {
+        return {
+          result: 'failed' as const,
+          error:
+            'Contato do lead sem identificador verificável — opt-out não checável, toque não enviado.',
+        };
+      }
       if (contactId) {
         const optOutCheck = await checkOptOutStatus(contactId, 'voice', run.organizationId);
         if (optOutCheck.blocked) {
@@ -467,10 +611,18 @@ export function buildVoiceCadenceDispatcher(
 
       try {
         const result = await voicePort.callLead(run.organizationId, run.leadId, 'sdr');
-        return {
-          result: 'pending' as const,
-          providerMessageId: result.callSid ?? result.sessionId ?? null,
-        };
+        // callSid só-espaços não é prova nem pode bloquear o fallback sessionId.
+        const providerMessageId = nonBlank(result.callSid) ?? nonBlank(result.sessionId);
+        if (!providerMessageId) {
+          // Pending sem identificador persiste como skipped+null, que NÃO conta como
+          // pendência (isPendingConfirmation) — o run re-despacharia a ligação em loop
+          // a cada tick. Sem prova, é falha honesta com política normal de retry.
+          return {
+            result: 'failed' as const,
+            error: 'Ligação não comprovada: provedor de voz não devolveu callSid/sessionId.',
+          };
+        }
+        return { result: 'pending' as const, providerMessageId };
       } catch (err: any) {
         const message = err instanceof Error ? err.message : String(err);
         logger.warn(

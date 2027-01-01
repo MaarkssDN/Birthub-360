@@ -1,28 +1,28 @@
-import type React from 'react';
-import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
-import { motion, MotionConfig, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
-  Sparkles,
-  Shield,
-  Globe,
-  ArrowRight,
-  ChevronDown,
   Activity,
-  Database,
-  Lock,
-  Terminal,
-  Radio,
-  Network,
-  Zap,
-  Server,
+  ArrowRight,
   Bot,
   BrainCircuit,
+  ChevronDown,
+  Database,
+  Globe,
+  Lock,
+  Network,
+  Radio,
+  Server,
+  Shield,
+  Sparkles,
+  Terminal,
+  Zap,
 } from 'lucide-react';
+import { MotionConfig, motion, useReducedMotion, useScroll, useTransform } from 'motion/react';
+import type React from 'react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTheme } from '../../../contexts/ThemeContext.js';
 import './LandingInnovative.css';
-import { useToast, ToastContainer } from '../components/design-system/index.js';
 import { BirthHubLogo } from '../../../components/brand/BirthHubLogo.js';
+import { ToastContainer, useToast } from '../components/design-system/index.js';
 
 // Sophisticated magnetic button component
 const MagneticButton: React.FC<{
@@ -83,23 +83,36 @@ const HolographicCard: React.FC<{
   );
 };
 
-// Real-time data stream visualization
+// Decorative illustrative data stream (labeled as such in the UI; not real metrics).
+// Honors prefers-reduced-motion with a static line and pauses while the tab is hidden.
 const DataStream: React.FC = () => {
-  const [dataPoints, setDataPoints] = useState<number[]>([]);
+  const reducedMotion = useReducedMotion();
+  const [dataPoints, setDataPoints] = useState<number[]>(() =>
+    Array.from({ length: 20 }, (_, i) => 50 + Math.sin(i * 0.7) * 25),
+  );
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setDataPoints((prev) => {
-        const newPoint = Math.random() * 100;
-        const updated = [...prev, newPoint];
-        return updated.slice(-20);
-      });
-    }, 500);
-    return () => clearInterval(interval);
-  }, []);
+    if (reducedMotion) return;
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const tick = () => setDataPoints((prev) => [...prev, Math.random() * 100].slice(-20));
+    const start = () => {
+      if (!interval) interval = setInterval(tick, 500);
+    };
+    const stop = () => {
+      if (interval) clearInterval(interval);
+      interval = null;
+    };
+    const onVisibility = () => (document.hidden ? stop() : start());
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [reducedMotion]);
 
   return (
-    <div className="relative h-24 w-full">
+    <div className="relative h-24 w-full" aria-hidden="true">
       <svg
         className="w-full h-full text-brand-ink dark:text-brand"
         viewBox="0 0 400 100"

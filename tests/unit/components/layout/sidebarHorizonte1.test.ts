@@ -95,12 +95,17 @@ describe('moduleRegistry — 11 módulos oficiais + Hub (navegação modular)', 
     expect(tabsM09).not.toContain('team');
     expect(tabsM09).not.toContain('module-access');
     expect(tabsM09).not.toContain('usage');
-    expect(tabsM09).toContain('settings');
+    // Settings é ADMIN-only (PR #832): sem permissão, nenhum item do M09
+    // aparece — e o módulo some do rail para não-admin.
+    expect(tabsM09).not.toContain('settings');
+    expect(tabsM09).toHaveLength(0);
+    expect(getRailModules(noPerms).map((m) => m.id)).not.toContain('m09');
 
     // Com permissões, os itens restritos voltam.
     const tabsP06All = getVisibleModuleItems(p06, ALL_PERMISSIONS).map((i) => i.tab);
     expect(tabsP06All).toContain('copiloto_ia');
     expect(tabsP06All).toContain('commercial_intelligence');
+    expect(getVisibleModuleItems(m09, ALL_PERMISSIONS).map((i) => i.tab)).toContain('settings');
   });
 
   it('rail expõe os 11 módulos; M10 é informational (mobile) e M11 navega para rota externa', () => {

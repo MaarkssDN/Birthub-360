@@ -330,3 +330,49 @@ describe('sendWhatsAppMessage — consentimento opt-in do titular (PEND-135)', (
     expect(mockSocket.sendMessage).toHaveBeenCalled();
   });
 });
+
+describe('FIX-CADENCIAS-40 — envio central copiado não contorna consentimento', () => {
+  it('tenant/número/lead copiados consultam opt-out e consentimento na forma limpa', async () => {
+    const orgId = await connectFreshOrg();
+    isOptedOutMock.mockResolvedValue(true);
+
+    await expect(
+      sendWhatsAppMessage(
+        `${orgId.replace(/-/g, '－')}\u200b`,
+        '（１１） ９９９９９-８８８８',
+        'Olá!',
+        undefined,
+        {
+          leadId: 'ｌｅａｄ-１\ufeff',
+          email: 'Ａ＠ＥＸＡＭＰＬＥ．ＣＯＭ',
+          requireOptInConsent: true,
+        },
+      ),
+    ).rejects.toMatchObject({ statusCode: 409 });
+
+    expect(isOptedOutMock).toHaveBeenCalledWith(
+      expect.anything(),
+      orgId,
+      expect.objectContaining({
+        leadId: 'lead-1',
+        email: 'a@example.com',
+        phoneE164: '+5511999998888',
+      }),
+      'whatsapp',
+    );
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('tenant/texto só-invisível é erro visível sem enfileirar nem enviar', async () => {
+    const orgId = await connectFreshOrg();
+
+    await expect(sendWhatsAppMessage('\u200b\ufeff', '11999998888', 'Olá!')).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    await expect(sendWhatsAppMessage(orgId, '11999998888', '\u200b\ufeff')).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(enqueueWhatsAppCommandMock).not.toHaveBeenCalled();
+    expect(mockSocket.sendMessage).not.toHaveBeenCalled();
+  });
+});

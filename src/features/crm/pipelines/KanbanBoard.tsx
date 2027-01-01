@@ -24,20 +24,79 @@ export interface KanbanBoardProps {
  * simplesmente desapareceria de todas as colunas — perda visual de dado real. */
 export const UNASSIGNED_STAGE_ID = '__unassigned__';
 
+/**
+ * FIX-PIPELINES-49: snapshot legado/importado (ou eco de cópia) traz id/rótulo em largura
+ * total ou com zero-width — o card caía na coluna "Sem estágio" apesar de o estágio existir,
+ * o mesmo card/estágio nas duas grafias renderizava duplicado e a persistência saía com id
+ * incasável. Identidade e rótulo casam a forma limpa (NFKC dobra fullwidth/NBSP para ASCII,
+ * zero-width/BOM/hífen suave removidos); só-invisível vale como ausente.
+ */
+function cleanKanbanCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeKanbanCard(card: KanbanCardItem): KanbanCardItem {
+  return {
+    ...card,
+    // Id só-invisível não tem forma limpa: preserva a grafia gravada como identidade para o
+    // card não sumir nem colidir com outro quebrado; o movimento dele segue sem casar estágio.
+    id: cleanKanbanCopyText(card.id) || card.id,
+    title: cleanKanbanCopyText(card.title) || 'Sem título',
+    stageId: cleanKanbanCopyText(card.stageId),
+  };
+}
+
+function normalizeKanbanStage(stage: KanbanStageColumn): KanbanStageColumn {
+  return {
+    id: cleanKanbanCopyText(stage.id) || stage.id,
+    name: cleanKanbanCopyText(stage.name) || 'Sem nome',
+  };
+}
+
 export function applyOptimisticStageMove(
   cards: readonly KanbanCardItem[],
   cardId: string,
   targetStageId: string,
 ): { nextCards: KanbanCardItem[]; previousStageId: string | null } {
+  const cleanCardId = cleanKanbanCopyText(cardId) || cardId;
+  const cleanTargetStageId = cleanKanbanCopyText(targetStageId);
   let previousStageId: string | null = null;
-  const nextCards = cards.map((card) => {
-    if (card.id === cardId) {
+  const nextCards = cards.map((rawCard) => {
+    const card = normalizeKanbanCard(rawCard);
+    if (card.id === cleanCardId) {
       previousStageId = card.stageId;
-      return { ...card, stageId: targetStageId };
+      return { ...card, stageId: cleanTargetStageId };
     }
     return card;
   });
   return { nextCards, previousStageId };
+}
+
+/**
+ * FIX-PIPELINES-DEALS-5: snapshot com card/estágio duplicado (join duplicado no backend,
+ * refetch parcial) renderizava o mesmo deal em duas colunas e um movimento mexia nos dois.
+ * Primeira ocorrência vence — determinístico e sem esconder o registro.
+ */
+export function dedupeKanbanCards(cards: readonly KanbanCardItem[]): KanbanCardItem[] {
+  const seen = new Set<string>();
+  return cards.map(normalizeKanbanCard).filter((card) => {
+    if (seen.has(card.id)) return false;
+    seen.add(card.id);
+    return true;
+  });
+}
+
+export function dedupeKanbanStages(stages: readonly KanbanStageColumn[]): KanbanStageColumn[] {
+  const seen = new Set<string>();
+  return stages.map(normalizeKanbanStage).filter((stage) => {
+    if (seen.has(stage.id)) return false;
+    seen.add(stage.id);
+    return true;
+  });
 }
 
 function sameCardSnapshot(a: readonly KanbanCardItem[], b: readonly KanbanCardItem[]): boolean {
@@ -62,7 +121,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   stages,
   onPersistStageMove,
 }) => {
-  const [cards, setCards] = useState<KanbanCardItem[]>(() => [...initialCards]);
+  const [cards, setCards] = useState<KanbanCardItem[]>(() => dedupeKanbanCards(initialCards));
   // Espelho síncrono do estado commitado. Necessário porque o updater de `setCards` pode ser
   // adiado pelo React (fila de atualizações pendente / StrictMode) — ler `previousStageId`
   // de dentro dele deixava a variável `null` e a persistência NUNCA era chamada: o card
@@ -71,9 +130,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   // CardIds com persistência de estágio em voo. Usado no re-sync de props para não apagar
   // um movimento otimista que o servidor ainda não confirmou.
   const pendingMovesRef = useRef(new Map<string, number>());
+  // FIX-PIPELINES-DEALS-5: movimentos do MESMO card são serializados. Sem fila, dois
+  // movimentos em voo persistiam fora de ordem e, se ambos falhassem, o rollback do
+  // segundo devolvia o card a um estágio intermediário que nunca foi persistido
+  // (falso sucesso visual). Na fila, cada movimento lê o estado já assentado do anterior.
+  const moveQueueRef = useRef(new Map<string, Promise<void>>());
   const [rollbackError, setRollbackError] = useState<string | null>(null);
 
-  const stageIdSet = useMemo(() => new Set(stages.map((s) => s.id)), [stages]);
+  const uniqueStages = useMemo(() => dedupeKanbanStages(stages), [stages]);
+  const stageIdSet = useMemo(() => new Set(uniqueStages.map((s) => s.id)), [uniqueStages]);
 
   // Re-sincroniza quando o pai entrega um novo snapshot (refetch, polling, SSE).
   // Preserva o estágio otimista de cards com movimento ainda não confirmado.
@@ -87,7 +152,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         }
       }
     }
-    const synced = initialCards.map((card) => {
+    const synced = dedupeKanbanCards(initialCards).map((card) => {
       const optimisticStage = optimisticStageById.get(card.id);
       return optimisticStage ? { ...card, stageId: optimisticStage } : { ...card };
     });
@@ -109,8 +174,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     }
   }, []);
 
-  const moveCard = useCallback(
-    async (cardId: string, targetStageId: string) => {
+  const executeMove = useCallback(
+    async (rawCardId: string, rawTargetStageId: string) => {
+      const cardId = cleanKanbanCopyText(rawCardId) || rawCardId;
+      const targetStageId = cleanKanbanCopyText(rawTargetStageId);
       setRollbackError(null);
 
       const current = cardsRef.current;
@@ -152,13 +219,32 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     [onPersistStageMove, beginPendingMove, endPendingMove],
   );
 
+  const moveCard = useCallback(
+    (rawCardId: string, targetStageId: string) => {
+      const cardId = cleanKanbanCopyText(rawCardId) || rawCardId;
+      const previous = moveQueueRef.current.get(cardId) ?? Promise.resolve();
+      const queued = previous.then(
+        () => executeMove(cardId, targetStageId),
+        () => executeMove(cardId, targetStageId),
+      );
+      moveQueueRef.current.set(cardId, queued);
+      void queued.finally(() => {
+        if (moveQueueRef.current.get(cardId) === queued) {
+          moveQueueRef.current.delete(cardId);
+        }
+      });
+      return queued;
+    },
+    [executeMove],
+  );
+
   // Colunas visíveis: os estágios reais + bucket "Sem estágio" quando houver card órfão
   // (stageId que não existe em `stages`). Garante que nenhum deal suma do quadro.
   const columns = useMemo<readonly KanbanStageColumn[]>(() => {
     const hasOrphans = cards.some((c) => !stageIdSet.has(c.stageId));
-    if (!hasOrphans) return stages;
-    return [...stages, { id: UNASSIGNED_STAGE_ID, name: 'Sem estágio' }];
-  }, [stages, cards, stageIdSet]);
+    if (!hasOrphans) return uniqueStages;
+    return [...uniqueStages, { id: UNASSIGNED_STAGE_ID, name: 'Sem estágio' }];
+  }, [uniqueStages, cards, stageIdSet]);
 
   const cardsInColumn = useCallback(
     (columnId: string): KanbanCardItem[] => {
@@ -202,7 +288,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   >
                     <div className="font-medium">{card.title}</div>
                     <div className="mt-2 flex gap-1 flex-wrap">
-                      {stages
+                      {uniqueStages
                         .filter((s) => s.id !== card.stageId)
                         .map((target) => (
                           <button

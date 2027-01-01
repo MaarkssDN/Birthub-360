@@ -17,8 +17,10 @@
 #     docker-compose; em produção AWS não havia destino para elas).
 #
 # O que este arquivo faz (mínimo viável, sem re-arquitetar):
-#   1. Guarda o PLATFORM_OPERATOR_TOKEN em SSM Parameter Store (SecureString) —
-#      nunca em user_data/terraform state legível.
+#   1. Lê o PLATFORM_OPERATOR_TOKEN de um SSM SecureString PRÉ-EXISTENTE,
+#      criado fora do Terraform pelo operador — o valor nunca passa por
+#      variável, recurso ou data source do Terraform, logo nunca entra no
+#      state nem em user_data (FIX-IAC-AWS-11).
 #   2. Via AWS SSM (Run Command agendado por associação), instala/configura o
 #      CloudWatch Agent no nó para scrape dos dois /metrics via
 #      "prometheus_config_path" e publica no namespace "BirthHub360/App".
@@ -46,8 +48,14 @@
 #     configurados nos processos app e worker (ver .env.example / DEPLOY_EC2.md).
 
 locals {
-  metrics_enabled = var.app_metrics_enabled && var.app_metrics_operator_token != ""
+  # Sem variável de token: habilitar exige o SecureString pré-existente
+  # (ver cabeçalho/README). Default desligado, sem custo por default.
+  metrics_enabled          = var.app_metrics_enabled
   metrics_token_param_name = "${local.name}/app-metrics/operator-token"
+  # ARN construído sem ler o valor (data aws_ssm_parameter gravaria o
+  # segredo no state — proibido). Nome sem barra inicial: o ARN do SSM é
+  # ...:parameter/<nome>.
+  metrics_token_param_arn = local.metrics_enabled ? "arn:${data.aws_partition.current[0].partition}:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${local.metrics_token_param_name}" : ""
   metrics_namespace       = "BirthHub360/App"
   cw_agent_cluster_name   = "birthhub360-app"
   # Jobs de scrape do prometheus.yaml gerado no nó — o label `job` do Prometheus
@@ -56,18 +64,41 @@ locals {
   metrics_scrape_jobs = ["birthhub-app", "birthhub-worker"]
 }
 
-# --- Token de operador em SSM SecureString (lido pelo nó em runtime) ---
+# --- Token de operador: SecureString PRÉ-EXISTENTE, fora do Terraform ---
+#
+# FIX-IAC-AWS-11: antes este módulo criava aws_ssm_parameter com
+# value da variável de token, gravando o token no state.
+# Agora o operador cria o parâmetro fora do Terraform, antes de habilitar
+# app_metrics_enabled, com o nome exato local.metrics_token_param_name
+# ("<project>-<environment>/app-metrics/operator-token"), tipo SecureString,
+# valor = PLATFORM_OPERATOR_TOKEN da aplicação. O Terraform só referencia
+# nome/ARN (IAM abaixo) e o nó lê o valor em runtime via SSM (documento
+# abaixo). Rotação do token é operação do operador no SSM, sem apply.
+#
+# Migração de state: quem já aplicou com o recurso antigo NÃO perde o
+# parâmetro — o bloco removed abaixo apenas esquece o recurso do state
+# (destroy = false) no próximo plan/apply. Exige Terraform >= 1.7
+# (required_version subido em backend.tf/versions.tf; CI usa 1.9.8).
+# Depois que todos os states passarem por um apply com este bloco, ele pode
+# ser removido numa frente futura. Alternativa manual equivalente, se
+# necessário antes do apply: terraform state rm 'aws_ssm_parameter.app_metrics_token[0]'
+removed {
+  from = aws_ssm_parameter.app_metrics_token
 
-resource "aws_ssm_parameter" "app_metrics_token" {
-  count = local.metrics_enabled ? 1 : 0
-
-  name        = local.metrics_token_param_name
-  description = "PLATFORM_OPERATOR_TOKEN usado pelo CloudWatch Agent para scrape de /metrics (app+worker). PEND-184."
-  type        = "SecureString"
-  value       = var.app_metrics_operator_token
-
-  tags = { Name = "${local.name}-app-metrics-token" }
+  lifecycle {
+    destroy = false
+  }
 }
+
+# Só para montar o ARN do parâmetro sem ler o valor: partição e conta
+# correntes não são segredo. Contados para não custar chamada com o
+# módulo desligado (default).
+data "aws_partition" "current" {
+  count = local.metrics_enabled ? 1 : 0
+}
+
+# aws_caller_identity "current" já declarado em compute.tf (sem count);
+# duplicar aqui quebra o validate (FIX-IAC-AWS-12).
 
 # A role da EC2 já tem CloudWatchAgentServerPolicy (compute.tf). Aqui só o
 # mínimo extra: ler o próprio parâmetro SecureString (e o kms:Decrypt da chave
@@ -80,14 +111,20 @@ data "aws_kms_alias" "ssm" {
 data "aws_iam_policy_document" "app_metrics_token_read" {
   count = local.metrics_enabled ? 1 : 0
 
+  version = "2012-10-17" # idem FIX-IAC-AWS-57 (compute.tf)
+  # FIX-IAC-AWS-63: ausencia explicita — sem source/override/policy_id
+  # (idem documento de assume-role em compute.tf).
+
   statement {
     sid       = "ReadMetricsOperatorToken"
+    effect    = "Allow" # idem FIX-IAC-AWS-57
     actions   = ["ssm:GetParameter"]
-    resources = [aws_ssm_parameter.app_metrics_token[0].arn]
+    resources = [local.metrics_token_param_arn]
   }
 
   statement {
     sid       = "DecryptSsmManagedKey"
+    effect    = "Allow" # idem FIX-IAC-AWS-57
     actions   = ["kms:Decrypt"]
     resources = [data.aws_kms_alias.ssm[0].target_key_arn]
   }
@@ -109,6 +146,16 @@ resource "aws_ssm_document" "app_metrics_agent" {
   name            = "${local.name}-app-metrics-agent"
   document_type   = "Command"
   document_format = "YAML"
+  # FIX-IAC-AWS-58: default explicito — documento nao compartilhado com
+  # nenhuma outra conta (permissions vazio); compartilhar documento que
+  # le o token de metricas e decisao operacional separada.
+  permissions = {}
+  # FIX-IAC-AWS-59: ausencia explicita — sem target_type nem
+  # version_name (documento Command generico, versao numerada do
+  # servico); ausencia travada em teste.
+  # FIX-IAC-AWS-63: ausencia explicita — sem attachments_source:
+  # documento so com o content abaixo, sem anexo externo (S3/GitHub)
+  # executado no no. Ausencia travada em teste.
 
   content = yamlencode({
     schemaVersion = "2.2"
@@ -150,7 +197,10 @@ resource "aws_ssm_document" "app_metrics_agent" {
                   static_configs:
                     - targets: ['127.0.0.1:${var.app_metrics_worker_port}']
               PROM
-              sed -i "s|__OPERATOR_TOKEN__|${TOKEN}|g" "$AGENT_ETC/prometheus.yaml"
+              sed -i "s|__OPERATOR_TOKEN__|$${TOKEN}|g" "$AGENT_ETC/prometheus.yaml"
+              # Token em claro só para root (agente roda como root): sem leitura p/ outros.
+              chmod 600 "$AGENT_ETC/prometheus.yaml"
+              unset TOKEN
 
               # 3) amazon-cloudwatch-agent.json — namespace próprio + ClusterName
               #    (exigido pelo coletor prometheus do CW Agent) + InstanceId.
@@ -163,7 +213,7 @@ resource "aws_ssm_document" "app_metrics_agent" {
                 "metrics": {
                   "namespace": "${local.metrics_namespace}",
                   "append_dimensions": {
-                    "InstanceId": "\${aws:InstanceId}"
+                    "InstanceId": "$${aws:InstanceId}"
                   },
                   "aggregation_dimensions": [["ClusterName"]],
                   "metrics_collected": {
@@ -224,6 +274,29 @@ resource "aws_ssm_association" "app_metrics_agent" {
   # `wait_for_success_timeout_seconds` é o argumento real de aws_ssm_association
   # (não existe `wait_until_success`); 600s cobre dnf install + fetch-config.
   wait_for_success_timeout_seconds = 600
+  # FIX-IAC-AWS-52: defaults explicitos — severidade de compliance nao
+  # especificada e associacao tambem roda fora de janela cron (nao ha
+  # schedule_expression); mudar qualquer um e decisao separada.
+  compliance_severity         = "UNSPECIFIED"
+  apply_only_at_cron_interval = false
+  # FIX-IAC-AWS-55: defaults explicitos — associacao na versao padrao
+  # do documento, sync de compliance automatico e sem parametros;
+  # fixar versao, desligar o sync ou passar parametro e decisao
+  # operacional separada.
+  document_version = "$DEFAULT"
+  sync_compliance  = "AUTO"
+  parameters       = {}
+  # FIX-IAC-AWS-58: ausencia explicita — sem output_location (saida da
+  # associacao nao e gravada em bucket S3; custo e dado operacional
+  # fora do no); ausencia travada em teste.
+  # FIX-IAC-AWS-59: ausencia explicita — sem schedule_expression (roda
+  # na criacao/atualizacao, sem cadencia cron), sem association_name
+  # proprio e sem tetos max_concurrency/max_errors; agendar a
+  # associacao mudaria quando o agente e reconfigurado.
+  # FIX-IAC-AWS-63: ausencia explicita — sem
+  # automation_target_parameter_name (associacao de documento Command
+  # nos targets acima, nao de automacao com parametro de alvo).
+  # Ausencia travada em teste.
 }
 
 # --- Alarmes de aplicação (métricas que o CW Agent publica de /metrics) ---
@@ -247,10 +320,18 @@ resource "aws_cloudwatch_metric_alarm" "app_worker_down" {
   statistic           = "Minimum"
   threshold           = 1
   treat_missing_data  = "breaching"
-  alarm_description   = "Worker BullMQ dedicado sem reportar birthhub360_worker_up=1 por 10min (processo fora ou /metrics do worker inacessível). Ver RUNBOOK → 'Worker dedicado sem observabilidade'."
-  dimensions          = { ClusterName = local.cw_agent_cluster_name, job = "birthhub-worker" }
-  alarm_actions       = [aws_sns_topic.alarms.arn]
-  ok_actions          = [aws_sns_topic.alarms.arn]
+  # FIX-IAC-AWS-63: ausencia explicita — sem metric_query nos tres
+  # alarmes de aplicacao (idem alarmes da EC2 em observability.tf).
+  # FIX-IAC-AWS-43: idem alarmes da EC2 (FIX-IAC-AWS-42) — acoes ligadas e
+  # datapoints_to_alarm igual a evaluation_periods.
+  actions_enabled                       = true
+  insufficient_data_actions             = []         # idem FIX-IAC-AWS-51
+  evaluate_low_sample_count_percentiles = "evaluate" # idem FIX-IAC-AWS-56
+  datapoints_to_alarm                   = 2
+  alarm_description                     = "Worker BullMQ dedicado sem reportar birthhub360_worker_up=1 por 10min (processo fora ou /metrics do worker inacessível). Ver RUNBOOK → 'Worker dedicado sem observabilidade'."
+  dimensions                            = { ClusterName = local.cw_agent_cluster_name, job = "birthhub-worker" }
+  alarm_actions                         = [aws_sns_topic.alarms.arn]
+  ok_actions                            = [aws_sns_topic.alarms.arn]
 
   tags = { Name = "${local.name}-app-worker-down" }
 }
@@ -271,10 +352,16 @@ resource "aws_cloudwatch_metric_alarm" "app_redis_down" {
   statistic           = "Minimum"
   threshold           = 1
   treat_missing_data  = "notBreaching"
-  alarm_description   = "Conexão Redis (role=bullmq) reportada como não-ready por 10min no job ${each.key}. Filas podem estar travadas — ver RUNBOOK → 'Fila travada'."
-  dimensions          = { ClusterName = local.cw_agent_cluster_name, job = each.key, role = "bullmq" }
-  alarm_actions       = [aws_sns_topic.alarms.arn]
-  ok_actions          = [aws_sns_topic.alarms.arn]
+  # FIX-IAC-AWS-43: idem alarmes da EC2 (FIX-IAC-AWS-42) — acoes ligadas e
+  # datapoints_to_alarm igual a evaluation_periods.
+  actions_enabled                       = true
+  insufficient_data_actions             = []         # idem FIX-IAC-AWS-51
+  evaluate_low_sample_count_percentiles = "evaluate" # idem FIX-IAC-AWS-56
+  datapoints_to_alarm                   = 2
+  alarm_description                     = "Conexão Redis (role=bullmq) reportada como não-ready por 10min no job ${each.key}. Filas podem estar travadas — ver RUNBOOK → 'Fila travada'."
+  dimensions                            = { ClusterName = local.cw_agent_cluster_name, job = each.key, role = "bullmq" }
+  alarm_actions                         = [aws_sns_topic.alarms.arn]
+  ok_actions                            = [aws_sns_topic.alarms.arn]
 
   tags = { Name = "${local.name}-app-redis-down-${each.key}" }
 }
@@ -294,10 +381,16 @@ resource "aws_cloudwatch_metric_alarm" "app_db_pool_saturated" {
   statistic           = "Maximum"
   threshold           = 0
   treat_missing_data  = "notBreaching"
-  alarm_description   = "Pool Postgres (pg.Pool) com requisições em espera (>0) em janela de 5min no job ${each.key} — risco de timeout em cascata. Cruzar com pg_pool_total/idle_connections."
-  dimensions          = { ClusterName = local.cw_agent_cluster_name, job = each.key }
-  alarm_actions       = [aws_sns_topic.alarms.arn]
-  ok_actions          = [aws_sns_topic.alarms.arn]
+  # FIX-IAC-AWS-43: idem alarmes da EC2 (FIX-IAC-AWS-42) — acoes ligadas e
+  # datapoints_to_alarm igual a evaluation_periods.
+  actions_enabled                       = true
+  insufficient_data_actions             = []         # idem FIX-IAC-AWS-51
+  evaluate_low_sample_count_percentiles = "evaluate" # idem FIX-IAC-AWS-56
+  datapoints_to_alarm                   = 1
+  alarm_description                     = "Pool Postgres (pg.Pool) com requisições em espera (>0) em janela de 5min no job ${each.key} — risco de timeout em cascata. Cruzar com pg_pool_total/idle_connections."
+  dimensions                            = { ClusterName = local.cw_agent_cluster_name, job = each.key }
+  alarm_actions                         = [aws_sns_topic.alarms.arn]
+  ok_actions                            = [aws_sns_topic.alarms.arn]
 
   tags = { Name = "${local.name}-app-db-pool-saturated-${each.key}" }
 }

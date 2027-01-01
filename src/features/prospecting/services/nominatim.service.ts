@@ -50,7 +50,11 @@ async function fetchNominatim(query: string, count: number): Promise<NominatimPl
     throw new Error(`Nominatim HTTP ${res.status}`);
   }
 
-  return res.json();
+  const data: unknown = await res.json().catch(() => null);
+  // Corpo fora do contrato (objeto de erro, HTML convertido) não derruba o chamador.
+  return Array.isArray(data)
+    ? data.filter((item): item is NominatimPlace => !!item && typeof item === 'object')
+    : [];
 }
 
 /** Busca candidatos reais de empresas por categoria+região via OpenStreetMap Nominatim. */

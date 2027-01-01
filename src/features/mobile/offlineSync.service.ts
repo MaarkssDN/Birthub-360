@@ -10,6 +10,7 @@
 import { api } from '../../lib/api.js';
 import { createDefaultOfflineStorage } from './services/encryptedOfflineStorage.service.js';
 import type { StorageAdapter } from './services/offlineStorageAdapter.js';
+import { offlineScopeGuard } from './offlineScopeGuard.js';
 
 export { LocalStorageAdapter, type StorageAdapter } from './services/offlineStorageAdapter.js';
 
@@ -57,6 +58,12 @@ export interface OfflineQueueItem<TPayload = unknown> {
   lastError?: string;
   temporaryId?: string;
   dependsOnTempId?: string;
+  /**
+   * Dono (userId) da sessão que enfileirou o item (ID223/Sasha 88). Sync sob
+   * sessão de outro dono NÃO envia o item (quarentena fail-closed); item
+   * legado sem dono também não sai sob sessão identificada.
+   */
+  ownerId?: string;
   meta?: Record<string, unknown>;
 }
 
@@ -495,6 +502,13 @@ export class OfflineSyncService {
     meta?: Record<string, unknown>;
   }): Promise<OfflineQueueItem<T>> {
     await this.ready;
+    if (offlineScopeGuard.isInvalidated()) {
+      // Sessão pendente/deslogada/em transição (ID223): não enfileirar sem
+      // dono confirmado; a guarda só reabre com sessão autenticada.
+      throw new Error(
+        'Fila offline fechada: sessão em transição ou encerrada (offlineScopeGuard).',
+      );
+    }
     const item: OfflineQueueItem<T> = {
       id: generateTemporaryId('op'),
       // Chave estável gerada UMA vez no enqueue: persiste com o item e é reenviada
@@ -510,6 +524,7 @@ export class OfflineSyncService {
       maxRetries: this.maxRetries,
       temporaryId: params.temporaryId,
       dependsOnTempId: params.dependsOnTempId,
+      ownerId: offlineScopeGuard.currentOwner() ?? undefined,
       meta: params.meta,
     };
 
@@ -682,6 +697,16 @@ export class OfflineSyncService {
    */
   public async syncQueue(): Promise<SyncResult> {
     await this.ready;
+    if (offlineScopeGuard.isInvalidated()) {
+      // Sessão pendente/deslogada/em transição (ID223): transporte fechado.
+      return {
+        processed: 0,
+        succeeded: 0,
+        failed: 0,
+        remaining: this.getPendingCount(),
+        errors: [],
+      };
+    }
     if (!this.isOnline()) {
       const pendingCount = this.getPendingCount();
       return {
@@ -717,6 +742,18 @@ export class OfflineSyncService {
 
     try {
       for (const item of pendingItems) {
+        // Logout/transição de sessão no meio do sync (ID223): nenhum item
+        // novo sai sob sessão encerrada; o já enviado não é recolhível.
+        if (offlineScopeGuard.isInvalidated()) {
+          break;
+        }
+        // Isolamento entre contas no mesmo dispositivo (ID223/Sasha 88):
+        // item de outro dono — ou legado sem dono — nunca sai sob a sessão
+        // vigente; fica em quarentena na fila (não é enviado nem apagado).
+        const sessionOwner = offlineScopeGuard.currentOwner();
+        if (sessionOwner && item.ownerId !== sessionOwner) {
+          continue;
+        }
         // Verifica se a conexão caiu no meio do processo
         if (!this.isOnline()) {
           break;
@@ -835,11 +872,19 @@ export class OfflineSyncService {
    * Limpa todas as operações e mapeamentos da fila offline.
    */
   public async clearQueue(): Promise<void> {
+    const generation = offlineScopeGuard.currentToken();
     await this.ready;
+    // Expurgo tardio da sessão anterior não pode apagar a fila da sessão
+    // nova (ID223/Sasha 88): se a guarda já foi liberada para outra sessão
+    // enquanto o expurgo aguardava, aborta — itens do dono anterior ficam
+    // em quarentena pelo vínculo de dono no sync, sem vazar nem sumir.
+    if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
+      return;
+    }
     this.queue = [];
     this.idMap.clear();
-    void this.storage.removeItem(this.storageKey);
-    void this.storage.removeItem(this.idMapKey);
+    await this.storage.removeItem(this.storageKey);
+    await this.storage.removeItem(this.idMapKey);
     this.emit({ type: 'queue_cleared' });
   }
 

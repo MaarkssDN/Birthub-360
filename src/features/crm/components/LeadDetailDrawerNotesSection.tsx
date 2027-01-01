@@ -1,6 +1,11 @@
 import { Clock, FileText, Loader2, Send } from 'lucide-react';
 import type { FormEvent } from 'react';
 import type { Lead } from '../../../types/index.js';
+import {
+  leadNoteDateLabel,
+  leadNoteDraftIsEmpty,
+  normalizeLeadNotes,
+} from './leadDrawerSectionsCopy.js';
 
 interface LeadDetailDrawerNotesSectionProps {
   lead: Lead;
@@ -33,7 +38,7 @@ export function LeadDetailDrawerNotesSection({
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={savingNote || !noteText.trim()}
+            disabled={savingNote || leadNoteDraftIsEmpty(noteText)}
             className="px-4 py-2 bg-brand-active hover:brightness-110 text-on-brand rounded-xl text-xs font-bold transition-colors disabled:opacity-50 flex items-center gap-1.5"
           >
             {savingNote ? (
@@ -47,11 +52,11 @@ export function LeadDetailDrawerNotesSection({
       </form>
 
       <div className="space-y-3">
-        {lead.internalNotes?.map((n) => (
+        {normalizeLeadNotes(lead.internalNotes).map((n) => (
           <div key={n.id} className="p-3 bg-surface-2/40 rounded-2xl border border-line space-y-1">
             <p className="text-xs text-ink whitespace-pre-wrap">{n.content}</p>
             <span className="text-[10px] text-ink-2 flex items-center gap-1">
-              <Clock className="w-3 h-3" /> {new Date(n.createdAt).toLocaleString()}
+              <Clock className="w-3 h-3" /> {leadNoteDateLabel(n.createdAt)}
             </span>
           </div>
         ))}

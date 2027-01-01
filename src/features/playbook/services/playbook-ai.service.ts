@@ -27,8 +27,129 @@ export interface GeneratedPlaybookChapter {
   checklistForSuccess: string[];
 }
 
+/**
+ * Cópia de PDF/planilha/página traz rótulo em largura total ou com
+ * zero-width (`Ｐｒｅçｏ`, `ＳＤＲ`, `Tópico\u200B`): a entrada ia crua para
+ * o prompt e para o capítulo de fallback, e a saída da IA voltava crua —
+ * título incasável, item só-invisível nas listas e script quebrado passavam
+ * como capítulo válido (FIX-PLAYBOOKS-37; os geradores de objeções/Playbook
+ * Vivo já limpavam a saída na frente 36, este não). Rótulo casa a forma
+ * limpa (NFKC dobra fullwidth/NBSP para ASCII, zero-width/BOM/hífen suave
+ * removidos); texto livre preserva a grafia e perde só o invisível.
+ * Só-invisível vale como ausente.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim()
+    : '';
+}
+function cleanFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(INVISIBLE_COPY_CHARS, '').trim() : '';
+}
+function cleanFreeTextList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(cleanFreeText).filter(Boolean) : [];
+}
+
+const TARGET_AUDIENCES = ['SDR', 'Closer', 'Onboarding', 'CS'] as const;
+function cleanTargetAudience(value: unknown): PlaybookChapterInput['targetAudience'] | null {
+  const cleaned = cleanCopyText(value).toLowerCase();
+  return TARGET_AUDIENCES.find((audience) => audience.toLowerCase() === cleaned) ?? null;
+}
+
+function cleanChapterInput(input: PlaybookChapterInput): PlaybookChapterInput {
+  const topic = cleanCopyText(input?.topic);
+  const industrySegment = cleanCopyText(input?.industrySegment);
+  const targetAudience = cleanTargetAudience(input?.targetAudience);
+  if (!topic || !industrySegment || !targetAudience) {
+    throw new Error(
+      'Parâmetros do capítulo incompletos: tópico, público-alvo e segmento reais são obrigatórios.',
+    );
+  }
+  const winningPatternsObserved = cleanFreeTextList(input.winningPatternsObserved);
+  return {
+    topic,
+    targetAudience,
+    industrySegment,
+    ...(winningPatternsObserved.length > 0 ? { winningPatternsObserved } : {}),
+  };
+}
+
+/** Capítulo da IA sem título/persona ou sem nenhum conteúdo real nas listas
+ * não é capítulo: devolve `null` e o chamador cai no fallback, nunca
+ * sucesso quebrado. Item/script sem campo real é descartado sem derrubar
+ * os demais. */
+function cleanGeneratedChapter(candidate: unknown): GeneratedPlaybookChapter | null {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const raw = candidate as Record<string, unknown>;
+  const spin =
+    raw.diagnosticQuestionsSpin && typeof raw.diagnosticQuestionsSpin === 'object'
+      ? (raw.diagnosticQuestionsSpin as Record<string, unknown>)
+      : {};
+  const chapter: GeneratedPlaybookChapter = {
+    title: cleanCopyText(raw.title),
+    targetPersona: cleanCopyText(raw.targetPersona),
+    diagnosticQuestionsSpin: {
+      situation: cleanFreeTextList(spin.situation),
+      problem: cleanFreeTextList(spin.problem),
+      implication: cleanFreeTextList(spin.implication),
+      needPayoff: cleanFreeTextList(spin.needPayoff),
+    },
+    objectionTurnaroundScripts: (Array.isArray(raw.objectionTurnaroundScripts)
+      ? raw.objectionTurnaroundScripts
+      : []
+    ).flatMap((script) => {
+      if (!script || typeof script !== 'object') return [];
+      const fields = script as Record<string, unknown>;
+      const cleaned = {
+        customerSays: cleanFreeText(fields.customerSays),
+        recommendedReply: cleanFreeText(fields.recommendedReply),
+        psychologicalRationale: cleanFreeText(fields.psychologicalRationale),
+      };
+      return Object.values(cleaned).every(Boolean) ? [cleaned] : [];
+    }),
+    goldenRules: cleanFreeTextList(raw.goldenRules),
+    checklistForSuccess: cleanFreeTextList(raw.checklistForSuccess),
+  };
+  const spinCount = Object.values(chapter.diagnosticQuestionsSpin).reduce(
+    (total, questions) => total + questions.length,
+    0,
+  );
+  const hasContent =
+    spinCount > 0 &&
+    chapter.objectionTurnaroundScripts.length > 0 &&
+    chapter.goldenRules.length > 0 &&
+    chapter.checklistForSuccess.length > 0;
+  return chapter.title && chapter.targetPersona && hasContent ? chapter : null;
+}
+
+function fallbackChapter(input: PlaybookChapterInput): GeneratedPlaybookChapter {
+  return {
+    title: input.topic,
+    targetPersona: input.industrySegment,
+    diagnosticQuestionsSpin: {
+      situation: ['Quantos veículos compõem a frota?'],
+      problem: ['Quais as maiores dificuldades na gestão diária?'],
+      implication: ['Qual o impacto no faturamento?'],
+      needPayoff: ['Como a automação melhoraria o resultado?'],
+    },
+    objectionTurnaroundScripts: [
+      {
+        customerSays: 'Preciso pensar.',
+        recommendedReply: 'Com certeza. Qual ponto principal você gostaria de analisar?',
+        psychologicalRationale: 'Isola a objeção oculta.',
+      },
+    ],
+    goldenRules: ['Sempre faça perguntas abertas.'],
+    checklistForSuccess: ['Revisar histórico antes do contato.'],
+  };
+}
+
 export class PlaybookAiService {
-  async generatePlaybookChapter(input: PlaybookChapterInput): Promise<GeneratedPlaybookChapter> {
+  async generatePlaybookChapter(rawInput: PlaybookChapterInput): Promise<GeneratedPlaybookChapter> {
+    // Entrada só-invisível/fora do domínio é erro visível antes de gastar
+    // chamada de IA — nunca capítulo de fallback com título invisível.
+    const input = cleanChapterInput(rawInput);
     const model = getAiModel('local-llama3-fast', 0.2, 'playbook-ai');
     const startTime = Date.now();
 
@@ -70,28 +191,20 @@ Retorne SEMPRE e APENAS um JSON válido no formato:
         promptId: 'playbook-generation',
       });
 
-      return cleanAndParseJson<GeneratedPlaybookChapter>(response.content);
+      const chapter = cleanGeneratedChapter(
+        cleanAndParseJson<GeneratedPlaybookChapter>(response.content),
+      );
+      if (!chapter) {
+        logger.warn(
+          { topic: input.topic },
+          'Capítulo do playbook sem conteúdo real na saída da IA, usando fallback.',
+        );
+        return fallbackChapter(input);
+      }
+      return chapter;
     } catch (error: any) {
       logger.error({ err: error }, 'Erro ao gerar capítulo do playbook');
-      return {
-        title: input.topic,
-        targetPersona: input.industrySegment,
-        diagnosticQuestionsSpin: {
-          situation: ['Quantos veículos compõem a frota?'],
-          problem: ['Quais as maiores dificuldades na gestão diária?'],
-          implication: ['Qual o impacto no faturamento?'],
-          needPayoff: ['Como a automação melhoraria o resultado?'],
-        },
-        objectionTurnaroundScripts: [
-          {
-            customerSays: 'Preciso pensar.',
-            recommendedReply: 'Com certeza. Qual ponto principal você gostaria de analisar?',
-            psychologicalRationale: 'Isola a objeção oculta.',
-          },
-        ],
-        goldenRules: ['Sempre faça perguntas abertas.'],
-        checklistForSuccess: ['Revisar histórico antes do contato.'],
-      };
+      return fallbackChapter(input);
     }
   }
 }

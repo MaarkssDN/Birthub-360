@@ -66,7 +66,7 @@ export async function updateCompanyProfileEmbedding(
   companyId: string,
   organizationId: string,
 ): Promise<boolean> {
-  if (!organizationId) return false;
+  if (!companyId?.trim() || !organizationId?.trim()) return false;
   try {
     const company = await prisma.company.findFirst({ where: { id: companyId, organizationId } });
     if (!company) return false;
@@ -75,16 +75,18 @@ export async function updateCompanyProfileEmbedding(
     if (!text.trim()) return false;
 
     const vector = await generateEmbedding(text);
+    if (!vector?.length || !vector.every((v) => Number.isFinite(v))) return false;
     const vectorString = `[${vector.join(',')}]`;
 
-    await withRlsContext(
+    const affected = await withRlsContext(
       (tx) => tx.$executeRaw`
             UPDATE "Company"
             SET "profileEmbedding" = ${vectorString}::vector
             WHERE id = ${companyId} AND "organizationId" = ${organizationId}
         `,
     );
-    return true;
+    // Zero linhas afetadas (tenant divergente/RLS) não é sucesso.
+    return affected === 1;
   } catch (error: any) {
     logger.error({ err: error, companyId }, 'Falha ao gerar embedding de perfil da empresa');
     return false;
@@ -113,10 +115,12 @@ export async function computeLookalikeScore(
   companyId: string,
   organizationId: string,
 ): Promise<LookalikeScoreResult | null> {
-  if (!organizationId) return null;
+  if (!companyId?.trim() || !organizationId?.trim()) return null;
 
   try {
-    await updateCompanyProfileEmbedding(companyId, organizationId);
+    // Se o embedding atual não foi gravado, não pontuar sobre embedding antigo (falso sucesso).
+    const embedded = await updateCompanyProfileEmbedding(companyId, organizationId);
+    if (!embedded) return null;
 
     // Ambos os SELECTs abaixo rodam via withRlsContext pelo mesmo motivo de
     // updateCompanyProfileEmbedding acima: $queryRaw não passa pela extensão $allOperations
@@ -139,14 +143,19 @@ export async function computeLookalikeScore(
             WHERE c."organizationId" = ${organizationId}
               AND c.id != ${companyId}
               AND c."profileEmbedding" IS NOT NULL
+              AND l."organizationId" = ${organizationId}
               AND l.status = 'Negócios Ganhos'
             ORDER BY c.id, similarity DESC
         `,
     );
 
-    if (matches.length < MIN_REFERENCE_COMPANIES) return null;
+    const validMatches = matches.filter((m) => Number.isFinite(m.similarity));
+    if (validMatches.length < MIN_REFERENCE_COMPANIES) return null;
 
-    const top = [...matches].sort((a, b) => b.similarity - a.similarity).slice(0, TOP_K_MATCHES);
+    // Desempate determinístico por id: mesma entrada, mesma saída, independente da ordem do banco.
+    const top = [...validMatches]
+      .sort((a, b) => b.similarity - a.similarity || a.id.localeCompare(b.id))
+      .slice(0, TOP_K_MATCHES);
     const avgSimilarity = top.reduce((sum, m) => sum + m.similarity, 0) / top.length;
     const score = Math.round(Math.max(0, Math.min(1, avgSimilarity)) * 100);
 
@@ -159,13 +168,14 @@ export async function computeLookalikeScore(
       })),
     };
 
-    await prisma.company.update({
-      where: { id: companyId },
+    const updated = await prisma.company.updateMany({
+      where: { id: companyId, organizationId },
       data: {
         lookalikeScore: result.score,
         lookalikeTopMatches: result.matches as unknown as Prisma.InputJsonValue,
       },
     });
+    if (updated.count !== 1) return null;
 
     return result;
   } catch (error: any) {

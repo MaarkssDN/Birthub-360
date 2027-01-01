@@ -26,39 +26,28 @@ afterAll(() => {
 });
 
 describe('LandingHero (hero-n1)', () => {
-  it('renderiza a manchete editorial e o centro de comando', () => {
+  it('renderiza a proposta principal e o centro de comando simulado', () => {
     render(<LandingHero {...baseProps} />);
 
     expect(
-      screen.getByRole('heading', { name: /Dados que conectam/i }),
+      screen.getByRole('heading', { name: /Veja onde suas vendas travam/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('Centro de comando')).toBeInTheDocument();
-    expect(screen.getByText('Pipeline comercial')).toBeInTheDocument();
-    expect(screen.getByText('Copiloto IA')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent(/demonstração/i);
+    expect(screen.getByText('Etapas do funil')).toBeInTheDocument();
+    expect(screen.getByText('Próxima ação sugerida')).toBeInTheDocument();
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
   });
 
-  it('dispara os callbacks dos CTAs', () => {
+  it('dispara os callbacks principais do hero e replay', () => {
     render(<LandingHero {...baseProps} />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Simular ROI/i }));
-    expect(baseProps.onOpenRoiSimulator).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('button', { name: /Acessar Plataforma/i }));
-    expect(baseProps.onGoToLogin).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: /Ver demo interativa/i }));
+    expect(baseProps.onOpenCommandSandbox).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: /Reproduzir sequência/i }));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      /Reproduzindo sequência/i,
-    );
-  });
-
-  it('mostra nota de variante B quando abVariant=B', () => {
-    render(<LandingHero {...baseProps} abVariant="B" />);
-
     expect(
-      screen.getByText(/Multiplique a capacidade de vendas/i),
-    ).toBeInTheDocument();
+      screen.getAllByRole('status').some((el) => /Reproduzindo sequência/i.test(el.textContent ?? '')),
+    ).toBe(true);
   });
 });
 
@@ -79,7 +68,7 @@ describe('HeroEditorialHeadline', () => {
     vi.useFakeTimers();
     try {
       const onPrimary = vi.fn();
-      const { container } = renderHeadline({ onPrimaryCtaClick: onPrimary });
+      renderHeadline({ onPrimaryCtaClick: onPrimary });
 
       const demoSection = document.createElement('div');
       demoSection.id = 'demonstracao';
@@ -88,7 +77,7 @@ describe('HeroEditorialHeadline', () => {
       demoSection.appendChild(leadInput);
       document.body.appendChild(demoSection);
 
-      fireEvent.click(screen.getByRole('link', { name: /Agendar demonstração/i }));
+      fireEvent.click(screen.getByRole('link', { name: /Solicitar demonstração/i }));
 
       expect(onPrimary).toHaveBeenCalledTimes(1);
       expect(demoSection.scrollIntoView).toHaveBeenCalledWith({
@@ -110,14 +99,13 @@ describe('HeroEditorialHeadline', () => {
   it('cai no comportamento padrão quando a âncora não existe', () => {
     renderHeadline();
 
-    const link = screen.getByRole('link', { name: /Conhecer os 11 módulos/i });
-    // Sem elemento #destaques no documento, o clique não deve quebrar
+    const link = screen.getByRole('link', { name: /Solicitar demonstração/i });
     expect(() => fireEvent.click(link)).not.toThrow();
   });
 });
 
 describe('HeroCommandCenter', () => {
-  it('renderiza stepper acessível e dispara replay/sandbox', () => {
+  it('renderiza stepper acessível e dispara replay/sandbox/simulação', () => {
     const onReplay = vi.fn();
     const onSandbox = vi.fn();
     render(
@@ -129,25 +117,28 @@ describe('HeroCommandCenter', () => {
     );
 
     expect(
-      screen.getByRole('list', { name: /Etapas do pipeline comercial/i }),
+      screen.getByRole('list', { name: /Etapas do funil comercial/i }),
     ).toBeInTheDocument();
     expect(screen.getByText('Oportunidade #1042')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('status de teste');
+    expect(
+      screen.getAllByRole('status').some((el) => el.textContent === 'status de teste'),
+    ).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Aplicar na simulação/i }));
+    expect(screen.getByText(/Simulação aplicada/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Reproduzir sequência/i }));
     expect(onReplay).toHaveBeenCalledTimes(1);
 
-    fireEvent.click(screen.getByRole('button', { name: /Abrir Command Center/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Abrir demo interativa/i }));
     expect(onSandbox).toHaveBeenCalledTimes(1);
   });
 
   it('omite o link do sandbox quando callback não é fornecido', () => {
-    render(
-      <HeroCommandCenter statusMessage="ok" onReplaySequence={vi.fn()} />,
-    );
+    render(<HeroCommandCenter statusMessage="ok" onReplaySequence={vi.fn()} />);
 
     expect(
-      screen.queryByRole('button', { name: /Abrir Command Center/i }),
+      screen.queryByRole('button', { name: /Abrir demo interativa/i }),
     ).not.toBeInTheDocument();
   });
 });
@@ -180,7 +171,6 @@ describe('useHeroN1Motion', () => {
       });
       expect(result.current.statusMessage).toMatch(/Reproduzindo sequência/);
 
-      // Duplo rAF antes de voltar a tocar
       act(() => {
         vi.advanceTimersByTime(50);
       });

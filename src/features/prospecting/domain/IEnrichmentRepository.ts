@@ -13,8 +13,15 @@ export interface IEnrichmentRepository {
    * pertence a outro tenant ou ainda não foi vinculado a uma empresa.
    */
   findLeadCompanyId(leadId: string, organizationId: string): Promise<string | null>;
-  updateCompany(id: string, data: Prisma.CompanyUpdateInput): Promise<Company>;
-  findContactsEmailsAndPhones(companyId: string): Promise<Pick<Contact, 'email' | 'phone'>[]>;
+  updateCompany(
+    id: string,
+    organizationId: string,
+    data: Prisma.CompanyUpdateInput,
+  ): Promise<Company>;
+  findContactsEmailsAndPhones(
+    companyId: string,
+    organizationId: string,
+  ): Promise<Pick<Contact, 'email' | 'phone'>[]>;
   createContacts(data: Prisma.ContactCreateManyInput[]): Promise<number>;
   createEnrichmentLog(data: Prisma.EnrichmentLogUncheckedCreateInput): Promise<EnrichmentLog>;
   /**

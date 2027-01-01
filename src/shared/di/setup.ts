@@ -1,3 +1,4 @@
+import { env } from '../../config/env.js';
 import { ActivityUseCases } from '../../features/activities/application/ActivityUseCases.js';
 import { PrismaActivityRepository } from '../../features/activities/infra/PrismaActivityRepository.js';
 import { ActivityController } from '../../features/activities/presentation/ActivityController.js';
@@ -60,6 +61,7 @@ import { LeadDedupController } from '../../features/crm/presentation/LeadDedupCo
 import { Crm360UseCases } from '../../features/crm360/application/Crm360UseCases.js';
 import { PrismaCrm360Repository } from '../../features/crm360/infra/PrismaCrm360Repository.js';
 import { Crm360Controller } from '../../features/crm360/presentation/Crm360Controller.js';
+import { crmDealItemSchema, moveCrmRecordSchema } from '../../features/crm360/crm360.schema.js';
 import { FeatureFlagsUseCases } from '../../features/feature-flags/application/FeatureFlagsUseCases.js';
 import { PrismaFeatureFlagRepository } from '../../features/feature-flags/infra/PrismaFeatureFlagRepository.js';
 import { FeatureFlagsController } from '../../features/feature-flags/presentation/FeatureFlagsController.js';
@@ -209,7 +211,14 @@ export function setupDI() {
   const objectionMatrixUseCases = new ObjectionMatrixUseCases(objectionMatrixRepository);
   const bugReportUseCases = new BugReportUseCases(bugReportRepository);
   const usageUseCases = new UsageUseCases(usageRepository);
-  const featureFlagsUseCases = new FeatureFlagsUseCases(featureFlagRepository);
+  // Kill-switch global (B1): lista da env FEATURE_KILL_SWITCHES, injetada para a resolução
+  // ser testável sem parse de env. Sem rota: quem aciona é quem opera o deploy.
+  const featureFlagsUseCases = new FeatureFlagsUseCases(
+    featureFlagRepository,
+    env.FEATURE_KILL_SWITCHES,
+    undefined,
+    env.FEATURE_FLAGS_KILL_SWITCH,
+  );
   const copilotoIaUseCases = new CopilotoIaUseCases(copilotoIaRepository);
   const copilotoBitrixWritebackUseCases = new CopilotoBitrixWritebackUseCases(
     copilotoIaRepository,
@@ -286,6 +295,10 @@ export function setupDI() {
     ),
   );
   container.register('Crm360Controller', new Crm360Controller(crm360UseCases));
+  // Schemas de corpo consumidos pela superfície /api/v1 (api-keys) via DI,
+  // sem import cross-feature (ver apiKeyV1.routes.ts).
+  container.register('CrmDealItemSchema', crmDealItemSchema);
+  container.register('MoveCrmRecordSchema', moveCrmRecordSchema);
   container.register(
     'QualificationMatrixController',
     new QualificationMatrixController(qualificationMatrixUseCases),

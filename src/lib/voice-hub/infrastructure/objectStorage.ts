@@ -116,6 +116,12 @@ function clampTtl(expiresInSeconds: number): number {
 }
 
 /**
+ * @deprecated Para gravações de voz use
+ * `src/features/voice-hub/recording/storage.ts` (SSE-KMS, consentimento
+ * fail-closed, retenção e tamanho assinados). Este caminho legado assina PUT
+ * sem essas garantias e não deve receber chamadores novos; mantido apenas
+ * para não quebrar os existentes até o decommission deliberado (Agente 60).
+ *
  * Generates a time-limited pre-signed URL the client can use to PUT the object's bytes directly to
  * the bucket. The upload itself must already have passed `antivirus.ts#scanBufferForViruses`
  * before this is issued, or before the resulting object is treated as usable — this function only

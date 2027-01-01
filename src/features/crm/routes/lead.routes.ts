@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { auditAccessMiddleware } from '../../../lib/security/auditLog.middleware.js';
-import { leadSchema } from '../../../lib/zod.js';
+import { leadSchema, leadUpdateSchema } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import { requireLeadOwnership } from '../../../shared/middlewares/requireLeadOwnership.js';
@@ -56,13 +56,8 @@ router.post('/batch-update', writeRoles, (req, res, next) =>
 router.post('/', writeRoles, validateRequest(leadSchema), (req, res, next) =>
   container.resolve<LeadController>('LeadController').createLead(req, res, next),
 );
-router.put(
-  '/:id',
-  writeRoles,
-  ownLeadOnly,
-  validateRequest(leadSchema.partial()),
-  (req, res, next) =>
-    container.resolve<LeadController>('LeadController').updateLead(req, res, next),
+router.put('/:id', writeRoles, ownLeadOnly, validateRequest(leadUpdateSchema), (req, res, next) =>
+  container.resolve<LeadController>('LeadController').updateLead(req, res, next),
 );
 
 // Apenas ADMIN e GESTOR podem deletar leads (restrição pré-existente, não afetada pela posse do

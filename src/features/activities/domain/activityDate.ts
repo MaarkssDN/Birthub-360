@@ -1,4 +1,17 @@
 import { ActivityError } from './activityError.js';
+import { cleanActivityListFilter } from './activityListFilter.js';
+
+/**
+ * Data/horário civil de cópia (PDF/planilha/página): largura total e
+ * invisível são o valor real, mas os parsers abaixo só faziam trim() —
+ * criação/recorrência rejeitavam com 400 falso e o filtro de dia caía no
+ * fallback (FIX-AGENDA-40; filtros/id/time legado nas FIX-AGENDA-34/37/39).
+ * Mesma limpeza dos filtros; só-invisível vira vazio e quem chama rejeita
+ * ou trata como ausente.
+ */
+function cleanCopyDate(value: string): string {
+  return cleanActivityListFilter(value) ?? '';
+}
 
 /**
  * Utilitário de datas civis vs. instantes para Atividades comerciais.
@@ -24,7 +37,7 @@ const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_PATTERN = /^(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 function isDateOnlyString(value: string): boolean {
-  return DATE_ONLY_PATTERN.test(value.trim());
+  return DATE_ONLY_PATTERN.test(cleanCopyDate(value));
 }
 
 /**
@@ -80,7 +93,7 @@ export function wallTimeInZoneToUtcIso(
   time?: string | null,
   timeZone: string = ACTIVITY_DEFAULT_TIME_ZONE,
 ): string {
-  const dateMatch = DATE_ONLY_PATTERN.exec(date.trim());
+  const dateMatch = DATE_ONLY_PATTERN.exec(cleanCopyDate(date));
   if (!dateMatch) {
     throw new ActivityError(`Data civil inválida para atividade: "${date}".`, 400);
   }
@@ -97,8 +110,9 @@ export function wallTimeInZoneToUtcIso(
   let hour = 0;
   let minute = 0;
   let second = 0;
-  if (time != null && String(time).trim() !== '') {
-    const timeMatch = TIME_PATTERN.exec(String(time).trim());
+  const cleanTime = time != null ? cleanCopyDate(String(time)) : '';
+  if (cleanTime !== '') {
+    const timeMatch = TIME_PATTERN.exec(cleanTime);
     if (!timeMatch) {
       throw new ActivityError(`Horário de atividade inválido: "${time}".`, 400);
     }
@@ -143,7 +157,7 @@ export function parseActivityDate(
     }
     return value;
   }
-  const trimmed = value.trim();
+  const trimmed = cleanCopyDate(value);
   if (isDateOnlyString(trimmed)) {
     return new Date(wallTimeInZoneToUtcIso(trimmed, null, timeZone));
   }
@@ -165,7 +179,7 @@ export function civilDayRangeUtc(
   dateStr: string,
   timeZone: string = ACTIVITY_DEFAULT_TIME_ZONE,
 ): { gte: Date; lt: Date } | null {
-  const trimmed = dateStr.trim();
+  const trimmed = cleanCopyDate(dateStr);
   if (!isDateOnlyString(trimmed)) return null;
   const match = DATE_ONLY_PATTERN.exec(trimmed);
   if (!match) return null;
@@ -209,7 +223,7 @@ export function civilDateInZone(
  * calendário, não "meia-noite UTC" nem "meia-noite em America/Sao_Paulo" fixo.
  */
 export function localDateOnlyToIso(dateStr: string): string {
-  const match = DATE_ONLY_PATTERN.exec(dateStr.trim());
+  const match = DATE_ONLY_PATTERN.exec(cleanCopyDate(dateStr));
   if (!match) {
     throw new ActivityError(`Data de atividade inválida: "${dateStr}".`, 400);
   }

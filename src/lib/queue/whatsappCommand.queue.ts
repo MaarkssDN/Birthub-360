@@ -27,6 +27,20 @@ export interface SendWhatsAppMessageContext {
   requireOptInConsent?: boolean;
 }
 
+/**
+ * Artefato de cópia não é outro tenant/chave de idempotência: largura total
+ * dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem antes de
+ * enfileirar — sem isso o retry copiado virava job novo (envio duplicado) e
+ * o comando consultava sessão fantasma (R626-2). Só-invisível é ausente.
+ */
+function cleanCopyId(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
 export const WHATSAPP_COMMAND_QUEUE_NAME = 'whatsapp-command';
 export const WHATSAPP_DLQ_QUEUE_NAME = 'whatsapp-messages-dlq';
 
@@ -116,19 +130,45 @@ export async function enqueueWhatsAppDlq(entry: WhatsAppDlqEntry): Promise<void>
 }
 
 export async function enqueueWhatsAppCommand(
-  command: WhatsAppCommandInput,
-  idempotencyKey?: string,
+  rawCommand: WhatsAppCommandInput,
+  rawIdempotencyKey?: string,
 ): Promise<{ jobId: string; correlationId: string }> {
+  const organizationId = cleanCopyId(rawCommand.organizationId);
+  if (!organizationId) throw new Error('organizationId é obrigatório.');
+  const command: WhatsAppCommandInput =
+    rawCommand.type === 'send'
+      ? {
+          ...rawCommand,
+          organizationId,
+          number: cleanCopyId(rawCommand.number) ?? '',
+          // Texto livre preserva a grafia; só o invisível sai.
+          text: rawCommand.text.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, ''),
+          buttons: rawCommand.buttons
+            ?.map((button) => button.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, ''))
+            .filter((button) => button.trim()),
+          context: rawCommand.context
+            ? {
+                ...rawCommand.context,
+                leadId: cleanCopyId(rawCommand.context.leadId),
+                email: cleanCopyId(rawCommand.context.email)?.toLowerCase() ?? null,
+              }
+            : undefined,
+        }
+      : { ...rawCommand, organizationId };
+  if (command.type === 'send' && (!/\d/.test(command.number) || !command.text.trim())) {
+    throw new Error('Número e texto são obrigatórios para envio de WhatsApp.');
+  }
   if (!whatsappCommandQueue) {
     throw new Error(
       'WhatsApp command broker unavailable: ENABLE_QUEUES=true e REDIS_URL são obrigatórios.',
     );
   }
 
-  const correlationId = command.correlationId || randomUUID();
+  const correlationId = cleanCopyId(command.correlationId) || randomUUID();
+  const idempotencyKey = cleanCopyId(rawIdempotencyKey);
   const jobId = idempotencyKey
-    ? `whatsapp-command:${command.organizationId}:${idempotencyKey}`
-    : `whatsapp-command:${command.organizationId}:${correlationId}`;
+    ? `whatsapp-command:${organizationId}:${idempotencyKey}`
+    : `whatsapp-command:${organizationId}:${correlationId}`;
 
   const existing = await whatsappCommandQueue.getJob(jobId);
   if (!existing) {

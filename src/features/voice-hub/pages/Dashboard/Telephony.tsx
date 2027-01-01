@@ -1,5 +1,5 @@
+import { Download, Globe, Loader2, Music, Phone, Play, Shield } from 'lucide-react';
 import { useState } from 'react';
-import { Phone, Globe, Shield, Music, Play, Loader2, Download } from 'lucide-react';
 
 export default function TelephonyPage() {
   const [musicPrompt, setMusicPrompt] = useState(
@@ -93,6 +93,7 @@ export default function TelephonyPage() {
             value={musicPrompt}
             onChange={(e) => setMusicPrompt(e.target.value)}
             className="w-full p-4 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-brand outline-none resize-none h-24"
+            aria-label="Descrição da música de espera gerada por IA"
             placeholder="Ex: Uma música calma de piano com violão, estilo corporativo acolhedor..."
           />
           {musicError && (

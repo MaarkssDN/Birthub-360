@@ -1,5 +1,6 @@
 import { getPaidProspectingKey } from '../../../../config/prospecting-integrations.js';
 import { fetchWithProviderRetry } from '../../../../lib/enrichment/providerFetch.js';
+import { sanitizeProviderError } from '../../../../lib/enrichment/sanitizeProviderError.js';
 import { consumeProspectingProviderCredit } from '../providerBudget.js';
 import { recordProviderCallCost } from '../providerCostMetrics.js';
 import { checkProviderRateLimit } from '../providerRateLimit.js';
@@ -44,13 +45,19 @@ export async function enrichOrganizationByDomain(
       const text = await res.text().catch(() => '');
       return {
         organization: null,
-        error: `Apollo Organization Enrich respondeu ${res.status}: ${text.slice(0, 150)}`,
+        error: `Apollo Organization Enrich respondeu ${res.status}: ${sanitizeProviderError(text)}`,
       };
     }
 
     recordProviderCallCost('apollo');
-    const data = (await res.json()) as { organization?: ApolloOrganization };
-    return { organization: data.organization || null };
+    const data = (await res.json()) as { organization?: ApolloOrganization } | null;
+    const organization = data?.organization;
+    return {
+      organization:
+        organization && typeof organization === 'object' && !Array.isArray(organization)
+          ? organization
+          : null,
+    };
   } catch (error: any) {
     return {
       organization: null,

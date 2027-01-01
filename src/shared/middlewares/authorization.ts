@@ -11,18 +11,37 @@ import type { AuthRequest } from './authenticateToken.js';
 
 export const requireTenant = (req: Request, res: Response, next: NextFunction): void => {
   const authReq = req as unknown as AuthRequest;
-  if (!authReq.user?.organizationId) {
-    logger.warn({ userId: authReq.user?.id }, 'Access denied: Tenant ID missing');
+  // FIX-AUTH-93: a FIX-AUTH-70 fechou tenant só de espaços/não-string no
+  // requireRole/enforceRole e a 88 no authenticateToken, mas aqui a
+  // checagem era só falsy — '   ', ['org-1'], número/objeto truthy de
+  // contexto parcial/malformado (mount sem o portão canônico) iam para
+  // getTenantPrisma, que lança, e o usuário sem tenant válido recebia
+  // 500 em vez do 403 fail-closed: a defesa em profundidade não negava
+  // por si. Mesma semântica da 70/88: só string não-vazia (após trim) é
+  // tenant, sem aparar o valor real passado ao client.
+  const organizationId: unknown = authReq.user?.organizationId;
+  if (typeof organizationId !== 'string' || organizationId.trim().length === 0) {
+    // FIX-AUTH-94: logger best-effort — se lançar, a exceção propagava e o
+    // 403 fail-closed nunca era enviado (mesma classe das FIX-AUTH-75/78/81/92).
+    try {
+      logger.warn({ userId: authReq.user?.id }, 'Access denied: Tenant ID missing');
+    } catch {
+      // Registro é acessório; a negação segue.
+    }
     res
       .status(403)
       .json({ success: false, error: 'User is not associated with any tenant/organization.' });
     return;
   }
   try {
-    authReq.db = getTenantPrisma(authReq.user.organizationId);
+    authReq.db = getTenantPrisma(organizationId);
     next();
   } catch (err: any) {
-    logger.error({ err }, 'Failed to set db instance');
+    try {
+      logger.error({ err }, 'Failed to set db instance');
+    } catch {
+      // FIX-AUTH-94: idem — o 500 genérico segue mesmo com logger quebrado.
+    }
     res.status(500).json({ success: false, error: 'Internal Server Error.' });
   }
 };

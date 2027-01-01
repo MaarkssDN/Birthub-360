@@ -141,8 +141,16 @@ export function computeFitScore(evaluations: RequirementEvaluation[]): FitScore 
 // resultado continua honesto: sem score, confiança zero, motivo declarado.
 // NUNCA inventamos um número aqui só para a UI parecer completa.
 export function computeIntentScore(signals: Signal[] = [], now: Date = new Date()): IntentScore {
-  const active = signals.filter((s) => isSignalActive(s, now));
-  const expiredCount = signals.length - active.length;
+  const notExpired = signals.filter((s) => isSignalActive(s, now));
+  const expiredCount = signals.length - notExpired.length;
+  // Sinal com confidence/commercialRelevance não-finitos (NaN/Infinity de
+  // provider ou registro persistido corrompido) não é medição: clamp01(NaN)
+  // é NaN e contaminaria Intent e Final Score com NaN em vez do null
+  // honesto. Exclui do cálculo e declara — nunca vira número.
+  const active = notExpired.filter(
+    (s) => Number.isFinite(s.confidence) && Number.isFinite(s.commercialRelevance),
+  );
+  const invalidCount = notExpired.length - active.length;
 
   if (active.length === 0) {
     const reasons =
@@ -151,7 +159,7 @@ export function computeIntentScore(signals: Signal[] = [], now: Date = new Date(
             'Nenhum provider de sinais de compra (crescimento, vagas, nova filial, novos contratos, notícias etc.) está integrado ainda — não é possível medir propensão temporal para este lead. Isto reflete ausência de instrumento de medição, não ausência de sinais no mercado.',
           ]
         : [
-            `${expiredCount} sinal(is) recebido(s), mas todos já expiraram (expiresAt no passado) — nenhum sinal ativo para calcular propensão.`,
+            `${signals.length} sinal(is) recebido(s), mas nenhum utilizável (${expiredCount} expirado(s), ${invalidCount} com confiança/relevância inválida) — nenhum sinal ativo para calcular propensão.`,
           ];
     return { score: null, confidence: 0, reasons, signalsUsed: [], signalsAvailable: false };
   }
@@ -182,6 +190,11 @@ export function computeIntentScore(signals: Signal[] = [], now: Date = new Date(
   if (expiredCount > 0) {
     reasons.push(
       `${expiredCount} sinal(is) excluído(s) do cálculo por estarem expirados (expiresAt no passado).`,
+    );
+  }
+  if (invalidCount > 0) {
+    reasons.push(
+      `${invalidCount} sinal(is) excluído(s) do cálculo por confiança/relevância inválida (não-finita).`,
     );
   }
 
@@ -332,7 +345,16 @@ export function resolveScoringWeights(
   override?: Partial<ScoringWeights>,
 ): ScoringWeights {
   const base = (company && SCORING_WEIGHTS_BY_COMPANY[company]) || DEFAULT_SCORING_WEIGHTS;
-  const merged: ScoringWeights = { ...base, ...override };
+  // Peso não-finito ou negativo no override não é configuração válida:
+  // total NaN passaria pelo `total <= 0` e o Final Score viraria NaN.
+  // Valor inválido cai para o peso base daquele componente.
+  const sane = (value: number | undefined, fallback: number) =>
+    value !== undefined && Number.isFinite(value) && value >= 0 ? value : fallback;
+  const merged: ScoringWeights = {
+    fit: sane(override?.fit, base.fit),
+    intent: sane(override?.intent, base.intent),
+    dataQuality: sane(override?.dataQuality, base.dataQuality),
+  };
   const total = merged.fit + merged.intent + merged.dataQuality;
   if (total <= 0) return DEFAULT_SCORING_WEIGHTS;
   // Normaliza para somar 1 mesmo se o override não somar exatamente 1.

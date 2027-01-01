@@ -12,7 +12,9 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    company: { findFirst: vi.fn().mockResolvedValue({ id: 'comp-1' }) },
   },
+  runInTransaction: vi.fn(async (fn: () => Promise<unknown>) => fn()),
 }));
 
 describe('ContactService', () => {
@@ -52,7 +54,7 @@ describe('ContactService', () => {
     vi.mocked(prisma.contact.findFirst).mockResolvedValue(mockContact as never);
     await contactService.delete('test-org-id', '1');
     expect(prisma.contact.delete).toHaveBeenCalledWith({
-      where: { id: '1', organizationId: 'test-org-id' },
+      where: { id: '1', organizationId: 'test-org-id', deletedAt: null },
     });
   });
 });

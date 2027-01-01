@@ -327,6 +327,14 @@ const Settings = lazy(() =>
   import('../../features/settings/components/Settings.js').then((m) => ({ default: m.Settings })),
 );
 
+// Composição Settings + painel de API keys (feature api-keys): o AppLayout é
+// a raiz que injeta o painel, sem import cross-feature dentro de Settings.
+const ApiKeysPanel = lazy(() =>
+  import('../../features/api-keys/components/ApiKeysPanel.js').then((m) => ({
+    default: m.ApiKeysPanel,
+  })),
+);
+
 const OnboardingTour = lazy(() =>
   import('../../features/onboarding/components/OnboardingTour.js').then((m) => ({
     default: m.OnboardingTour,
@@ -570,7 +578,14 @@ export function AppLayout() {
                 </RequireRole>
               }
             />
-            <Route path="settings" element={<Settings />} />
+            <Route
+              path="settings"
+              element={
+                <RequireRole allowedRoles={['ADMIN']}>
+                  <Settings apiKeysPanel={<ApiKeysPanel />} />
+                </RequireRole>
+              }
+            />
             <Route
               path="failover"
               element={
@@ -627,7 +642,14 @@ export function AppLayout() {
               path="settings/pillars"
               element={<Navigate to="/app/settings/pillars/hub" replace />}
             />
-            <Route path="settings/pillars/:pillar" element={<PillarSettingsHub />} />
+            <Route
+              path="settings/pillars/:pillar"
+              element={
+                <RequireRole allowedRoles={['ADMIN']}>
+                  <PillarSettingsHub />
+                </RequireRole>
+              }
+            />
             <Route
               path="settings_hub"
               element={<Navigate to="/app/settings/pillars/hub" replace />}

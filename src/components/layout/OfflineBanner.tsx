@@ -56,7 +56,8 @@ export function OfflineBanner() {
                 type="button"
                 onClick={handleCheckConnection}
                 disabled={checking}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-warn/25 hover:bg-warn/35 text-ink border border-warn/40 transition-colors cursor-pointer disabled:opacity-50"
+                aria-busy={checking}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-md bg-warn/25 hover:bg-warn/35 text-ink border border-warn/40 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
               >
                 <RefreshCw
                   className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`}

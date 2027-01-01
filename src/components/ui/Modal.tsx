@@ -93,19 +93,19 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
         initial={reduceMotion ? undefined : 'hidden'}
         animate={reduceMotion ? undefined : 'show'}
         exit={reduceMotion ? undefined : 'exit'}
-        className="bg-white dark:bg-slate-900 rounded-lg p-6 max-w-md w-full focus-visible:ring-2 shadow-modal motion-gpu"
+        className="aurora-glass-pop bg-surface border border-line text-ink rounded-[var(--radius-modal)] p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring shadow-modal motion-gpu"
       >
-        <div className="flex justify-between items-center mb-4">
-          <h2 id="modal-title" className="text-xl font-bold">
+        <div className="flex justify-between items-center gap-3 mb-4">
+          <h2 id="modal-title" className="font-display text-lg font-bold tracking-tight text-ink">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar diálogo"
-            className="text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-2 motion-safe:transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
-            ✕
+            <span aria-hidden="true">✕</span>
           </button>
         </div>
         <div>{children}</div>

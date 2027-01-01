@@ -48,8 +48,22 @@ export interface LeadEvidenceContext {
   newsItems: NewsItem[];
 }
 
-function isUsableValue(value: unknown): value is string | number {
-  return value !== null && value !== undefined && String(value).trim() !== '';
+/**
+ * Só string não-branca ou número finito vira fato confirmado. O `value` da
+ * evidência gravada é `unknown` (round-trip JSON no banco): objeto/array/
+ * booleano passava no filtro antigo e `String(value)` entregava
+ * "[object Object]"/"true" ao prompt como fato verificado, ainda inflando
+ * o nível de personalização. Valor não-escalar não é fato afirmável aqui.
+ */
+function usableFactValue(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed !== '' ? trimmed : undefined;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+  return undefined;
 }
 
 /**
@@ -67,20 +81,20 @@ export function buildLeadEvidenceContext(
   const confirmedFacts: Record<string, string> = {};
 
   for (const evaluation of lead.requirement_evaluations || []) {
-    if (evaluation.status === 'matched' && isUsableValue(evaluation.observed)) {
-      confirmedFacts[evaluation.criterion] = String(evaluation.observed);
+    const fact = evaluation.status === 'matched' ? usableFactValue(evaluation.observed) : undefined;
+    if (fact !== undefined) {
+      confirmedFacts[evaluation.criterion] = fact;
     }
   }
 
   for (const evidence of storedEvidence) {
-    if (
-      evidence.verificationStatus === 'verified' &&
-      isUsableValue(evidence.value as string | number)
-    ) {
+    const fact =
+      evidence.verificationStatus === 'verified' ? usableFactValue(evidence.value) : undefined;
+    if (fact !== undefined) {
       // Não sobrescreve um fato já confirmado via requirement_evaluations -
       // essa fonte é mais específica ao pedido de busca deste lead.
       if (!(evidence.field in confirmedFacts)) {
-        confirmedFacts[evidence.field] = String(evidence.value);
+        confirmedFacts[evidence.field] = fact;
       }
     }
   }

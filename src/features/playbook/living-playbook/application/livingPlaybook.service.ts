@@ -79,16 +79,76 @@ interface GeneratedPattern {
   suggestedScript: string;
 }
 
+/**
+ * Cópia de PDF/planilha/página traz identificador/rótulo em largura total ou
+ * com zero-width (`ｌｅａｄ-１`, `user-1\u200B`, `Ｓａúｄｅ`): só o `trim()`
+ * não casava o registro limpo — evidência sumia, o grupo fragmentava abaixo
+ * do mínimo e o nome do vendedor não casava. NFKC dobra fullwidth/NBSP para
+ * ASCII e zero-width/BOM/hífen suave são removidos — nunca distinguem id,
+ * vendedor ou segmento real; acento/caixa são preservados. Só-invisível vale
+ * como ausente.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim()
+    : '';
+}
+
+/**
+ * Saída da IA também é texto não confiável: título fullwidth/invisível
+ * persistia incasável no PlaybookInsight (o dedupe por patternTitle não
+ * casava a variante e duplicava o insight) e campo só-invisível/ausente
+ * virava sugestão quebrada, anunciável só para falhar no broadcast
+ * (FIX-PLAYBOOKS-36). Título é rótulo e casa a forma limpa; descrição/script
+ * são texto livre, preservam a grafia e perdem só o invisível. Candidato
+ * sem algum campo obrigatório real é descartado sem derrubar os demais.
+ */
+function cleanGeneratedFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(INVISIBLE_COPY_CHARS, '').trim() : '';
+}
+
+function cleanGeneratedPattern(candidate: unknown): GeneratedPattern | null {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const raw = candidate as Record<string, unknown>;
+  const cleaned = {
+    patternTitle: cleanCopyText(raw.patternTitle),
+    patternDescription: cleanGeneratedFreeText(raw.patternDescription),
+    suggestedScript: cleanGeneratedFreeText(raw.suggestedScript),
+  };
+  return Object.values(cleaned).every(Boolean) ? cleaned : null;
+}
+
 function excerptFromPayload(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') return null;
   const body = (payload as { body?: unknown }).body;
-  return typeof body === 'string' && body.trim() ? body.trim() : null;
+  // Trecho só-invisível não é evidência real; o texto válido preserva a
+  // grafia original (proveniência), só aparado nas bordas.
+  return typeof body === 'string' && cleanCopyText(body) ? body.trim() : null;
 }
 
 function leadIdFromPayload(payload: unknown): string | null {
   if (!payload || typeof payload !== 'object') return null;
-  const leadId = (payload as { leadId?: unknown }).leadId;
-  return typeof leadId === 'string' && leadId ? leadId : null;
+  const leadId = cleanCopyText((payload as { leadId?: unknown }).leadId);
+  // Id com bordas (' lead-1 ') não casava no findMany e a evidência sumia em
+  // silêncio; só-espaços/só-invisível é ausente, nunca um id.
+  return leadId || null;
+}
+
+/**
+ * Chave de agrupamento do segmento: texto livre do CRM chega com caixa,
+ * acento e espaçamento variados ("Saúde"/"saude"). Sem normalizar, o mesmo
+ * vendedor+segmento fragmentava em grupos de 1 outcome e caía no mínimo de
+ * 2 — nenhuma sugestão, em silêncio (mesmo gap da FIX-PLAYBOOKS-17 no
+ * gerador de objeções). O rótulo exibido preserva a primeira grafia.
+ */
+function segmentKey(segment: string): string {
+  return cleanCopyText(segment)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 async function loadOutcomeGroups(organizationId: string): Promise<OutcomeGroup[]> {
@@ -126,17 +186,20 @@ async function loadOutcomeGroups(organizationId: string): Promise<OutcomeGroup[]
     if (!leadId || !excerpt) continue;
     const lead = leadById.get(leadId);
     // Sem owner real definido no CRM, não fabricamos autoria — descarta esta evidência, nunca
-    // atribui a um vendedor genérico.
-    if (!lead?.owner) continue;
-    const segment = lead.company?.segment?.trim() || 'Segmento não informado';
-    const key = `${lead.owner}::${segment}`;
+    // atribui a um vendedor genérico. Owner com bordas (' user-1 ') é o mesmo
+    // vendedor: aparado antes de agrupar/creditar, senão fragmenta o grupo e
+    // o nome não casa no loadSellerNames.
+    const owner = cleanCopyText(lead?.owner);
+    if (!owner) continue;
+    const segment = cleanCopyText(lead?.company?.segment) || 'Segmento não informado';
+    const key = `${owner}::${segmentKey(segment)}`;
     const group = groups.get(key);
     if (group) {
       group.excerpts.push(excerpt);
       group.actionIds.push(action.id);
     } else {
       groups.set(key, {
-        sellerId: lead.owner,
+        sellerId: owner,
         segment,
         excerpts: [excerpt],
         actionIds: [action.id],
@@ -269,8 +332,16 @@ async function persistInsight(
  * real da Matriz de Objeções (fluxo já existente).
  */
 export async function generateWinningPatterns(
-  organizationId: string,
+  rawOrganizationId: string,
 ): Promise<GenerateWinningPatternsResult> {
+  // Tenant copiado fullwidth/invisível consultava organização fantasma e a
+  // rodada voltava vazia em silêncio (FIX-PLAYBOOKS-33; o gerador de objeções
+  // já limpava o tenant na frente 31, o Playbook Vivo não). Só-invisível é
+  // ausente: não consulta nem chama a IA.
+  const organizationId = cleanCopyText(rawOrganizationId);
+  if (!organizationId) {
+    return { suggestions: [], emptyReason: 'Organização não informada para gerar sugestões.' };
+  }
   const groups = await loadOutcomeGroups(organizationId);
   if (groups.length === 0) {
     return {
@@ -306,17 +377,31 @@ export async function generateWinningPatterns(
       };
     }
 
-    const suggestionsWithoutInsightId = groups.map((group, index) => ({
-      sellerId: group.sellerId,
-      sellerName: sellerNames.get(group.sellerId) ?? 'Vendedor não identificado',
-      segment: group.segment,
-      evidenceCount: group.excerpts.length,
-      patternTitle: candidates[index].patternTitle,
-      patternDescription: candidates[index].patternDescription,
-      suggestedScript: candidates[index].suggestedScript,
-      sourceExcerpts: group.excerpts,
-      sourceActionIds: group.actionIds,
-    }));
+    const suggestionsWithoutInsightId = groups.flatMap((group, index) => {
+      const candidate = cleanGeneratedPattern(candidates[index]);
+      if (!candidate) return [];
+      return [
+        {
+          sellerId: group.sellerId,
+          sellerName: sellerNames.get(group.sellerId) ?? 'Vendedor não identificado',
+          segment: group.segment,
+          evidenceCount: group.excerpts.length,
+          ...candidate,
+          sourceExcerpts: group.excerpts,
+          sourceActionIds: group.actionIds,
+        },
+      ];
+    });
+    if (suggestionsWithoutInsightId.length === 0) {
+      logger.warn(
+        { organizationId, groupsCount: groups.length },
+        'Playbook Vivo: IA devolveu candidatos sem campo obrigatório real, descartando a rodada.',
+      );
+      return {
+        suggestions: [],
+        emptyReason: 'A IA devolveu um formato inesperado nesta tentativa — tente gerar novamente.',
+      };
+    }
 
     const insightIds = await Promise.all(
       suggestionsWithoutInsightId.map((suggestion) => persistInsight(organizationId, suggestion)),
@@ -352,31 +437,58 @@ export async function generateWinningPatterns(
  * comportamento observável (o time recebe o aviso) é preservado mesmo se o histórico falhar.
  */
 export async function broadcastWinningPattern(
-  organizationId: string,
+  rawOrganizationId: string,
   suggestion: Pick<
     WinningPatternSuggestion,
     'sellerName' | 'segment' | 'patternTitle' | 'suggestedScript'
   > & { insightId?: string | null },
   broadcastBy?: string,
 ): Promise<{ id: string } | null> {
+  // Tenant/vendedor/segmento/título copiados fullwidth/invisível anunciavam
+  // para organização fantasma ou com rótulo incasável, e só-invisível passava
+  // como presente no controller (só `typeof string`) — FIX-PLAYBOOKS-33.
+  // Rótulo limpo casa a forma limpa; tenant ou campo obrigatório só-invisível
+  // não anuncia. O script é texto livre: preserva a grafia, só aparado, mas
+  // só-invisível não é script.
+  const organizationId = cleanCopyText(rawOrganizationId);
+  const sellerName = cleanCopyText(suggestion.sellerName);
+  const segment = cleanCopyText(suggestion.segment);
+  const patternTitle = cleanCopyText(suggestion.patternTitle);
+  const suggestedScript =
+    typeof suggestion.suggestedScript === 'string' && cleanCopyText(suggestion.suggestedScript)
+      ? suggestion.suggestedScript.trim()
+      : '';
+  if (!organizationId || !sellerName || !segment || !patternTitle || !suggestedScript) {
+    return null;
+  }
   const notification = await notificationService.create({
     organizationId,
-    title: `Playbook Vivo: "${suggestion.patternTitle}"`,
-    body: `${suggestion.sellerName} descobriu uma abordagem que converte melhor no segmento "${suggestion.segment}":\n\n${suggestion.suggestedScript}`,
+    title: `Playbook Vivo: "${patternTitle}"`,
+    body: `${sellerName} descobriu uma abordagem que converte melhor no segmento "${segment}":\n\n${suggestedScript}`,
     kind: 'Sucesso',
     entity: null,
     entityId: null,
   });
 
-  if (suggestion.insightId) {
+  // `insightId` vem do payload: atualizar só por `id` deixava um tenant marcar
+  // como BROADCAST o insight de outra organização. Escopo por organizationId
+  // via updateMany (id de outro tenant simplesmente não casa, sem vazar
+  // existência) e cópia limpa (só-espaços/só-invisível = ausente, como não
+  // informado; variante fullwidth/invisível casa o id limpo).
+  const insightId = cleanCopyText(suggestion.insightId);
+  if (insightId) {
     try {
-      await prisma.playbookInsight.update({
-        where: { id: suggestion.insightId },
-        data: { status: 'BROADCAST', broadcastAt: new Date(), broadcastBy: broadcastBy ?? null },
+      await prisma.playbookInsight.updateMany({
+        where: { id: insightId, organizationId },
+        data: {
+          status: 'BROADCAST',
+          broadcastAt: new Date(),
+          broadcastBy: cleanCopyText(broadcastBy) || null,
+        },
       });
     } catch (error: any) {
       logger.error(
-        { err: error, organizationId, insightId: suggestion.insightId },
+        { err: error, organizationId, insightId },
         'Falha ao marcar PlaybookInsight como BROADCAST — a notificação ao time já foi criada normalmente.',
       );
     }

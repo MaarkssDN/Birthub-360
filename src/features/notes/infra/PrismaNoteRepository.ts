@@ -15,12 +15,18 @@ export class PrismaNoteRepository implements NoteRepository {
     entityId: string,
   ): Promise<boolean> {
     if (entityType === 'lead') {
-      return !!(await prisma.lead.findFirst({ where: { id: entityId, organizationId } }));
+      return !!(await prisma.lead.findFirst({
+        where: { id: entityId, organizationId, deletedAt: null },
+      }));
     }
     if (entityType === 'company') {
-      return !!(await prisma.company.findFirst({ where: { id: entityId, organizationId } }));
+      return !!(await prisma.company.findFirst({
+        where: { id: entityId, organizationId, deletedAt: null },
+      }));
     }
-    return !!(await prisma.contact.findFirst({ where: { id: entityId, organizationId } }));
+    return !!(await prisma.contact.findFirst({
+      where: { id: entityId, organizationId, deletedAt: null },
+    }));
   }
 
   async findByEntity(
@@ -87,6 +93,19 @@ export class PrismaNoteRepository implements NoteRepository {
       throw new AppError('Note not found', 404);
     }
 
-    return prisma.note.delete({ where: { id: noteId } });
+    // FIX-LEADS-TENANT-4: delete autocontido no tenant via pai (Note não tem
+    // organizationId próprio) — não depende só do pré-check acima.
+    const { count } = await prisma.note.deleteMany({
+      where: {
+        id: noteId,
+        OR: [
+          { lead: { organizationId } },
+          { company: { organizationId } },
+          { contact: { organizationId } },
+        ],
+      },
+    });
+    if (count === 0) throw new AppError('Note not found', 404);
+    return note;
   }
 }

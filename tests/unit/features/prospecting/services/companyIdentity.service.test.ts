@@ -47,7 +47,7 @@ beforeEach(() => {
 describe('resolveCompanyIdentity — CNPJ como identidade determinística', () => {
   it('devolve method "cnpj" e a Company certa quando o CNPJ normalizado bate com um registro existente', async () => {
     queryRawMock.mockResolvedValue([{ id: 'comp-cnpj-match' }]);
-    companyMock.findUnique.mockResolvedValue({ id: 'comp-cnpj-match', cnpj: VALID_CNPJ_DIGITS });
+    companyMock.findFirst.mockResolvedValue({ id: 'comp-cnpj-match', cnpj: VALID_CNPJ_DIGITS });
 
     const result = await resolveCompanyIdentity({
       organizationId: 'org-1',
@@ -57,8 +57,10 @@ describe('resolveCompanyIdentity — CNPJ como identidade determinística', () =
 
     expect(result.method).toBe('cnpj');
     expect(result.company?.id).toBe('comp-cnpj-match');
-    // CNPJ bateu — a heurística por nome nunca deveria ter sido consultada.
-    expect(companyMock.findFirst).not.toHaveBeenCalled();
+    // CNPJ bateu — a consulta por nome não participa da resolução.
+    expect(companyMock.findFirst).toHaveBeenCalledWith({
+      where: { id: 'comp-cnpj-match', organizationId: 'org-1' },
+    });
   });
 
   it('a chave usada na busca é o CNPJ normalizado (só dígitos), não a string com pontuação', async () => {

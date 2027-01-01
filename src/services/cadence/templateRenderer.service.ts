@@ -52,8 +52,17 @@ export class CadenceTemplateRendererService {
       },
     );
 
-    if (options.strict && missingVariables.length > 0) {
-      throw new TemplateRenderError(missingVariables);
+    if (options.strict) {
+      // Placeholder malformado (ex.: {{contact-name}}, {{contact_name | default: Ola}}
+      // sem aspas, {{contact_name} sem fechar) não casa a regex acima: sem esta
+      // varredura ele atravessava o strict e ia cru para o lead, justamente o que o
+      // modo strict existe para impedir. Fail-closed: qualquer {{ residual bloqueia.
+      const malformed = [...rendered.matchAll(/\{\{[^{}]*\}?\}?/g)]
+        .map((match) => match[0].trim().slice(0, 80))
+        .filter((snippet) => !missingVariables.some((variable) => snippet.includes(variable)));
+      if (missingVariables.length > 0 || malformed.length > 0) {
+        throw new TemplateRenderError([...missingVariables, ...malformed]);
+      }
     }
 
     return rendered;

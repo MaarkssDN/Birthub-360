@@ -1,10 +1,22 @@
 import { faker } from '@faker-js/faker';
 
+function generateValidCnpj(): string {
+  const base = Array.from({ length: 8 }, () => faker.number.int({ min: 0, max: 9 }));
+  const digits = [...base, 0, 0, 0, 1];
+  const calcDigit = (nums: number[], weights: number[]) => {
+    const mod = nums.reduce((acc, n, i) => acc + n * weights[i], 0) % 11;
+    return mod < 2 ? 0 : 11 - mod;
+  };
+  const d1 = calcDigit(digits, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  const d2 = calcDigit([...digits, d1], [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]);
+  return [...digits, d1, d2].join('');
+}
+
 export const CompanyFactory = {
   build: <T extends Record<string, unknown>>(overrides?: T) => ({
     legalName: faker.company.name(),
     tradeName: faker.company.name(),
-    cnpj: faker.string.numeric(14),
+    cnpj: generateValidCnpj(),
     segment: faker.commerce.department(),
     size: faker.helpers.arrayElement(['Pequena', 'Média', 'Grande']),
     employeeCount: faker.number.int({ min: 1, max: 1000 }),

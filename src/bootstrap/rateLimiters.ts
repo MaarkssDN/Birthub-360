@@ -4,6 +4,7 @@ import { type RedisReply, RedisStore } from 'rate-limit-redis';
 import { env } from '../config/env.js';
 import { queuesEnabled, rateLimiterConnection } from '../lib/queue/redis.js';
 import { type AuthRequest, authenticateToken } from '../shared/middlewares/authenticateToken.js';
+import { createExternalCrmTestLimiter } from './externalCrmTestLimiter.js';
 
 const sendRateLimitCommand = (...args: string[]): Promise<RedisReply> =>
   rateLimiterConnection.call(args[0], ...args.slice(1)) as Promise<RedisReply>;
@@ -113,6 +114,27 @@ export function applyRateLimiters(app: Express): void {
   });
   app.use('/api/bug-reports', authenticateToken, bugReportLimiter);
 
+  // Comandos de voz executam mutações CRM reais (criar lead, mover estágio):
+  // cota dedicada por organização+usuário, bem abaixo do apiLimiter genérico.
+  const voiceCommandLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const user = (req as AuthRequest).user;
+      return user?.organizationId && user?.id
+        ? `${user.organizationId}:${user.id}`
+        : ipKeyGenerator(req.ip || 'unknown');
+    },
+    store: redisStoreOrMemory(),
+    message: {
+      status: 'rate_limited',
+      reason: 'Muitos comandos de voz. Tente novamente em 15 minutos.',
+    },
+  });
+  app.use('/api/voice-commands', authenticateToken, voiceCommandLimiter);
+
   // Rate limiting dedicado da captura pública de lead da landing — por IP, bem mais
   // apertado que o apiLimiter genérico (cada POST pode gravar Company/Contact/Lead +
   // prova de consentimento). Montado sem authenticateToken de propósito: a rota é pública.
@@ -211,4 +233,16 @@ export function applyRateLimiters(app: Express): void {
     },
   });
   app.use('/api/calendar/book', publicBookingLimiter);
+
+  // Rate limit dedicado do teste de conexão de CRM externo (POST .../:id/test): cada
+  // chamada usa a credencial armazenada do tenant contra o provider. Chave por
+  // tenant+usuário (fallback IP), só o POST /test consome a cota — as demais rotas
+  // do router passam direto. authenticateToken roda aqui só para popular req.user
+  // (idempotente — o mount da rota roda o seu próprio depois); sem sessão, o 401
+  // continua vindo antes do limiter, e ADMIN/GESTOR segue no router.
+  const externalCrmTestLimiter = createExternalCrmTestLimiter(
+    env.EXTERNAL_CRM_TEST_RATE_LIMIT_MAX,
+    redisStoreOrMemory(),
+  );
+  app.use('/api/integrations/external-crm', authenticateToken, externalCrmTestLimiter);
 }

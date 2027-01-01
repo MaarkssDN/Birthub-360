@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from 'express';
-import crypto from 'node:crypto';
 import { getDatabase } from '../db.js';
 import {
   requireAuth,
@@ -9,31 +8,26 @@ import {
   buildSessionCookie,
   buildLogoutCookie,
 } from '../auth.js';
+import {
+  SCRYPT_PREFIX,
+  MAX_PASSWORD_LENGTH,
+  hashPassword,
+  verifyHashedPassword,
+  verifyLegacyPlaintextPassword,
+  verifyDummyPassword,
+} from '../password.js';
 
-export const SCRYPT_PREFIX = 'scrypt$';
-
-export function hashPassword(password: string): string {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.scryptSync(password, salt, 64).toString('hex');
-  return `${SCRYPT_PREFIX}${salt}$${hash}`;
-}
-
-export function verifyHashedPassword(password: string, stored: string): boolean {
-  const parts = stored.slice(SCRYPT_PREFIX.length).split('$');
-  const [salt, hashHex] = parts;
-  if (!salt || !hashHex) return false;
-  const hashBuffer = Buffer.from(hashHex, 'hex');
-  const candidate = crypto.scryptSync(password, salt, 64);
-  return candidate.length === hashBuffer.length && crypto.timingSafeEqual(candidate, hashBuffer);
-}
+// Re-export para compatibilidade com importadores existentes.
+export { SCRYPT_PREFIX, hashPassword, verifyHashedPassword };
 
 export function normalizeCompany(value: unknown): string | null {
   const v = String(value ?? '')
     .trim()
     .toLowerCase();
   if (!v) return null;
-  // Normaliza para birthhub360
-  if (v.includes('birthhub') || v.includes('birth hub') || v.includes('360')) return 'birthhub360';
+  // Aliases exatos — substring colapsava tenants distintos (ex.: 'empresa360x')
+  if (v === 'birthhub' || v === 'birth hub' || v === 'birthhub360' || v === 'birth hub 360')
+    return 'birthhub360';
   return v;
 }
 
@@ -45,6 +39,10 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     if (!email || !password) {
       return res.status(400).json({ error: 'E-mail e senha são obrigatórios.' });
     }
+    // FIX-AUTH-7-20261216 (Nera 96): tipo/teto de senha antes de qualquer scrypt (DoS).
+    if (typeof password !== 'string' || password.length > MAX_PASSWORD_LENGTH) {
+      return res.status(401).json({ error: 'Credenciais inválidas' });
+    }
     const normalizedEmail = String(email).trim().toLowerCase();
     const db = await getDatabase();
     const result = await db.exec(
@@ -52,6 +50,8 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
       [normalizedEmail],
     );
     if (result.length === 0 || result[0].values.length === 0) {
+      // Mesmo custo de um scrypt: não enumerar usuários pelo tempo de resposta.
+      verifyDummyPassword(password);
       return res.status(401).json({ error: 'Credenciais inválidas' });
     }
 
@@ -60,7 +60,7 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     const isHashed = storedPassword.startsWith(SCRYPT_PREFIX);
     const passwordMatches = isHashed
       ? verifyHashedPassword(password, storedPassword)
-      : storedPassword === password;
+      : verifyLegacyPlaintextPassword(password, storedPassword);
 
     if (!passwordMatches) {
       return res.status(401).json({ error: 'Credenciais inválidas' });
@@ -102,8 +102,10 @@ authRouter.post('/auth/login', async (req: Request, res: Response) => {
     });
     res.setHeader('Set-Cookie', buildSessionCookie(token));
     res.json({ success: true, user });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    res.removeHeader('Set-Cookie');
+    console.error('[OUTBOUND_AUTH_LOGIN] Falha interna ao iniciar sessão.');
+    res.status(500).json({ error: 'Não foi possível iniciar a sessão.' });
   }
 });
 
@@ -137,7 +139,9 @@ authRouter.get('/users', requireAuth, requireTenantScope, async (req: Request, r
       role: row[3],
     }));
     res.json(users);
-  } catch (err: any) {
-    res.status(500).json({ error: err.message });
+  } catch {
+    // Ratificação Eva 2026-12-30: nunca expor err.message (detalhe interno).
+    console.error('[OUTBOUND_AUTH_USERS] Falha interna ao listar usuários.');
+    res.status(500).json({ error: 'Erro interno ao listar usuários.' });
   }
 });

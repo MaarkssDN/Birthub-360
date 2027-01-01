@@ -274,3 +274,108 @@ describe('evaluateCandidateRequirements — cargo do decisor (ENRICHMENT)', () =
     expect(evaluation?.status).toBe('matched');
   });
 });
+
+describe('limites e falso matched (FIX-PROSPECCAO-SCORING-4)', () => {
+  it('estado SP não casa dentro de Espírito Santo', () => {
+    const candidate = baseCandidate({
+      location: 'Vitória, Espírito Santo',
+      source: 'googlePlaces',
+    });
+    const evaluation = evalFor(
+      evaluateCandidateRequirements(
+        baseIntent({ location: { label: 'SP', state: 'SP', excluded: [], isCitySpecific: false } }),
+        candidate,
+      ),
+      'state',
+    );
+    expect(evaluation?.status).toBe('unmatched');
+  });
+
+  it('valor numérico inválido ou faixa invertida fica unknown, não unmatched', () => {
+    const intent = baseIntent({
+      firmographics: {
+        annualRevenueMin: 5_000_000,
+        annualRevenueMax: 1_000_000,
+        technologiesInclude: [],
+        technologiesExclude: [],
+        publicCompanyOnly: false,
+      },
+    });
+    expect(
+      evalFor(
+        evaluateCandidateRequirements(intent, baseCandidate({ annualRevenue: 2_000_000 })),
+        'annualRevenue',
+      )?.status,
+    ).toBe('unknown');
+    const intent2 = baseIntent({
+      firmographics: {
+        annualRevenueMin: 1_000_000,
+        technologiesInclude: [],
+        technologiesExclude: [],
+        publicCompanyOnly: false,
+      },
+    });
+    expect(
+      evalFor(
+        evaluateCandidateRequirements(intent2, baseCandidate({ annualRevenue: Number.NaN })),
+        'annualRevenue',
+      )?.status,
+    ).toBe('unknown');
+  });
+
+  it('critérios só-espaços/vazios não geram requisito', () => {
+    const requirements = buildRequirementsFromSearchIntent(
+      baseIntent({
+        segment: '   ',
+        firmographics: {
+          technologiesInclude: ['', '  '],
+          technologiesExclude: [],
+          publicCompanyOnly: false,
+        },
+        decisionMakerTitles: [''],
+        needsDecisionMakerContacts: true,
+      }),
+    );
+    expect(requirements).toEqual([]);
+  });
+});
+
+describe('observado copiado fullwidth/invisível casa o pedido (FIX-PROSPECCAO-39)', () => {
+  it('segmento/cargo observados em largura total ou com zero-width são matched; só-invisível é unknown', () => {
+    const candidate = baseCandidate({
+      source: 'apollo',
+      segment: 'Ｔｒａｎｓｐｏｒｔａｄｏｒａ\u200b',
+      segmentObserved: true,
+      decisionMakers: [
+        {
+          name: 'Fulana',
+          title: 'Ｄｉｒｅｔｏｒ ｄｅ Ｌｏｇíｓｔｉｃａ\ufeff',
+          email: null,
+          phone: null,
+          linkedinUrl: null,
+        },
+      ],
+    });
+    const intent = baseIntent({
+      decisionMakerTitles: ['Diretor de Logística'],
+      needsDecisionMakerContacts: true,
+    });
+    const evaluations = evaluateCandidateRequirements(intent, candidate);
+    expect(evalFor(evaluations, 'segment')?.status).toBe('matched');
+    expect(evalFor(evaluations, 'decisionMakerTitles')?.status).toBe('matched');
+
+    // Cargo observado só-invisível não é dado real: unknown, nunca unmatched.
+    const ghost = baseCandidate({
+      source: 'apollo',
+      decisionMakers: [
+        { name: 'Fantasma', title: '\u200b\ufeff', email: null, phone: null, linkedinUrl: null },
+      ],
+    });
+    expect(
+      evalFor(evaluateCandidateRequirements(intent, ghost), 'decisionMakerTitles')?.status,
+    ).toBe('unknown');
+
+    // Critério pedido só-invisível não gera requisito fantasma.
+    expect(buildRequirementsFromSearchIntent(baseIntent({ segment: '\u200b\ufeff' }))).toEqual([]);
+  });
+});

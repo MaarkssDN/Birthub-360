@@ -167,9 +167,9 @@ const UNIVERSAL_TOOL_CATALOG: UniversalToolDescriptor[] = [
     description: universalNotificationsTool.description,
     supportedPlatforms: [
       'Pop-up / Toast em Tempo Real (SSE)',
-      'Push no Celular (Android Capacitor / iOS / FCM)',
-      'Smartwatch / Relógio (Apple Watch / WearOS Glance)',
-      'Alerta SMS de Urgência',
+      'Webhook de push da organização (broadcast; FCM/APNS ainda não disponíveis)',
+      'Resumo compacto para relógio via webhook (sem canal wearable próprio)',
+      'Estado do gateway SMS (este dispatcher não envia SMS)',
     ],
     tool: universalNotificationsTool,
   },

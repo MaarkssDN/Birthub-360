@@ -144,3 +144,64 @@ describe('getGithubOrganizationProfile', () => {
     expect(result.error).toContain('404');
   });
 });
+
+describe('github — payload fora do contrato (pilha Elisa)', () => {
+  it('items não-array / corpo nulo vira lista vazia sem error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { items: 'oops' })));
+    await expect(searchGithubOrganizations('empresa')).resolves.toEqual({ organizations: [] });
+
+    await resetProviderCacheForTests();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    await expect(searchGithubOrganizations('outra')).resolves.toEqual({ organizations: [] });
+  });
+
+  it('filtra itens sem login string e URLs fora do tipo viram vazias', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          items: [null, 'lixo', { login: 42 }, { login: 'org', html_url: 7, avatar_url: null }],
+        }),
+      ),
+    );
+    await expect(searchGithubOrganizations('org')).resolves.toEqual({
+      organizations: [{ login: 'org', htmlUrl: '', avatarUrl: '' }],
+    });
+  });
+
+  it('perfil: corpo nulo / login fora do tipo vira error de payload inesperado', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    const result = await getGithubOrganizationProfile('org');
+    expect(result.profile).toBeNull();
+    expect(result.error).toContain('payload inesperado');
+  });
+
+  it('perfil: campos fora do tipo viram null/0/vazio sem vazar', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          login: 'org',
+          name: 42,
+          description: ['x'],
+          blog: { url: 'https://x' },
+          location: true,
+          public_repos: '12',
+          html_url: null,
+          avatar_url: 7,
+        }),
+      ),
+    );
+    const result = await getGithubOrganizationProfile('org');
+    expect(result.profile).toEqual({
+      login: 'org',
+      name: null,
+      description: null,
+      blog: null,
+      location: null,
+      publicRepos: 0,
+      htmlUrl: '',
+      avatarUrl: '',
+    });
+  });
+});

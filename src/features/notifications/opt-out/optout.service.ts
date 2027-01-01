@@ -41,11 +41,27 @@ export interface CancelJobsResult {
 }
 
 /**
+ * Artefato de cópia (PDF/planilha/página/importação) não é outro identificador: largura
+ * total dobra para ASCII (NFKC) e zero-width/BOM/hífen suave somem — sem isso, o STOP
+ * registrado na variante nunca casava o job enfileirado na forma limpa (e vice-versa) e
+ * o envio já agendado seguia (bypass de consentimento, R626-2: STOP impede inclusive
+ * enfileirados). Só-invisível vale como ausente, nunca como identificador.
+ */
+function cleanCopyIdentifier(value: string | null | undefined): string | null {
+  const cleaned = value
+    ?.normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+/**
  * Normaliza número para dígitos significativos (últimos 8 ou 9 dígitos) para correspondência flexível.
  */
 function extractSignificantDigits(phone: string | null | undefined): string | null {
-  if (!phone) return null;
-  const digits = phone.replace(/\D/g, '');
+  const cleaned = cleanCopyIdentifier(phone);
+  if (!cleaned) return null;
+  const digits = cleaned.replace(/\D/g, '');
   return digits.length >= 8 ? digits.slice(-8) : null;
 }
 
@@ -61,8 +77,7 @@ const PENDING_JOB_STATES: JobType[] = ['waiting', 'delayed', 'prioritized', 'wai
 /** Extrai string de forma defensiva — payloads de fila não são contratualmente confiáveis. */
 function asNonEmptyString(value: unknown): string | null {
   if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
+  return cleanCopyIdentifier(value);
 }
 
 /**
@@ -77,16 +92,18 @@ export async function cancelPendingJobsForOptOut(
   // (`whatsappCommandQueue` é `null` quando ENABLE_QUEUES=false).
   queueInstance: Queue<any> | Queue<any>[] | null | undefined = whatsappCommandQueue as Queue<any>,
 ): Promise<CancelJobsResult> {
-  const { organizationId, leadId, phoneE164, email } = params;
-  const targetPhoneSuffix = extractSignificantDigits(phoneE164);
-  const targetEmail = email ? email.trim().toLowerCase() : null;
+  const organizationId = cleanCopyIdentifier(params.organizationId);
+  const leadId = cleanCopyIdentifier(params.leadId);
+  const targetPhoneSuffix = extractSignificantDigits(params.phoneE164);
+  const targetEmail = cleanCopyIdentifier(params.email)?.toLowerCase() ?? null;
 
   // Sem NENHUM identificador aproveitável não há o que casar — evita varrer a fila inteira
   // à toa (e mantém simetria com `recordOptOut`, que também não grava registro inerte).
   // `hasAnyIdentifier` espera a forma normalizada; aqui os alvos já são derivadas
   // (sufixo de telefone/e-mail normalizado), então a checagem equivalente é direta.
   const hasMatchableIdentifier =
-    (leadId?.trim().length ?? 0) > 0 || targetPhoneSuffix !== null || targetEmail !== null;
+    organizationId !== null &&
+    (leadId !== null || targetPhoneSuffix !== null || targetEmail !== null);
   if (!hasMatchableIdentifier) {
     logger.warn(
       { organizationId },
@@ -128,7 +145,7 @@ export async function cancelPendingJobsForOptOut(
             context?: { leadId?: string | null; email?: string | null };
           };
 
-          if (data.organizationId !== organizationId) {
+          if (asNonEmptyString(data.organizationId) !== organizationId) {
             continue;
           }
 
@@ -216,17 +233,53 @@ export async function recordOptOutAndPurgePendingJobs(
   input: RecordOptOutInput,
   queueInstance?: Queue<any> | Queue<any>[] | null,
 ): Promise<{ record: OptOutRecord | null; purgeResult: CancelJobsResult }> {
-  const record = await recordOptOut(repo, input);
-
   const normalized = normalizeOptOutSubject(input.subject);
 
   // Sem identificador aproveitável não há registro nem o que purgar — `recordOptOut` já
-  // devolveu `null` com WARN; pular a varredura da fila é só higiene (mesmo resultado).
+  // devolve `null` com WARN; pular a varredura da fila é só higiene (mesmo resultado).
   if (!hasAnyIdentifier(normalized)) {
+    const record = await recordOptOut(repo, input);
     return {
       record,
       purgeResult: { cancelledJobsCount: 0, jobIds: [] },
     };
+  }
+
+  // Idempotência de registro: um STOP repetido (nova mensagem, mesmo sujeito+escopo) não
+  // deve empilhar OptOutRecords idênticos — o bloqueio já está garantido pelo registro
+  // existente. Só deduplica quando TODOS os identificadores normalizados coincidem
+  // (leadId + e-mail + telefone E.164): um registro que case só por UM campo pode estar
+  // "faltando" os demais identificadores do novo pedido, e reutilizá-lo enfraqueceria o
+  // casamento futuro (ex.: leadId removido por onDelete:SetNull). Escopo diferente
+  // ('whatsapp' vs 'global') também gera registro novo — são bloqueios distintos.
+  // A purga de jobs roda SEMPRE, mesmo quando o registro é reutilizado: jobs podem ter
+  // sido enfileirados entre o primeiro e o segundo STOP.
+  // Concorrência: dois STOPs simultâneos podem passar juntos pelo findMatches (janela
+  // check-then-create) — deduplicação estrita sob corrida exigiria constraint UNIQUE no
+  // banco (fora do escopo desta mudança; registrado no handoff).
+  let record: OptOutRecord | null;
+  try {
+    const matches = await repo.findMatches(input.organizationId, normalized);
+    record =
+      matches.find(
+        (r) =>
+          r.scope === input.scope &&
+          r.leadId === normalized.leadId &&
+          r.email === normalized.email &&
+          r.phoneE164 === normalized.phoneE164,
+      ) ?? null;
+  } catch (err) {
+    // Falha na consulta de dedupe não pode impedir o registro do opt-out (LGPD é a trava
+    // mais forte): degrada para o comportamento anterior (sempre cria) e deixa o erro
+    // visível — `recordOptOut` abaixo provavelmente falhará também se o banco estiver fora.
+    logger.warn(
+      { err, organizationId: input.organizationId },
+      'Opt-Out Real: falha ao consultar registros existentes para deduplicação — registrando mesmo assim.',
+    );
+    record = null;
+  }
+  if (!record) {
+    record = await recordOptOut(repo, input);
   }
 
   // Retrocompatível: argumento omitido (`undefined`) mantém o default histórico —

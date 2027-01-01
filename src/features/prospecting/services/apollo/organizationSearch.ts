@@ -310,7 +310,35 @@ export async function fetchApolloCandidates(
 
     recordProviderCallCost('apollo');
     const data = (await res.json()) as ApolloSearchResponse;
-    let organizations = data.organizations || [];
+    // Payload fora do contrato não derruba a busca nem vaza campo fora do tipo:
+    // itens não-objeto saem e os campos consumidos abaixo são coagidos ao tipo.
+    const asString = (value: unknown): string | undefined =>
+      typeof value === 'string' && value ? value : undefined;
+    const asNumber = (value: unknown): number | undefined =>
+      typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+    let organizations = (Array.isArray(data?.organizations) ? data.organizations : [])
+      .filter((org) => !!org && typeof org === 'object')
+      .map((org) => ({
+        ...org,
+        name: asString(org.name),
+        industry: asString(org.industry),
+        estimated_num_employees: asNumber(org.estimated_num_employees),
+        city: asString(org.city),
+        state: asString(org.state),
+        primary_domain: asString(org.primary_domain),
+        website_url: asString(org.website_url),
+        linkedin_url: asString(org.linkedin_url),
+        phone: asString(org.phone),
+        primary_phone:
+          org.primary_phone && typeof org.primary_phone === 'object'
+            ? { number: asString(org.primary_phone.number) }
+            : undefined,
+        founded_year: asNumber(org.founded_year),
+        annual_revenue: asNumber(org.annual_revenue),
+        technology_names: Array.isArray(org.technology_names)
+          ? org.technology_names.filter((t): t is string => typeof t === 'string')
+          : undefined,
+      }));
 
     if (needsFoundedYearFilter) {
       organizations = organizations.filter((org) => {

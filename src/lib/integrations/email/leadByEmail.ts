@@ -15,11 +15,20 @@ export async function findOpenLeadByEmail(
   organizationId: string,
   email: string,
 ): Promise<{ id: string } | null> {
+  // Tenant copiado (fullwidth/zero-width) consultava organização fantasma e o
+  // lead real não era resolvido — inclusive para registrar o opt-out dele.
+  const cleanOrganizationId =
+    typeof organizationId === 'string'
+      ? organizationId
+          .normalize('NFKC')
+          .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+          .trim()
+      : '';
   const emailIndex = contactEmailIndex(email);
-  if (!emailIndex) return null;
+  if (!cleanOrganizationId || !emailIndex) return null;
   const lead = await prisma.lead.findFirst({
     where: {
-      organizationId,
+      organizationId: cleanOrganizationId,
       status: { notIn: ['Negocios_Ganhos', 'Negocios_Perdidos', 'Lead_Desqualificado'] },
       contact: { emailIndex },
     },

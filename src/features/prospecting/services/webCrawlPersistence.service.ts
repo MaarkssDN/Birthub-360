@@ -212,7 +212,7 @@ export async function persistCrawledSignals(
         continue;
       }
 
-      await repo.updateCompany(company.id, merge.update);
+      await repo.updateCompany(company.id, options.organizationId, merge.update);
       await repo.createEnrichmentLog({
         companyId: company.id,
         source: 'Crawlee-WebScrape',
