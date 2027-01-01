@@ -201,6 +201,7 @@ describe('useLanding360Auth', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ domain: 'empresa.onmicrosoft.com' }),
+      signal: expect.any(AbortSignal),
     });
     expect(signInSocialMock).toHaveBeenCalledWith(
       {
