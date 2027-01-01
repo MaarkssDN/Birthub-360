@@ -20,7 +20,10 @@ export function externalCrmTestRateLimitKey(req: Request): string {
 
 /** Só o POST .../:id/test consome a cota; demais rotas do router passam direto. */
 export function isExternalCrmTestRequest(req: Request): boolean {
-  return req.method === 'POST' && /\/[^/]+\/test\/?$/.test(req.path);
+  return (
+    req.method === 'POST' &&
+    /^\/api\/integrations\/external-crm\/[^/]+\/test\/?$/.test(req.path)
+  );
 }
 
 export function createExternalCrmTestLimiter(max: number, store?: Store) {
