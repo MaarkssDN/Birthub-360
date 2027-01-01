@@ -50,7 +50,7 @@ describe('Act1Hero', () => {
     expect(onOpenPrivateAccess).toHaveBeenCalledTimes(1);
   });
 
-  it('toca som de foco ao pressionar o link secundário', async () => {
+  it('não toca som de foco ao pressionar o link secundário (Leo 36)', async () => {
     const { SoundFX } = await import('@/lib/soundEffects');
     render(<Act1Hero />);
 
@@ -58,6 +58,6 @@ describe('Act1Hero', () => {
       screen.getByRole('link', { name: /Compreender a Arquitetura/i }),
     );
 
-    expect(SoundFX.play).toHaveBeenCalledWith('focus');
+    expect(SoundFX.play).not.toHaveBeenCalledWith('focus');
   });
 });

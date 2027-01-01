@@ -54,7 +54,7 @@ describe('LuxuryHeaderHUD — interações', () => {
     expect(header.className).toContain('backdrop-blur-xl');
   });
 
-  it('telemetria de latência oscila via intervalo e links da nav tocam som de foco', () => {
+  it('telemetria de latência oscila via intervalo e links da nav não tocam som de foco (Leo 36)', () => {
     vi.useFakeTimers();
     renderHeader();
 
@@ -68,7 +68,7 @@ describe('LuxuryHeaderHUD — interações', () => {
     for (const name of ['A Tese', 'Órbita 360º', 'Enxame IA', 'Métricas']) {
       const link = screen.getByRole('link', { name });
       fireEvent.pointerDown(link);
-      expect(playMock).toHaveBeenCalledWith('focus');
+      expect(playMock).not.toHaveBeenCalledWith('focus');
     }
 
     // Link da marca toca som de navegação
