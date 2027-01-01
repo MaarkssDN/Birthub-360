@@ -9,8 +9,8 @@ import {
   Search,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { voiceHubApi, type VoiceCallSummary } from '../api/voiceHub.api.js';
 import { logger } from '../../../lib/logger.js';
+import { type VoiceCallSummary, voiceHubApi } from '../api/voiceHub.api.js';
 
 // Rótulo honesto do executor das chamadas listadas: VoiceCallLog não guarda um nome de agente
 // por chamada — toda linha vem do fluxo de voz IA (SDR Birth Voices). Nunca exibir um nome
@@ -73,7 +73,7 @@ function mapVoiceCalls(calls: VoiceCallSummary[]): SessionRecord[] {
     id: call.id,
     agentName: AGENT_LABEL,
     caller: call.leadTitle || `Lead ${call.leadId}`,
-    dateTime: new Date(call.createdAt).toLocaleString(),
+    dateTime: new Date(call.createdAt).toLocaleString('pt-BR'),
     duration: formatDurationSeconds(call.durationSeconds ?? 0),
     durationSeconds: Number.isFinite(call.durationSeconds) ? call.durationSeconds : 0,
     outcome: call.outcome || 'unknown',
@@ -329,6 +329,7 @@ export default function ResultsPage() {
               <input
                 type="text"
                 placeholder="Buscar por ID, agente, resumo ou telefone..."
+                aria-label="Buscar resultados por ID, agente, resumo ou telefone"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 disabled={loadState !== 'ready'}

@@ -15,6 +15,7 @@
 //
 // Uso: npx tsx scripts/seed-capability-engine.ts
 import { prisma } from '../src/lib/prisma.js';
+import { assertProductionGuard } from './lib/prodGuard.js';
 import { CAPABILITY_CATALOG } from '../src/config/capability-catalog.js';
 import { JOB_ROLE_CODES, type JobRoleCode } from '../src/config/job-role-catalog.js';
 import {
@@ -46,6 +47,8 @@ export interface CapabilityEngineSeedSummary {
 }
 
 export async function runCapabilityEngineSeed(): Promise<CapabilityEngineSeedSummary> {
+  // B-06: guarda dentro da função exportada — vale para CLI e para importação por testes/outros módulos.
+  assertProductionGuard('seed-capability-engine');
   let capabilityDefinitionsUpserted = 0;
   const capabilityIdByCode = new Map<string, string>();
 

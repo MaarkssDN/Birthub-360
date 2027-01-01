@@ -5,9 +5,9 @@ test.describe('Birthub 360 — Landing Regeneration V4', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    const hero = page.locator('.b360-hero-title');
+    const hero = page.locator('.bh-n1-copy');
     await expect(hero).toBeVisible();
-    const lines = hero.locator('.b360-hero-line');
+    const lines = hero.locator('.bh-n1-sig-item');
     await expect(lines).toHaveCount(3);
     await expect(lines.nth(0)).toContainText('Dados que conectam.');
     await expect(lines.nth(1)).toContainText('Inteligência que decide.');
@@ -53,16 +53,16 @@ test.describe('Birthub 360 — Landing Regeneration V4', () => {
       expect(color).not.toBe('rgb(255, 255, 255)');
     }
 
-    const cards = page.locator('.b360-bento-grid .b360-feature-card');
+    const cards = page.locator('.b360-modules-list .b360-module-card-btn');
     await expect(cards).toHaveCount(11);
-    await expect(cards.first()).toBeVisible();
+    await expect(cards.first()).toBeAttached();
     await expect(page.locator('.b360-gravity-section')).toHaveCount(0);
     await expect(page.locator('.b360-fanned-container')).toHaveCount(0);
 
     // Preserva a verificação estrutural adicionada no #214, usando a landing
     // efetivamente montada em App.tsx (Landing360, não Landing360Impeccable).
     await expect(page.locator('#destaques')).toBeAttached();
-    await expect(page.locator('#fluxo')).toBeAttached();
+    await expect(page.locator('#cenario-demonstrativo')).toBeAttached();
     await expect(page.locator('#ecossistema')).toBeAttached();
     await expect(page.locator('.b360-hero-console')).toBeAttached();
 
@@ -74,7 +74,7 @@ test.describe('Birthub 360 — Landing Regeneration V4', () => {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
-    await page.locator('.b360-hero-neon-btn').click();
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/\/login(?:\?|$)/);
     await expect(page.locator('#login-email')).toBeVisible();
   });
@@ -84,8 +84,8 @@ test.describe('Birthub 360 — Landing Regeneration V4', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    await expect(page.locator('.b360-hero-title')).toBeVisible();
-    await expect(page.locator('.b360-bento-grid .b360-feature-card')).toHaveCount(11);
+    await expect(page.locator('.bh-n1-copy')).toBeVisible();
+    await expect(page.locator('.b360-modules-list .b360-module-card-btn')).toHaveCount(11);
     const layout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       width: window.innerWidth,

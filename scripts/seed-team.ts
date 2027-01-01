@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { hashPasswordArgon2id } from '../src/lib/auth/password-hash.js';
 import { prisma } from '../src/lib/prisma.js';
 import { requestContext } from '../src/lib/async-context.js';
-import { assertProductionGuard } from './lib/prodGuard.js';
+import { assertSeedNotProduction } from './lib/prodGuard.js';
 import type { UserRole } from '@prisma/client';
 
 const ORG_NAME = 'Birth Hub 360';
@@ -34,7 +34,8 @@ function getAdminPassword(): string {
 }
 
 async function main() {
-  assertProductionGuard('seed-team');
+  // B-06: sem bypass. Bootstrap de admin em produção é proposta separada.
+  assertSeedNotProduction('seed-team');
   requestContext.enterWith({ bypassRls: true });
 
   const adminPassword = getAdminPassword();
@@ -100,33 +101,9 @@ async function main() {
     `OK  ${user.role.padEnd(10)} ${user.email} (usuário principal configurado com sucesso)`,
   );
 
-  // 2. Deleta todos os demais usuários.
-  const otherUsers = await prisma.user.findMany({
-    where: { email: { not: DEFAULT_ADMIN_EMAIL } },
-    select: { id: true, email: true },
-  });
-
-  if (otherUsers.length > 0) {
-    const otherUserIds = otherUsers.map((candidate) => candidate.id);
-
-    // Remove sessões e contas associadas.
-    await prisma.session.deleteMany({
-      where: { userId: { in: otherUserIds } },
-    });
-    await prisma.account.deleteMany({
-      where: { userId: { in: otherUserIds } },
-    });
-
-    const deleted = await prisma.user.deleteMany({
-      where: { id: { in: otherUserIds } },
-    });
-
-    console.log(
-      `Removidos ${deleted.count} outros usuários: ${otherUsers.map((candidate) => candidate.email).join(', ')}`,
-    );
-  } else {
-    console.log('Nenhum outro usuário encontrado para deleção.');
-  }
+  // B-06: este seed nunca deleta os demais usuários. Remoção de usuários é
+  // operação administrativa separada, fora do delta de seeds.
+  console.log('Demais usuários preservados (seed não deleta usuários).');
 
   console.log('\n========================================');
   console.log(`Usuário único ativo: ${DEFAULT_ADMIN_EMAIL}`);

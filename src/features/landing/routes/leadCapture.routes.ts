@@ -28,7 +28,7 @@ const leadCaptureSchema = z.object({
     .regex(/^[\d\s()+-]{8,20}$/)
     .transform((v) => v.replace(/\D/g, ''))
     .pipe(z.string().min(10).max(13)),
-  equipe: z.enum(['1 a 5', '6 a 15', '16 a 50', '50+']),
+  equipe: z.enum(['1 a 5', '6 a 15', '16 a 50', '51+', '50+']),
   empresa: z.string().trim().max(160).optional(),
   mensagem: z.string().trim().max(2000).optional(),
   consent: z.literal(true),

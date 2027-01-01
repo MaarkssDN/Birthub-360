@@ -1,0 +1,77 @@
+# FIX-KUBERNETES-36 (Kora 92, 19/12/2026): _helpers.tpl e NOTES.txt
+# não tinham suíte própria (só via render dos outros). Aqui: truncamento
+# de 63 chars e trimSuffix dos defines de nome, labels comuns e os ramos
+# condicionais do checklist pós-install.
+suite: helpers e NOTES
+templates:
+  - deployment.yaml
+  - configmap.yaml
+  - secret.yaml
+  - NOTES.txt
+set:
+  image.tag: abc123
+  secrets.DATABASE_URL: postgres://x
+  secrets.REDIS_URL: redis://x
+tests:
+  - it: fullnameOverride longo é truncado em 63 chars sem hífen final
+    template: deployment.yaml
+    set:
+      fullnameOverride: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbb
+    asserts:
+      - equal:
+          path: metadata.name
+          value: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  - it: nameOverride longo trunca fullname e label name em 63 chars
+    template: deployment.yaml
+    set:
+      nameOverride: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    asserts:
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+  - it: labels comuns completos nos defaults
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: birthhub-360-0.3.0
+      - equal:
+          path: metadata.labels["app.kubernetes.io/managed-by"]
+          value: Helm
+      - equal:
+          path: metadata.labels["app.kubernetes.io/instance"]
+          value: RELEASE-NAME
+  - it: NOTES defaults avisam estado real e opt-ins desligados
+    template: NOTES.txt
+    asserts:
+      - matchRegexRaw:
+          pattern: "NÃO é o caminho de deploy ativo"
+      - matchRegexRaw:
+          pattern: "Ingress: desligado \\(default seguro\\)"
+      - matchRegexRaw:
+          pattern: "NetworkPolicy: desligada"
+  - it: NOTES com existingSecret e existingConfigMap renumeram e citam externos
+    template: NOTES.txt
+    set:
+      existingSecret: meu-secret
+      existingConfigMap: meu-config
+    asserts:
+      - matchRegexRaw:
+          pattern: "existingSecret=meu-secret"
+      - matchRegexRaw:
+          pattern: "3\\. ConfigMap: existingConfigMap=meu-config"
+      - matchRegexRaw:
+          pattern: "12\\. Teardown"
+  - it: NOTES sem worker e sem migrations avisam filas e schema
+    template: NOTES.txt
+    set:
+      worker.enabled: false
+      migrations.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: "Worker: DESLIGADO"
+      - matchRegexRaw:
+          pattern: "Migrações: DESLIGADAS"

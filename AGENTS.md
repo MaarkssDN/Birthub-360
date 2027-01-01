@@ -1,5 +1,5 @@
 # AGENTS.md — Governança Global de Agentes
-Revisão: 2026-10-09
+Revisão de governança: 2026-12-20.
 Projeto: BIRTH HUB 360
 Este arquivo é a autoridade global para qualquer agente que trabalhe neste repositório.
 Regras locais em AGENTS.md dentro de subpastas podem refinar o escopo, mas nunca anulam as regras globais de segurança, qualidade, coordenação, tenancy, LGPD ou propriedade definidas aqui.
@@ -84,9 +84,8 @@ Exemplos:
 "Fazer funcionar" não é critério de sucesso.
 
 ## 3. Roster oficial de agentes (Arquitetura 131 Agentes)
-Todos os agentes abaixo estão ativos e disponíveis para execução, distribuídos em 11 Esquadrões (Squads) temáticos — Squads 00–90 (100 agentes) e Squad 100 (31 agentes, Production Recovery & Quality Engineering).
-"Ativo" significa que o Coordenador pode acionar o agente quando a missão exigir sua especialidade.
-Ativo não significa que todos devam executar simultaneamente.
+O quadro oficial tem 131 agentes em 11 squads: 100 nos Squads 00–90 e 31 no Squad 100. Inclusão no quadro significa elegibilidade para missão, não disponibilidade confirmada nem execução.
+Use os estados de execução do §13. Células AUD e GIT são funções ocupadas por agentes existentes; não são novos IDs nem recebem poderes por padrão.
 
 ### Squad 00 · Comando Global, QA, LGPD e Auditoria
 - **00 — Astra**: Coordenador Global (Orquestração, ondas, dependências e ponto de entrada).
@@ -253,7 +252,7 @@ Expansão permitida a partir do ID 131 mediante necessidade comprovada
 - **130 — Joana**: Especialista em Validação de Release (Célula 10 · Validador — backup, restore, rollback, prontidão).
 
 ## 4. Transição dos Agentes 19, 20 e 24
-Os slots 19 e 20 agora estão oficialmente ativos e possuem donos no novo sistema de 100 agentes:
+Os agentes 19 e 20 estão oficialmente ativos no quadro vigente e possuem os seguintes papéis:
 - **19 — Bruno**: Integridade, Backup e Sanidade (Squad 10)
 - **20 — Ciro**: Coordenador de Backend & Contratos (Squad 20)
 - **24 — Ivo**: Resiliência, Retries e DLQ (Squad 20) — a auditoria independente obrigatória foi transferida oficialmente para o **Agente 09 (Silas)** na Squad 00.
@@ -304,6 +303,8 @@ Utilizar:
 `.agents/reviews/`
 `docs/`
 conforme o tipo de informação.
+Para trabalho entre contas, use somente o canal operacional vigente designado pelo Orquestrador Humano. Mantenha o mesmo ID da demanda e vincule o registro canônico ao despacho, recibo e evidência.
+No repositório, preserve decisões e referências sanitizadas. Não copie conversas privadas, credenciais, cookies ou dados sensíveis entre contas. Mensagem enviada não é recibo; recibo não é aceite.
 
 Não depender de informações que existam somente na memória de uma sessão do Jules.
 Não presumir que outro agente "vai descobrir".
@@ -365,6 +366,7 @@ A memória do sistema deve permanecer no repositório.
 Nenhum conhecimento importante deve depender da memória interna de um agente.
 
 Utilizar:
+Registre governança durável, evidência técnica sanitizada e referências verificáveis. Não use o Git como cópia integral de chats, planilhas ou material privado.
 `.agents/handoffs/`
 `.agents/runs/`
 `.agents/reviews/`
@@ -405,6 +407,8 @@ Após duas tentativas sem progresso, não repetir a mesma estratégia.
 Parar, registrar a evidência e:
 - mudar a hipótese quando houver fundamento; ou
 - abrir handoff para o responsável adequado.
+Se houver bloqueio, registre causa comprovada (ou hipótese explicitamente marcada), evidência, responsável pelo insumo, próximo passo e prazo original.
+Não crie nova cobrança só porque venceu um prazo criado pela própria cobrança. Renotifique por mudança comprovada, vencimento original/externo ou decisão nova necessária.
 
 ## 11. Modelo de missão
 Toda missão entregue a um agente deve conter:
@@ -419,6 +423,10 @@ Toda missão entregue a um agente deve conter:
 - Suposições decididas.
 - Plano.
 - Critérios de verificação.
+- ID canônico (demanda/PR), SHA completo de base e de trabalho quando existir.
+- Editor designado, registro de exclusividade, escopo autorizado e evidência de início real.
+- Responsável pela resposta e responsável pelo insumo que destrava, quando diferentes.
+- Checks obrigatórios, autoridade de aceite e limites de escrita/publicação/integração/deploy.
 - Critério de sucesso final.
 - Entrega esperada.
 
@@ -457,10 +465,10 @@ Entrega:
 
 Missão sem critério de sucesso executável deve retornar ao 00 para correção antes da execução.
 
-## 12. Execução no Jules
-O Jules lê o AGENTS.md da raiz do repositório na branch clonada.
-Cada missão Jules representa uma tarefa de um agente.
-Cada agente deve trabalhar em:
+## 12. Execução por ambiente
+Aplique as mesmas regras no Jules, Codex, Muse, Gemini, Copilot e demais ambientes usados no projeto. Verifique quais instruções o ambiente realmente carregou, a referência de origem, os acessos disponíveis e as limitações antes de executar.
+Não presuma que outra conta ou serviço recebeu missão, possui acesso à fila ou pode ler o registro interno. Encaminhamento só conta após confirmação no destino autorizado.
+Cada missão executável tem um responsável designado e isolamento definido no §17.
 - branch própria;
 - ambiente próprio;
 - worktree próprio, quando aplicável.
@@ -473,17 +481,17 @@ A branch de integração segue:
 
 O isolamento é obrigatório.
 
-## 13. Concorrência (Capacidade Dinâmica — 100 Agentes / 10 Squads)
-O sistema suporta a mobilização dos 100 agentes oficiais (numerados de `00` a `99`, distribuídos nos 10 Squads), sem teto administrativo fixo de oito especialistas (autorização expressa do Orquestrador Humano em 2026-11-24).
+## 13. Concorrência (capacidade dinâmica — 131 agentes / 11 squads)
+O quadro do §3 não define capacidade simultânea. Não há teto administrativo fixo de oito; o coordenador aplica o limite real e seguro do ambiente e os limites de cada missão.
 
 Regras de concorrência dinâmica:
 1. O **Agente 00 (Astra)** permanece como Coordenador Global.
-2. Os **Agentes 01–99** podem receber missões e executar em paralelo em worktrees e branches exclusivas.
-3. A concorrência efetiva em cada instante é determinada pela capacidade real dos runtimes, infraestrutura física (CPU, RAM, disco, conexões de banco PostgreSQL/Redis), orçamento de sessões e isolamento de propriedade.
-4. O objetivo operacional é permitir até **100 agentes reais em execução simultânea** quando existir capacidade computacional e de sessões suficiente.
-5. É estritamente proibido declarar um agente como `ATIVO` / executando quando ele possuir apenas um prompt, uma missão pendente na fila ou um worktree preparado sem sessão ativa.
-6. Todos os agentes em execução paralela devem respeitar ownership exclusivo (`.agents/MATRIZ_PROPRIEDADE.md`), worktrees separados, bancos de teste isolados e contratos de qualidade.
-7. O **Agente 09 (Silas)** permanece responsável pela auditoria independente obrigatória, devendo ter capacidade operacional reservada permanentemente.
+2. Agentes dos Squads 00–100 podem atuar em paralelo quando designados, com escopos não conflitantes. O Squad 100 mantém a coordenação própria de Catarina e não ganha domínio permanente de produto.
+3. A capacidade efetiva depende de sessões, recursos físicos, orçamento autorizado, propriedade e isolamento de teste.
+4. Use estados explícitos: DISPONÍVEL, ATRIBUÍDO, EM EXECUÇÃO COMPROVADA, BLOQUEADO, EM VALIDAÇÃO e CONCLUÍDO. Prévia, prompt, atribuição ou worktree preparada não provam execução.
+5. Para declarar execução, cite ID, agente, hora e evidência de atividade. Para declarar edição ativa, registre também cópia/branch, escopo e a última ação verificável; não trate o nome no quadro como edição.
+6. Respeite a matriz, worktrees separados, bancos de teste isolados e gates do escopo.
+7. Reserve capacidade para o gate independente do Agente 09. Células AUD podem produzir evidências em paralelo conforme §40.
 8. A ausência de capacidade computacional para 100 processos locais simultâneos não autoriza falsificar a quantidade de agentes ativos; o escalonador de capacidade deve operar no limite máximo seguro comprovado da máquina/cluster e enfileirar os demais.
 
 Executar múltiplos especialistas simultaneamente exige:
@@ -509,9 +517,12 @@ Nunca executar simultaneamente, quando houver sobreposição:
 
 A ativação de todos os agentes não elimina as regras de propriedade e exclusão mútua.
 Toda dependência inter-squad deve ser escalada pelos Coordenadores das respectivas Squads (IDs terminados em 0).
+Um único editor responde pelo PR ou conjunto de caminhos sobrepostos por vez. Paralelize somente escopos disjuntos e registre quem integra o resultado.
+Antes de reatribuir: verifique atividade real, preserve o delta existente, libere o registro do editor anterior, nomeie o próximo responsável e confirme o recebimento. Uma atribuição parada não é prova de edição, mas tampouco autoriza tomar a cópia sem essa passagem.
 
 ## 15. Propriedade exclusiva de arquivos
 A autoridade estrita e completa de propriedade está documentada em `.agents/MATRIZ_PROPRIEDADE.md`.
+Quando a matriz não atribuir um caminho, registre a lacuna e obtenha atribuição formal antes de alterar. Perfil, especialidade ou caminho citado em prompt não são autorização de escrita.
 Resumo das principais atribuições por domínio:
 
 ```
@@ -590,6 +601,8 @@ src/lib/auth/**, src/lib/auth/rbac/**
 → Cada agente cria seus próprios handoffs usando .agents/templates/HANDOFF.md
 ```
 
+Bia (Agente 14) é responsável por `prisma/seed.ts` e `tests/fixtures/**` conforme a matriz; para outros scripts de seed e testes, consulte a atribuição formal.
+
 `server.ts` exige aprovação explícita do 00 e do orquestrador humano.
 `package.json` e lockfile exigem aprovação explícita do 00.
 Integrações não criam migrações no banco: devem abrir handoff para o Agente 11 e 12.
@@ -619,6 +632,7 @@ Cada especialista:
 - não utiliza git push --force;
 - não reescreve histórico compartilhado;
 - executa o gate local antes de sinalizar pronto.
+Se o ambiente não suportar worktree, use apenas cópia dedicada e isolada com autorização explícita, verificando base, branch e estado do diretório. Sem isolamento, não edite.
 
 ## 18. Handoffs
 Handoff é um artefato rastreável.
@@ -638,6 +652,11 @@ Status:
 Prioridade:
 Bloqueador-ref:
 Sprint destino:
+Dono da resposta:
+Dono do insumo:
+Base/HEAD e link de evidência:
+Última ação comprovada:
+Próximo passo e previsão:
 
 ## Problema
 
@@ -703,17 +722,12 @@ Nenhuma onda pode pular estados.
 Cada transição exige evidência.
 
 ## 21. Protocolo de merge
-O Coordenador deve:
-1. revisar o diff;
-2. verificar propriedade;
-3. acionar obrigatoriamente o Agente 09 (Silas) e consumir seu parecer APROVADO referente à revisão exata da entrega;
-4. integrar em levas de 2–3 merges;
-5. executar gate após cada leva;
-6. identificar o merge causador de falha;
-7. reverter o merge culpado quando necessário;
-8. devolver a correção ao agente responsável.
-
-Não acumular todos os merges da onda para executar um único gate.
+A coordenação revisa o diff, confirma propriedade e escopo, e encaminha à Tess a fila de PRs realmente elegíveis.
+Antes de integrar, Tess 94 confirma no GitHub: PR não draft, HEAD completo atual, parecer APROVADO de Silas para aquele PR e HEAD, checks obrigatórios verdes para a mesma revisão, ausência de conflitos, bloqueios vigentes ou impedimento da proteção da branch.
+Regra de 20/12/2026: cumpridas essas condições e o escopo da fila autorizada, Tess integra sem novo card de merge. Isso não autoriza publicar, fazer push, disparar rerun, alterar proteções nem executar deploy.
+Se a integração puder publicar artefato ou disparar deploy não autorizado, não execute. Se o HEAD mudar, volte à revisão e valide novamente os checks.
+Integre em levas de 2–3 PRs conforme a regra vigente; registre por PR seu HEAD auditado, links das provas e SHA resultante. Execute o gate pós-integração de cada leva. Se falhar, interrompa a leva, identifique a causa e encaminhe ao dono. Reversão obedece ao escopo de autorização aplicável.
+CI verde na main resultante não substitui o CI e o G4 do candidato antes do merge. Não acumule a onda inteira para um único gate.
 
 ## 22. Bloqueadores prioritários
 Antes de novas funcionalidades, eliminar ou validar os seguintes riscos:
@@ -779,6 +793,7 @@ Segredos nunca devem aparecer em:
 - tarefas enviadas ao Jules.
 
 Antes de finalizar uma onda, executar varredura de segredos sobre o diff acumulado.
+Colete apenas o necessário para a evidência. Nunca compartilhe sessão, token ou segredo, nem use outra conta, agente ou ambiente para contornar bloqueio. Confirmação interna não substitui a aprovação exigida pelo ambiente.
 Achado positivo é bloqueador de release.
 
 ## 25. Dados reais e demonstração
@@ -817,42 +832,22 @@ Todos os agentes devem respeitar:
 
 Nenhum agente pode considerar LGPD como tema "fora do escopo".
 Cada agente trata a parcela correspondente ao seu domínio.
-O Agente 21 consolida o inventário de tratamento, retenção e fluxo de solicitações do titular.
+A Agente 07 (Íris) consolida inventário, bases legais e governança de retenção. A Agente 08 (Dora) implementa e opera os fluxos de direitos do titular e anonimização. O Agente 21 (Zara) atua em contratos de API quando houver dependência.
 
 ## 28. Gate obrigatório
 
 ### Gate local
-Antes de sinalizar pronto:
-```
-npx tsc --noEmit
-npm run lint
-```
-e os testes da área alterada.
+Antes de sinalizar pronto, execute os comandos vigentes de typecheck, lint, formatação quando aplicável e os testes da área. Na base revisada: npm run typecheck, npm run lint e npm run format:check. Verifique os scripts conforme §29.
 
 ### Gate de integração
-A cada 2–3 merges:
-```
-npx tsc --noEmit
-npm run lint
-npm run test:architecture
-npm run test:unit
-npm run test:integration
-npm run test:e2e
-npm run build
-```
-
-Quando aplicável:
-```
-npm run verify:integrations
-npm run verify:ai
-```
+A referência executável é a Central em .github/workflows/ci.yml, complementada pelos checks exigidos na proteção vigente e pelos critérios obrigatórios da missão.
+Documente por gate: nome, natureza (obrigatório ou informativo), SHA, resultado e evidência. Enumere os testes do escopo e compare com o CI real: build, formatação, tipagem, arquitetura, contratos, RLS, unitários, integração e E2E, além de verificações de integrações/IA quando aplicáveis.
+Pulado, cancelado, tolerado ou não executado não equivale a aprovado. Um gate obrigatório exige evidência de sucesso ou não aplicabilidade devidamente justificada, sem ignorar checks exigidos na proteção da branch. Declare falha herdada sem apresentá-la como verde.
+Enquanto o CI não vincular o parecer ao PR e ao SHA exato, Tess verifica o registro do Silas separadamente. Compare execução e resultado por etapa; o resultado agregado não prova que todas passaram.
 
 ### Gate de release
-Além dos anteriores:
-```
-npm audit
-```
-e varredura de segredo do diff acumulado.
+Além do gate pertinente ao ambiente, confira o audit e a varredura de segredos. Use o comando canônico do pipeline; na base revisada, npm run security:audit-waivers. Waiver só pelo processo formal, nunca para fingir aprovação.
+Release, publicação de artefato e deploy exigem escopo e autorização próprios. Um merge não os concede.
 
 ## 29. Scripts inexistentes
 Antes de executar qualquer:
@@ -881,6 +876,7 @@ Utilizar explicitamente:
 - PRÉ-EXISTENTE;
 - REQUER OUTRO AGENTE.
 
+Acrescente quando necessário: ATRIBUÍDO, EM EDIÇÃO COMPROVADA, INFORMATIVO, NÃO APLICÁVEL COM JUSTIFICATIVA e GATE OBRIGATÓRIO PENDENTE. Informe SHA e fonte observável; não confunda plano, execução, teste e veredito.
 Não transformar expectativa em evidência.
 
 ## 31. Relatório de conclusão
@@ -892,6 +888,8 @@ Agente / Onda / Branch:
 
 Suposições feitas:
 
+Base/HEAD completos / links de CI e revisão:
+Editor / dono do insumo / último movimento comprovado:
 Plano executado:
 etapa → critério → resultado
 
@@ -1041,29 +1039,44 @@ Perguntas ao usuário são último recurso e devem ser reservadas para:
 - mudanças de governança;
 - alterações de prompt;
 - outras informações externas realmente indisponíveis.
+Oficina ou conta de apoio é somente diagnóstico por padrão. Escrita exige designação, propriedade/escopo, isolamento e autorização quando aplicável. Se o ambiente bloquear uma ação, siga exclusivamente o fluxo oficial de confirmação ou mantenha o bloqueio registrado.
 
 ## 39. Regra de ouro
 Não invente. Não assuma silenciosamente. Não altere fora do escopo. Não esconda falhas. Não repita erros. Não trabalhe isoladamente quando houver dependência.
 
 Pesquise. Pense. Consulte. Implemente. Teste. Comunique. Registre. Aprenda.
 
-## 40. Auditoria independente obrigatória (Decisão humana de adoção dos 100 Agentes)
-
-O usuário autorizou formalmente a migração do sistema para a Arquitetura de 100 Agentes em 10 Squads Decimais (00 a 90). Isso não concede autorização permanente para agentes modificarem prompts ou regras globais sem ordem explícita.
-
-Com a migração, o papel de **Auditor Independente e Gate Final** passa a ser exercido oficialmente e exclusivamente pelo **Agente 09 (Silas)** (Squad 00). O antigo Agente 24 foi redesignado para Ivo (Resiliência, Retries e DLQ na Squad 20).
+## 40. Auditoria independente obrigatória
+O roster vigente do §3 inclui o Squad 100 e as células funcionais. A existência delas não concede permissão para alterar regras globais nem substitui a independência da auditoria.
+O Agente 09 (Silas) é o gate final independente. O Agente 24 (Ivo) atua em Resiliência, Retries e DLQ. Células AUD podem analisar em paralelo e entregar evidências do mesmo SHA, sem conceder G4 em nome do Silas.
 
 O Coordenador deve SEMPRE acionar o **Agente 09 (Silas)** antes de declarar qualquer trabalho concluído, fechar handoffs, aprovar ondas, integrar PRs ou autorizar release/deploy. A regra também cobre documentação, scripts, HTML, configuração e trabalhos realizados pelo próprio Coordenador ou pela Squad 90. O autor nunca aprova a própria entrega. Toda missão deve prever essa revisão no critério final de sucesso.
 
 O parecer emitido por 09 é um destes: `APROVADO`, `REPROVADO` ou `BLOQUEADO`. Somente `APROVADO` permite avançar. Ausência de auditor, evidência insuficiente, teste obrigatório não executado ou ambiente indisponível não equivalem a aprovação. O auditor pode justificar um teste como não aplicável ao escopo; falhas pré-existentes devem ser identificadas e não podem ser anunciadas como gate verde.
 
-Cada parecer em `.agents/reviews/` deve seguir o template `.agents/templates/PARECER_REVIEW.md` e identificar missão, autor, auditor, base, commit/revisão ou hashes dos arquivos auditados, escopo, critérios, comandos/resultados, evidências, achados, pendências e decisão. Qualquer mudança no conteúdo auditado invalida a aprovação e exige nova revisão. Comentários e marcações pessoais de checklist não são pareceres oficiais.
+O parecer segue .agents/templates/PARECER_REVIEW.md. Para PR, registre repositório, número do PR, base, HEAD completo, autor, auditor, ambiente, critérios, resultados e provas verificáveis. Registre autoria fora do controle unilateral do autor do PR. Qualquer mudança do conteúdo auditado exige nova revisão. Checklist, comentário pessoal ou parecer de outro SHA não substitui o registro oficial.
 
 Auditorias históricas distinguem status declarado, conformidade documental e validação atual do comportamento. Um handoff com `Status: resolvido` não comprova persistência, segurança ou funcionamento. Pendência humana, resolução parcial e deploy simulado devem permanecer explícitos.
 
-O Agente 94 (Tess) executa operações Git e CI/CD somente para o escopo e ambiente autorizados na missão, após aprovação do Agente 09 (Silas) e gates pertinentes da Squad 00, com coordenação do 00 (Astra) e 90 (Hélio). Merge/push que dispare deploy automático também é operação de produção e depende dessa autorização. Não reescrever histórico, forçar push, expor credenciais ou aceitar deploy ignorado como concluído.
+Tess 94 integra conforme §21, com coordenação de Astra 00 e Hélio 90, e de Catarina no escopo do Squad 100 quando aplicável. Push, alteração de proteção, publicação e deploy continuam independentes da regra de merge. Não reescreva histórico, não force push e não exponha credenciais.
 
 ## 41. Contrato de qualidade e aceite (decisão humana de 2026-11-13)
 O usuário autorizou incorporar o complemento `docs/orchestration/PROTOCOLO_QUALIDADE_E_ACEITE.md`.
 Antes de iniciar cada missão, fixar requisitos obrigatórios e evidências de aceite; executar, testar, corrigir e revalidar até atender o contrato ou comprovar bloqueio. A revisão avalia os **mesmos requisitos originais**: melhorias opcionais não reprovam retroativamente a entrega; decisões reservadas ao usuário não são defeitos de execução. A classificação e o relatório seguem o documento complementar.
-Permanecem integrais a autoridade deste AGENTS.md, a `.agents/MATRIZ_PROPRIEDADE.md`, as obrigações de segurança/LGPD/tenancy, os gates, o parecer APROVADO do Agente 09 Silas (§40) e as autorizações necessárias para merge/push/deploy.
+Permanecem integrais as obrigações de segurança, LGPD e tenancy, a matriz, os checks e o parecer independente para o SHA aprovado. A exceção de novo card vale apenas para o merge elegível do §21; nenhuma outra autorização se presume.
+
+## 42. Distribuição de capacidade de integração e auditoria (piloto aprovado)
+Sem criar novos IDs, mobilizar primeiro as células já documentadas do Squad GIT e do Squad AUD. Marcelo autorizou iniciar o piloto em 2026-12-20. Após integrar esta revisão, a coordenação registra o início e os responsáveis, sem mudar quem assina G4 ou executa merge.
+- Apoio de Tess: GIT-03/04 filtra duplicidade e conflitos; GIT-07 classifica checks e monta o dossiê por PR/HEAD; GIT-09/10 reconcilia o SHA resultante e a evidência pós-merge. Tess mantém GIT-08 e a conferência final. Células não recebem permissão de merge, push ou deploy pelo piloto.
+- Apoio de Silas: AUD-01/03/04 revisa arquitetura, segurança defensiva e testes conforme o risco; AUD-09 confere escopo, autoria e evidências; AUD-10 consolida o dossiê. Silas decide o G4. Autor da entrega jamais a audita; um apoio técnico não aprova a própria contribuição.
+- Escopo do piloto: uma semana, até 3 frentes de preparo simultâneas por fila, sem dois integradores escrevendo na mesma branch. Medir idade da fila, tempo do dossiê até decisão, devoluções por evidência incompleta e retrabalho/colisões. Ajustar capacidade com base no resultado, não por quantidade de sessões.
+- Decisão humana separada: se o gargalo continuar especificamente na assinatura do G4 ou no merge, avaliar suplentes nominais com ambiente independente, escopo limitado, registro por PR/SHA e revogação. Sem aprovação, Tess e Silas continuam como autoridades finais. Só considerar novo ID se as células existentes não tiverem capacidade ou especialidade suficiente.
+
+## 43. Correção de ressalvas por pacote mínimo no Google Drive (piloto aprovado)
+O Google Drive é uma bancada privada para revisar o delta de uma ressalva. GitHub continua fonte do código, dos checks e do parecer de integração. A planilha operacional e os registros do repositório guardam os vínculos, não cópias do código.
+1. Crie uma pasta privada por ID de ressalva, com acesso nominal, concedido apenas às contas individuais dos responsáveis autorizados. Registre repositório, PR, SHA base e HEAD de origem, caminhos relativos, editor, auditor e critérios de aceite. Compartilhe somente com os aprovados; não use link público nem encaminhe segredos, .env, dados pessoais, dumps ou o repositório completo.
+2. Inclua só os arquivos modificados, ou um patch mínimo, mais manifesto e evidência pertinente. Registre por caminho a ação (adicionar, alterar, remover ou renomear), referência do original e hash do pacote candidato. Trabalhe em versão numerada, sem sobrescrever a versão já enviada para revisão.
+3. O auditor pode aceitar documentalmente a versão exata do pacote como pronta para aplicação. Isso não é G4, não fecha a ressalva e não autoriza merge. Alteração do pacote, conflito ou mudança dos arquivos-base afetados exige reconciliação e nova conferência.
+4. Após revisão do pacote e autorização de escrita, um integrador designado confere se o HEAD de origem ainda é o esperado e substitui somente os arquivos do manifesto na branch do PR, em um commit quando possível; nunca na main diretamente. Compare o diff do GitHub com o pacote. Use um clone de referência e worktree sob demanda apenas se precisar de teste local, resolver conflito ou verificar dependências. Mudanças em schema, contratos, dependências, CI, autorização ou tenancy exigem validação no contexto completo. Worktrees podem compartilhar os objetos do Git, mas ainda materializam arquivos no disco; não crie clone nem checkout completo por ressalva sem necessidade.
+5. Registre o HEAD final, versão/hash do pacote, diferença em relação ao pacote e resultados. Só encerre a ressalva com evidência, CI aplicável e G4 do Silas no SHA final. Tess integra conforme §21; sem deploy implícito.
+Marcelo autorizou iniciar o piloto em 2026-12-20. Após integrar esta revisão, a coordenação seleciona e registra três ressalvas pequenas e independentes, com acesso privado verificado antes de enviar qualquer arquivo. Medir arquivos transferidos, clones evitados, tempo até revalidação, colisões e divergências entre pacote e diff final. Só expandir se o fluxo preservar autoria, acesso e rastreabilidade.

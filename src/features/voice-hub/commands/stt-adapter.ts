@@ -46,12 +46,18 @@ import type {
   VoiceCommandPayload,
   VoiceCommandType,
 } from './command.processor.js';
-import type { VoiceCommandConfirmationManager } from './confirmation.manager.js';
+import {
+  VoiceCommandConfirmationManager,
+  type VoiceConfirmationStore,
+} from './confirmation.manager.js';
+import { createRedisVoiceConfirmationStore } from './confirmation-redis.store.js';
+import { createRedisVoiceIdempotencyStore } from './idempotency-redis.store.js';
 import type { VoiceActorRole, VoiceCommandActor } from './permission.guard.js';
 import {
   createVoiceCommandRouter,
   type VoiceCommandExecutorRegistry,
   type VoiceCommandRouterStatus,
+  type VoiceIdempotencyStore,
 } from './voice-command-router.js';
 
 // ---------------------------------------------------------------------------
@@ -274,6 +280,12 @@ function readClaimedTenancy(stt: unknown): { organizationId?: string; userId?: s
  * `src/features/crm/**` (regra `no-cross-feature-imports` do dependency-cruiser).
  */
 interface LeadUseCasesContract {
+  updateLeadStatus(
+    organizationId: string,
+    id: string,
+    newStatus: string,
+    actorUserId?: string,
+  ): Promise<unknown>;
   createLead(
     organizationId: string,
     data: Record<string, unknown>,
@@ -285,10 +297,49 @@ function resolveLeadUseCases(): LeadUseCasesContract {
   return container.resolve<LeadUseCasesContract>('LeadUseCases');
 }
 
+interface ActivityUseCasesContract {
+  createActivity(organizationId: string, data: Record<string, unknown>): Promise<unknown>;
+}
+
+function resolveActivityUseCases(): ActivityUseCasesContract {
+  return container.resolve<ActivityUseCasesContract>('ActivityUseCases');
+}
+
+const LEAD_STAGE_ALLOWLIST = [
+  'Lead Recebido',
+  'Cadência Iniciada',
+  'Qualificação (SDR)',
+  'Reunião Agendada',
+  'Lead Desqualificado',
+  'Convertido em Oportunidade',
+  'Nova Oportunidade',
+  'Proposta Enviada',
+  'Call/Visita Agendada',
+  'Piloto VTECH',
+  'Piloto Birthub 360 Profile',
+  'Piloto Birthub 360 Profile - Concluído',
+  'Piloto Birthub 360 Profile - Cancelado',
+  'Piloto Logística',
+  'Piloto Logístico - Concluído',
+  'Piloto Logístico - Cancelado',
+  'Negócios Perdidos',
+  'Negócios Ganhos',
+] as const;
+
+function requireLeadId(command: VoiceCommandPayload): string {
+  const leadId = asNonEmptyString(command.parameters.leadId);
+  if (!leadId) {
+    throw new Error(
+      "Parâmetro obrigatório 'leadId' ausente: informe o lead (ex.: 'lead id: <id>') para executar sem ambiguidade de tenant/posse.",
+    );
+  }
+  return leadId;
+}
+
 /**
  * Registro de executores reais disponíveis HOJE para comandos de voz.
  *
- * `create_lead` é o único tipo com executor honesto: `LeadUseCases.createLead`
+ * `create_lead`, `log_activity` e `schedule_meeting` têm executores honestos: `LeadUseCases.createLead`
  * persiste via `LeadRepository` (commit real) e, sem `companyId`, não dispara
  * enriquecimento externo — mutação de banco pura, exatamente o que
  * `DatabaseMutationRunner.mutate` exige.
@@ -314,13 +365,125 @@ export function createDomainVoiceCommandExecutors(): VoiceCommandExecutorRegistr
         // owner = usuário que falou o comando (criador do lead). Sem companyId,
         // createLead não agenda enriquecimento externo nem round-robin indevido.
         const useCases = resolveLeadUseCases();
-        return useCases.createLead(organizationId, {
-          title: leadName,
+        const systemRole =
+          command.actorRole === 'admin'
+            ? 'ADMIN'
+            : command.actorRole === 'manager'
+              ? 'GESTOR'
+              : command.actorRole === 'agent'
+                ? 'SDR'
+                : 'VISUALIZADOR';
+        return useCases.createLead(
+          organizationId,
+          { title: leadName, owner: command.userId },
+          { userId: command.userId, role: systemRole },
+        );
+      },
+    },
+    // updateLeadStatus é tenant-scoped e aplica o gate de fechamento
+    // (dealClosureGate) para 'Negócios Ganhos' com o ator identificado.
+    update_deal_stage: {
+      async mutate(organizationId: string, command: VoiceCommandPayload) {
+        const dealId = asNonEmptyString(command.parameters.dealId);
+        const rawStage = asNonEmptyString(command.parameters.stage);
+        if (!dealId || !rawStage) {
+          throw new Error("Parâmetros obrigatórios 'dealId' e 'stage' ausentes.");
+        }
+        // Allowlist = LEAD_STATUS (src/lib/zod.ts); casamento exato
+        // case-insensitive, sem inventar estágio a partir de fala parcial.
+        const stage = LEAD_STAGE_ALLOWLIST.find(
+          (s) => s.toLowerCase() === rawStage.trim().toLowerCase(),
+        );
+        if (!stage) {
+          throw new Error(
+            `Estágio '${rawStage}' não reconhecido. Informe um estágio válido do pipeline.`,
+          );
+        }
+        return resolveLeadUseCases().updateLeadStatus(
+          organizationId,
+          dealId,
+          stage,
+          command.userId,
+        );
+      },
+    },
+    // ActivityUseCases.createActivity valida schema e o repositório valida
+    // lead ∈ tenant antes de gravar (assertActivityLeadInTenant).
+    log_activity: {
+      async mutate(organizationId: string, command: VoiceCommandPayload) {
+        const description = asNonEmptyString(command.parameters.description);
+        if (!description) throw new Error("Parâmetro obrigatório 'description' ausente.");
+        const leadId = requireLeadId(command);
+        return resolveActivityUseCases().createActivity(organizationId, {
+          type: 'Ligação',
           owner: command.userId,
+          date: new Date().toISOString(),
+          status: 'Concluída',
+          observations: `${description}\n[voice-command-id: ${command.commandId ?? ''}]`,
+          leadId,
+        });
+      },
+    },
+    schedule_meeting: {
+      async mutate(organizationId: string, command: VoiceCommandPayload) {
+        const rawDate = asNonEmptyString(command.parameters.dateTime);
+        const when = rawDate ? new Date(rawDate) : new Date(Number.NaN);
+        if (Number.isNaN(when.getTime())) {
+          throw new Error(
+            'Data/hora de reunião não interpretável com precisão; informe data ISO (ex.: 2026-12-20T14:00:00-03:00).',
+          );
+        }
+        const leadId = requireLeadId(command);
+        return resolveActivityUseCases().createActivity(organizationId, {
+          type: 'Reunião',
+          owner: command.userId,
+          date: when.toISOString(),
+          status: 'Pendente',
+          observations: `Reunião agendada por comando de voz.\n[voice-command-id: ${command.commandId ?? ''}]`,
+          leadId,
         });
       },
     },
   };
+}
+
+let productionAdapter: ReturnType<typeof createSttVoiceCommandAdapter> | undefined;
+
+/**
+ * Adapter de produção compartilhado (singleton): executores de domínio reais
+ * + um único ConfirmationManager, para o endpoint autenticado (dono: rotas
+ * Voice Hub) ligar sem recriar estado a cada requisição — recriar o manager
+ * por request perderia confirmações pendentes entre o comando e o confirm.
+ */
+export function getProductionVoiceCommandAdapter(store?: VoiceConfirmationStore) {
+  if (!productionAdapter) {
+    // Redis quando configurado: confirmação criada numa instância pode ser
+    // confirmada em outra (GETDEL garante uso único). Sem Redis, memória
+    // local do processo (instância única).
+    let confirmations: VoiceCommandConfirmationManager | undefined;
+    if (store) {
+      confirmations = new VoiceCommandConfirmationManager({ store });
+    } else if (process.env.REDIS_URL?.trim()) {
+      confirmations = new VoiceCommandConfirmationManager({
+        store: createRedisVoiceConfirmationStore(),
+      });
+    }
+    if (!process.env.REDIS_URL?.trim()) {
+      // Sem Redis a garantia é só em processo: válido para instância única,
+      // mas nunca silencioso — multi-instância sem Redis pode duplicar.
+      logger.warn(
+        'VoiceHub: REDIS_URL ausente — confirmação/idempotência de comandos de voz só em memória local (instância única).',
+      );
+    }
+    productionAdapter = createSttVoiceCommandAdapter({
+      executors: createDomainVoiceCommandExecutors(),
+      confirmations,
+      idempotencyStore: process.env.REDIS_URL?.trim()
+        ? createRedisVoiceIdempotencyStore()
+        : undefined,
+    });
+  }
+  return productionAdapter;
 }
 
 // ---------------------------------------------------------------------------
@@ -343,6 +506,8 @@ export interface SttVoiceCommandResult {
   execution?: VoiceCommandExecutionResult;
   confirmationId?: string;
   expiresAt?: string;
+  /** Idempotência só local por indisponibilidade do store compartilhado. */
+  idempotencyDegraded?: boolean;
   reason?: string;
   candidates?: VoiceCommandType[];
   missingSlots?: string[];
@@ -368,6 +533,7 @@ export interface SttVoiceCommandInput {
 export interface SttVoiceCommandAdapterOptions {
   executors: VoiceCommandExecutorRegistry;
   confirmations?: VoiceCommandConfirmationManager;
+  idempotencyStore?: VoiceIdempotencyStore;
   /**
    * Resolvedor de ator a partir da sessão. Default:
    * `resolveVoiceActorFromSession`. Injetável para contextos de sessão
@@ -380,6 +546,7 @@ export function createSttVoiceCommandAdapter(options: SttVoiceCommandAdapterOpti
   const router = createVoiceCommandRouter({
     executors: options.executors,
     confirmations: options.confirmations,
+    idempotencyStore: options.idempotencyStore,
   });
   const resolveActor = options.resolveActor ?? resolveVoiceActorFromSession;
 

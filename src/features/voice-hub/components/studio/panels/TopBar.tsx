@@ -1,20 +1,20 @@
 import {
+  CheckCircle2,
+  Download,
+  History,
+  LayoutGrid,
+  Loader2,
+  Maximize,
+  MessageSquare,
+  Minus,
   Play,
+  Plus,
+  Search,
   Settings,
   Share,
-  Download,
-  MessageSquare,
-  LayoutGrid,
-  Search,
-  Maximize,
-  Minus,
-  Plus,
-  Loader2,
-  CheckCircle2,
-  History,
+  ShieldAlert,
 } from 'lucide-react';
 import type { ValidationIssue } from '../../../lib/studio/types.js';
-import { ShieldAlert } from 'lucide-react';
 
 interface TopBarProps {
   issues: ValidationIssue[];
@@ -74,21 +74,27 @@ export function TopBar({
           <button
             type="button"
             className="p-2 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-colors tooltip-trigger"
-            title="Command Palette (Cmd+K)"
+            title="Paleta de comandos ainda não disponível neste editor"
+            aria-label="Paleta de comandos (indisponível)"
+            disabled
           >
             <Search className="w-4 h-4" />
           </button>
           <button
             type="button"
             className="p-2 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-colors tooltip-trigger"
-            title="Comments"
+            title="Comentários ainda não disponíveis"
+            aria-label="Comentários (indisponível)"
+            disabled
           >
             <MessageSquare className="w-4 h-4" />
           </button>
           <button
             type="button"
             className="p-2 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-colors tooltip-trigger"
-            title="Auto Layout"
+            title="Organização automática ainda não disponível"
+            aria-label="Organizar layout automaticamente (indisponível)"
+            disabled
           >
             <LayoutGrid className="w-4 h-4" />
           </button>
@@ -98,6 +104,7 @@ export function TopBar({
             onClick={onZoomOut}
             className="p-2 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-colors tooltip-trigger"
             title="Zoom Out"
+            aria-label="Diminuir zoom"
           >
             <Minus className="w-4 h-4" />
           </button>
@@ -106,6 +113,7 @@ export function TopBar({
             onClick={onZoomIn}
             className="p-2 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-colors tooltip-trigger"
             title="Zoom In"
+            aria-label="Aumentar zoom"
           >
             <Plus className="w-4 h-4" />
           </button>
@@ -114,6 +122,7 @@ export function TopBar({
             onClick={onFitView}
             className="p-2 rounded-lg text-gray-400 hover:text-gray-200 hover:bg-white/5 transition-colors tooltip-trigger"
             title="Fit to Screen"
+            aria-label="Ajustar à tela"
           >
             <Maximize className="w-4 h-4" />
           </button>
@@ -140,13 +149,17 @@ export function TopBar({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 text-xs font-semibold flex items-center gap-2 border border-transparent hover:border-white/10 transition-all"
+            disabled
+            title="Configurações do Studio ainda não disponíveis"
+            className="px-3 py-1.5 rounded-lg text-gray-400 text-xs font-semibold flex items-center gap-2 border border-transparent opacity-40 cursor-not-allowed"
           >
             <Settings className="w-3.5 h-3.5" /> Config
           </button>
           <button
             type="button"
-            className="px-3 py-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-white/5 text-xs font-semibold flex items-center gap-2 border border-transparent hover:border-white/10 transition-all"
+            disabled
+            title="Exportação do fluxo ainda não disponível"
+            className="px-3 py-1.5 rounded-lg text-gray-400 text-xs font-semibold flex items-center gap-2 border border-transparent opacity-40 cursor-not-allowed"
           >
             <Download className="w-3.5 h-3.5" /> Export
           </button>

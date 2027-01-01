@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { auditAccessMiddleware } from '../../../lib/security/auditLog.middleware.js';
-import { contactSchema } from '../../../lib/zod.js';
+import { contactSchema, contactUpdateSchema } from '../../../lib/zod.js';
 import { container } from '../../../shared/di/container.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../shared/middlewares/validateRequest.js';
@@ -23,7 +23,7 @@ router.post('/', writeRoles, validateRequest(contactSchema), (req, res, next) =>
   container.resolve<ContactController>('ContactController').createContact(req, res, next),
 );
 
-router.put('/:id', writeRoles, validateRequest(contactSchema.partial()), (req, res, next) =>
+router.put('/:id', writeRoles, validateRequest(contactUpdateSchema), (req, res, next) =>
   container.resolve<ContactController>('ContactController').updateContact(req, res, next),
 );
 

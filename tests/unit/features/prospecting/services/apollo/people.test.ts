@@ -10,7 +10,11 @@ vi.mock('../../../../../../src/lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-import { enrichPersonByName } from '../../../../../../src/features/prospecting/services/apollo/people.js';
+import {
+  enrichOrganizationWithContacts,
+  enrichPersonByName,
+  searchDecisionMakersAdvanced,
+} from '../../../../../../src/features/prospecting/services/apollo/people.js';
 import { resetProviderRateLimitersForTests } from '../../../../../../src/features/prospecting/services/providerRateLimit.js';
 import { resetProviderCacheForTests } from '../../../../../../src/features/prospecting/services/providerCache.js';
 
@@ -56,6 +60,51 @@ describe('enrichPersonByName — Apollo People Match request body', () => {
       last_name: 'Souza',
       domain: 'empresa.com.br',
       organization_name: 'Empresa Exemplo',
+    });
+  });
+});
+
+describe('Apollo People Search — payload fora do contrato (pilha Elisa)', () => {
+  it('people não-array vira lista vazia sem derrubar (enrichOrganizationWithContacts)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { people: 'oops' })));
+    await expect(enrichOrganizationWithContacts('empresa.com.br')).resolves.toEqual({
+      contacts: [],
+      source: 'apollo',
+    });
+  });
+
+  it('filtra itens não-objeto e aplica teto de 50', async () => {
+    const people = [
+      null,
+      'lixo',
+      42,
+      ...Array.from({ length: 60 }, (_, i) => ({ first_name: `P${i}`, last_name: 'Teste' })),
+    ];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { people })));
+    const result = await enrichOrganizationWithContacts('empresa.com.br', 10);
+    expect(result.error).toBeUndefined();
+    expect(result.contacts).toHaveLength(50);
+    expect(result.contacts[0].name).toBe('P0 Teste');
+  });
+
+  it('contacts é usado quando people não é array; ambos inválidos = vazio (advanced)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          people: { erro: true },
+          contacts: [{ first_name: 'Bia', last_name: 'Lima', title: 'CEO' }],
+        }),
+      ),
+    );
+    const ok = await searchDecisionMakersAdvanced('empresa.com.br', {}, 5);
+    expect(ok.contacts).toHaveLength(1);
+    expect(ok.contacts[0].name).toBe('Bia Lima');
+
+    await resetProviderCacheForTests();
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, null)));
+    await expect(searchDecisionMakersAdvanced('outra.com.br', {}, 5)).resolves.toMatchObject({
+      contacts: [],
     });
   });
 });

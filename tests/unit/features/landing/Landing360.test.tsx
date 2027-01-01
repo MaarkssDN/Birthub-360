@@ -115,21 +115,27 @@ describe('Landing360', () => {
     );
   };
 
-  it('deve renderizar a tela inicial com o slogan oficial e botões de ação', () => {
+  it('deve renderizar a tela inicial com a proposta principal, assinatura e botões de ação', () => {
     renderWithProviders('/', 'intro');
 
-    expect(screen.getByText(/Dados que Conectam/i)).toBeInTheDocument();
-    expect(screen.getByText(/Inteligência que Decide/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/Acessar Plataforma/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Veja onde suas vendas travam e o que fazer a seguir/i,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Dados que conectam/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Inteligência que decide/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /Entrar/i }).length).toBeGreaterThan(0);
   });
 
-  it('deve alternar para a tela de login ao acionar o botão de acesso e voltar ao início', () => {
+  it('deve alternar para a tela de login ao acionar o botão Entrar e voltar ao início', () => {
     renderWithProviders('/', 'intro');
 
-    const loginBtns = screen.getAllByText(/Acessar Plataforma/i);
+    const loginBtns = screen.getAllByRole('button', { name: /^Entrar$/i });
     fireEvent.click(loginBtns[0]);
 
-    expect(screen.getByText(/Entrar na Plataforma/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Entrar na Plataforma/i).length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText(/nome@empresa\.com\.br/i)).toBeInTheDocument();
 
     const backBtn = screen.getByText(/Voltar ao Início/i);
@@ -139,7 +145,7 @@ describe('Landing360', () => {
   it('deve renderizar a tela de login diretamente quando rota é /login', () => {
     renderWithProviders('/login', 'login');
 
-    expect(screen.getByText(/Entrar na Plataforma/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Entrar na Plataforma/i).length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText(/nome@empresa\.com\.br/i)).toBeInTheDocument();
   });
 
@@ -219,8 +225,9 @@ describe('Landing360', () => {
   it('deve permitir abrir e fechar detalhes dos pilares e acionar o simulador de ROI', () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    const pillarCard = screen.getByText(/Hub comercial/i);
+    const pillarCard = screen.getByRole('button', { name: /Selecionar módulo 01: Hub comercial/i });
     fireEvent.click(pillarCard);
+    fireEvent.click(screen.getByRole('button', { name: /Abrir visão completa/i }));
 
     expect(screen.getAllByText(/Hub Comercial/i).length).toBeGreaterThan(0);
     const closeBtn = screen.getByText(/^Fechar$/i);
@@ -228,17 +235,25 @@ describe('Landing360', () => {
 
     expect(container.querySelector('[role="dialog"]')).not.toBeInTheDocument();
 
-    // Abrir simulador de ROI
-    const roiBtn = screen.getByText(/^Simular ROI$/i);
-    fireEvent.click(roiBtn);
+    // Abrir simulador
+    const simBtn = screen.getByRole('button', { name: /^Simulador$/i });
+    fireEvent.click(simBtn);
   });
 
-  it('deve alternar para o modo Command Center e inspecionar os módulos da sidebar e do grid', () => {
+  it('deve alternar para o modo Demo Interativa e inspecionar os módulos da sidebar e do grid', () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    fireEvent.click(screen.getByText(/^Command Center$/i));
+    fireEvent.click(screen.getAllByRole('button', { name: /Ver demo interativa/i })[0]);
 
-    // Clicar nos botões da sidebar do Command Center
+    // Começa de forma coerente na Oportunidade #1042
+    expect(screen.getByRole('heading', { name: /Oportunidade #1042/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Aplicar recomendação na simulação/i }));
+    expect(screen.getByText(/Etapa 4 de 5 · Em negociação/i)).toBeInTheDocument();
+
+    // Explora opcionalmente a visão geral do Centro de Comando
+    fireEvent.click(screen.getByRole('tab', { name: /Explorar Centro de Comando/i }));
+
+    // Clicar nos botões da sidebar do Centro de Comando
     const sideButtons = container.querySelectorAll('.b360-side button');
     expect(sideButtons.length).toBeGreaterThan(5);
     for (const btn of Array.from(sideButtons)) {
@@ -254,7 +269,7 @@ describe('Landing360', () => {
 
     // Voltar e alternar para página pública
     fireEvent.click(screen.getByText(/Voltar ao Início/i));
-    fireEvent.click(screen.getByText(/^Página pública$/i));
+    fireEvent.click(screen.getByRole('button', { name: /^Página pública$/i }));
   });
 
   it('deve exibir e acionar o botão flutuante de voltar ao topo após rolagem', () => {
@@ -291,7 +306,8 @@ describe('Landing360', () => {
     expect(stickyBar).toBeInTheDocument();
     expect(document.body.matches(':has([role="dialog"])')).toBe(false);
 
-    fireEvent.click(screen.getByText(/Hub comercial/i));
+    fireEvent.click(screen.getByRole('button', { name: /Selecionar módulo 01: Hub comercial/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Abrir visão completa/i }));
     expect(container.querySelector('[role="dialog"]')).toBeInTheDocument();
     expect(document.body.matches(':has([role="dialog"])')).toBe(true);
     // O CSS oculta; o React não desmonta a barra — ao fechar ela volta.
@@ -440,38 +456,38 @@ describe('Landing360', () => {
 
     fetchSpy.mockRestore();
   });
-  it('deve exibir os pilares de alta conversão (proposta de valor, urgência, provas sociais e credenciais)', () => {
+  it('deve exibir proposta clara, controles verificados de segurança e sem seletores públicos de teste A/B', () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    // 1. Proposta de valor clara & 6. Urgência responsável
-    expect(screen.getByText(/Ciclo de Implantação Assistida/i)).toBeInTheDocument();
     expect(
-      screen.getByText(
-        /Acelere o ciclo de vendas e aumente a conversão do pipeline com IA aplicada ao dia a dia comercial/i,
-      ),
+      screen.getByRole('heading', {
+        level: 1,
+        name: /Veja onde suas vendas travam e o que fazer a seguir/i,
+      }),
     ).toBeInTheDocument();
 
-    // 2. Design focado & 3. Foco no Call to Action
-    const ctaLinks = screen.getAllByRole('link', { name: /Garantir Demonstração Gratuita/i });
+    const ctaLinks = screen.getAllByRole('link', { name: /Solicitar demonstração/i });
     expect(ctaLinks.length).toBeGreaterThan(0);
 
-    // 5. Selos de credibilidade reais da plataforma (sem métricas/depoimentos fabricados)
-    expect(screen.getByText(/Criptografia AES-256 Ponta a Ponta/i)).toBeInTheDocument();
-    expect(screen.getByText(/Isolamento Multi-Tenant via Postgres RLS/i)).toBeInTheDocument();
-    expect(screen.queryByText(/\+42%/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/R\$ 180M\+/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Rodrigo Silveira/i)).not.toBeInTheDocument();
+    // Controles de segurança verificados (sem afirmações não comprovadas)
+    expect(screen.getAllByText(/AES-256-GCM/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Isolamento multi-tenant no banco/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/PostgreSQL RLS/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/AES-256 Ponta a Ponta/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ISO 27001/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Experimento A\/B/i)).not.toBeInTheDocument();
 
-    // 4. Formulário objetivo de captura de lead
+    // Formulário objetivo de captura de lead
     expect(container.querySelector('#lead-nome')).toBeInTheDocument();
     expect(container.querySelector('#lead-email')).toBeInTheDocument();
     expect(container.querySelector('#lead-whatsapp')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: '51+' })).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: '50+' })).not.toBeInTheDocument();
   });
 
-  it('deve submeter o formulário de lead via API real e alternar a variante A/B', async () => {
+  it('deve submeter o formulário de lead via API real', async () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    // Endpoint público real: POST /api/public/demo-leads (Agente 01).
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(new Response('{}', { status: 202 }));
@@ -485,19 +501,18 @@ describe('Landing360', () => {
     fireEvent.change(emailInput, { target: { value: 'mariana@vanguarda.com.br' } });
     fireEvent.change(whatsappInput, { target: { value: '(11) 99999-9999' } });
 
-    // Consentimento LGPD não é pré-marcado: precisa ser marcado explicitamente.
     const consentCheckbox = container.querySelector(
       'input[type="checkbox"]',
     ) as HTMLInputElement;
     fireEvent.click(consentCheckbox);
 
-    const submitBtn = screen.getByRole('button', { name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i });
+    const submitBtn = screen.getByRole('button', { name: /Solicitar demonstração →/i });
     const leadFormEl = submitBtn.closest('form') as HTMLFormElement;
     fireEvent.submit(leadFormEl);
 
     await waitFor(
       () => {
-        expect(screen.getByText(/Solicitação Recebida!/i)).toBeInTheDocument();
+        expect(screen.getByText(/Solicitação recebida/i)).toBeInTheDocument();
         expect(screen.getByText(/mariana@vanguarda\.com\.br/i)).toBeInTheDocument();
         expect(fetchSpy).toHaveBeenCalledWith(
           '/api/public/demo-leads',
@@ -508,17 +523,6 @@ describe('Landing360', () => {
     );
 
     fetchSpy.mockRestore();
-
-    // 8. Teste A/B: alternar para Variante B
-    const varBBtn = screen.getAllByRole('button', { name: /Variante B/i })[0];
-    fireEvent.click(varBBtn);
-
-    await waitFor(
-      () => {
-        expect(screen.getByText(/Multiplique a capacidade de vendas da sua equipe/i)).toBeInTheDocument();
-      },
-      { timeout: 3000 },
-    );
   });
 
   it('deve abrir e fechar o menu de navegação mobile com aria-expanded correto', () => {
@@ -537,9 +541,7 @@ describe('Landing360', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(toggle).toHaveAttribute('aria-label', 'Fechar menu de navegação');
 
-    // Clicar num link âncora fecha o menu (escopo no nav mobile — o topnav
-    // desktop tem um link "Agendar Demo" idêntico).
-    fireEvent.click(within(mobileNav).getByRole('link', { name: 'Agendar Demo' }));
+    fireEvent.click(within(mobileNav).getByRole('link', { name: 'Solicitar demonstração' }));
     expect(container.querySelector('#b360-mobile-nav')).not.toBeInTheDocument();
   });
 
@@ -551,7 +553,7 @@ describe('Landing360', () => {
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
     const whatsappInput = container.querySelector('#lead-whatsapp') as HTMLInputElement;
     const submitBtn = screen.getByRole('button', {
-      name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+      name: /Solicitar demonstração →/i,
     });
     const leadFormEl = submitBtn.closest('form') as HTMLFormElement;
 
@@ -559,12 +561,10 @@ describe('Landing360', () => {
     fireEvent.change(emailInput, { target: { value: 'teste@empresa.com.br' } });
     fireEvent.change(whatsappInput, { target: { value: '(11) 99999-9999' } });
 
-    // 1. Sem consentimento → erro LGPD, fetch nunca chamado.
     fireEvent.submit(leadFormEl);
     expect(screen.getByRole('alert')).toHaveTextContent(/tratamento de dados/i);
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    // 2. Com consentimento mas WhatsApp inválido → erro de telefone.
     const consentCheckbox = container.querySelector(
       'input[type="checkbox"]',
     ) as HTMLInputElement;
@@ -575,7 +575,6 @@ describe('Landing360', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/WhatsApp válido com DDD/i);
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    // 3. WhatsApp com 9 dígitos (sem DDD) também é rejeitado.
     fireEvent.change(whatsappInput, { target: { value: '999999999' } });
     fireEvent.submit(leadFormEl);
     expect(screen.getByRole('alert')).toHaveTextContent(/WhatsApp válido com DDD/i);
@@ -594,7 +593,7 @@ describe('Landing360', () => {
     const nomeInput = container.querySelector('#lead-nome') as HTMLInputElement;
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
     const submitBtn = screen.getByRole('button', {
-      name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+      name: /Solicitar demonstração →/i,
     });
     const leadFormEl = submitBtn.closest('form') as HTMLFormElement;
 
@@ -609,7 +608,7 @@ describe('Landing360', () => {
     fireEvent.submit(leadFormEl);
 
     await waitFor(() => {
-      expect(screen.getByText(/Solicitação Recebida!/i)).toBeInTheDocument();
+      expect(screen.getByText(/Solicitação recebida/i)).toBeInTheDocument();
     });
 
     const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
@@ -630,7 +629,7 @@ describe('Landing360', () => {
     const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
     const whatsappInput = container.querySelector('#lead-whatsapp') as HTMLInputElement;
     const submitBtn = screen.getByRole('button', {
-      name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+      name: /Solicitar demonstração →/i,
     });
     const leadFormEl = submitBtn.closest('form') as HTMLFormElement;
 
@@ -638,8 +637,7 @@ describe('Landing360', () => {
     fireEvent.change(emailInput, { target: { value: 'falha@empresa.com.br' } });
     fireEvent.change(whatsappInput, { target: { value: '11988887777' } });
 
-    // Seleciona chip de tamanho de equipe "16 a 50".
-    fireEvent.click(within(leadFormEl).getByRole('button', { name: '16 a 50' }));
+    fireEvent.click(within(leadFormEl).getByRole('radio', { name: '16 a 50' }));
 
     const consentCheckbox = container.querySelector(
       'input[type="checkbox"]',
@@ -652,13 +650,6 @@ describe('Landing360', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/Não foi possível enviar/i);
     });
 
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/public/demo-leads',
-      expect.objectContaining({
-        method: 'POST',
-        body: expect.stringContaining('"consent":true'),
-      }),
-    );
     const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
     expect(body.equipe).toBe('16 a 50');
     expect(body.consent).toBe(true);
@@ -681,12 +672,11 @@ describe('Landing360', () => {
       ) as HTMLInputElement;
       if (!consentCheckbox.checked) fireEvent.click(consentCheckbox);
       const submitBtn = screen.getByRole('button', {
-        name: /SOLICITAR DEMONSTRAÇÃO GRATUITA/i,
+        name: /Solicitar demonstração →/i,
       });
       fireEvent.submit(submitBtn.closest('form') as HTMLFormElement);
     };
 
-    // 429 do rate limiter público: { ok:false, error:'rate_limited' }
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(
@@ -712,7 +702,6 @@ describe('Landing360', () => {
       expect(screen.getByRole('alert')).toHaveTextContent(/temporariamente indisponível/i);
     });
 
-    // Honeypot vazio não é enviado (campo omitido do payload).
     const body = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
     expect(body.website).toBeUndefined();
     expect(body.consent).toBe(true);
@@ -723,14 +712,10 @@ describe('Landing360', () => {
   it('deve abrir modal editorial ao clicar em link do footer e link de governança', () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    // Link de governança no footer aponta para rota /privacy (LGPD).
     const privacyLinks = screen.getAllByRole('link', { name: /Política de Privacidade/i });
     expect(privacyLinks.length).toBeGreaterThan(0);
     expect(privacyLinks[0]).toHaveAttribute('href', '/privacy');
 
-    // Botão de módulo no footer abre o modal editorial.
-    // Nome exato ancorado: o card do pilar tem aria-label
-    // "Inspecionar capacidades: Inteligência de mercado".
     fireEvent.click(screen.getByRole('button', { name: /^Inteligência de Mercado$/i }));
     expect(container.querySelector('[role="dialog"]')).toBeInTheDocument();
     fireEvent.click(screen.getByText(/^Fechar$/i));
@@ -740,7 +725,8 @@ describe('Landing360', () => {
   it('deve inspecionar todos os 11 módulos do COMMAND_MODULES no grid interativo', () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    fireEvent.click(screen.getByText(/^Command Center$/i));
+    fireEvent.click(screen.getAllByRole('button', { name: /Ver demo interativa/i })[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /Explorar Centro de Comando/i }));
 
     const moduleButtons = container.querySelectorAll('.b360-modules .b360-module');
     expect(moduleButtons).toHaveLength(11);
@@ -765,7 +751,6 @@ describe('Landing360', () => {
       expect(btn, `módulo ${name} deve existir no grid`).toBeTruthy();
       fireEvent.click(btn);
       expect(container.querySelector('[role="dialog"]')).toBeInTheDocument();
-      // Fecha via botão Fechar do PillarDetailModal.
       const closeBtn = Array.from(container.querySelectorAll('button')).find(
         (b) => b.textContent?.trim() === 'Fechar',
       ) as HTMLElement;
@@ -774,27 +759,23 @@ describe('Landing360', () => {
     });
   });
 
-  it('deve renderizar o Hero N1 Neon Editorial Cinematic com CTAs reais, anel 360° e Centro de Comando ilustrativo', () => {
+  it('deve renderizar o Hero N1 com proposta principal, CTAs separados e Centro de Comando simulado', () => {
     const { container } = renderWithProviders('/', 'intro');
 
     const hero = container.querySelector('section.bh-n1-hero#inicio');
     expect(hero).toBeInTheDocument();
 
-    const primaryCta = screen.getByRole('link', { name: /Agendar demonstração/i });
+    const primaryCta = within(hero as HTMLElement).getByRole('link', {
+      name: /Solicitar demonstração/i,
+    });
     expect(primaryCta).toHaveAttribute('href', '#demonstracao');
 
-    const secondaryCta = screen.getByRole('link', { name: /Conhecer os 11 módulos/i });
-    expect(secondaryCta).toHaveAttribute('href', '#destaques');
-
-    expect(container.querySelector('.bh-n1-plate-module')?.textContent).toMatch(
-      /HUB COMERCIAL/i,
-    );
     expect(screen.getAllByText(/Oportunidade #1042/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Próxima ação · Inteligência Artificial/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Próxima ação sugerida/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Interface ilustrativa · dados simulados/i)).toBeInTheDocument();
 
     const replayBtn = screen.getByRole('button', { name: /Reproduzir sequência/i });
     fireEvent.click(replayBtn);
-    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
   });
 });

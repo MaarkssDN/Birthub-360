@@ -73,3 +73,15 @@ describe('isProviderAvailable', () => {
     expect(isProviderAvailable('nominatim', 'free')).toBe(true);
   });
 });
+
+describe('providerCapabilities — limites (FIX-PROSPECCAO-12)', () => {
+  it('provider desconhecido falha fechado sem crash', () => {
+    expect(isProviderAvailable('desconhecido' as never, 'hybrid')).toBe(false);
+  });
+
+  it('perfis de capacidade são imutáveis', () => {
+    expect(Object.isFrozen(PROVIDER_CAPABILITIES)).toBe(true);
+    expect(Object.isFrozen(PROVIDER_CAPABILITIES.apollo)).toBe(true);
+    expect(Object.isFrozen(PROVIDER_CAPABILITIES.apollo.dataKinds)).toBe(true);
+  });
+});

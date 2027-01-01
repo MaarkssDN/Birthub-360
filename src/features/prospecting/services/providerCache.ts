@@ -13,6 +13,7 @@
 // caso mais comum (mesmo processo, poucos minutos de intervalo) sem exigir Redis como dependência
 // obrigatória para este ganho.
 
+import { createHash } from 'node:crypto';
 import { logger } from '../../../lib/logger.js';
 import { cacheConnection, redisConfigured } from '../../../lib/queue/redis.js';
 import { getTenantId } from '../../../lib/async-context.js';
@@ -39,10 +40,55 @@ const NO_TENANT_CACHE_SEGMENT = 'no-tenant';
 // PROSPECTING_PROVIDER_CACHE_TTL_SECONDS quando esse trade-off precisar mudar.
 export const DEFAULT_PROVIDER_CACHE_TTL_SECONDS = 60 * 60; // 1h
 
+const MAX_PROVIDER_CACHE_TTL_SECONDS = 24 * 60 * 60;
+
+function clampTtlSeconds(ttlSeconds: number): number {
+  // Teto de 24h: env/opção errada não pode transformar cache de contato em
+  // retenção longa de dado pessoal de provider.
+  return Math.min(Math.max(Math.floor(ttlSeconds), 1), MAX_PROVIDER_CACHE_TTL_SECONDS);
+}
+
 function getConfiguredTtlSeconds(environment: NodeJS.ProcessEnv = process.env): number {
   const raw = environment.PROSPECTING_PROVIDER_CACHE_TTL_SECONDS;
   const parsed = raw != null ? Number(raw) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_PROVIDER_CACHE_TTL_SECONDS;
+  return Number.isFinite(parsed) && parsed > 0
+    ? clampTtlSeconds(parsed)
+    : DEFAULT_PROVIDER_CACHE_TTL_SECONDS;
+}
+
+/**
+ * Limpeza de artefato de cópia (FIX-PROSPECCAO-46): cópia de PDF/planilha/página traz
+ * domínio/nome/critério em largura total ou com zero-width — NFKC dobra fullwidth/NBSP
+ * para ASCII e zero-width/BOM/hífen suave saem. Sem isso a mesma busca real gerava
+ * chave distinta e o provider pago era chamado de novo dentro do TTL.
+ */
+function cleanCopyText(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2060\ufeff\u00ad]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Normaliza um valor de parâmetro recursivamente: string limpa (só-invisível vale
+ * como ausente/`null`), array item a item e objeto com chaves limpas e ordenadas —
+ * critério aninhado copiado ou em outra ordem é a mesma busca real.
+ */
+function normalizeCacheValue(value: unknown): unknown {
+  if (typeof value === 'string') {
+    const cleaned = cleanCopyText(value);
+    return cleaned === '' ? null : cleaned;
+  }
+  if (Array.isArray(value)) return value.map(normalizeCacheValue);
+  if (value != null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .map(([key, entryValue]) => [cleanCopyText(key), normalizeCacheValue(entryValue)] as const)
+      .filter(([key]) => key !== '')
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return Object.fromEntries(entries);
+  }
+  return value ?? null;
 }
 
 /**
@@ -55,20 +101,22 @@ export function buildProviderCacheKey(
   operation: string,
   params: Record<string, unknown>,
 ): string {
-  const normalized = Object.keys(params)
-    .sort()
-    .map((key) => {
-      const value = params[key];
-      const normalizedValue = typeof value === 'string' ? value.trim().toLowerCase() : value;
-      return `${key}=${JSON.stringify(normalizedValue ?? null)}`;
-    })
+  const normalized = Object.entries(normalizeCacheValue(params) as Record<string, unknown>)
+    .map(([key, value]) => `${key}=${JSON.stringify(value)}`)
     .join('&');
   // Tenant é segmento OBRIGATÓRIO da chave (mesmo padrão de
   // `semcache:{organizationId}:{hash}` do semanticCache e `ci:report:{org}:...`
   // do reportCache): sem ele, o resultado de um provider pago — que pode conter
-  // dados de contato de uma pessoa — vazaria entre tenants via cache.
-  const tenantId = getTenantId() ?? NO_TENANT_CACHE_SEGMENT;
-  return `${CACHE_KEY_PREFIX}${tenantId}:${provider}:${operation}:${normalized}`;
+  // dados de contato de uma pessoa — vazaria entre tenants via cache. Tenant
+  // copiado em variante cai no bucket da org limpa; tenant só-invisível não é
+  // org nenhuma e cai no bucket anônimo, nunca no de uma org real.
+  const rawTenantId = getTenantId();
+  const cleanedTenantId = rawTenantId != null ? cleanCopyText(rawTenantId) : '';
+  const tenantId = cleanedTenantId === '' ? NO_TENANT_CACHE_SEGMENT : cleanedTenantId;
+  // Parâmetros podem conter PII (nome/e-mail da pessoa buscada): a chave do Redis
+  // guarda só o hash — quem lista chaves não lê quem foi consultado.
+  const paramsHash = createHash('sha256').update(normalized).digest('hex').slice(0, 32);
+  return `${CACHE_KEY_PREFIX}${tenantId}:${cleanCopyText(provider)}:${cleanCopyText(operation)}:${paramsHash}`;
 }
 
 // Fallback em memória — bounded (nunca cresce sem limite num processo de vida longa) e com
@@ -155,7 +203,7 @@ export async function setCachedProviderResult<T>(
   value: T,
   options: ProviderCacheOptions = {},
 ): Promise<void> {
-  const ttlSeconds = options.ttlSeconds ?? getConfiguredTtlSeconds();
+  const ttlSeconds = clampTtlSeconds(options.ttlSeconds ?? getConfiguredTtlSeconds());
   if (redisConfigured) {
     try {
       await cacheConnection.set(key, JSON.stringify(value), 'EX', ttlSeconds);

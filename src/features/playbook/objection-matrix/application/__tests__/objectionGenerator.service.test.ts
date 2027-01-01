@@ -91,6 +91,69 @@ describe('generateObjectionSuggestions', () => {
     );
   });
 
+  it('agrupa segmento/persona com caixa, acento e espaçamento diferentes — mesmo grupo real não fragmenta abaixo do mínimo (FIX-PLAYBOOKS-17)', async () => {
+    findManyMock.mockResolvedValue([
+      lead('Saúde', 'Diretor Comercial', 'Preço alto'),
+      lead(' saude ', 'diretor  comercial', 'Caro demais'),
+    ]);
+    invokeMock.mockResolvedValue({
+      content: 'x',
+      response_metadata: { model: 'test-model', tokenUsage: {} },
+    });
+    cleanAndParseJsonMock.mockReturnValue([
+      {
+        objectionTitle: 'Preço',
+        objectionText: 'Está caro.',
+        responseScript: 'Comparar TCO...',
+        keyDifferentiator: 'TCO menor.',
+      },
+    ]);
+
+    const result = await generateObjectionSuggestions('org-1');
+
+    expect(result.suggestions).toHaveLength(1);
+    expect(result.suggestions[0]).toMatchObject({
+      segment: 'Saúde',
+      persona: 'Diretor Comercial',
+      evidenceCount: 2,
+    });
+  });
+
+  it('agrupa segmento/persona copiados em largura total/invisível e ignora motivo só-invisível (FIX-PLAYBOOKS-31)', async () => {
+    findManyMock.mockResolvedValue([
+      lead('Ｓａúｄｅ\u200b', 'Ｄｉｒｅｔｏｒ\u00a0Comercial', 'Preço alto'),
+      lead('Saúde', 'Diretor Comercial', 'Caro demais'),
+      lead('Saúde', 'Diretor Comercial', '\u200b\ufeff'),
+    ]);
+    invokeMock.mockResolvedValue({
+      content: 'x',
+      response_metadata: { model: 'test-model', tokenUsage: {} },
+    });
+    cleanAndParseJsonMock.mockReturnValue([
+      {
+        objectionTitle: 'Preço',
+        objectionText: 'Está caro.',
+        responseScript: 'Comparar TCO...',
+        keyDifferentiator: 'TCO menor.',
+      },
+    ]);
+
+    const result = await generateObjectionSuggestions('ｏｒｇ-１\u200b');
+
+    expect(findManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ organizationId: 'org-1' }),
+      }),
+    );
+    expect(result.suggestions).toHaveLength(1);
+    expect(result.suggestions[0]).toMatchObject({
+      segment: 'Saúde',
+      persona: 'Diretor Comercial',
+      evidenceCount: 2,
+      sourceLossReasons: ['Preço alto', 'Caro demais'],
+    });
+  });
+
   it('descarta a rodada inteira quando a IA devolve um array de tamanho diferente do enviado — nunca casa dados errados entre grupos', async () => {
     findManyMock.mockResolvedValue([
       lead('Varejo', 'Diretor Comercial', 'Preço alto'),

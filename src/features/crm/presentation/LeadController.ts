@@ -1,6 +1,7 @@
 import type { LeadFunnel } from '@prisma/client';
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
+import { LEAD_STATUS } from '../../../lib/zod.js';
 import { clampQueryLimit, clampQueryPage } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
@@ -9,6 +10,20 @@ import { automationEngine } from '../../automations/automation.engine.js';
 import type { LeadUseCases } from '../application/LeadUseCases.js';
 
 const UTF8_BOM = String.fromCharCode(0xfeff);
+
+/**
+ * FIX-LEADS-38: cópia de PDF/planilha/página traz funnel/status em largura
+ * total ou com zero-width — funnel válido era descartado em silêncio e
+ * status válido virava 400 falso. NFKC dobra fullwidth/NBSP para ASCII e
+ * zero-width/BOM/hífen suave saem antes do trim; acento real preservado
+ * (enum continua exigindo a grafia gravada), só-invisível vira vazio.
+ */
+function cleanCopyFilter(value: string): string {
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+}
 
 /**
  * Dispara as automações sem bloquear a resposta.
@@ -30,7 +45,8 @@ export class LeadController {
       const { organizationId: orgId } = (req as AuthRequest).user;
       const page = clampQueryPage(req.query.page);
       const limit = clampQueryLimit(req.query.limit);
-      const requestedFunnel = req.query.funnel;
+      const requestedFunnel =
+        typeof req.query.funnel === 'string' ? cleanCopyFilter(req.query.funnel) : undefined;
       const funnel: LeadFunnel | undefined =
         requestedFunnel === 'Lead' || requestedFunnel === 'Negocio' ? requestedFunnel : undefined;
       // Mesmo padrão de ContactController.getContacts: `req.query.q`/`req.query.status`
@@ -38,7 +54,18 @@ export class LeadController {
       // `as string | undefined` só engana o TypeScript, não o runtime (CodeQL: "Type
       // confusion through parameter tampering").
       const query = typeof req.query.q === 'string' ? req.query.q : undefined;
-      const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+      // FIX-LEADS-22: status ia cru ao repositório, que o traduz via
+      // toPrismaLeadStatus (fallback: devolve o valor como veio) e o injeta no
+      // where do enum Prisma — status inválido, com bordas (" Lead Recebido ")
+      // ou só-espaços virava erro de enum do Prisma (500) em vez de filtro
+      // válido/400. Aparado e validado contra LEAD_STATUS na borda: vazio =
+      // sem filtro, fora do enum = 400 honesto sem consultar.
+      const rawStatus =
+        typeof req.query.status === 'string' ? cleanCopyFilter(req.query.status) : undefined;
+      if (rawStatus && !(LEAD_STATUS as readonly string[]).includes(rawStatus)) {
+        throw new AppError(`status inválido: "${rawStatus}".`, 400);
+      }
+      const status = rawStatus || undefined;
       const result = await this.leadUseCases.findLeads(orgId, status, page, limit, funnel, query);
       res.json({ success: true, data: result.data, meta: result.meta });
     } catch (error: any) {
@@ -81,6 +108,20 @@ export class LeadController {
     try {
       const { organizationId: orgId, id: actorUserId } = (req as AuthRequest).user;
       const leadId = routeParam(req.params.id, 'id');
+      // Corpo nulo/array/vazio ou status não-texto virava TypeError 500 ou
+      // atualização vazia com sucesso declarado.
+      if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+        throw new AppError('Corpo da atualização deve ser um objeto.', 400);
+      }
+      if (Object.keys(req.body).length === 0) {
+        throw new AppError('Nenhum campo informado para atualização.', 400);
+      }
+      if (
+        req.body.status !== undefined &&
+        (typeof req.body.status !== 'string' || !req.body.status.trim())
+      ) {
+        throw new AppError('status deve ser um texto não vazio.', 400);
+      }
       let lead:
         | Awaited<ReturnType<typeof this.leadUseCases.updateLeadStatus>>
         | Awaited<ReturnType<typeof this.leadUseCases.updateLead>>;
@@ -196,10 +237,14 @@ export class LeadController {
         rawLeadIds !== undefined &&
         rawLeadIds !== null &&
         (!Array.isArray(rawLeadIds) ||
+          rawLeadIds.length === 0 ||
           rawLeadIds.length > 500 ||
-          rawLeadIds.some((id) => typeof id !== 'string' || id.length === 0 || id.length > 128))
+          new Set(rawLeadIds).size !== rawLeadIds.length ||
+          rawLeadIds.some(
+            (id) => typeof id !== 'string' || id.trim().length === 0 || id.length > 128,
+          ))
       ) {
-        throw new AppError('leadIds deve ser uma lista de até 500 ids de lead.', 400);
+        throw new AppError('leadIds deve ser uma lista de 1 a 500 ids únicos de lead.', 400);
       }
       const leadIds = Array.isArray(rawLeadIds) ? (rawLeadIds as string[]) : undefined;
       const result = await this.leadUseCases.enqueueBatchEnrichment(orgId, leadIds);
@@ -212,7 +257,23 @@ export class LeadController {
   triggerStaleFollowups = async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { organizationId: orgId } = (req as AuthRequest).user;
-      const days = parseInt(req.query.days as string, 10) || 3;
+      // FIX-LEADS-48 + Ravi: limpa artefatos de cópia (fullwidth/zero-width) antes de validar
+      // o inteiro estrito entre 1 e 365 — inválido rejeita com 400 sem mascarar como 3.
+      const rawDays = req.query.days;
+      let days = 3;
+      if (rawDays !== undefined) {
+        if (typeof rawDays !== 'string') {
+          throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
+        }
+        const cleanedDays = cleanCopyFilter(rawDays);
+        if (!/^\d+$/.test(cleanedDays)) {
+          throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
+        }
+        days = Number(cleanedDays);
+        if (!Number.isInteger(days) || days < 1 || days > 365) {
+          throw new AppError('days deve ser um inteiro entre 1 e 365.', 400);
+        }
+      }
 
       // Dispara a automação para leads que não mudam de status há X dias
       fireAutomations({
@@ -251,16 +312,51 @@ export class LeadController {
           .json({ success: false, error: 'leadIds é obrigatório e deve conter ao menos um id.' });
         return;
       }
-      if (leadIds.some((id) => typeof id !== 'string' || id.length === 0)) {
-        res
-          .status(400)
-          .json({ success: false, error: 'leadIds deve conter apenas ids (texto não vazio).' });
+      if (
+        leadIds.length > 500 ||
+        leadIds.some((id) => typeof id !== 'string' || id.trim().length === 0) ||
+        new Set(leadIds).size !== leadIds.length
+      ) {
+        res.status(400).json({
+          success: false,
+          error: 'leadIds deve conter até 500 ids únicos (texto não vazio).',
+        });
         return;
       }
-      if (!updates || typeof updates !== 'object') {
+      if (!updates || typeof updates !== 'object' || Array.isArray(updates)) {
         res.status(400).json({
           success: false,
           error: 'updates deve ser um objeto com as alterações desejadas.',
+        });
+        return;
+      }
+      // Campo desconhecido/vazio não é ignorado com sucesso declarado: o
+      // caller acreditaria que alterou algo que nunca foi aplicado.
+      const updateKeys = Object.keys(updates).filter(
+        (k) => (updates as Record<string, unknown>)[k] !== undefined,
+      );
+      const allowedKeys = new Set(['status', 'owner', 'tags', 'addTags', 'removeTags']);
+      const tagListValid = (value: unknown) =>
+        Array.isArray(value) &&
+        value.length <= 100 &&
+        value.every((tag) => typeof tag === 'string' && tag.trim().length > 0);
+      if (
+        updateKeys.length === 0 ||
+        updateKeys.some((k) => !allowedKeys.has(k)) ||
+        (updates.status !== undefined &&
+          (typeof updates.status !== 'string' || !updates.status.trim())) ||
+        (updates.owner !== undefined &&
+          (typeof updates.owner !== 'string' || !updates.owner.trim())) ||
+        (updates.tags !== undefined && !tagListValid(updates.tags)) ||
+        (updates.addTags !== undefined && !tagListValid(updates.addTags)) ||
+        (updates.removeTags !== undefined && !tagListValid(updates.removeTags)) ||
+        (updates.tags !== undefined &&
+          (updates.addTags !== undefined || updates.removeTags !== undefined))
+      ) {
+        res.status(400).json({
+          success: false,
+          error:
+            'updates deve conter apenas status/owner (texto não vazio) e/ou tags, addTags ou removeTags válidas, sem combinar tags com addTags/removeTags.',
         });
         return;
       }

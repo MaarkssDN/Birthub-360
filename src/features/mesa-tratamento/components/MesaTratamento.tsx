@@ -31,9 +31,11 @@ export function MesaTratamento() {
     try {
       const result = await mesaTratamentoApi.queue();
       setData(result);
+      return true;
     } catch (err: any) {
       setError(err instanceof Error ? err.message : 'Não foi possível carregar a fila.');
       toast.error('Falha ao carregar a Mesa de Tratamento.');
+      return false;
     } finally {
       setLoading(false);
     }

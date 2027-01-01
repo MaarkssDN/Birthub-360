@@ -1,0 +1,275 @@
+suite: portas web/worker fonte única (env.PORT/WORKER_HEALTH_PORT)
+templates:
+  - deployment.yaml
+  - worker-deployment.yaml
+  - service-preview.yaml
+  - service.yaml
+  - networkpolicy.yaml
+  - configmap.yaml
+  - rollout.yaml
+  - validations.yaml
+tests:
+  - it: defaults 3000/3006 propagam para containerPort e ConfigMap
+    set:
+      existingSecret: ext
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3000
+        template: deployment.yaml
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 3006
+        template: worker-deployment.yaml
+      - equal:
+          path: data.PORT
+          value: "3000"
+        template: configmap.yaml
+      - equal:
+          path: data.WORKER_HEALTH_PORT
+          value: "3006"
+        template: configmap.yaml
+  - it: portas customizadas propagam para todos os recursos
+    set:
+      existingSecret: ext
+      blueGreen.enabled: true
+      networkPolicy.enabled: true
+      env.PORT: "8080"
+      env.WORKER_HEALTH_PORT: "8081"
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 8080
+        template: rollout.yaml
+      - equal:
+          path: spec.template.spec.containers[0].ports[0].containerPort
+          value: 8081
+        template: worker-deployment.yaml
+      - equal:
+          path: spec.ports[0].targetPort
+          value: 8080
+        template: service-preview.yaml
+      - equal:
+          path: spec.ingress[0].ports[0].port
+          value: 8080
+        template: networkpolicy.yaml
+      - equal:
+          path: spec.ingress[0].ports[1].port
+          value: 8081
+        template: networkpolicy.yaml
+      - equal:
+          path: data.PORT
+          value: "8080"
+        template: configmap.yaml
+  - it: porta web igual a worker falha no render
+    set:
+      existingSecret: ext
+      env.PORT: "3006"
+    asserts:
+      - failedTemplate:
+          errorPattern: distintas
+        template: validations.yaml
+  - it: porta web fora da faixa falha no schema
+    set:
+      existingSecret: ext
+      env.PORT: "70000"
+    asserts:
+      - failedTemplate:
+          errorPattern: env.PORT
+  - it: porta worker não numérica falha no schema
+    set:
+      existingSecret: ext
+      env.WORKER_HEALTH_PORT: abc
+    asserts:
+      - failedTemplate:
+          errorPattern: env.WORKER_HEALTH_PORT
+  # FIX-KUBERNETES-27: Service web principal e egress da NetworkPolicy.
+  # O Service principal usa targetPort nomeado "http" (não o número de
+  # env.PORT, diferente do preview): mudar env.PORT não muda o targetPort,
+  # e service.port é a única porta publicada.
+  - it: service web principal porta customizada com targetPort nomeado http
+    template: service.yaml
+    set:
+      existingSecret: ext
+      service.port: 8080
+      env.PORT: "3001"
+    asserts:
+      - hasDocuments:
+          count: 1
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+      - equal:
+          path: spec.ports
+          value:
+            - port: 8080
+              targetPort: http
+              protocol: TCP
+              name: http
+  - it: networkpolicy desligada por padrão não renderiza
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+    asserts:
+      - hasDocuments:
+          count: 0
+  - it: networkpolicy ligada egress exato nos defaults
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: birthhub-360
+      - equal:
+          path: spec.ingress[0].from
+          value:
+            - podSelector: {}
+      - lengthEqual:
+          path: spec.egress
+          count: 1
+      - equal:
+          path: spec.egress[0].ports
+          value:
+            - {protocol: UDP, port: 53}
+            - {protocol: TCP, port: 53}
+            - {protocol: TCP, port: 443}
+            - {protocol: TCP, port: 5432}
+            - {protocol: TCP, port: 6379}
+  - it: networkpolicy egressPorts customizado substitui os defaults
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+      networkPolicy.egressPorts: [15432]
+    asserts:
+      - equal:
+          path: spec.egress[0].ports
+          value:
+            - {protocol: UDP, port: 53}
+            - {protocol: TCP, port: 53}
+            - {protocol: TCP, port: 443}
+            - {protocol: TCP, port: 15432}
+  - it: networkpolicy egressPorts vazio mantém só DNS e HTTPS
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+      networkPolicy.egressPorts: []
+    asserts:
+      - equal:
+          path: spec.egress[0].ports
+          value:
+            - {protocol: UDP, port: 53}
+            - {protocol: TCP, port: 53}
+            - {protocol: TCP, port: 443}
+  # FIX-KUBERNETES-35: conteúdo da NetworkPolicy além do citado acima.
+  # Identidade (nome/labels), regra única de ingress com as portas default
+  # e egress sem destino (`to` ausente = qualquer destino naquelas portas)
+  # não tinham assertiva: renomear a policy, perder label de governança,
+  # abrir porta extra no ingress ou restringir o egress a um destino
+  # passaria despercebido.
+  - it: networkpolicy ligada identidade completa e ingress exato nos defaults
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+    asserts:
+      - equal:
+          path: apiVersion
+          value: networking.k8s.io/v1
+      - equal:
+          path: kind
+          value: NetworkPolicy
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-birthhub-360
+      - equal:
+          path: metadata.labels
+          value:
+            helm.sh/chart: birthhub-360-0.3.0
+            app.kubernetes.io/name: birthhub-360
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/version: "1.0.0"
+            app.kubernetes.io/managed-by: Helm
+      - lengthEqual:
+          path: spec.ingress
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - {protocol: TCP, port: 3000}
+            - {protocol: TCP, port: 3006}
+      - notExists:
+          path: spec.egress[0].to
+  # fullnameOverride renomeia a policy, mas o podSelector continua
+  # nome+instance (é ele que precisa bater com os labels dos pods).
+  - it: networkpolicy fullnameOverride renomeia sem mudar o podSelector
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+      fullnameOverride: custom-app
+    asserts:
+      - equal:
+          path: metadata.name
+          value: custom-app
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: birthhub-360
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: birthhub-360
+  # nameOverride muda nome e label name juntos: o podSelector da policy
+  # precisa acompanhar o selectorLabels dos pods, senão a policy não
+  # seleciona pod nenhum (ou seleciona os errados).
+  - it: networkpolicy nameOverride acompanha nome labels e podSelector dos pods
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+      nameOverride: custom
+    asserts:
+      - equal:
+          path: metadata.name
+          value: RELEASE-NAME-custom
+        template: networkpolicy.yaml
+      - equal:
+          path: metadata.labels["app.kubernetes.io/name"]
+          value: custom
+        template: networkpolicy.yaml
+      - equal:
+          path: spec.podSelector.matchLabels
+          value:
+            app.kubernetes.io/instance: RELEASE-NAME
+            app.kubernetes.io/name: custom
+        template: networkpolicy.yaml
+      - equal:
+          path: spec.selector.matchLabels["app.kubernetes.io/name"]
+          value: custom
+        template: deployment.yaml
+  # A policy não depende de worker.enabled: sem worker, a porta health
+  # continua aberta no ingress (comportamento atual, registrado fiel).
+  - it: networkpolicy sem worker mantém as duas portas de ingress
+    template: networkpolicy.yaml
+    set:
+      existingSecret: ext
+      networkPolicy.enabled: true
+      worker.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.ingress[0].ports
+          value:
+            - {protocol: TCP, port: 3000}
+            - {protocol: TCP, port: 3006}

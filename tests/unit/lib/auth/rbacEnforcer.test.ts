@@ -227,4 +227,68 @@ describe('RBAC Enforcer (Bloqueadores B-01 / B-02 - Agente 97 Rocco)', () => {
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(403);
   });
+
+  // FIX-AUTH-83: a FIX-AUTH-76 fez hasRequiredRole negar lista não-array
+  // sem lançar, mas o envelope 403 chamava requiredRoles.join direto —
+  // lista malformada (config/JSON sem validação de tipo) virava TypeError
+  // (500) em vez do 403 fail-closed, inclusive no ramo de tenant ausente,
+  // que nem chega à checagem de papel. userRole não-string também coagia
+  // na mensagem (objeto com toString que lança derrubava a resposta).
+  it('nega com 403 sem lançar quando allowedRoles está malformado (FIX-AUTH-83)', () => {
+    for (const malformed of [
+      null,
+      undefined,
+      'ADMIN',
+      42,
+      { join: () => 'ADMIN' },
+    ]) {
+      const { req, res, next } = createMocks({
+        id: 'usr_11',
+        organizationId: 'org_1',
+        role: 'ADMIN',
+      });
+
+      const middleware = enforceRole(malformed as never);
+      expect(() => middleware(req as Request, res, next)).not.toThrow();
+      expect(next).not.toHaveBeenCalled();
+      expect(res.status).toHaveBeenCalledWith(403);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({ code: 'FORBIDDEN', requiredRoles: [] }),
+      );
+    }
+
+    // Tenant ausente + lista malformada: mesmo 403, sem lançar.
+    const semTenant = createMocks({
+      id: 'usr_12',
+      organizationId: '',
+      role: 'ADMIN',
+    });
+    expect(() =>
+      enforceRole(null as never)(semTenant.req as Request, semTenant.res, semTenant.next),
+    ).not.toThrow();
+    expect(semTenant.res.status).toHaveBeenCalledWith(403);
+
+    // Itens não-string da lista e userRole malformado não entram no envelope.
+    const { res } = createMocks();
+    const userRoleQueLanca = {
+      toString() {
+        throw new Error('toString quebrado');
+      },
+    };
+    expect(() =>
+      sendForbiddenResponse(
+        res,
+        ['ADMIN', 42, null] as never,
+        userRoleQueLanca as never,
+      ),
+    ).not.toThrow();
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({
+        code: 'FORBIDDEN',
+        requiredRoles: ['ADMIN'],
+        userRole: undefined,
+      }),
+    );
+  });
 });

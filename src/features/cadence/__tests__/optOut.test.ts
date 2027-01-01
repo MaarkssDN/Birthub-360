@@ -52,6 +52,29 @@ describe('normalizeOptOutSubject', () => {
   it('passa leadId direto, só com trim', () => {
     expect(normalizeOptOutSubject({ leadId: '  lead-1  ' }).leadId).toBe('lead-1');
   });
+
+  it('FIX-CADENCIAS-33: identificador copiado fullwidth/invisível casa a forma limpa', () => {
+    // Cópia de PDF/planilha/página: STOP registrado (ou consultado) com
+    // largura total/zero-width nunca casava o identificador limpo — o
+    // opt-out existia mas não bloqueava (bypass de consentimento).
+    expect(
+      normalizeOptOutSubject({
+        leadId: 'ｌｅａｄ\u200b-１',
+        email: 'Ｌｅａｄ＠Ｅｍｐｒｅｓａ．ｃｏｍ',
+        phoneE164: '（１１） ９９９９９-８８８８',
+      }),
+    ).toEqual({
+      leadId: 'lead-1',
+      email: 'lead@empresa.com',
+      phoneE164: '+5511999998888',
+    });
+    // Só-invisível não é identificador: não grava nem consulta fantasma.
+    expect(normalizeOptOutSubject({ leadId: '\u200b\ufeff', email: '\u200b@\ufeff' })).toEqual({
+      leadId: null,
+      email: null,
+      phoneE164: null,
+    });
+  });
 });
 
 describe('hasAnyIdentifier / subjectsMatch / scopeBlocksChannel', () => {
@@ -71,6 +94,54 @@ describe('hasAnyIdentifier / subjectsMatch / scopeBlocksChannel', () => {
     expect(scopeBlocksChannel('global', 'email')).toBe(true);
     expect(scopeBlocksChannel('voice', 'voice')).toBe(true);
     expect(scopeBlocksChannel('voice', 'email')).toBe(false);
+  });
+
+  it('FIX-CADENCIAS-37: tenant/escopo/canal copiados e registro legado variante bloqueiam', async () => {
+    const repo = new InMemoryOptOutRepository();
+    const created = await recordOptOut(repo, {
+      organizationId: 'ｏｒｇ-１\ufeff',
+      scope: 'ｗｈａｔｓａｐｐ\u200b' as never,
+      subject: { leadId: LEAD_ID },
+      originChannel: 'ｉｍｐｏｒｔ' as never,
+      requestedBy: 'ｕｓｅｒ-１\u200b',
+    });
+    expect(created).toMatchObject({
+      organizationId: ORG,
+      scope: 'whatsapp',
+      originChannel: 'import',
+      requestedBy: 'user-1',
+    });
+    expect(await isOptedOut(repo, ORG, { leadId: LEAD_ID }, 'ｗｈａｔｓａｐｐ' as never)).toBe(
+      true,
+    );
+    expect(await isOptedOut(repo, ORG, { leadId: LEAD_ID }, 'email')).toBe(false);
+
+    // Registro legado/importado gravado na variante (antes da limpeza na
+    // borda) também casa a consulta limpa — não é outro tenant/sujeito.
+    await repo.create({
+      organizationId: 'ｏｒｇ-１',
+      scope: 'ｇｌｏｂａｌ' as never,
+      leadId: 'ｌｅａｄ-２\u200b',
+      email: null,
+      phoneE164: null,
+      originChannel: 'import',
+      reason: null,
+      evidence: null,
+      requestedBy: null,
+    });
+    expect(await isOptedOut(repo, ORG, { leadId: 'lead-2' }, 'email')).toBe(true);
+
+    // Sem tenant real não há prova de elegibilidade: fail-closed, e registro
+    // sem tenant/escopo reconhecível nunca vira bloqueio inerte em outro tenant.
+    expect(await isOptedOut(repo, '\u200b\ufeff', { leadId: LEAD_ID }, 'email')).toBe(true);
+    const failClosed = await recordOptOut(repo, {
+      organizationId: ORG,
+      scope: '\u200b\ufeff' as never,
+      subject: { leadId: 'lead-3' },
+      originChannel: 'manual',
+    });
+    expect(failClosed?.scope).toBe('global');
+    expect(await isOptedOut(repo, ORG, { leadId: 'lead-3' }, 'voice')).toBe(true);
   });
 });
 

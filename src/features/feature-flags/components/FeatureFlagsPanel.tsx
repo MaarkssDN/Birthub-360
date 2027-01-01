@@ -54,6 +54,23 @@ function FlagSwitch({
   );
 }
 
+/** Rótulo somente leitura da origem do valor efetivo (resolvida no servidor). Percentual de
+ *  rollout e kill-switch são decisão de plataforma — este painel nunca os edita. */
+function sourceLabel(flag: ResolvedFeatureFlag): string | null {
+  switch (flag.source) {
+    case 'kill-switch':
+      return 'Kill-switch global ativo (emergência) — desligado para todas as organizações';
+    case 'override':
+      return 'Origem: personalização desta organização';
+    case 'rollout':
+      return `Origem: rollout percentual (${flag.rolloutPercentage ?? 0}% das organizações)`;
+    case 'default':
+      return 'Origem: padrão global';
+    default:
+      return null;
+  }
+}
+
 /**
  * Painel de administração de Feature Flags (item 7 da governança de 12 requisitos — Loja de
  * Apps / Feature Flags). Só liga/desliga o override da PRÓPRIA organização do ADMIN logado —
@@ -126,6 +143,15 @@ export function FeatureFlagsPanel() {
                   )}
                 </div>
                 <p className="text-xs text-ink-2 mt-0.5">{flag.description}</p>
+                {sourceLabel(flag) && (
+                  <p className="text-[10px] text-ink-2/70 mt-1">{sourceLabel(flag)}</p>
+                )}
+                {flag.rolloutPercentage != null && flag.source !== 'rollout' && (
+                  <p className="text-[10px] text-ink-2/70 mt-0.5">
+                    Rollout configurado: {flag.rolloutPercentage}% das organizações (somente
+                    leitura)
+                  </p>
+                )}
                 {/* Auditoria leve do override: `updatedByUserId`/`updatedAt` já eram gravados no
                     backend (OrganizationFeatureFlag) mas nunca chegavam à UI. Mostra só o id
                     truncado, mesma convenção já usada em AuditLogs.tsx para um ator sem FK (o
@@ -153,7 +179,9 @@ export function FeatureFlagsPanel() {
                 )}
                 <FlagSwitch
                   checked={flag.enabled}
-                  disabled={pendingKey === flag.key}
+                  // Sob kill-switch global o efetivo está travado em desligado: alternar o
+                  // override aqui não teria efeito visível, então o controle fica inerte.
+                  disabled={pendingKey === flag.key || flag.source === 'kill-switch'}
                   onChange={() => handleToggle(flag)}
                   label={`Alternar ${flag.key}`}
                 />

@@ -114,6 +114,33 @@ describe('Lead Score Calculator (BANT / SPIN)', () => {
     expect(comPlaybook.breakdown.needScore).toBe(15);
   });
 
+  // FIX-CRM-RECEITA-17: cópia de PDF/planilha/página ou chamador interno/IA traz o enum
+  // BANT em largura total ou com zero-width — sem limpar, o switch cru zerava o eixo e o
+  // lead qualificado caía de temperatura. Só-invisível segue valendo como ausente (0).
+  it('enum BANT fullwidth/invisível pontua como a forma limpa (FIX-CRM-RECEITA-17)', () => {
+    const result = calculateLeadScore({
+      budget: 'ａｐｒｏｖａｄｏ',
+      authority: 'decisor_clevel\u200b',
+      need: 'ｃｒｉｔｉｃａ＿ｕｒｇｅｎｔｅ',
+      timing: '\ufeffimediato_30d',
+    });
+
+    expect(result.score).toBe(100);
+    expect(result.temperature).toBe('Quente');
+
+    const legado = calculateLeadScore({ authority: 'Ｄｅｃｉｓｏｒ', need: 'Alto\u200b' });
+    expect(legado.breakdown.authorityScore).toBe(25);
+    expect(legado.breakdown.needScore).toBe(25);
+
+    const soInvisivel = calculateLeadScore({
+      budget: '\u200b\ufeff',
+      authority: '\u200b',
+      need: '\ufeff',
+      timing: '\u00ad',
+    });
+    expect(soInvisivel.score).toBe(0);
+  });
+
   it('valores desconhecidos de budget/authority/need/timing caem no default (0), não quebram', () => {
     const result = calculateLeadScore({
       budget: 'valor-nunca-visto',
@@ -124,5 +151,24 @@ describe('Lead Score Calculator (BANT / SPIN)', () => {
 
     expect(result.score).toBe(0);
     expect(result.temperature).toBe('Frio');
+  });
+
+  it('normaliza caixa, espaços, acentos e separadores (determinismo de entrada)', () => {
+    const result = calculateLeadScore({
+      budget: '  APROVADO ',
+      authority: ' DECISOR',
+      need: 'MÉDIO',
+      timing: ' IMEDIATO-30D ',
+    });
+    expect(result.breakdown).toEqual({
+      budgetScore: 25,
+      authorityScore: 25,
+      needScore: 15,
+      timingScore: 25,
+    });
+    expect(result.score).toBe(90);
+    expect(result.temperature).toBe('Quente');
+    expect(calculateLeadScore({ authority: 'Usuário' }).breakdown.authorityScore).toBe(10);
+    expect(calculateLeadScore({ need: 'Medio' }).breakdown.needScore).toBe(15);
   });
 });

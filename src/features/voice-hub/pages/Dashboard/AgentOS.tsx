@@ -1,23 +1,23 @@
-import { useId, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { Card, Button, Badge } from '../../components/design-system/index.js';
 import {
-  Settings,
-  Brain,
-  Mic,
-  Database,
-  Wrench,
-  Shield,
   Activity,
-  GitBranch,
-  PlaySquare,
   ArrowLeft,
-  Save,
-  Rocket,
-  Zap,
-  MessageSquare,
+  Brain,
+  Database,
   FlaskConical,
+  GitBranch,
+  MessageSquare,
+  Mic,
+  PlaySquare,
+  Rocket,
+  Save,
+  Settings,
+  Shield,
+  Wrench,
+  Zap,
 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Badge, Button, Card } from '../../components/design-system/index.js';
 
 // Version Control, Playground preview and Health & Analytics below render illustrative content —
 // no endpoint backs deploy history, a live playground transcript or per-agent health/CSAT/cost
@@ -84,10 +84,20 @@ export default function AgentOS() {
         </div>
 
         <div className="flex items-center gap-3">
-          <Button variant="outline" size="sm">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled
+            title="Ainda não disponível — sem integração real"
+          >
             <Save className="h-3 w-3 mr-2" /> Salvar Draft
           </Button>
-          <Button variant="primary" size="sm">
+          <Button
+            variant="primary"
+            size="sm"
+            disabled
+            title="Ainda não disponível — sem integração real"
+          >
             <Rocket className="h-3 w-3 mr-2" /> Publicar Versão
           </Button>
         </div>
@@ -244,7 +254,12 @@ export default function AgentOS() {
                           Defina as instruções de sistema do agente.
                         </p>
                       </div>
-                      <Button variant="outline" size="sm">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled
+                        title="Ainda não disponível — sem integração real"
+                      >
                         Gerar com IA Catarina
                       </Button>
                     </div>
@@ -254,6 +269,7 @@ export default function AgentOS() {
                         <span className="text-emerald-500">Tokens estimados: 420</span>
                       </div>
                       <textarea
+                        aria-label="Prompt do sistema do agente (system_prompt.txt)"
                         className="flex-1 w-full bg-white dark:bg-slate-900 p-4 text-sm font-mono focus:outline-none text-slate-800 dark:text-slate-200 resize-none"
                         defaultValue={`# CONTEXTO
 Você é a Catarina, especialista virtual em prospecção e qualificação de leads do Birthub 360.
@@ -349,7 +365,11 @@ Consultivo, profissional, calmo e seguro.`}
                   </h3>
                   <p className="text-sm text-slate-500">Histórico de alterações e deploys.</p>
                 </div>
-                <Button variant="primary">
+                <Button
+                  variant="primary"
+                  disabled
+                  title="Ainda não disponível — sem integração real"
+                >
                   <GitBranch className="h-4 w-4 mr-2" /> Criar Branch
                 </Button>
               </div>
@@ -405,10 +425,20 @@ Consultivo, profissional, calmo e seguro.`}
                         </div>
                       </div>
                       <div className="flex gap-2">
-                        <Button variant="outline" size="sm">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          title="Ainda não disponível — sem integração real"
+                        >
                           Comparar
                         </Button>
-                        <Button variant="outline" size="sm">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled
+                          title="Ainda não disponível — sem integração real"
+                        >
                           Rollback
                         </Button>
                       </div>
@@ -431,10 +461,20 @@ Consultivo, profissional, calmo e seguro.`}
                   <DemoDataBanner />
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled
+                    title="Ainda não disponível — sem integração real"
+                  >
                     <Mic className="h-4 w-4 mr-2" /> Falar
                   </Button>
-                  <Button variant="outline" size="sm">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled
+                    title="Ainda não disponível — sem integração real"
+                  >
                     Limpar
                   </Button>
                 </div>
@@ -472,6 +512,8 @@ Consultivo, profissional, calmo e seguro.`}
                       type="button"
                       aria-label="Enviar mensagem"
                       className="absolute right-2 top-1/2 -translate-y-1/2 p-2 bg-brand text-white rounded-md hover:bg-brand-600 transition-colors"
+                      disabled
+                      title="Ainda não disponível — sem integração real"
                     >
                       <ArrowLeft className="h-4 w-4 rotate-180" />
                     </button>
@@ -571,7 +613,13 @@ Consultivo, profissional, calmo e seguro.`}
                             tokens estão sendo usados). Reduzir max_tokens para 2k pode economizar
                             40% dos custos sem perda de qualidade.
                           </p>
-                          <Button variant="outline" size="sm" className="mt-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="mt-3"
+                            disabled
+                            title="Ainda não disponível — sem integração real"
+                          >
                             Aplicar Recomendação
                           </Button>
                         </div>

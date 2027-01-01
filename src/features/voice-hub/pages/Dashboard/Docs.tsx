@@ -1,16 +1,16 @@
+import { Code, Layers, Palette, Play } from 'lucide-react';
 import { useState } from 'react';
-import { Code, Palette, Play, Layers } from 'lucide-react';
 import {
-  Card,
-  Button,
-  Badge,
-  Tabs,
-  Avatar,
   Alert,
+  Avatar,
+  Badge,
+  Button,
+  Card,
   Checkbox,
-  Switch,
   Input,
   Select,
+  Switch,
+  Tabs,
 } from '../../components/design-system/index.js';
 
 export default function DesignSystemDocs() {
@@ -166,27 +166,68 @@ export default function DesignSystemDocs() {
               Botões (Button)
             </h3>
             <div className="flex flex-wrap items-center gap-3">
-              <Button variant="primary">Primary Button</Button>
-              <Button variant="secondary">Secondary Button</Button>
-              <Button variant="outline">Outline Button</Button>
-              <Button variant="danger">Danger Button</Button>
-              <Button variant="ghost">Ghost Button</Button>
-              <Button variant="success">Success Button</Button>
+              <Button variant="primary" disabled title="Ainda não disponível — sem integração real">
+                Primary Button
+              </Button>
+              <Button
+                variant="secondary"
+                disabled
+                title="Ainda não disponível — sem integração real"
+              >
+                Secondary Button
+              </Button>
+              <Button variant="outline" disabled title="Ainda não disponível — sem integração real">
+                Outline Button
+              </Button>
+              <Button variant="danger" disabled title="Ainda não disponível — sem integração real">
+                Danger Button
+              </Button>
+              <Button variant="ghost" disabled title="Ainda não disponível — sem integração real">
+                Ghost Button
+              </Button>
+              <Button variant="success" disabled title="Ainda não disponível — sem integração real">
+                Success Button
+              </Button>
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button size="xs" variant="outline">
+              <Button
+                size="xs"
+                variant="outline"
+                disabled
+                title="Ainda não disponível — sem integração real"
+              >
                 Extra Small
               </Button>
-              <Button size="sm" variant="outline">
+              <Button
+                size="sm"
+                variant="outline"
+                disabled
+                title="Ainda não disponível — sem integração real"
+              >
                 Small Button
               </Button>
-              <Button size="md" variant="outline">
+              <Button
+                size="md"
+                variant="outline"
+                disabled
+                title="Ainda não disponível — sem integração real"
+              >
                 Medium Button
               </Button>
-              <Button size="lg" variant="outline">
+              <Button
+                size="lg"
+                variant="outline"
+                disabled
+                title="Ainda não disponível — sem integração real"
+              >
                 Large Button
               </Button>
-              <Button variant="primary" isLoading={true}>
+              <Button
+                variant="primary"
+                isLoading={true}
+                disabled
+                title="Ainda não disponível — sem integração real"
+              >
                 Loading State
               </Button>
             </div>

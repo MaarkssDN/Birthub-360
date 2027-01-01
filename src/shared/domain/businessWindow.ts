@@ -66,11 +66,27 @@ const UF_TO_TIMEZONE: Record<string, string> = {
   TO: 'America/Araguaina',
 };
 
+/**
+ * Limpa artefato de cópia (fullwidth/NBSP via NFKC, zero-width/BOM/hífen suave removidos)
+ * de fuso/UF colados de planilha/CRM importado. Sem isso, `Ａｍｅｒｉｃａ／Ｍａｎａｕｓ` ou
+ * UF `ＡＭ` não casavam nada e o lead caía no fallback SP — janela avaliada no fuso errado
+ * despacha fora do horário local do destinatário. Só-invisível limpa para vazio (ausente).
+ */
+export function cleanBusinessWindowCopyText(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned === '' ? null : cleaned;
+}
+
 /** `true` quando `value` é um identificador IANA que o `Intl` desta plataforma aceita. */
 export function isValidIanaTimeZone(value: string | null | undefined): value is string {
-  if (typeof value !== 'string' || value.trim() === '') return false;
+  const cleaned = cleanBusinessWindowCopyText(value);
+  if (!cleaned) return false;
   try {
-    new Intl.DateTimeFormat('en-US', { timeZone: value.trim() });
+    new Intl.DateTimeFormat('en-US', { timeZone: cleaned });
     return true;
   } catch {
     return false;
@@ -82,8 +98,9 @@ export function isValidIanaTimeZone(value: string | null | undefined): value is 
  * (vazio, nome por extenso, UF de outro país, lixo). O chamador decide o fallback.
  */
 export function timeZoneForBrazilianState(state: string | null | undefined): string | null {
-  if (typeof state !== 'string') return null;
-  const uf = state.trim().toUpperCase();
+  const cleaned = cleanBusinessWindowCopyText(state);
+  if (!cleaned) return null;
+  const uf = cleaned.toUpperCase();
   if (!/^[A-Z]{2}$/.test(uf)) return null;
   return UF_TO_TIMEZONE[uf] ?? null;
 }
@@ -98,12 +115,13 @@ export function resolveBusinessTimeZone(input?: {
   state?: string | null;
   fallback?: string;
 }): string {
-  const fallback =
-    input?.fallback && isValidIanaTimeZone(input.fallback)
-      ? input.fallback
-      : DEFAULT_BUSINESS_TIMEZONE;
+  const fallback = isValidIanaTimeZone(input?.fallback)
+    ? (cleanBusinessWindowCopyText(input?.fallback) ?? DEFAULT_BUSINESS_TIMEZONE)
+    : DEFAULT_BUSINESS_TIMEZONE;
   const explicit = input?.explicitTimeZone;
-  if (isValidIanaTimeZone(explicit)) return explicit.trim();
+  if (isValidIanaTimeZone(explicit)) {
+    return cleanBusinessWindowCopyText(explicit) ?? fallback;
+  }
   const byState = timeZoneForBrazilianState(input?.state);
   if (byState) return byState;
   return fallback;

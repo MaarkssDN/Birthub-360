@@ -191,3 +191,61 @@ describe('buildSearchIntent — demais campos', () => {
     expect(buildSearchIntent(baseCriteria).page).toBeUndefined();
   });
 });
+
+describe('buildSearchIntent — limites (FIX-PROSPECCAO-8)', () => {
+  it('quantidade NaN/fracionária e página inválida são normalizadas', () => {
+    const base = { segmento: 'Transporte', localizacao: 'SP', quantidade: Number.NaN };
+    expect(buildSearchIntent(base).quantityRequested).toBe(MAX_LEADS_PER_SEARCH);
+    expect(buildSearchIntent({ ...base, quantidade: 7.9, pagina: -2 }).quantityRequested).toBe(7);
+    expect(buildSearchIntent({ ...base, quantidade: 7.9, pagina: -2 }).page).toBeUndefined();
+  });
+
+  it('faixa invertida/NaN e listas vazias não viram filtro firmográfico', () => {
+    const intent = buildSearchIntent({
+      segmento: ' Transporte ',
+      localizacao: ' SP ',
+      quantidade: 10,
+      faturamentoMin: 5_000_000,
+      faturamentoMax: 1_000_000,
+      anoFundacaoMin: Number.NaN,
+      tecnologias: ' , ',
+      decisorCargos: ['', '  '],
+      cidade: ' ',
+      estado: 'SP',
+    });
+    expect(intent.segment).toBe('Transporte');
+    expect(intent.firmographics.annualRevenueMin).toBeUndefined();
+    expect(intent.firmographics.foundedYearMin).toBeUndefined();
+    expect(intent.needsFirmographicFiltering).toBe(false);
+    expect(intent.needsDecisionMakerContacts).toBe(false);
+    expect(intent.location.isCitySpecific).toBe(false);
+  });
+});
+
+describe('buildSearchIntent — artefato de cópia (FIX-PROSPECCAO-38)', () => {
+  it('critério fullwidth/invisível normaliza e só-invisível não vira filtro fantasma', () => {
+    const intent = buildSearchIntent({
+      segmento: 'Ｔｒａｎｓｐｏｒｔａｄｏｒａ',
+      localizacao: 'Ｒｉｏ　ｄｅ　Ｊａｎｅｉｒｏ',
+      quantidade: 10,
+      cidade: 'Ｎｉｔｅｒｏｉ',
+      estado: 'ＲＪ',
+      porte: '１１，５０',
+      decisorCargos: ['Ｄｉｒｅｔｏｒ\u200B', '\u200B\uFEFF'],
+      nomeEmpresa: '\u200B\uFEFF',
+      tecnologias: 'ｓａｌｅｓｆｏｒｃｅ，ａｗｓ',
+      excludeNames: ['Ｊａ\u200B Visto Ltda', '\u200B'],
+      palavrasChave: 'ｆｒｏｔａ，\u200B',
+    });
+    expect(intent.segment).toBe('Transportadora');
+    expect(intent.location.city).toBe('Niteroi');
+    expect(intent.location.state).toBe('RJ');
+    expect(intent.location.isCitySpecific).toBe(true);
+    expect(intent.firmographics.employeeRange).toBe('11,50');
+    expect(intent.decisionMakerTitles).toEqual(['Diretor']);
+    expect(intent.companyName).toBeUndefined();
+    expect(intent.firmographics.technologiesInclude).toEqual(['salesforce', 'aws']);
+    expect(intent.excludeNames).toEqual(['Ja Visto Ltda']);
+    expect(intent.freeTextTerms).toContain('frota');
+  });
+});

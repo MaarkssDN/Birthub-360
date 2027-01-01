@@ -1,6 +1,6 @@
+import { ArrowRight, Database, PhoneCall, Search, Trophy } from 'lucide-react';
+import { motion } from 'motion/react';
 import type React from 'react';
-import { motion } from 'framer-motion';
-import { Database, Search, PhoneCall, Trophy, ArrowRight } from 'lucide-react';
 
 interface TimelineStep {
   step: string;

@@ -2,12 +2,18 @@
 //
 // Gestão de API Keys de tenant (DEM-20261113-002 / MEL-07).
 // A chave bruta (`bhk_...`) é mostrada UMA vez na criação; no banco fica só o
-// hash SHA-256. Escopos são strings livres (`crm:read`, `export`, ...) —
-// a verificação por escopo é feita no middleware que consumir a chave.
+// hash SHA-256. Escopos vêm do catálogo versionado em apiKey.scopes.ts —
+// lista vazia não dá acesso e curinga '*' é proibido (lote A3, 2026-12-12).
 
 import { createHash, randomBytes } from 'node:crypto';
 import { requestContext } from '../../lib/async-context.js';
 import { prisma } from '../../lib/prisma.js';
+import {
+  type ApiKeyLegacyReason,
+  apiKeyScopesGrant,
+  classifyApiKeyScopes,
+  validateApiKeyScopes,
+} from './apiKey.scopes.js';
 
 const KEY_PREFIX = 'bhk_';
 const KEY_BYTES = 32;
@@ -16,10 +22,37 @@ export interface ApiKeyPublic {
   id: string;
   name: string;
   scopes: string[];
+  /** Chave legada inerte: nenhum escopo gravado concede acesso (spec L1.3). */
+  legacyInert: boolean;
+  legacyReason: ApiKeyLegacyReason | null;
+  /** Escopos gravados fora do catálogo concedível (não concedem nada). */
+  invalidScopes: string[];
   createdAt: Date;
   expiresAt: Date | null;
   lastUsedAt: Date | null;
   revokedAt: Date | null;
+}
+
+function toPublic(row: {
+  id: string;
+  name: string;
+  scopes: unknown;
+  createdAt: Date;
+  expiresAt: Date | null;
+  lastUsedAt: Date | null;
+  revokedAt: Date | null;
+}): ApiKeyPublic {
+  const scopes = parseScopes(row.scopes);
+  return {
+    id: row.id,
+    name: row.name,
+    scopes,
+    ...classifyApiKeyScopes(scopes),
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    lastUsedAt: row.lastUsedAt,
+    revokedAt: row.revokedAt,
+  };
 }
 
 // ONDA-029-T02: CodeQL js/insufficient-password-hash é falso positivo aqui — a chave
@@ -43,6 +76,9 @@ export async function createApiKey(input: {
   scopes: string[];
   expiresInDays?: number | null;
 }): Promise<{ key: ApiKeyPublic; rawKey: string }> {
+  // Defesa em profundidade: a rota já valida com zod, mas nenhum chamador
+  // interno cria chave sem escopo explícito do catálogo.
+  const scopes = validateApiKeyScopes(input.scopes);
   const rawKey = `${KEY_PREFIX}${randomBytes(KEY_BYTES).toString('base64url')}`;
   const expiresAt =
     input.expiresInDays && input.expiresInDays > 0
@@ -53,23 +89,12 @@ export async function createApiKey(input: {
       organizationId: input.organizationId,
       keyHash: hashKey(rawKey),
       name: input.name,
-      scopes: input.scopes,
+      scopes,
       createdByUserId: input.createdByUserId,
       expiresAt,
     },
   });
-  return {
-    rawKey,
-    key: {
-      id: row.id,
-      name: row.name,
-      scopes: parseScopes(row.scopes),
-      createdAt: row.createdAt,
-      expiresAt: row.expiresAt,
-      lastUsedAt: row.lastUsedAt,
-      revokedAt: row.revokedAt,
-    },
-  };
+  return { rawKey, key: toPublic(row) };
 }
 
 export async function listApiKeys(organizationId: string): Promise<ApiKeyPublic[]> {
@@ -77,15 +102,7 @@ export async function listApiKeys(organizationId: string): Promise<ApiKeyPublic[
     where: { organizationId },
     orderBy: { createdAt: 'desc' },
   });
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    scopes: parseScopes(row.scopes),
-    createdAt: row.createdAt,
-    expiresAt: row.expiresAt,
-    lastUsedAt: row.lastUsedAt,
-    revokedAt: row.revokedAt,
-  }));
+  return rows.map(toPublic);
 }
 
 export async function revokeApiKey(organizationId: string, id: string): Promise<boolean> {
@@ -106,12 +123,39 @@ export interface VerifiedApiKey {
  * Verifica uma chave bruta. Retorna null para chave inexistente, revogada ou
  * expirada — nunca distingue o motivo para o cliente (anti-enumeração).
  */
-export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | null> {
-  if (!rawKey.startsWith(KEY_PREFIX)) return null;
+export type ApiKeyDenialReason = 'not_found' | 'revoked' | 'expired';
+
+export interface ApiKeyVerification {
+  key: VerifiedApiKey | null;
+  /** Motivo interno da negação (auditoria) — nunca exposto ao cliente. */
+  denialReason?: ApiKeyDenialReason;
+  /** Identidade da chave negada quando ela existe (revogada/expirada). */
+  deniedKey?: { id: string; organizationId: string };
+}
+
+/**
+ * Como verifyApiKey, mas distingue o motivo da negação para a trilha de
+ * auditoria interna. A resposta ao cliente continua única (anti-enumeração).
+ */
+export async function verifyApiKeyDetailed(rawKey: string): Promise<ApiKeyVerification> {
+  if (!rawKey.startsWith(KEY_PREFIX)) return { key: null, denialReason: 'not_found' };
   const digest = hashKey(rawKey);
   const row = await prisma.aPIKey.findUnique({ where: { keyHash: digest } });
-  if (!row || row.revokedAt) return null;
-  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) return null;
+  if (!row) return { key: null, denialReason: 'not_found' };
+  if (row.revokedAt) {
+    return {
+      key: null,
+      denialReason: 'revoked',
+      deniedKey: { id: row.id, organizationId: row.organizationId },
+    };
+  }
+  if (row.expiresAt && row.expiresAt.getTime() <= Date.now()) {
+    return {
+      key: null,
+      denialReason: 'expired',
+      deniedKey: { id: row.id, organizationId: row.organizationId },
+    };
+  }
 
   // lastUsedAt é telemetria, não pode derrubar a autenticação — update
   // fire-and-forget com throttle simples (só grava se >5min desde a última).
@@ -125,13 +169,20 @@ export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | nul
   }
 
   return {
-    id: row.id,
-    organizationId: row.organizationId,
-    scopes: parseScopes(row.scopes),
+    key: {
+      id: row.id,
+      organizationId: row.organizationId,
+      scopes: parseScopes(row.scopes),
+    },
   };
 }
 
+export async function verifyApiKey(rawKey: string): Promise<VerifiedApiKey | null> {
+  return (await verifyApiKeyDetailed(rawKey)).key;
+}
+
 export function apiKeyMatchesScope(key: VerifiedApiKey, scope: string): boolean {
-  // Escopo '*' ou lista vazia = acesso total (compatível com chaves legadas).
-  return key.scopes.length === 0 || key.scopes.includes('*') || key.scopes.includes(scope);
+  // Só escopo explícito do catálogo concede. Chave legada sem escopo ou com
+  // '*' gravado fica inerte (não apagada) até o ADMIN recriá-la com escopos.
+  return apiKeyScopesGrant(key.scopes, scope);
 }

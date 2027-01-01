@@ -35,10 +35,13 @@ describe('RoiSimulatorModal', () => {
       />,
     );
 
-    expect(screen.getByText(/Simulador Executivo de Previsibilidade/i)).toBeInTheDocument();
-    expect(screen.getByText(/Receita potencial com IA/i)).toBeInTheDocument();
-    expect(screen.getByText(/Receita mensal em risco estimado/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Simulador de Pipeline em Risco e Receita Recuperável/i),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Receita recuperável estimada/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pipeline mensal em risco/i)).toBeInTheDocument();
     expect(screen.getByText(/Cenário ilustrativo/i)).toBeInTheDocument();
+    expect(screen.queryByText(/\+15 horas/i)).not.toBeInTheDocument();
   });
 
   it('deve fechar ao pressionar Escape ou clicar no botão fechar', () => {
@@ -73,7 +76,9 @@ describe('RoiSimulatorModal', () => {
       />,
     );
 
-    const actionBtn = screen.getByRole('button', { name: /Recuperar Minha Receita no BirthHub 360°/i });
+    const actionBtn = screen.getByRole('button', {
+      name: /Solicitar demonstração no Birth Hub 360°/i,
+    });
     fireEvent.click(actionBtn);
 
     expect(onProceedToLogin).toHaveBeenCalled();
@@ -116,9 +121,9 @@ describe('RoiSimulatorModal', () => {
     fireEvent.change(dealsSlider, { target: { value: '100' } });
     expect(dealsSlider.value).toBe('100');
 
-    // Localiza os demais sliders de range pelo tipo
+    // Localiza os 4 sliders (oportunidades, ticket, perda, taxa de recuperação)
     const sliders = document.querySelectorAll<HTMLInputElement>('input[type="range"]');
-    expect(sliders.length).toBeGreaterThanOrEqual(3);
+    expect(sliders.length).toBe(4);
     sliders.forEach((slider) => {
       const max = Number(slider.max);
       const next = String(Math.min(max, Number(slider.value) + 5));

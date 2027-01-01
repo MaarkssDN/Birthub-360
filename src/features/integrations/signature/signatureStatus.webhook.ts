@@ -2,12 +2,15 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import express, { type Request, type Response, Router } from 'express';
 import { env } from '../../../config/env.js';
 import { logger } from '../../../lib/logger.js';
+import {
+  cleanSignatureCopyText,
+  normalizeSignatureStatus,
+} from '../../../shared/domain/signature.js';
 import { readRawWebhookBody } from '../../../shared/http/rawWebhookBody.js';
-import type { SignatureStatus } from '../../../shared/domain/signature.js';
 import {
   claimWebhookDelivery,
-  webhookDeliveryFingerprint,
   validateWebhookTimestamp,
+  webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
 import { applySignatureStatusUpdate } from '../../cadence/application/documentSignature.js';
 import { prismaSignatureRequestRepository } from '../../cadence/infra/PrismaSignatureRequestRepository.js';
@@ -21,16 +24,6 @@ import { prismaSignatureRequestRepository } from '../../cadence/infra/PrismaSign
  * `isValidSignatureTransition`, persistência do estado real — não é simulado.
  */
 
-const VALID_STATUSES = new Set<SignatureStatus>([
-  'created',
-  'sent',
-  'viewed',
-  'signed',
-  'declined',
-  'expired',
-  'cancelled',
-]);
-
 interface SignatureStatusPayload {
   provider?: unknown;
   providerRequestId?: unknown;
@@ -39,7 +32,9 @@ interface SignatureStatusPayload {
 }
 
 function asString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+  if (typeof value !== 'string') return null;
+  const cleaned = cleanSignatureCopyText(value);
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 /** Comparação em tempo constante da assinatura HMAC — mesmo esquema de `emailReply.webhook.ts`. */
@@ -100,14 +95,9 @@ async function handleSignatureStatus(req: Request, res: Response): Promise<void>
 
   const provider = asString(payload.provider);
   const providerRequestId = asString(payload.providerRequestId);
-  const statusRaw = asString(payload.status);
+  const status = normalizeSignatureStatus(payload.status);
 
-  if (
-    !provider ||
-    !providerRequestId ||
-    !statusRaw ||
-    !VALID_STATUSES.has(statusRaw as SignatureStatus)
-  ) {
+  if (!provider || !providerRequestId || !status) {
     res.status(400).json({
       success: false,
       error: 'provider, providerRequestId e status (válido) são obrigatórios.',
@@ -118,7 +108,7 @@ async function handleSignatureStatus(req: Request, res: Response): Promise<void>
   const fp = webhookDeliveryFingerprint(
     provider,
     providerRequestId,
-    statusRaw,
+    status,
     asString(payload.evidenceRef),
   );
   const replayResult = await claimWebhookDelivery('signature', fp);
@@ -137,7 +127,7 @@ async function handleSignatureStatus(req: Request, res: Response): Promise<void>
       {
         provider,
         providerRequestId,
-        nextStatus: statusRaw as SignatureStatus,
+        nextStatus: status,
         evidenceRef: asString(payload.evidenceRef),
         rawWebhookPayload: payload,
       },
@@ -147,7 +137,7 @@ async function handleSignatureStatus(req: Request, res: Response): Promise<void>
       // Nunca 5xx aqui: um `not-found`/`invalid-transition` não deve fazer o provedor reentregar
       // (reentregar não muda o resultado) — 200 com o motivo no corpo é o sinal correto.
       logger.warn(
-        { provider, providerRequestId, status: statusRaw, reason: result.reason },
+        { provider, providerRequestId, status, reason: result.reason },
         'Atualização de status de assinatura ignorada.',
       );
       res.status(200).json({ success: true, outcome: 'ignored', reason: result.reason });

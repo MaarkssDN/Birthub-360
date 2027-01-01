@@ -5,6 +5,7 @@ import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
 import { connection } from '../../../lib/queue/redis.js';
+import { cleanDedupCopyText } from '../deduplication/dedup.service.js';
 
 export const DEDUP_QUEUE_NAME = 'deduplication-queue';
 
@@ -31,6 +32,30 @@ export interface DeduplicationOrgResult {
  * `BYPASS_RLS_ALLOWED_MODELS` em src/lib/prisma.ts) e agrupa dentro do tenant real
  * (`requestContext.run({ tenantId })`) para cada uma.
  */
+/**
+ * FIX-DEDUP-41: índice cego legado/importado gravado na variante
+ * (fullwidth/zero-width) nunca casa a forma limpa no `groupBy` cru — a
+ * duplicata real dividida entre grafias some (cada grupo com 1) e índice
+ * só-invisível/vazio, compartilhado por todos os contatos sem e-mail/telefone,
+ * conta como grupo duplicado fantasma. Agrupa pela forma limpa somando as
+ * grafias e descarta chave ausente; só a soma > 1 é duplicata.
+ */
+function countDuplicateIndexGroups(
+  rows: Array<Record<string, unknown>>,
+  field: 'emailIndex' | 'phoneIndex',
+): number {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const rawIndex = row[field];
+    if (typeof rawIndex !== 'string') continue;
+    const index = cleanDedupCopyText(rawIndex);
+    if (!index) continue;
+    const count = (row._count as Record<string, unknown> | undefined)?.[field];
+    totals.set(index, (totals.get(index) ?? 0) + (typeof count === 'number' ? count : 0));
+  }
+  return [...totals.values()].filter((total) => total > 1).length;
+}
+
 export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
   logger.info('Iniciando job de deduplicação (Limpeza de Base)');
 
@@ -38,9 +63,24 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
     prisma.organization.findMany({ select: { id: true } }),
   );
 
+  // FIX-DEDUP-41: organização legada/importada com id em variante rodava a
+  // varredura em tenant fantasma e reportava 0/0 em silêncio; a mesma org
+  // listada nas duas grafias era varrida duas vezes e org só-invisível virava
+  // sucesso fantasma. Varre a forma limpa uma vez só e pula a ausente com
+  // aviso — nunca "sem duplicatas" sobre tenant inexistente.
+  const organizationIds: string[] = [];
+  for (const { id } of organizations) {
+    const organizationId = cleanDedupCopyText(id);
+    if (!organizationId) {
+      logger.warn('Organização com id só-invisível pulada na rotina de deduplicação.');
+      continue;
+    }
+    if (!organizationIds.includes(organizationId)) organizationIds.push(organizationId);
+  }
+
   const results: DeduplicationOrgResult[] = [];
 
-  for (const { id: organizationId } of organizations) {
+  for (const organizationId of organizationIds) {
     await requestContext.run({ tenantId: organizationId }, async () => {
       // Contact.email/phone cifrados em repouso (ver src/lib/crypto/piiFields.ts) — o mesmo
       // texto puro nunca produz o mesmo ciphertext duas vezes (IV aleatório por valor), então
@@ -50,41 +90,39 @@ export async function runDeduplicationJob(): Promise<DeduplicationOrgResult[]> {
       // de indexar, então também passa a agrupar variações de maiúsculas/minúsculas do mesmo
       // e-mail como duplicata — refinamento correto para este fim (achar o MESMO e-mail
       // humano), não uma regressão.
+      // Sem `having` cru (FIX-DEDUP-41): traz índice + contagem e soma as
+      // grafias na forma limpa — só índice e contagem, sem carregar contatos.
       const duplicateEmails = await prisma.contact.groupBy({
         by: ['emailIndex'],
-        where: { organizationId },
-        having: {
-          emailIndex: { _count: { gt: 1 } },
-        },
+        where: { organizationId, deletedAt: null },
+        _count: { emailIndex: true },
       });
 
-      const emailDupes = duplicateEmails.filter((e) => !!e.emailIndex);
+      const duplicatesByEmail = countDuplicateIndexGroups(duplicateEmails, 'emailIndex');
 
       const duplicatePhones = await prisma.contact.groupBy({
         by: ['phoneIndex'],
-        where: { organizationId },
-        having: {
-          phoneIndex: { _count: { gt: 1 } },
-        },
+        where: { organizationId, deletedAt: null },
+        _count: { phoneIndex: true },
       });
 
-      const phoneDupes = duplicatePhones.filter((e) => !!e.phoneIndex);
+      const duplicatesByPhone = countDuplicateIndexGroups(duplicatePhones, 'phoneIndex');
 
       // No futuro, isso poderia realizar o "merge" usando os IDs dos Leads associados.
       // Por enquanto, apenas detecta e envia logs para a organização ou diretoria sobre a base suja.
       logger.info(
         {
           organizationId,
-          duplicatesByEmail: emailDupes.length,
-          duplicatesByPhone: phoneDupes.length,
+          duplicatesByEmail,
+          duplicatesByPhone,
         },
         'Rotina de Deduplicação executada com sucesso.',
       );
 
       results.push({
         organizationId,
-        duplicatesByEmail: emailDupes.length,
-        duplicatesByPhone: phoneDupes.length,
+        duplicatesByEmail,
+        duplicatesByPhone,
       });
     });
   }

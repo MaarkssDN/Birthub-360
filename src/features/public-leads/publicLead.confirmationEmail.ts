@@ -1,6 +1,7 @@
 import { env } from '../../config/env.js';
 import { MailerNotConfiguredError, sendEmail } from '../../lib/email/mailer.js';
 import { logger } from '../../lib/logger.js';
+import { cleanCopyText } from './publicLead.schema.js';
 
 /**
  * E-mail transacional de confirmação da demo, atrás de flag desligada por padrão
@@ -9,17 +10,25 @@ import { logger } from '../../lib/logger.js';
  * Falha de SMTP não derruba a captura (melhor esforço, sem PII no log).
  */
 export async function sendLandingLeadConfirmationEmail(to: string): Promise<void> {
+  // Artefato de cópia em env/chamador (fullwidth/zero-width) casa a forma limpa;
+  // só-invisível vale como ausente (flag desligada, base relativa, sem envio).
   const enabled =
-    process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED === 'true' ||
+    cleanCopyText(process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED ?? '') === 'true' ||
     env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED === true;
   if (!enabled) return;
 
-  const base = (process.env.PUBLIC_BASE_URL ?? env.PUBLIC_BASE_URL ?? '').replace(/\/$/, '');
+  const recipient = cleanCopyText(to).toLowerCase();
+  if (!recipient) return;
+
+  const base = cleanCopyText(process.env.PUBLIC_BASE_URL ?? env.PUBLIC_BASE_URL ?? '').replace(
+    /\/$/,
+    '',
+  );
   const privacyUrl = base ? `${base}/privacy` : '/privacy';
 
   try {
     await sendEmail({
-      to,
+      to: recipient,
       subject: 'Recebemos seu pedido de demonstração',
       text: [
         'Recebemos seu pedido de demonstração do Birth Hub 360°.',

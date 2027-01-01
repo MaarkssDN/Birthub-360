@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { container } from '../../../../shared/di/container.js';
 import { requireRole } from '../../../../shared/middlewares/requireRole.js';
 import { validateRequest } from '../../../../shared/middlewares/validateRequest.js';
+import { cleanMatrixBodyCopyMiddleware } from '../../brandFilter.js';
 import { objectionMatrixItemSchema } from '../../playbook.schema.js';
 import type { ObjectionMatrixController } from '../presentation/ObjectionMatrixController.js';
 
@@ -21,13 +22,28 @@ router.post('/generate-suggestions', writeRoles, (req, res, next) =>
     .generateSuggestions(req, res, next),
 );
 
-router.post('/', writeRoles, validateRequest(objectionMatrixItemSchema), (req, res, next) =>
-  container.resolve<ObjectionMatrixController>('ObjectionMatrixController').create(req, res, next),
+// Limpeza de cópia antes da validação (FIX-PLAYBOOKS-35): brand/segmento/persona
+// fullwidth ou com invisível casam a forma limpa; texto livre só perde o invisível.
+const cleanBodyCopy = cleanMatrixBodyCopyMiddleware(
+  ['brand', 'segment', 'persona'],
+  ['objectionTitle', 'objectionText', 'responseScript', 'keyDifferentiator'],
+);
+
+router.post(
+  '/',
+  writeRoles,
+  cleanBodyCopy,
+  validateRequest(objectionMatrixItemSchema),
+  (req, res, next) =>
+    container
+      .resolve<ObjectionMatrixController>('ObjectionMatrixController')
+      .create(req, res, next),
 );
 
 router.put(
   '/:id',
   writeRoles,
+  cleanBodyCopy,
   validateRequest(objectionMatrixItemSchema.partial()),
   (req, res, next) =>
     container

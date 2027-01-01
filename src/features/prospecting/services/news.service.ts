@@ -21,14 +21,40 @@ interface GdeltDocResponse {
   articles?: GdeltArticle[];
 }
 
+/** Cópia de PDF/planilha/página: NFKC dobra fullwidth/NBSP para ASCII e
+ * zero-width/BOM/hífen suave saem — nome/consulta/título/url/domínio/data em
+ * variante casam a forma limpa; só-invisível vale como ausente. */
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value
+        .normalize('NFKC')
+        .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+    : '';
+}
+
+/** Menções limpas: título/url só-invisíveis fora, mesmo artigo nas duas
+ * grafias uma vez só (chave = url limpa). */
+function dedupeMentions(mentions: NewsMention[]): NewsMention[] {
+  const seen = new Set<string>();
+  return mentions.filter((mention) => {
+    if (!mention.title || !mention.url || seen.has(mention.url)) return false;
+    seen.add(mention.url);
+    return true;
+  });
+}
+
 /**
  * Busca notícias e fatos relevantes usando SearXNG (metabuscador open-source auto-hospedável).
  */
 export async function searchSearXNG(query: string, maxRecords = 5): Promise<NewsMention[]> {
-  const searxngUrl = process.env.SEARXNG_URL || 'http://127.0.0.1:8080';
+  const searxngUrl = cleanCopyText(process.env.SEARXNG_URL) || 'http://127.0.0.1:8080';
+  const cleanQuery = cleanCopyText(query);
+  if (!cleanQuery) return [];
   try {
     const params = new URLSearchParams({
-      q: query,
+      q: cleanQuery,
       format: 'json',
       language: 'pt-BR',
     });
@@ -44,23 +70,23 @@ export async function searchSearXNG(query: string, maxRecords = 5): Promise<News
     const data = (await res.json()) as {
       results?: Array<{ title?: string; url?: string; content?: string }>;
     };
-    return (data.results || [])
-      .slice(0, maxRecords)
-      .filter((r): r is { title: string; url: string } => Boolean(r.title && r.url))
-      .map((r) => {
+    return dedupeMentions(
+      (Array.isArray(data?.results) ? data.results : []).map((r) => {
+        const url = cleanCopyText(r.url);
         let domain = 'searxng';
         try {
-          domain = new URL(r.url).hostname;
+          domain = new URL(url).hostname;
         } catch {
           /* ignore */
         }
         return {
-          title: r.title,
-          url: r.url,
+          title: cleanCopyText(r.title),
+          url,
           domain,
           seenAt: new Date().toISOString(),
         };
-      });
+      }),
+    ).slice(0, maxRecords);
   } catch {
     return [];
   }
@@ -72,13 +98,13 @@ export async function searchSearXNG(query: string, maxRecords = 5): Promise<News
  * público-alvo é o mercado brasileiro.
  */
 export async function searchCompanyNews(companyName: string): Promise<NewsMention[]> {
-  const name = (companyName || '').trim();
+  const name = cleanCopyText(companyName);
   if (name.length < 5) return [];
 
   // Tenta primeiro a instância de metabusca SearXNG (se configurada / disponível). Sem termo de
   // vertical fixo: o ICP deixou de ser específico de transporte/logística (ver CLAUDE.md §1,
   // atualização 09/2026) — o produto hoje serve qualquer empresa com área comercial.
-  if (process.env.SEARXNG_URL) {
+  if (cleanCopyText(process.env.SEARXNG_URL)) {
     const searxResults = await searchSearXNG(`"${name}" notícias`, 5);
     if (searxResults.length > 0) return searxResults;
   }
@@ -101,7 +127,7 @@ export async function searchCompanyNews(companyName: string): Promise<NewsMentio
     );
 
     if (!res.ok) {
-      logger.error({ status: res.status, companyName }, 'GDELT news search error');
+      logger.error({ status: res.status, companyName: name }, 'GDELT news search error');
       return [];
     }
 
@@ -111,16 +137,18 @@ export async function searchCompanyNews(companyName: string): Promise<NewsMentio
     if (!text.trim()) return [];
 
     const data = JSON.parse(text) as GdeltDocResponse;
-    return (data.articles || [])
-      .filter((a): a is Required<GdeltArticle> => Boolean(a.title && a.url && a.domain))
-      .map((a) => ({
-        title: a.title,
-        url: a.url,
-        domain: a.domain,
-        seenAt: a.seendate || '',
-      }));
+    return dedupeMentions(
+      (Array.isArray(data?.articles) ? data.articles : [])
+        .map((a) => ({
+          title: cleanCopyText(a.title),
+          url: cleanCopyText(a.url),
+          domain: cleanCopyText(a.domain).toLowerCase(),
+          seenAt: cleanCopyText(a.seendate),
+        }))
+        .filter((mention) => Boolean(mention.domain)),
+    );
   } catch (error: any) {
-    logger.error({ err: error, companyName }, 'Error searching GDELT news');
+    logger.error({ err: error, companyName: name }, 'Error searching GDELT news');
     return [];
   }
 }

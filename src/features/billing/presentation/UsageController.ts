@@ -7,7 +7,12 @@ const MAX_DAYS = 90;
 const DEFAULT_DAYS = 30;
 
 function parseDays(raw: unknown): number {
-  const parsed = Number.parseInt(String(raw ?? ''), 10);
+  // Cópia traz dígito fullwidth/invisível ('７\u200b'): limpa antes de parsear,
+  // senão o período pedido caía no padrão em silêncio.
+  const cleaned = String(raw ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad\s]/g, '');
+  const parsed = Number.parseInt(cleaned, 10);
   if (!Number.isFinite(parsed)) return DEFAULT_DAYS;
   return Math.min(Math.max(parsed, MIN_DAYS), MAX_DAYS);
 }

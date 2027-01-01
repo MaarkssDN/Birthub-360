@@ -193,8 +193,13 @@ describe('Settings — aba Perfil (UX-09)', () => {
     expect(changePasswordMock).not.toHaveBeenCalled();
   });
 
-  it('troca a senha via authClient.changePassword e limpa os campos', async () => {
+  it('troca a senha revogando as outras sessões, avisa o usuário e limpa os campos', async () => {
     render(<Settings />);
+    // FIX-AUTH-18: o aviso prévio e a revogação andam juntos — quem troca sabe
+    // que os outros dispositivos serão desconectados.
+    expect(
+      screen.getByText(/sessões abertas em outros dispositivos serão encerradas/),
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: 'atual123' } });
     fireEvent.change(screen.getByLabelText('Nova senha'), {
       target: { value: 'senha-nova-123' },
@@ -208,10 +213,14 @@ describe('Settings — aba Perfil (UX-09)', () => {
       expect(changePasswordMock).toHaveBeenCalledWith({
         currentPassword: 'atual123',
         newPassword: 'senha-nova-123',
-        revokeOtherSessions: false,
+        revokeOtherSessions: true,
       }),
     );
-    expect(await screen.findByText('Senha alterada com sucesso!')).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'Senha alterada com sucesso! As sessões em outros dispositivos foram encerradas.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Senha atual')).toHaveValue('');
     expect(screen.getByLabelText('Nova senha')).toHaveValue('');
     expect(screen.getByLabelText('Confirmar nova senha')).toHaveValue('');
@@ -232,5 +241,84 @@ describe('Settings — aba Perfil (UX-09)', () => {
     });
     fireEvent.submit(passwordForm());
     expect(await screen.findByText('Senha atual incorreta.')).toBeInTheDocument();
+  });
+
+  // FIX-AUTH-46 (Nera 96): ramos de validação/erro da troca de senha e do
+  // perfil que a suíte não exercitava — sem eles, remover a exigência da
+  // senha atual, trocar o fallback de erro ou engolir a falha de rede
+  // passaria despercebido.
+  it('exige a senha atual antes de validar a nova, sem chamar o backend', async () => {
+    render(<Settings />);
+    // Nova também inválida: a senha atual é cobrada primeiro.
+    fireEvent.change(screen.getByLabelText('Nova senha'), { target: { value: 'curta' } });
+    fireEvent.submit(passwordForm());
+    expect(await screen.findByText('Informe a senha atual.')).toBeInTheDocument();
+    expect(changePasswordMock).not.toHaveBeenCalled();
+  });
+
+  it('changePassword com erro sem mensagem usa o fallback e preserva os campos', async () => {
+    changePasswordMock.mockResolvedValue({ data: null, error: {} });
+    render(<Settings />);
+    fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: 'atual123' } });
+    fireEvent.change(screen.getByLabelText('Nova senha'), {
+      target: { value: 'senha-nova-123' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirmar nova senha'), {
+      target: { value: 'senha-nova-123' },
+    });
+    fireEvent.submit(passwordForm());
+    expect(
+      await screen.findByText(
+        'Não foi possível alterar a senha. Confira a senha atual.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Senha atual')).toHaveValue('atual123');
+    expect(screen.getByLabelText('Nova senha')).toHaveValue('senha-nova-123');
+    expect(soundPlayMock).not.toHaveBeenCalled();
+  });
+
+  it('falha de comunicação no changePassword avisa sem limpar os campos', async () => {
+    changePasswordMock.mockRejectedValue(new Error('rede indisponível'));
+    render(<Settings />);
+    fireEvent.change(screen.getByLabelText('Senha atual'), { target: { value: 'atual123' } });
+    fireEvent.change(screen.getByLabelText('Nova senha'), {
+      target: { value: 'senha-nova-123' },
+    });
+    fireEvent.change(screen.getByLabelText('Confirmar nova senha'), {
+      target: { value: 'senha-nova-123' },
+    });
+    fireEvent.submit(passwordForm());
+    expect(
+      await screen.findByText('Falha de comunicação ao alterar a senha.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Nova senha')).toHaveValue('senha-nova-123');
+    expect(soundPlayMock).not.toHaveBeenCalled();
+  });
+
+  it('updateUser com erro sem mensagem usa o fallback e não refaz a sessão', async () => {
+    updateUserMock.mockResolvedValue({ data: null, error: {} });
+    render(<Settings />);
+    fireEvent.change(screen.getByLabelText('Nome de exibição'), {
+      target: { value: 'Outro Nome' },
+    });
+    fireEvent.submit(profileForm());
+    expect(
+      await screen.findByText('Não foi possível atualizar o perfil.'),
+    ).toBeInTheDocument();
+    expect(refetchSessionMock).not.toHaveBeenCalled();
+    expect(soundPlayMock).not.toHaveBeenCalled();
+  });
+
+  it('falha de comunicação no updateUser avisa sem refazer a sessão', async () => {
+    updateUserMock.mockRejectedValue(new Error('rede indisponível'));
+    render(<Settings />);
+    fireEvent.change(screen.getByLabelText('Nome de exibição'), {
+      target: { value: 'Outro Nome' },
+    });
+    fireEvent.submit(profileForm());
+    expect(
+      await screen.findByText('Falha de comunicação ao atualizar o perfil.'),
+    ).toBeInTheDocument();
+    expect(refetchSessionMock).not.toHaveBeenCalled();
   });
 });

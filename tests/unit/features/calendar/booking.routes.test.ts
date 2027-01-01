@@ -31,6 +31,7 @@ const companyUpsert = vi.fn();
 const contactCreate = vi.fn();
 const leadCreate = vi.fn();
 const activityFindFirst = vi.fn();
+const activityFindMany = vi.fn();
 const activityCreate = vi.fn();
 const activityUpdate = vi.fn();
 const sendEmailMock = vi.fn().mockResolvedValue({ messageId: null });
@@ -48,6 +49,7 @@ vi.mock('../../../../src/lib/prisma.js', () => ({
     lead: { create: (...a: unknown[]) => leadCreate(...a) },
     activity: {
       findFirst: (...a: unknown[]) => activityFindFirst(...a),
+      findMany: (...a: unknown[]) => activityFindMany(...a),
       create: (...a: unknown[]) => activityCreate(...a),
       update: (...a: unknown[]) => activityUpdate(...a),
     },
@@ -79,6 +81,17 @@ app.use(express.json());
 app.use('/public-book', publicBookingRouter);
 app.use(errorHandler);
 
+
+// Próximo dia útil daqui a ~7 dias, em YYYY-MM-DD local — o booking rejeita
+// passado/fim de semana/>90 dias, então data fixa apodrece com o calendário.
+function futureWeekday(): string {
+  const d = new Date();
+  d.setDate(d.getDate() + 7);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 const LINK = {
   id: 'link-1',
   slug: 'joao-vendas',
@@ -101,6 +114,7 @@ beforeEach(() => {
   contactCreate.mockResolvedValue({ id: 'contact-1' });
   leadCreate.mockResolvedValue({ id: 'lead-1' });
   activityFindFirst.mockResolvedValue(null);
+  activityFindMany.mockResolvedValue([]);
   activityCreate.mockResolvedValue({ id: 'activity-1' });
   // Sem conflito de horário por padrão — os testes de conflito específicos sobrescrevem isto.
   activityFindFirst.mockResolvedValue(null);
@@ -140,6 +154,27 @@ describe('GET /public-book/:slug', () => {
     expect(publicBookingLinkFindUnique).toHaveBeenCalledWith({ where: { slug: 'joao-vendas' } });
   });
 
+  it('?date= filtra slots por conflito de intervalo e devolve a data', async () => {
+    const date = futureWeekday();
+    // Atividade manual 09:45 (45min assumidos) bloqueia 09:30 e 10:00, não 10:30.
+    activityFindMany.mockResolvedValue([
+      { date: new Date(`${date}T03:00:00.000Z`), time: '09:45', owner: 'João Vendedor', status: 'Pendente' },
+    ]);
+
+    const res = await request(app).get(`/public-book/joao-vendas?date=${date}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.date).toBe(date);
+    expect(res.body.data.availableSlots).not.toContain('09:30');
+    expect(res.body.data.availableSlots).not.toContain('10:00');
+    expect(res.body.data.availableSlots).toContain('10:30');
+  });
+
+  it('?date= inválida é 400, nunca grade fixa disfarçada', async () => {
+    const res = await request(app).get('/public-book/joao-vendas?date=2027-02-30');
+    expect(res.status).toBe(400);
+  });
+
   it('404 (não 500) quando o link aponta para usuário/organização que não existe mais', async () => {
     userFindUnique.mockResolvedValue(null);
 
@@ -154,7 +189,7 @@ describe('POST /public-book/:slug — agendamento real', () => {
     name: 'Cliente Teste',
     email: 'cliente@empresa.com',
     phone: '11999998888',
-    date: '2026-09-01',
+    date: futureWeekday(),
     time: '10:00',
   };
 
@@ -217,6 +252,48 @@ describe('POST /public-book/:slug — agendamento real', () => {
     expect(res.body.data.meetUrl).toBeNull();
     expect(sendEmailMock).not.toHaveBeenCalled();
     expect(activityUpdate).not.toHaveBeenCalled();
+    // Sem falso sucesso: não promete e-mail que não foi enviado.
+    expect(res.body.data.emailSent).toBe(false);
+    expect(res.body.data.message).not.toContain('receberá os detalhes em seu e-mail');
+  });
+
+  it('conflito parcial por intervalo retorna 409 sem criar lead', async () => {
+    // Existente 09:45-10:30 sobrepõe o pedido 10:00-10:30 (início diferente).
+    activityFindMany.mockResolvedValue([
+      { date: new Date(`${validBody.date}T03:00:00.000Z`), time: '09:45', owner: 'João Vendedor', status: 'Pendente' },
+    ]);
+
+    const res = await request(app).post('/public-book/joao-vendas').send(validBody);
+
+    expect(res.status).toBe(409);
+    expect(leadCreate).not.toHaveBeenCalled();
+    expect(activityCreate).not.toHaveBeenCalled();
+  });
+
+  it('interpreta 10:00 em America/Sao_Paulo (13:00Z), nunca no fuso do servidor', async () => {
+    const date = futureWeekday();
+    const res = await request(app)
+      .post('/public-book/joao-vendas')
+      .send({ ...validBody, date, time: '10:00' });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data.timeZone).toBe('America/Sao_Paulo');
+    const created = activityCreate.mock.calls[0][0].data;
+    expect(created.date.toISOString()).toBe(`${date}T13:00:00.000Z`);
+  });
+
+  it('rejeita data inexistente, passado e horário fora da grade com 400 sem gravar lead', async () => {
+    for (const body of [
+      { ...validBody, date: '2027-02-30' },
+      { ...validBody, date: '2020-01-06' },
+      { ...validBody, time: '03:00' },
+      { ...validBody, time: '99:99' },
+    ]) {
+      const res = await request(app).post('/public-book/joao-vendas').send(body);
+      expect(res.status).toBe(400);
+    }
+    expect(leadCreate).not.toHaveBeenCalled();
+    expect(activityCreate).not.toHaveBeenCalled();
   });
 });
 
@@ -225,7 +302,7 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
     name: 'Cliente Teste',
     email: 'cliente@empresa.com',
     phone: '11999998888',
-    date: '2026-09-01',
+    date: futureWeekday(),
     time: '10:00',
   };
   const createCalendarEventMock = vi.fn();
@@ -261,7 +338,7 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
       }),
     );
     expect(activityUpdate).toHaveBeenCalledWith({
-      where: { id: 'activity-1' },
+      where: { id: 'activity-1', organizationId: 'org-1' },
       data: {
         observations: expect.stringContaining('Google Meet: https://meet.google.com/abc-defg-hij'),
       },
@@ -309,7 +386,7 @@ describe('POST /public-book/:slug — Meet + confirmação por e-mail (Meeting H
       expect(String(data.googleEventId)).not.toMatch(/^booking-/);
       expect(data.confirmationEvidenceType).toBe('LeadSchedulingLinkClick');
       expect(cadenceRunUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: 'run-1' }, data: expect.objectContaining({ status: 'Completed' }) }),
+        expect.objectContaining({ where: { id: 'run-1', organizationId: 'org-1' }, data: expect.objectContaining({ status: 'Completed' }) }),
       );
     });
 

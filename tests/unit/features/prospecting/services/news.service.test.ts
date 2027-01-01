@@ -66,3 +66,21 @@ describe('GDELT news provider', () => {
     await expect(searchCompanyNews('Transportadora Exemplo')).resolves.toEqual([]);
   });
 });
+
+describe('news — payload fora do contrato (pilha Elisa)', () => {
+  it('articles não-array vira nenhuma menção, sem lançar', async () => {
+    server.use(
+      http.get('https://api.gdeltproject.org/api/v2/doc/doc', () =>
+        HttpResponse.json({ articles: 'oops' }),
+      ),
+    );
+    await expect(searchCompanyNews('Transportadora Exemplo')).resolves.toEqual([]);
+  });
+
+  it('corpo JSON nulo vira nenhuma menção', async () => {
+    server.use(
+      http.get('https://api.gdeltproject.org/api/v2/doc/doc', () => HttpResponse.json(null)),
+    );
+    await expect(searchCompanyNews('Transportadora Exemplo')).resolves.toEqual([]);
+  });
+});

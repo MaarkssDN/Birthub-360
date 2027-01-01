@@ -1,11 +1,23 @@
 /**
+ * Artefato de cópia (PDF/planilha/página) não é outro telefone: dígitos em
+ * largura total dobram para ASCII (NFKC) e zero-width/BOM/hífen suave somem
+ * antes de extrair dígitos — sem isso o `\D` apagava o número copiado e a
+ * consulta de opt-out/consentimento perdia o identificador (R626-2).
+ */
+function cleanCopyPhone(value: string): string {
+  return value.normalize('NFKC').replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+}
+
+/**
  * Números de celular brasileiros (DDD + 9 dígitos, começando com 9) normalmente têm WhatsApp —
  * heurística padrão de SDR, não uma verificação real. Devolve o primeiro telefone já coletado que
  * bate com esse formato (nunca inventa um número novo) para montar um link direto de WhatsApp.
  */
 export function findLikelyWhatsapp(phones: string[] | undefined | null): string | null {
   for (const phone of phones || []) {
-    const digits = phone.replace(/\D/g, '').replace(/^55(?=\d{11}$)/, '');
+    const digits = cleanCopyPhone(phone)
+      .replace(/\D/g, '')
+      .replace(/^55(?=\d{11}$)/, '');
     if (digits.length === 11 && digits[2] === '9') return phone;
   }
   return null;
@@ -13,7 +25,7 @@ export function findLikelyWhatsapp(phones: string[] | undefined | null): string 
 
 /** Monta o link wa.me a partir de um telefone brasileiro já no formato de celular. */
 export function whatsappLink(phone: string): string {
-  const digits = phone.replace(/\D/g, '');
+  const digits = cleanCopyPhone(phone).replace(/\D/g, '');
   const withCountry = digits.startsWith('55') ? digits : `55${digits}`;
   return `https://wa.me/${withCountry}`;
 }
@@ -30,7 +42,7 @@ export function toE164BR(phone: string | null | undefined): string | null {
   if (!phone) return null;
 
   // O prefixo de discagem interurbana (0xx) não faz parte do número.
-  const digits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  const digits = cleanCopyPhone(phone).replace(/\D/g, '').replace(/^0+/, '');
 
   if (digits.startsWith('55') && (digits.length === 12 || digits.length === 13)) {
     return `+${digits}`;

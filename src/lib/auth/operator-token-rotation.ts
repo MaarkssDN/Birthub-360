@@ -30,7 +30,14 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 function usable(token: string | undefined | null): token is string {
-  return typeof token === 'string' && token.length > 0;
+  // FIX-AUTH-60: só espaços contava como token utilizável — um
+  // PLATFORM_OPERATOR_TOKEN(_PREVIOUS) configurado só com espaços (ex.:
+  // variável preenchida com espaços no painel/.env) era um segredo universal
+  // e adivinhável: bastava mandar o mesmo número de espaços. Em branco é
+  // "não configurado" (fail-closed), como o preprocess do token atual em
+  // src/config/env.ts já trata; aqui a regra pura cobre também o slot
+  // anterior e o candidato, sem aparar token legítimo com espaços internos.
+  return typeof token === 'string' && token.trim().length > 0;
 }
 
 /**
@@ -42,6 +49,11 @@ export function matchOperatorToken(
   candidate: string | null | undefined,
   tokens: OperatorTokenSet,
 ): OperatorTokenSlot | null {
+  // FIX-AUTH-78: conjunto fora da forma objeto (config parcial/
+  // desserializada: null, string, array) lançava TypeError — 500 em vez
+  // de negação fail-closed na superfície de operador. Sem conjunto válido
+  // não há token atual configurado: nega tudo, sem lançar.
+  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) return null;
   if (!usable(tokens.current) || !usable(candidate)) return null;
   const matchesCurrent = safeEqual(candidate, tokens.current);
   const previous =
@@ -62,18 +74,28 @@ export function logOperatorTokenUse(
   log: OperatorTokenUseLogger,
   use: { slot: OperatorTokenSlot; route: string; ip?: string | null },
 ): void {
+  // FIX-AUTH-78: registro é best-effort e nunca derruba o acesso já
+  // autorizado — logger que lança (transporte quebrado), logger/uso
+  // malformados ou slot desconhecido propagavam TypeError para o
+  // middleware. Uso válido registra exatamente como antes.
+  if (!use || typeof use !== 'object') return;
+  if (use.slot !== 'current' && use.slot !== 'previous') return;
   const payload = {
     event: 'PLATFORM_OPERATOR_TOKEN_USED',
     slot: use.slot,
-    route: use.route,
-    ...(use.ip ? { ip: use.ip } : {}),
+    route: typeof use.route === 'string' ? use.route : '',
+    ...(typeof use.ip === 'string' && use.ip ? { ip: use.ip } : {}),
   };
-  if (use.slot === 'previous') {
-    log.warn(
-      payload,
-      'Acesso de operador com o token ANTERIOR (janela de rotação): migre este cliente para o token atual.',
-    );
-    return;
+  try {
+    if (use.slot === 'previous') {
+      log.warn(
+        payload,
+        'Acesso de operador com o token ANTERIOR (janela de rotação): migre este cliente para o token atual.',
+      );
+      return;
+    }
+    log.info(payload, 'Acesso de operador de plataforma autorizado.');
+  } catch {
+    // Sem canal alternativo seguro: não lançar é o comportamento prometido.
   }
-  log.info(payload, 'Acesso de operador de plataforma autorizado.');
 }

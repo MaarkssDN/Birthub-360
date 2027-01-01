@@ -75,12 +75,27 @@ describe('testUniversalConnector', () => {
     ).rejects.toMatchObject({ statusCode: 404, message: expect.stringMatching(/Provedor desconhecido/) });
   });
 
-  it('dispara o ping de wearables e reflete a ausência de id', async () => {
+  it('push_wearables sem gateway: não dispara ping nem afirma enfileiramento', async () => {
+    const result = await inTenant(() => testUniversalConnector(ORG, 'u-ping', 'push_wearables'));
+    expect(result.ok).toBe(false);
+    expect(result.provider).toBe('push_wearables');
+    expect(result.message).toMatch(/nenhum teste de push foi disparado/);
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('push_wearables com gateway: cria só o pop-up e declara que push não foi disparado', async () => {
+    prismaMock.setting.findMany.mockResolvedValue([
+      {
+        id: 'set-push',
+        key: 'integration.push_gateway',
+        value: { webhookUrl: 'https://ntfy.sh/topico-org' },
+        updatedAt: new Date(),
+      },
+    ] as never);
     createNotification.mockResolvedValueOnce({ id: 'note-1' });
     const ok = await inTenant(() => testUniversalConnector(ORG, 'u-ping', 'push_wearables'));
     expect(ok.ok).toBe(true);
-    expect(ok.provider).toBe('push_wearables');
-    expect(ok.message).toMatch(/Pop-up/);
+    expect(ok.message).toMatch(/não disparou webhook nem entregou em celular/);
     expect(createNotification).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: ORG,

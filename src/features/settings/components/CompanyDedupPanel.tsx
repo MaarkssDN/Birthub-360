@@ -15,30 +15,14 @@ import { ListSkeleton } from '../../../components/ui/Skeleton.js';
 import { api } from '../../../lib/api.js';
 import { clientLogger } from '../../../lib/clientLogger.js';
 import { toast } from '../../../lib/toast.js';
+import { type DedupPanelCompanyGroup, normalizeCompanyDedupGroups } from './dedupPanelCopy.js';
 
 // Item 13 (Inteligência de Dados & Enriquecimento) — mesmo padrão de LeadDedupPanel.tsx: vive em
 // settings/components/ porque é o único consumidor de /api/companies/dedup/** via HTTP, nunca
 // importa nada de src/features/crm/** diretamente (no-cross-feature-imports).
 
-interface DedupCompany {
-  id: string;
-  legalName: string;
-  tradeName: string;
-  cnpj: string | null;
-  enrichmentStatus: string;
-  createdAt: string;
-}
-
-interface DedupGroup {
-  key: string;
-  matchedBy: 'cnpj' | 'tradeName';
-  survivorId: string;
-  duplicateIds: string[];
-  companies: DedupCompany[];
-}
-
 export function CompanyDedupPanel() {
-  const [groups, setGroups] = useState<DedupGroup[]>([]);
+  const [groups, setGroups] = useState<DedupPanelCompanyGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [merging, setMerging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +31,10 @@ export function CompanyDedupPanel() {
     setLoading(true);
     setError(null);
     try {
-      const result = await api.get<{ groups: DedupGroup[] }>('/api/companies/dedup/preview');
-      setGroups(result.groups);
+      const result = await api.get<{ groups: DedupPanelCompanyGroup[] }>(
+        '/api/companies/dedup/preview',
+      );
+      setGroups(normalizeCompanyDedupGroups(result.groups));
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao carregar preview de deduplicação de empresas');
       setError(err instanceof Error ? err.message : 'Erro ao carregar duplicados.');
@@ -149,7 +135,12 @@ export function CompanyDedupPanel() {
                     className="p-4 bg-surface-2/40 rounded-2xl border border-line space-y-2"
                   >
                     <p className="text-[10px] font-semibold text-ink-2 uppercase tracking-wide">
-                      Casado por {group.matchedBy === 'cnpj' ? 'CNPJ' : 'nome fantasia'}
+                      Casado por{' '}
+                      {group.matchedBy === 'cnpj'
+                        ? 'CNPJ'
+                        : group.matchedBy === 'mixed'
+                          ? 'CNPJ + nome fantasia'
+                          : 'nome fantasia'}
                     </p>
                     {group.companies.map((company) => (
                       <div

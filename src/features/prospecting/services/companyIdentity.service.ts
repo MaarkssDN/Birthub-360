@@ -56,10 +56,30 @@ export interface CompanyIdentityInput {
  * method: 'none' }` em vez de propagar — resolução de duplicata é best-effort, nunca deve
  * impedir a criação de um lead/company novo por causa de uma falha transitória na checagem.
  */
+/**
+ * Artefato de cópia (PDF/planilha/página/provider): tenant/nome em largura
+ * total ou com zero-width consultavam tenant/empresa fantasma — a mesma
+ * empresa já cadastrada não casava e era duplicada na promoção. NFKC dobra
+ * fullwidth/NBSP para ASCII e zero-width/BOM/hífen suave são removidos;
+ * acento/caixa do nome preservados (a query já é case-insensitive).
+ * Só-invisível vale como ausente.
+ */
+function cleanCopyText(value?: string | null): string {
+  if (!value) return '';
+  return value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+}
+
 export async function resolveCompanyIdentity(
   input: CompanyIdentityInput,
 ): Promise<CompanyIdentityResolution> {
   try {
+    const organizationId = cleanCopyText(input.organizationId);
+    const tradeName = cleanCopyText(input.tradeName);
+    if (!organizationId || !tradeName) return { company: null, method: 'none' };
+    const legalName = cleanCopyText(input.legalName) || tradeName;
     const cnpj = toDeterministicCnpj(input.cnpj);
     if (cnpj) {
       // CNPJs de Company nem sempre chegam ao banco no mesmo formato (alguns fluxos
@@ -77,14 +97,17 @@ export async function resolveCompanyIdentity(
       const [found] = await withRlsContext(
         (tx) => tx.$queryRaw<{ id: string }[]>`
                 SELECT id FROM "Company"
-                WHERE "organizationId" = ${input.organizationId}
+                WHERE "organizationId" = ${organizationId}
                   AND cnpj IS NOT NULL
                   AND regexp_replace(cnpj, '\\D', '', 'g') = ${cnpj}
+                ORDER BY "createdAt" ASC, id ASC
                 LIMIT 1
             `,
       );
       if (found) {
-        const company = await prisma.company.findUnique({ where: { id: found.id } });
+        const company = await prisma.company.findFirst({
+          where: { id: found.id, organizationId },
+        });
         if (company) return { company, method: 'cnpj' };
       }
     }
@@ -98,13 +121,14 @@ export async function resolveCompanyIdentity(
     // qualquer tela que já filtra deletados mesmo tendo um Lead ativo pendurado nela.
     const company = await prisma.company.findFirst({
       where: {
-        organizationId: input.organizationId,
+        organizationId,
         deletedAt: null,
         OR: [
-          { tradeName: { equals: input.tradeName, mode: 'insensitive' } },
-          { legalName: { equals: input.legalName || input.tradeName, mode: 'insensitive' } },
+          { tradeName: { equals: tradeName, mode: 'insensitive' } },
+          { legalName: { equals: legalName, mode: 'insensitive' } },
         ],
       },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     return { company, method: company ? 'name-heuristic' : 'none' };
   } catch {

@@ -61,8 +61,36 @@ interface EmailInboundPayload {
   senderAuth?: unknown;
 }
 
+/**
+ * Artefato de cópia (PDF/planilha/página/provedor/importação) não é outra
+ * identidade: largura total dobra para ASCII (NFKC, incl. NBSP→espaço) e
+ * zero-width/BOM/hífen suave somem. Sem isso, tenant/lead/Message-Id/e-mail
+ * na variante consultavam fantasma, a dedupe não casava e a gravação em
+ * tenant inexistente falhava ANTES do registro do opt-out (R626-2).
+ * Só-invisível vale como ausente.
+ */
+function cleanCopyValue(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
+function cleanCopyEmail(value: unknown): string | null {
+  return cleanCopyValue(value)?.toLowerCase() ?? null;
+}
+
+/** Texto livre (assunto/corpo): grafia preservada, só o invisível sai. */
+function cleanFreeText(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value.replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '');
+  return cleaned.trim() ? cleaned : null;
+}
+
 function asString(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value : null;
+  return cleanCopyValue(value);
 }
 
 /** Comparação em tempo constante da assinatura HMAC — mesmo esquema de `birthVoice.webhook.ts`. */
@@ -84,11 +112,34 @@ type HandleOutcome =
   | { status: 'recorded'; leadId: string };
 
 async function recordInboundEmail(
-  organizationId: string,
-  email: InboundEmailReply,
-  toEmail: string,
-  leadIdHint: string | null,
+  rawOrganizationId: string,
+  rawEmail: InboundEmailReply,
+  rawToEmail: string,
+  rawLeadIdHint: string | null,
 ): Promise<HandleOutcome> {
+  // Porta programática (sync IMAP) também normaliza: quem chama direto não
+  // pode consultar/gravar tenant, lead ou Message-Id fantasma.
+  const organizationId = cleanCopyValue(rawOrganizationId);
+  const providerMessageId = cleanCopyValue(rawEmail.providerMessageId);
+  const fromEmail = cleanCopyEmail(rawEmail.fromEmail);
+  if (!organizationId || !providerMessageId || !fromEmail) {
+    throw new Error(
+      'organizationId, providerMessageId e fromEmail reais são obrigatórios na réplica de e-mail.',
+    );
+  }
+  const email: InboundEmailReply = {
+    ...rawEmail,
+    organizationId,
+    leadId: cleanCopyValue(rawEmail.leadId) ?? '',
+    providerMessageId,
+    inReplyTo: cleanCopyValue(rawEmail.inReplyTo),
+    fromEmail,
+    subject: cleanFreeText(rawEmail.subject),
+    body: cleanFreeText(rawEmail.body) ?? '',
+    autoSubmittedHeader: cleanCopyValue(rawEmail.autoSubmittedHeader),
+  };
+  const toEmail = cleanCopyEmail(rawToEmail) ?? '';
+  const leadIdHint = cleanCopyValue(rawLeadIdHint);
   return requestContext.run({ tenantId: organizationId }, async () => {
     // Filtro de auto-resposta/bounce ANTES de qualquer escrita — o próprio módulo de domínio
     // (`replyTracking.ts`) documenta que isso nunca deve virar sinal nem persistência.
@@ -258,7 +309,8 @@ export async function ingestInboundEmailReply(
 function asSenderAuth(value: unknown): SenderAuthResults | null {
   if (!value || typeof value !== 'object') return null;
   const v = value as Record<string, unknown>;
-  const pick = (k: string) => (typeof v[k] === 'string' ? (v[k] as string) : null);
+  const pick = (k: string) =>
+    k === 'raw' ? cleanFreeText(v[k]) : (cleanCopyValue(v[k])?.toLowerCase() ?? null);
   return { spf: pick('spf'), dkim: pick('dkim'), dmarc: pick('dmarc'), raw: pick('raw') };
 }
 
@@ -308,9 +360,9 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
 
   const organizationId = asString(payload.organizationId);
   const providerMessageId = asString(payload.providerMessageId);
-  const fromEmail = asString(payload.fromEmail);
-  const toEmail = asString(payload.toEmail) ?? '';
-  const body = asString(payload.body);
+  const fromEmail = cleanCopyEmail(payload.fromEmail);
+  const toEmail = cleanCopyEmail(payload.toEmail) ?? '';
+  const body = cleanFreeText(payload.body);
 
   if (!organizationId || !providerMessageId || !fromEmail) {
     res.status(400).json({
@@ -336,7 +388,7 @@ async function handleInboundEmail(req: Request, res: Response): Promise<void> {
     providerMessageId,
     inReplyTo: asString(payload.inReplyTo),
     fromEmail,
-    subject: asString(payload.subject),
+    subject: cleanFreeText(payload.subject),
     body: sanitizedBody,
     autoSubmittedHeader: asString(payload.autoSubmittedHeader),
     receivedAt: (() => {

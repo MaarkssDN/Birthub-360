@@ -1,6 +1,6 @@
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../../lib/prisma.js';
+import { prisma, withRlsContext } from '../../../lib/prisma.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
@@ -16,6 +16,12 @@ import {
   normalizeSuppressionKey,
   recordOptOut,
 } from './callSuppression.service.js';
+import {
+  buildDailyCallSeries,
+  clampDailyCallDays,
+  DAILY_CALLS_TIMEZONE,
+  type DailyCallPoint,
+} from './dailyCalls.js';
 import { callWindowFromEnv, dialPolicyFromEnv, enabledOrganizations } from './coldCall.service.js';
 import {
   connectVoiceHub,
@@ -278,6 +284,55 @@ router.get('/calls', async (req: Request, res: Response, next: NextFunction) => 
     next(error);
   }
 });
+
+// Volume diário de chamadas registradas (VoiceCallLog) do tenant — alimenta o card
+// "Volume de Chamadas" do Voice Hub Analytics com dado real (Rota A, Agente 38).
+// Registrada ANTES de /calls/:id para "daily" não ser capturado como id.
+// ADMIN/GESTOR por decisão de Marcelo (2026-12-12); organização sempre da sessão.
+// SQL cru roda via withRlsContext (a extensão $allOperations não cobre $queryRaw)
+// e mantém o filtro explícito de organizationId como defesa em profundidade.
+router.get(
+  '/calls/daily',
+  managementRoles,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { organizationId } = (req as AuthRequest).user;
+      const days = clampDailyCallDays(req.query.days);
+      // Janela larga de propósito: o corte exato por dia civil é do
+      // buildDailyCallSeries; aqui só evitamos varrer histórico além do pedido.
+      const since = new Date(Date.now() - (days + 1) * 24 * 60 * 60 * 1000);
+      // "createdAt" é TIMESTAMP sem fuso gravado em UTC pelo Prisma: primeiro declara o valor
+      // como UTC e só então converte para o relógio de São Paulo (o inverso jogava chamadas
+      // depois das ~21h UTC/18h SP no dia seguinte — G4 delta Silas @ 62431757, ressalva 3).
+      const rows = await withRlsContext(
+        (tx) =>
+          tx.$queryRaw<DailyCallPoint[]>`
+            SELECT
+              to_char(
+                date_trunc('day', ("createdAt" AT TIME ZONE 'UTC') AT TIME ZONE 'America/Sao_Paulo'),
+                'YYYY-MM-DD'
+              ) AS date,
+              COUNT(*)::int AS calls
+            FROM "VoiceCallLog"
+            WHERE "organizationId" = ${organizationId}
+              AND "createdAt" >= ${since}
+            GROUP BY 1
+            ORDER BY 1
+          `,
+      );
+      res.json({
+        success: true,
+        data: {
+          days,
+          timezone: DAILY_CALLS_TIMEZONE,
+          series: buildDailyCallSeries(rows, days),
+        },
+      });
+    } catch (error: any) {
+      next(error);
+    }
+  },
+);
 
 router.get('/calls/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {

@@ -7,6 +7,7 @@ import {
   LocalStorageAdapter,
   OfflineSyncService,
 } from '../offlineSync.service.js';
+import { offlineScopeGuard } from '../offlineScopeGuard.js';
 
 /**
  * MISSÃO POS4-85-IDEM — Idempotência de operações no outbox mobile (Agente 85 · Bóris).
@@ -44,6 +45,8 @@ describe('[85 · Bóris] Outbox idempotency — X-Idempotency-Key', () => {
     });
 
   beforeEach(() => {
+    // ID223: guarda nasce fechada; simula sessão autenticada liberando o escopo.
+    offlineScopeGuard.release(offlineScopeGuard.currentToken());
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.clear();
     }

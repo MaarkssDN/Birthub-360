@@ -24,7 +24,7 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-example": "file:..",
-    "vite": "8.3.3",
+    "vite": "^8.3.7",
     "ws": "^8.21.3"
   },
   "devDependencies": {

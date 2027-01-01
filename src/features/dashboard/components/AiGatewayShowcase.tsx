@@ -40,7 +40,6 @@ interface UsageSummary {
   costThisMonth: number;
   byModel: UsageByModel[];
   daily: UsagePoint[];
-  unattributedCalls: number;
   isEmpty: boolean;
 }
 

@@ -108,3 +108,13 @@ Achado novo corrigido nesta rodada:
   handoff já está `Status: resolvido` e o `Dockerfile` atual já reinstala a CLI no estágio final
   — atualizado para refletir o estado real em vez de repetir um bloqueador já corrigido.
 
+
+## Testes do chart (helm-unittest)
+
+Suites em `birthhub-360/tests/` (defaults seguros, hooks de migração/cleanup,
+validações fail-fast). Rodar local, sem cluster:
+
+```bash
+helm plugin install https://github.com/helm-unittest/helm-unittest
+helm unittest charts/birthhub-360
+```

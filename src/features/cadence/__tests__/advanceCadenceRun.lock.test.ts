@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   advanceCadenceRun,
   type CadenceDispatcher,
   type CadenceRateLimitPort,
   type CadenceRunLockPort,
   type LeadSubjectResolver,
+  startLockHeartbeat,
 } from '../application/cadenceService.js';
 import {
   type CadenceSequenceDefinition,
@@ -205,5 +206,34 @@ describe('advanceCadenceRun — trava de concorrência (CYC-008/onda-19)', () =>
     ).rejects.toThrow('provedor caiu no meio do envio');
 
     expect(released).toBe(true);
+  });
+});
+
+describe('startLockHeartbeat — posse da trava durante o ciclo', () => {
+  it('renovação recusada marca posse perdida (fail-closed pré-despacho)', async () => {
+    vi.useFakeTimers();
+    try {
+      const heartbeat = startLockHeartbeat(
+        { acquired: true, release: async () => undefined, renew: async () => false },
+        'org-1',
+        'run-1',
+      );
+      expect(heartbeat.lost()).toBe(false);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(heartbeat.lost()).toBe(true);
+      heartbeat.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('sem renew na porta, heartbeat é no-op (compatibilidade)', async () => {
+    const heartbeat = startLockHeartbeat(
+      { acquired: true, release: async () => undefined },
+      'org-1',
+      'run-1',
+    );
+    expect(heartbeat.lost()).toBe(false);
+    heartbeat.stop();
   });
 });

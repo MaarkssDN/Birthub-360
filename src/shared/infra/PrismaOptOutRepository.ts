@@ -1,9 +1,14 @@
 import { prisma } from '../../lib/prisma.js';
-import type {
-  NormalizedOptOutSubject,
-  OptOutRecord,
-  OptOutRepository,
-  OptOutScope,
+import {
+  hasAnyIdentifier,
+  type NormalizedOptOutSubject,
+  normalizeOptOutIdentifier,
+  normalizeOptOutOriginChannel,
+  normalizeOptOutScope,
+  normalizeOptOutSubject,
+  type OptOutRecord,
+  type OptOutRepository,
+  type OptOutScope,
 } from '../domain/optOut.js';
 
 /**
@@ -47,34 +52,49 @@ type OptOutRecordRow = {
 };
 
 function toDomain(row: OptOutRecordRow): OptOutRecord {
+  // Linha legada gravada na variante (fullwidth/zero-width) volta na forma
+  // limpa: quem compara no domínio nunca casa fantasma contra forma limpa.
+  const subject = normalizeOptOutSubject(row);
   return {
     id: row.id,
-    organizationId: row.organizationId,
-    scope: SCOPE_FROM_DB[row.scope],
-    leadId: row.leadId,
-    email: row.email,
-    phoneE164: row.phoneE164,
-    originChannel: row.originChannel as OptOutRecord['originChannel'],
+    organizationId: normalizeOptOutIdentifier(row.organizationId) ?? row.organizationId,
+    scope: SCOPE_FROM_DB[row.scope] ?? normalizeOptOutScope(row.scope),
+    leadId: subject.leadId,
+    email: subject.email,
+    phoneE164: subject.phoneE164,
+    originChannel: normalizeOptOutOriginChannel(row.originChannel),
     reason: row.reason,
     evidence: row.evidence,
-    requestedBy: row.requestedBy,
+    requestedBy: normalizeOptOutIdentifier(row.requestedBy),
     createdAt: row.createdAt,
   };
 }
 
 export class PrismaOptOutRepository implements OptOutRepository {
   async create(record: Omit<OptOutRecord, 'id' | 'createdAt'>): Promise<OptOutRecord> {
+    // Fronteira do adaptador também normaliza (FIX-CADENCIAS-38): chamador
+    // direto, sem passar pelo serviço central, com artefato de cópia gravava
+    // registro incasável — existia, mas nunca bloqueava. Sem tenant ou sem
+    // identificador real, erro visível em vez de sucesso inerte.
+    const organizationId = normalizeOptOutIdentifier(record.organizationId);
+    if (!organizationId) {
+      throw new Error('Opt-out sem organizationId aproveitável — nada foi bloqueado.');
+    }
+    const subject = normalizeOptOutSubject(record);
+    if (!hasAnyIdentifier(subject)) {
+      throw new Error('Opt-out sem identificador aproveitável — nada foi bloqueado.');
+    }
     const row = await prisma.optOutRecord.create({
       data: {
-        organizationId: record.organizationId,
-        scope: SCOPE_TO_DB[record.scope],
-        leadId: record.leadId,
-        email: record.email,
-        phoneE164: record.phoneE164,
-        originChannel: record.originChannel,
+        organizationId,
+        scope: SCOPE_TO_DB[normalizeOptOutScope(record.scope)],
+        leadId: subject.leadId,
+        email: subject.email,
+        phoneE164: subject.phoneE164,
+        originChannel: normalizeOptOutOriginChannel(record.originChannel),
         reason: record.reason,
         evidence: record.evidence,
-        requestedBy: record.requestedBy,
+        requestedBy: normalizeOptOutIdentifier(record.requestedBy),
       },
     });
     return toDomain(row);
@@ -84,14 +104,16 @@ export class PrismaOptOutRepository implements OptOutRepository {
     organizationId: string,
     subject: NormalizedOptOutSubject,
   ): Promise<OptOutRecord[]> {
+    const normalizedOrganizationId = normalizeOptOutIdentifier(organizationId);
+    const normalized = normalizeOptOutSubject(subject);
     const or: Array<Record<string, unknown>> = [];
-    if (subject.leadId) or.push({ leadId: subject.leadId });
-    if (subject.email) or.push({ email: subject.email });
-    if (subject.phoneE164) or.push({ phoneE164: subject.phoneE164 });
-    if (or.length === 0) return [];
+    if (normalized.leadId) or.push({ leadId: normalized.leadId });
+    if (normalized.email) or.push({ email: normalized.email });
+    if (normalized.phoneE164) or.push({ phoneE164: normalized.phoneE164 });
+    if (!normalizedOrganizationId || or.length === 0) return [];
 
     const rows = await prisma.optOutRecord.findMany({
-      where: { organizationId, OR: or },
+      where: { organizationId: normalizedOrganizationId, OR: or },
     });
     return rows.map(toDomain);
   }
@@ -104,8 +126,10 @@ export class PrismaOptOutRepository implements OptOutRepository {
    * máximo N registros (clamp 1..500), para chamadas que realmente querem uma página.
    */
   async list(organizationId: string, limit?: number): Promise<OptOutRecord[]> {
+    const normalizedOrganizationId = normalizeOptOutIdentifier(organizationId);
+    if (!normalizedOrganizationId) return [];
     const rows = await prisma.optOutRecord.findMany({
-      where: { organizationId },
+      where: { organizationId: normalizedOrganizationId },
       orderBy: { createdAt: 'desc' },
       ...(limit === undefined ? {} : { take: Math.min(Math.max(limit, 1), 500) }),
     });

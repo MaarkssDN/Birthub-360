@@ -35,6 +35,17 @@ function idempotencyBucket(now: number = Date.now()): number {
   return Math.floor(now / IDEMPOTENCY_BUCKET_MS);
 }
 
+/** Artefato de cópia (PDF/planilha/página ou eco do modelo): fullwidth/NBSP dobram para ASCII
+ * via NFKC e invisíveis (zero-width/BOM/hífen suave) saem — identidade/rótulo casam a forma
+ * limpa e só-invisível vale como ausente, nunca fantasma (FIX-AGENDA-52). */
+function cleanCopyText(value: string | null | undefined): string {
+  return (value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** `P2002` = violação da unique constraint `(organizationId, idempotencyKey)` — outra chamada
  * (retentativa do próprio LLM dentro da mesma janela) já criou a proposta primeiro. Não é uma
  * falha real: a proposta já existe e já está na fila de aprovação. */
@@ -73,20 +84,32 @@ export const createFollowUpTaskTool = tool(
     observations?: string;
     owner?: string;
   }) => {
-    const organizationId = getTenantId();
+    const organizationId = cleanCopyText(getTenantId());
     if (!organizationId) {
       return 'Erro: contexto de organização ausente — não é possível propor a tarefa com segurança.';
     }
 
+    const cleanLeadId = cleanCopyText(leadId);
+    const cleanDate = cleanCopyText(date);
+    if (!cleanLeadId || !cleanDate) {
+      return 'Erro: lead e data da tarefa são obrigatórios — não é possível propor a tarefa.';
+    }
+    const cleanType =
+      (ACTIVITY_TYPE as readonly string[]).find((t) => t === cleanCopyText(type)) ?? 'Follow-up';
+    // Observações são texto livre: grafia preservada, só o invisível sai; só-invisível = ausente.
+    const cleanObservations =
+      (observations ?? '').replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').trim() || null;
+    const cleanOwner = cleanCopyText(owner) || null;
+
     const lead = await prisma.lead.findFirst({
-      where: { id: leadId, organizationId },
+      where: { id: cleanLeadId, organizationId },
       select: { id: true },
     });
     if (!lead) {
-      return `Erro: Lead ${leadId} não encontrado no CRM — não é possível propor a tarefa.`;
+      return `Erro: Lead ${cleanLeadId} não encontrado no CRM — não é possível propor a tarefa.`;
     }
 
-    const idempotencyKey = `ops:create_follow_up:${leadId}:${date}:${type ?? 'Follow-up'}:${idempotencyBucket()}`;
+    const idempotencyKey = `ops:create_follow_up:${cleanLeadId}:${cleanDate}:${cleanType}:${idempotencyBucket()}`;
 
     try {
       await prisma.aIPendingAction.create({
@@ -98,11 +121,11 @@ export const createFollowUpTaskTool = tool(
           idempotencyKey,
           organizationId,
           payload: {
-            leadId,
-            date,
-            type: type ?? 'Follow-up',
-            observations: observations ?? null,
-            owner: owner ?? null,
+            leadId: cleanLeadId,
+            date: cleanDate,
+            type: cleanType,
+            observations: cleanObservations,
+            owner: cleanOwner,
           },
         },
       });
@@ -116,7 +139,7 @@ export const createFollowUpTaskTool = tool(
       }
     }
 
-    return `Proposta de tarefa "${type ?? 'Follow-up'}" registrada para o lead ${leadId} em ${date}, aguardando aprovação humana antes de ser criada de fato no CRM.`;
+    return `Proposta de tarefa "${cleanType}" registrada para o lead ${cleanLeadId} em ${cleanDate}, aguardando aprovação humana antes de ser criada de fato no CRM.`;
   },
   {
     name: 'create_follow_up_task',

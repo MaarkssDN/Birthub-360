@@ -52,10 +52,26 @@ const AUTO_REPLY_SUBJECT_PATTERNS = [
  * auto-reply) é pior que falso positivo aqui — a cadência continuaria rodando sobre um lead que já
  * respondeu — mas os padrões acima são específicos o bastante para não capturar respostas reais.
  */
+/**
+ * Artefato de cópia (PDF/planilha/página/provedor) não disfarça auto-resposta
+ * nem apaga resposta real: largura total dobra para ASCII (NFKC) e
+ * zero-width/BOM/hífen suave somem antes de comparar cabeçalho/assunto.
+ * Corpo só-invisível vale como vazio.
+ */
+function cleanCopyLabel(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/g, '')
+    .trim();
+  return cleaned ? cleaned : null;
+}
+
 export function isGenuineLeadReply(email: InboundEmailReply): boolean {
-  if (!email.body?.trim()) return false;
-  if (email.autoSubmittedHeader && email.autoSubmittedHeader.toLowerCase() !== 'no') return false;
-  const subject = email.subject?.trim();
+  if (!cleanCopyLabel(email.body)) return false;
+  const autoSubmitted = cleanCopyLabel(email.autoSubmittedHeader)?.toLowerCase();
+  if (autoSubmitted && autoSubmitted !== 'no') return false;
+  const subject = cleanCopyLabel(email.subject);
   if (subject && AUTO_REPLY_SUBJECT_PATTERNS.some((pattern) => pattern.test(subject))) return false;
   return true;
 }

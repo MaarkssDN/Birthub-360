@@ -46,6 +46,62 @@ interface GeneratedObjectionCandidate {
   keyDifferentiator: string;
 }
 
+/**
+ * Cópia de PDF/planilha/página traz tenant/segmento/persona em largura total
+ * ou com zero-width (`ｏｒｇ-１`, `Ｓａúｄｅ\u200B`): só o `trim()` não casava
+ * o registro limpo — consulta em tenant fantasma e grupo fragmentado abaixo
+ * do mínimo de 2, nenhuma sugestão em silêncio. NFKC dobra fullwidth/NBSP
+ * para ASCII e zero-width/BOM/hífen suave são removidos; acento/caixa são
+ * preservados no rótulo. Só-invisível vale como ausente.
+ */
+const INVISIBLE_COPY_CHARS = /[\u200B-\u200D\uFEFF\u00AD]/g;
+function cleanCopyText(value: unknown): string {
+  return typeof value === 'string'
+    ? value.normalize('NFKC').replace(INVISIBLE_COPY_CHARS, '').trim()
+    : '';
+}
+
+/**
+ * Saída da IA também é texto não confiável: título fullwidth/invisível
+ * gravava incasável na Matriz ao aprovar a sugestão e campo só-invisível/
+ * ausente virava sugestão quebrada, aprovável só para falhar na criação
+ * (FIX-PLAYBOOKS-36). Título é rótulo e casa a forma limpa; texto livre
+ * preserva a grafia (fullwidth incluso) e perde só o invisível. Candidato
+ * sem algum campo obrigatório real é descartado — o pareamento com os
+ * grupos não se perde, então os demais grupos seguem.
+ */
+function cleanGeneratedFreeText(value: unknown): string {
+  return typeof value === 'string' ? value.replace(INVISIBLE_COPY_CHARS, '').trim() : '';
+}
+
+function cleanGeneratedCandidate(candidate: unknown): GeneratedObjectionCandidate | null {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const raw = candidate as Record<string, unknown>;
+  const cleaned = {
+    objectionTitle: cleanCopyText(raw.objectionTitle),
+    objectionText: cleanGeneratedFreeText(raw.objectionText),
+    responseScript: cleanGeneratedFreeText(raw.responseScript),
+    keyDifferentiator: cleanGeneratedFreeText(raw.keyDifferentiator),
+  };
+  return Object.values(cleaned).every(Boolean) ? cleaned : null;
+}
+
+/**
+ * Chave de agrupamento segmento/persona: texto livre do CRM chega com caixa,
+ * acento e espaçamento variados ("Saúde"/"saude", "Diretor  Comercial").
+ * Sem normalizar, o mesmo grupo real fragmentava em grupos de 1 caso e caía
+ * no mínimo de 2 — nenhuma sugestão, em silêncio. O rótulo exibido preserva
+ * a primeira grafia limpa vista; só a chave ignora caixa/acento.
+ */
+function groupKeyPart(value: string): string {
+  return cleanCopyText(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function loadLostDealGroups(organizationId: string): Promise<LostDealGroup[]> {
   const leads = await prisma.lead.findMany({
     where: { organizationId, status: 'Negocios_Perdidos', lossReason: { not: null } },
@@ -60,11 +116,13 @@ async function loadLostDealGroups(organizationId: string): Promise<LostDealGroup
 
   const groups = new Map<string, LostDealGroup>();
   for (const lead of leads) {
-    const reason = lead.lossReason?.trim();
+    // Motivo só-invisível não é evidência real; o válido preserva a grafia
+    // original (proveniência), só aparado nas bordas.
+    const reason = cleanCopyText(lead.lossReason) ? lead.lossReason?.trim() : '';
     if (!reason) continue;
-    const segment = lead.company?.segment?.trim() || 'Segmento não informado';
-    const persona = lead.contact?.role?.trim() || 'Decisor não informado';
-    const key = `${segment}::${persona}`;
+    const segment = cleanCopyText(lead.company?.segment) || 'Segmento não informado';
+    const persona = cleanCopyText(lead.contact?.role) || 'Decisor não informado';
+    const key = `${groupKeyPart(segment)}::${groupKeyPart(persona)}`;
     const group = groups.get(key);
     if (group) {
       group.lossReasons.push(reason);
@@ -120,8 +178,17 @@ Retorne SEMPRE e APENAS um array JSON, na MESMA ORDEM dos grupos recebidos, um i
  * existente, `POST /api/playbook/objection-matrix`, com o mesmo controle de acesso de sempre).
  */
 export async function generateObjectionSuggestions(
-  organizationId: string,
+  rawOrganizationId: string,
 ): Promise<GenerateObjectionSuggestionsResult> {
+  const organizationId = cleanCopyText(rawOrganizationId);
+  // Tenant só-invisível consultava organização fantasma (o Playbook Vivo já
+  // retornava cedo na frente 33; aqui a consulta ia com ''/variante).
+  if (!organizationId) {
+    return {
+      suggestions: [],
+      emptyReason: 'Organização não informada para gerar sugestões.',
+    };
+  }
   const groups = await loadLostDealGroups(organizationId);
   if (groups.length === 0) {
     return {
@@ -156,18 +223,30 @@ export async function generateObjectionSuggestions(
       };
     }
 
-    return {
-      suggestions: groups.map((group, index) => ({
-        segment: group.segment,
-        persona: group.persona,
-        objectionTitle: candidates[index].objectionTitle,
-        objectionText: candidates[index].objectionText,
-        responseScript: candidates[index].responseScript,
-        keyDifferentiator: candidates[index].keyDifferentiator,
-        evidenceCount: group.lossReasons.length,
-        sourceLossReasons: group.lossReasons,
-      })),
-    };
+    const suggestions = groups.flatMap((group, index) => {
+      const candidate = cleanGeneratedCandidate(candidates[index]);
+      if (!candidate) return [];
+      return [
+        {
+          segment: group.segment,
+          persona: group.persona,
+          ...candidate,
+          evidenceCount: group.lossReasons.length,
+          sourceLossReasons: group.lossReasons,
+        },
+      ];
+    });
+    if (suggestions.length === 0) {
+      logger.warn(
+        { organizationId, groupsCount: groups.length },
+        'Negociador de objeções: IA devolveu candidatos sem campo obrigatório real, descartando a rodada.',
+      );
+      return {
+        suggestions: [],
+        emptyReason: 'A IA devolveu um formato inesperado nesta tentativa — tente gerar novamente.',
+      };
+    }
+    return { suggestions };
   } catch (error: any) {
     logger.error(
       { err: error, organizationId },

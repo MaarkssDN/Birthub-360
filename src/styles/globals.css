@@ -596,7 +596,7 @@
 }
 
 .balloon-item.explode {
-  animation: balloon-explode 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation: balloon-explode 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .balloon-item:hover {
@@ -848,6 +848,10 @@
      explícito, e como as duas seleções empatam em especificidade, ganharia por ordem de
      declaração. */
   --color-info: var(--info);
+  --color-success-text: var(--color-heading-success);
+  --color-warning-text: var(--color-heading-gold);
+  --color-danger-text: var(--color-heading-danger);
+  --color-info-text: var(--color-heading-blue);
 
   /* Neutros do produto — ver :root/.dark acima (âncora Obsidian / Snow White) */
   --color-bg: var(--bg);
@@ -1629,18 +1633,12 @@
   }
 
   .bh-pattern-grid {
-    background-size: 32px 32px;
-    background-image:
-      linear-gradient(
-        to right,
-        color-mix(in srgb, var(--line) 40%, transparent) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        to bottom,
-        color-mix(in srgb, var(--line) 40%, transparent) 1px,
-        transparent 1px
-      );
+    background-size: 24px 24px;
+    background-image: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--line) 45%, transparent) 1px,
+      transparent 1px
+    );
   }
 }
 
