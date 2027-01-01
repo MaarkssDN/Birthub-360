@@ -701,6 +701,7 @@ export async function syncActivityToBitrix(
     // tratado pelo catch abaixo conforme `propagateErrors`.
     const connection = await resolveBitrixConnectionForLead(organizationId, leadId);
     const webhookUrl = connection.webhookUrl;
+    if (!webhookUrl) return null;
 
     const dedupMarker = dedupMarkerOf(opts.dedupRef);
     if (dedupMarker) {

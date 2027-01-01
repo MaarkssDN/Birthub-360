@@ -191,9 +191,7 @@ export const HeroCommandCenter: React.FC<HeroCommandCenterProps> = ({
                   <span className="bh-n1-deal-kicker">{scenario.kicker}</span>
                   <strong className="bh-n1-deal-name">{scenario.dealName}</strong>
                 </div>
-                <span
-                  className={`bh-n1-deal-stage ${simulationApplied ? 'is-applied' : ''}`}
-                >
+                <span className={`bh-n1-deal-stage ${simulationApplied ? 'is-applied' : ''}`}>
                   {simulationApplied ? scenario.appliedBadge : scenario.stageBadge}
                 </span>
               </div>

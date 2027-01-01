@@ -1,5 +1,5 @@
 import { type ConnectionOptions, type Job, Queue, Worker } from 'bullmq';
-import { requestContext } from '../../../lib/async-context.js';
+import { requestContext, runCadenceDiscovery } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
@@ -173,7 +173,7 @@ export async function scanAndAdvanceCadenceRuns(
   // Descoberta cross-tenant: nenhum organizationId conhecido ainda, então precisa do bypass de RLS
   // (só liberado para os models CadenceRun/CadenceSequence — ver comentário em src/lib/prisma.ts).
   // A partir daqui, cada run é processado com o tenant real escopado — nunca com bypass.
-  const { activeRuns, sequences } = await requestContext.run({ bypassRls: true }, async () => {
+  const { activeRuns, sequences } = await runCadenceDiscovery(async () => {
     const totalActive = await prisma.cadenceRun.count({ where: { status: 'Active' } });
     if (scanOffset >= totalActive) scanOffset = 0;
     const runs = await prisma.cadenceRun.findMany({

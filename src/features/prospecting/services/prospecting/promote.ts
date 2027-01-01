@@ -156,7 +156,7 @@ export async function promoteToCrm(input: PromoteInput) {
     enrichmentResult?.company?.id === company.id &&
     (!('organizationId' in enrichmentResult.company) ||
       enrichmentResult.company.organizationId === input.organizationId);
-  const finalCompany = enrichmentMatches ? enrichmentResult.company : company;
+  const finalCompany = enrichmentMatches && enrichmentResult ? enrichmentResult.company : company;
   const rawFit = enrichmentMatches ? enrichmentResult?.fit : undefined;
   const fit =
     rawFit && Number.isFinite(rawFit.score) && rawFit.score >= 0 && rawFit.score <= 100

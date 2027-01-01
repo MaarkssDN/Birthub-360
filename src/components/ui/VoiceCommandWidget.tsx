@@ -39,7 +39,7 @@ export function VoiceCommandWidget() {
       rec.interimResults = true;
       rec.lang = 'pt-BR';
 
-      rec.onresult = async (event) => {
+      const handleVoiceResult = async (event: SpeechRecognitionEventLike) => {
         const currentText = Array.from(event.results)
           .map((result) => result[0].transcript)
           .join('');
@@ -139,6 +139,9 @@ export function VoiceCommandWidget() {
           );
           stopListening();
         }
+      };
+      rec.onresult = (event) => {
+        void handleVoiceResult(event);
       };
 
       rec.onerror = () => {

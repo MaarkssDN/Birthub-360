@@ -89,9 +89,7 @@ export class SessionService {
       typeof ipAddress !== 'string' ||
       ipAddress.trim().length === 0
     ) {
-      throw new Error(
-        'SessionService: userAgent e ipAddress são obrigatórios para o fingerprint.',
-      );
+      throw new Error('SessionService: userAgent e ipAddress são obrigatórios para o fingerprint.');
     }
     return createHash('sha256')
       .update(JSON.stringify([userAgent, ipAddress]))

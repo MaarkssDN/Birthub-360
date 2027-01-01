@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // no mesmo padrão já usado em tests/unit/lib/ai/vectorStore.test.ts.
 const findFirst = vi.fn();
 const update = vi.fn().mockResolvedValue({});
+const updateMany = vi.fn().mockResolvedValue({ count: 1 });
 const txQueryRaw = vi.fn();
 const txExecuteRaw = vi.fn().mockResolvedValue(1);
 const withRlsContextMock = vi.fn(
@@ -19,6 +20,7 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
     company: {
       findFirst: (...args: unknown[]) => findFirst(...args),
       update: (...args: unknown[]) => update(...args),
+      updateMany: (...args: unknown[]) => updateMany(...args),
     },
   },
   withRlsContext: (fn: (tx: unknown) => unknown) => withRlsContextMock(fn as never),
@@ -37,7 +39,7 @@ const { buildCompanyProfileText, updateCompanyProfileEmbedding, computeLookalike
   await import('../../../../../src/features/prospecting/services/lookalike-scoring.service');
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.clearAllMocks(); findFirst.mockReset(); txQueryRaw.mockReset(); generateEmbedding.mockReset();
 });
 
 describe('buildCompanyProfileText', () => {
@@ -184,8 +186,8 @@ describe('computeLookalikeScore', () => {
         { companyId: 'c4', tradeName: 'Ganha 3', similarity: 0.7 },
       ],
     });
-    expect(update).toHaveBeenCalledWith({
-      where: { id: 'company-1' },
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: 'company-1', organizationId: 'org-1' },
       data: { lookalikeScore: 80, lookalikeTopMatches: result!.matches },
     });
   });

@@ -104,6 +104,19 @@ describe('Onda 05 — Teste Integrado E2E: Escala, Governança e Resiliência', 
     // ─────────────────────────────────────────────────────────────────────────
     // 2. Evolução 19: Arquitetura Multi-Região e Failover de Workers
     // ─────────────────────────────────────────────────────────────────────────
+    // Sem seed inventado (AUDIT-RECUPERACAO-20261215): região só existe com telemetria
+    // registrada por um coletor; o fluxo registra a medição que ele mesmo afirma.
+    for (const region of ['sa-east-1', 'us-east-1'] as const) {
+      await multiRegionResilienceService.registerTelemetry({
+        region,
+        status: 'healthy',
+        latencyMs: 35,
+        errorRatePercent: 0.02,
+        activeWorkersCount: 24,
+        cacheHitRatio: 0.97,
+        lastHealthCheckIso: new Date().toISOString(),
+      });
+    }
     const saEastHealth = await multiRegionResilienceService.getRegionHealth('sa-east-1');
     expect(saEastHealth.status).toBe('healthy');
 
@@ -115,9 +128,12 @@ describe('Onda 05 — Teste Integrado E2E: Escala, Governança e Resiliência', 
       organizationId: tenantA,
     });
 
-    expect(failoverResult.status).toBe('completed');
-    expect(failoverResult.statePreserved).toBe(true);
-    expect(failoverResult.durationMs).toBeLessThan(500);
+    // Este serviço não redireciona tráfego: failover nasce 'initiated', sem
+    // statePreserved/durationMs fabricados (AUDIT-RECUPERACAO-20261215).
+    expect(failoverResult.status).toBe('initiated');
+    expect(failoverResult.statePreserved).toBe(false);
+    expect(failoverResult.reroutedTrafficPercent).toBe(0);
+    expect(failoverResult.durationMs).toBeUndefined();
 
     // ─────────────────────────────────────────────────────────────────────────
     // 3. Evolução 20: Governança Contínua de Segurança e Integridade do SBOM

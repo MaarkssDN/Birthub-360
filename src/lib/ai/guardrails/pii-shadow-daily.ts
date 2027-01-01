@@ -35,9 +35,19 @@ function cpfFromBase(base9: string): string {
   return `${all.slice(0, 3)}.${all.slice(3, 6)}.${all.slice(6, 9)}-${all.slice(9)}`;
 }
 
-const NAMES = ['Mariana Silva', 'Joao Pereira', 'Ana Beatriz Costa', 'Carlos Eduardo Lima'] as const;
+const NAMES = [
+  'Mariana Silva',
+  'Joao Pereira',
+  'Ana Beatriz Costa',
+  'Carlos Eduardo Lima',
+] as const;
 const COMPANIES = ['Atlas Gerenciadora', 'Vetor Logistica Ltda', 'Prisma Tecnologia'] as const;
-const STREETS = ['Rua das Palmeiras', 'Avenida Brasil', 'Rua Sao Jose', 'Avenida Paulista'] as const;
+const STREETS = [
+  'Rua das Palmeiras',
+  'Avenida Brasil',
+  'Rua Sao Jose',
+  'Avenida Paulista',
+] as const;
 
 interface SyntheticDoc {
   text: string;
@@ -64,7 +74,10 @@ function buildDay(seed: number): SyntheticDoc[] {
   }
   for (let i = 0; i < 100; i++) {
     const templates: SyntheticDoc[] = [
-      { text: `pedido ${100000 + i} aprovado para ${pick(rand, COMPANIES)} em Ribeirao Preto`, kind: 'negative' },
+      {
+        text: `pedido ${100000 + i} aprovado para ${pick(rand, COMPANIES)} em Ribeirao Preto`,
+        kind: 'negative',
+      },
       { text: `reuniao comercial as ${9 + (i % 8)}h sobre a proposta ${i}`, kind: 'negative' },
       { text: `protocolo interno ${seed}-${i} sem dado pessoal`, kind: 'negative' },
       {
@@ -106,8 +119,11 @@ export function meetsShadowCriteria(r: ShadowDayReport): boolean {
   if (!rates.every((v) => Number.isFinite(v))) return false;
   if (r.latencyMsP95 !== undefined && !Number.isFinite(r.latencyMsP95)) return false;
   return (
-    r.tier1Recall >= 0.99 && r.evaluationLeakage <= 0.01 && r.falsePositiveRate <= 0.02 &&
-    r.syntheticCanaryLeakage === 0 && r.legacyLossRate === 0 &&
+    r.tier1Recall >= 0.99 &&
+    r.evaluationLeakage <= 0.01 &&
+    r.falsePositiveRate <= 0.02 &&
+    r.syntheticCanaryLeakage === 0 &&
+    r.legacyLossRate === 0 &&
     (r.latencyMsP95 === undefined || r.latencyMsP95 <= 100)
   );
 }

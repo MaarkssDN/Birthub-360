@@ -148,9 +148,16 @@ describe('[40 · Ravi] SavedViewService — sem filtro/tenant mascarado', () => 
       funnel: 'Lead',
       filters: { q: ' quente ' },
     });
-    expect(created).toMatchObject({ organizationId: 'org-1', userId: 'user-1', name: 'V', filters: { q: 'quente' } });
+    expect(created).toMatchObject({
+      organizationId: 'org-1',
+      userId: 'user-1',
+      name: 'V',
+      filters: { q: 'quente' },
+    });
     await expect(service.listSavedViews(' ', 'user-1')).rejects.toMatchObject({ statusCode: 400 });
-    await expect(service.deleteSavedView('org-1', 'user-1', ' ')).rejects.toMatchObject({ statusCode: 400 });
+    await expect(service.deleteSavedView('org-1', 'user-1', ' ')).rejects.toMatchObject({
+      statusCode: 400,
+    });
   });
 });
 

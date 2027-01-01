@@ -92,7 +92,8 @@ export interface CreateProposalVersionInput {
  * só-invisível vale como ausente. Nota/termo são texto livre: grafia
  * preservada, só-invisível vira `null`.
  */
-function cleanCopyText(value: string): string {
+function cleanCopyText(value: unknown): string {
+  if (typeof value !== 'string') return '';
   return value
     .normalize('NFKC')
     .replace(/[\u200b-\u200d\ufeff\u00ad]/g, '')

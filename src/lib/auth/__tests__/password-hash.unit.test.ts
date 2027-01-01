@@ -143,7 +143,9 @@ describe('password-hash (Argon2id + fallback scrypt legado)', () => {
   // Better Auth (min 8): '' gerava verificador valido e '' verificava
   // true contra ele. E verifyPasswordHash(null) lancava no destructure
   // em vez de negar. Vazia/malformado nega sem lancar; senha real intacta.
-  it('senha vazia nao gera nem verifica credencial e dado malformado nega sem lancar', { timeout: 60_000 }, async () => {
+  it('senha vazia nao gera nem verifica credencial e dado malformado nega sem lancar', {
+    timeout: 60_000,
+  }, async () => {
     await expect(hashPasswordArgon2id('')).rejects.toThrow();
     await expect(hashPasswordArgon2id(null as never)).rejects.toThrow();
     await expect(hashPasswordArgon2id(42 as never)).rejects.toThrow();
