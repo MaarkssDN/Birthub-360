@@ -17,9 +17,7 @@ describe('links da landing com nome acessível diferenciado (id3852)', () => {
   });
 
   it('Sobre indica a empresa fora do contexto do rodapé', () => {
-    expect(src).toMatch(
-      /<a href="\/about" aria-label="Sobre a Birth Hub 360°">\s*Sobre\s*<\/a>/,
-    );
+    expect(src).toMatch(/<a href="\/about" aria-label="Sobre a Birth Hub 360°">\s*Sobre\s*<\/a>/);
   });
 
   it('destinos não foram alterados nem rotas inventadas', () => {
