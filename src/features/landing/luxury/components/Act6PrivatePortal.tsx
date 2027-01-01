@@ -8,7 +8,7 @@ import { MagneticButton } from './MagneticButton.js';
 const TEAM_SIZES = ['1 a 5', '6 a 15', '16 a 50', '50+'] as const;
 
 const inputClass =
-  'w-full px-4 py-3 rounded-lg bg-black/50 border border-white/[0.12] text-[#F8F9FF] text-sm focus:outline-none focus:border-[#00D4FF] focus:ring-1 focus:ring-[#00D4FF] transition-colors placeholder:text-white/30';
+  'w-full px-4 py-3 rounded-lg bg-black/50 border border-white/[0.12] text-[#F8F9FF] text-sm focus:outline-none focus:border-[#00D4FF] focus:ring-1 focus:ring-[#00D4FF] transition-colors placeholder:text-white/60';
 const labelClass = 'block text-xs font-mono uppercase text-[#9EADC8] mb-1.5 font-semibold';
 
 export function Act6PrivatePortal() {
@@ -132,10 +132,11 @@ export function Act6PrivatePortal() {
                 </label>
                 <input
                   id="portal-name"
+                  name="nome"
                   type="text"
+                  autoComplete="name"
                   required
                   value={form.nome}
-                  onFocus={() => SoundFX.play('focus')}
                   onChange={(e) => setForm({ ...form, nome: e.target.value })}
                   placeholder="Ex: Carlos Eduardo de Oliveira"
                   className={inputClass}
@@ -149,10 +150,12 @@ export function Act6PrivatePortal() {
                   </label>
                   <input
                     id="portal-email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
+                    inputMode="email"
                     required
                     value={form.email}
-                    onFocus={() => SoundFX.play('focus')}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     placeholder="carlos@suaempresa.com.br"
                     className={inputClass}
@@ -164,10 +167,12 @@ export function Act6PrivatePortal() {
                   </label>
                   <input
                     id="portal-whatsapp"
+                    name="whatsapp"
                     type="tel"
+                    autoComplete="tel"
+                    inputMode="tel"
                     required
                     value={form.whatsapp}
-                    onFocus={() => SoundFX.play('focus')}
                     onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
                     placeholder="(11) 99999-9999"
                     className={inputClass}
@@ -181,9 +186,10 @@ export function Act6PrivatePortal() {
                 </label>
                 <input
                   id="portal-company"
+                  name="empresa"
                   type="text"
+                  autoComplete="organization"
                   value={form.empresa}
-                  onFocus={() => SoundFX.play('focus')}
                   onChange={(e) => setForm({ ...form, empresa: e.target.value })}
                   placeholder="Ex: Logística Nacional"
                   className={inputClass}

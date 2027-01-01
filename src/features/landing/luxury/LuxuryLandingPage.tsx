@@ -16,7 +16,10 @@ export function LuxuryLandingPage() {
   const scrollToPrivateAccess = () => {
     const el = document.getElementById('acesso');
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      const reduce =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
     }
   };
 
@@ -30,23 +33,25 @@ export function LuxuryLandingPage() {
       {/* HUD Flutuante Superior */}
       <LuxuryHeaderHUD onOpenPrivateAccess={scrollToPrivateAccess} />
 
-      {/* ATO I: O Núcleo de Comando (Hero 3D WebGL) */}
-      <Act1Hero onOpenPrivateAccess={scrollToPrivateAccess} />
+      <main>
+        {/* ATO I: O Núcleo de Comando (Hero 3D WebGL) */}
+        <Act1Hero onOpenPrivateAccess={scrollToPrivateAccess} />
 
-      {/* ATO II: A Dissonância Operacional (O Caos do Mercado) */}
-      <Act2Dissonance />
+        {/* ATO II: A Dissonância Operacional (O Caos do Mercado) */}
+        <Act2Dissonance />
 
-      {/* ATO III: A Singularidade 360º (Scrollytelling & 4 Quadrantes) */}
-      <Act3Singularity />
+        {/* ATO III: A Singularidade 360º (Scrollytelling & 4 Quadrantes) */}
+        <Act3Singularity />
 
-      {/* ATO IV: O Motor Tático (Enxame de IA & Interface Real) */}
-      <Act4TacticalEngine />
+        {/* ATO IV: O Motor Tático (Enxame de IA & Interface Real) */}
+        <Act4TacticalEngine />
 
-      {/* ATO V: O Índice de Soberania (Métricas & Conformidade) */}
-      <Act5SovereigntyMetrics />
+        {/* ATO V: O Índice de Soberania (Métricas & Conformidade) */}
+        <Act5SovereigntyMetrics />
 
-      {/* ATO VI: O Portal Privado (Acesso Reservado / CTA) */}
-      <Act6PrivatePortal />
+        {/* ATO VI: O Portal Privado (Acesso Reservado / CTA) */}
+        <Act6PrivatePortal />
+      </main>
 
       {/* Rodapé Soberano */}
       <LuxuryFooter />

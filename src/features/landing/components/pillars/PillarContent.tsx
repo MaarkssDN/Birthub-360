@@ -18,6 +18,7 @@ export function PillarContent({
   onOpenRoiSimulator,
 }: PillarContentProps) {
   const IconComponent = pillar.icon;
+  const captionId = React.useId();
 
   const getAccentStyles = (color: PillarThemeColor) => {
     if (theme === 'dark') {
@@ -168,9 +169,10 @@ export function PillarContent({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {/* biome-ignore lint/a11y/noRedundantRoles: Safari/VoiceOver descarta semântica de lista com list-style:none (id4116) */}
+          <ul role="list" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {pillar.capabilities.map((cap) => (
-              <div
+              <li
                 key={cap.title}
                 className={`p-3 rounded-xl border space-y-1 transition-colors ${
                   theme === 'dark'
@@ -193,9 +195,9 @@ export function PillarContent({
                 >
                   {cap.desc}
                 </p>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
 
         {/* Botões Cápsula com Glow Multicolorido Sleep Cycle */}
@@ -259,7 +261,7 @@ export function PillarContent({
           ==================================================================== */}
       <div className="lg:col-span-6 space-y-5">
         {/* Container do Visualizador Contextual */}
-        <div className="space-y-2">
+        <figure aria-labelledby={captionId} className="m-0 space-y-2">
           <div className="flex items-center justify-between text-xs font-mono font-semibold">
             <span
               className={`flex items-center gap-1.5 ${
@@ -281,7 +283,10 @@ export function PillarContent({
 
           {/* Renderização do Mockup Realístico Contextualizado */}
           <div className="transition-all duration-300">{pillar.renderVisualizer(theme)}</div>
-        </div>
+          <figcaption id={captionId} className="sr-only">
+            Interface operacional simulada a partir de dados da operação.
+          </figcaption>
+        </figure>
 
         {/* Métricas e Benefícios Específicos com Metadados Claros */}
         <div className="space-y-2.5">
