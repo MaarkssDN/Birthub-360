@@ -39,7 +39,8 @@ describe('sendLandingLeadConfirmationEmail', () => {
   });
 
   afterEach(() => {
-    if (prevConfirmEnabled === undefined) delete process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED;
+    if (prevConfirmEnabled === undefined)
+      delete process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED;
     else process.env.LANDING_LEAD_CONFIRMATION_EMAIL_ENABLED = prevConfirmEnabled;
     if (prevPublicBaseUrl === undefined) delete process.env.PUBLIC_BASE_URL;
     else process.env.PUBLIC_BASE_URL = prevPublicBaseUrl;
