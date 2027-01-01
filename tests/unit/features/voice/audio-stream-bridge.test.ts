@@ -119,5 +119,65 @@ describe('AudioStreamBridge', () => {
 
     bridge.pushInboundPacket(packet);
     expect(bridge.getStats().inboundPackets).toBe(1);
+    // 0x007f LE é amostra quase silenciosa: não conta como fala.
+    expect(bridge.getStats().totalLeadSpeechDurationMs).toBe(0);
+  });
+
+  it('silêncio PCM16 (0x0000) sem energyLevel não dispara barge-in nem conta como fala', () => {
+    const bargeInListener = vi.fn();
+    bridge.on('barge_in', bargeInListener);
+    bridge.pushOutboundPacket({
+      id: 'out-vad',
+      sessionId,
+      direction: 'outbound_agent',
+      sequenceNumber: 1,
+      timestamp: Date.now(),
+      payload: Buffer.alloc(4),
+      durationMs: 50,
+    });
+    bridge.pushInboundPacket({
+      id: 'lead-silencio',
+      sessionId,
+      direction: 'inbound_lead',
+      sequenceNumber: 2,
+      timestamp: Date.now(),
+      payload: Buffer.alloc(320),
+      durationMs: 150,
+    });
+    expect(bargeInListener).not.toHaveBeenCalled();
+    expect(bridge.getStats().bargeInCount).toBe(0);
+    expect(bridge.getStats().totalLeadSpeechDurationMs).toBe(0);
+  });
+
+  it('PCM16 alto (0x7fff/0x8000) sem energyLevel dispara barge-in uma vez', () => {
+    const bargeInListener = vi.fn();
+    bridge.on('barge_in', bargeInListener);
+    bridge.pushOutboundPacket({
+      id: 'out-vad-2',
+      sessionId,
+      direction: 'outbound_agent',
+      sequenceNumber: 1,
+      timestamp: Date.now(),
+      payload: Buffer.alloc(4),
+      durationMs: 50,
+    });
+    const loud = Buffer.alloc(320);
+    for (let i = 0; i < loud.length; i += 4) {
+      loud[i] = 0xff;
+      loud[i + 1] = 0x7f;
+      loud[i + 2] = 0x00;
+      loud[i + 3] = 0x80;
+    }
+    bridge.pushInboundPacket({
+      id: 'lead-alto',
+      sessionId,
+      direction: 'inbound_lead',
+      sequenceNumber: 2,
+      timestamp: Date.now(),
+      payload: loud,
+      durationMs: 150,
+    });
+    expect(bargeInListener).toHaveBeenCalledTimes(1);
+    expect(bridge.getStats().totalLeadSpeechDurationMs).toBe(150);
   });
 });

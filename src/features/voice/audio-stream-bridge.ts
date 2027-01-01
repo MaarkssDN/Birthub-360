@@ -163,13 +163,16 @@ export class AudioStreamBridge extends EventEmitter {
 
     let sumSquares = 0;
     const len = payload.length;
-    for (let i = 0; i < len; i += 2) {
-      // Treat as 16-bit PCM if byte length >= 2
-      const sample = i + 1 < len ? (payload[i] | (payload[i + 1] << 8)) - 32768 : payload[i] - 128;
+    for (let i = 0; i + 1 < len; i += 2) {
+      // PCM16 little-endian com sinal: 0x0000 = silêncio, 0x7fff/0x8000 = picos.
+      // Byte ímpar final é descartado (amostra incompleta não vira energia).
+      const raw = payload[i] | (payload[i + 1] << 8);
+      const sample = raw >= 0x8000 ? raw - 0x10000 : raw;
       const normalized = sample / 32768;
       sumSquares += normalized * normalized;
     }
-    const rms = Math.sqrt(sumSquares / (len / 2 || 1));
+    const sampleCount = Math.floor(len / 2) || 1;
+    const rms = Math.sqrt(sumSquares / sampleCount);
     return Math.min(1.0, Math.max(0.0, rms * 2.5));
   }
 
