@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type { Redis } from 'ioredis';
 import { prisma } from '@/lib/prisma.js';
+import { withTimeout } from '@/lib/http.js';
 
 export function healthHandler(_req: Request, res: Response) {
   return res.status(200).json({ status: 'ok' });
@@ -22,20 +23,16 @@ export interface PlatformHealthResult {
 export async function checkPlatformHealth(redisClient: Redis): Promise<PlatformHealthResult> {
   const checks: Record<string, 'ok' | 'error'> = { database: 'error', redis: 'error' };
 
-  try {
+  // Probes em paralelo com teto: dependência pendurada vira 'error' em 2,5s, não trava o
+  // readiness nem o amostrador de SLA que compartilha esta função.
+  const [dbResult, redisResult] = await Promise.allSettled([
     // biome-ignore lint/plugin/no-prisma-tx-escape: uso legado congelado no baseline (parecer 15 #40 L1); migrar para runInTransaction
-    await prisma.$queryRaw`SELECT 1`;
-    checks.database = 'ok';
-  } catch {
-    checks.database = 'error';
-  }
-
-  try {
-    const pong = await redisClient.ping();
-    checks.redis = pong === 'PONG' ? 'ok' : 'error';
-  } catch {
-    checks.redis = 'error';
-  }
+    withTimeout(prisma.$queryRaw`SELECT 1`, 2_500),
+    withTimeout(redisClient.ping(), 2_500),
+  ]);
+  checks.database = dbResult.status === 'fulfilled' ? 'ok' : 'error';
+  checks.redis =
+    redisResult.status === 'fulfilled' && redisResult.value === 'PONG' ? 'ok' : 'error';
 
   const ready = Object.values(checks).every((v) => v === 'ok');
   return { ready, checks };

@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { circuitGuard } from '../../circuitGuard.js';
+import { withTimeout } from '../../http.js';
 import { otelCollector, SYSTEM_TENANT_ID } from '../otel.js';
 import { getAiConsent } from '../../voice-hub/services/settingService.js';
 import { createMetric } from '../../voice-hub/services/metricService.js';
@@ -45,6 +46,14 @@ type ProviderName = 'GoogleGemini' | 'OpenAI' | 'Claude';
 // quando o circuito de um provedor está OPEN, `execute` lança CircuitOpenError antes de qualquer
 // chamada de rede e o `catch` abaixo simplesmente passa para o próximo provedor da cadeia —
 // uma queda do OpenAI nunca bloqueia a tentativa no Gemini (e vice-versa).
+// Teto por tentativa de provedor: sem timeout, um provedor pendurado nunca gera a falha que
+// alimenta o circuit breaker nem libera a cadeia de fallback (AUDIT-RECUPERACAO-20261215).
+// AbortSignal.timeout cobre headers E leitura do corpo; Gemini (SDK) usa withTimeout.
+export const LLM_PROVIDER_TIMEOUT_MS = (() => {
+  const parsed = Number.parseInt(process.env.LLM_PROVIDER_TIMEOUT_MS ?? '', 10);
+  return Number.isFinite(parsed) && parsed >= 1_000 && parsed <= 120_000 ? parsed : 30_000;
+})();
+
 const AI_PROVIDER_CIRCUIT: Record<ProviderName, string> = {
   GoogleGemini: 'ai:gemini',
   OpenAI: 'ai:openai',
@@ -185,14 +194,14 @@ class LLMProviderGateway {
               },
             });
 
-            const response = await ai.models.generateContent({
+            const response = await withTimeout(ai.models.generateContent({
               model: process.env.GEMINI_MODEL || 'gemini-3.5-flash',
               contents: userContent,
               config: {
                 systemInstruction: STATIC_SYSTEM_PROMPT,
                 temperature: 0.7,
               },
-            });
+            }), LLM_PROVIDER_TIMEOUT_MS);
 
             const geminiText = response.text || '';
             if (!geminiText) throw new Error('Gemini retornou resposta vazia.');
@@ -220,6 +229,7 @@ class LLMProviderGateway {
                 ],
                 temperature: 0.7,
               }),
+              signal: AbortSignal.timeout(LLM_PROVIDER_TIMEOUT_MS),
             });
 
             if (!response.ok) {
@@ -255,6 +265,7 @@ class LLMProviderGateway {
                 messages: [{ role: 'user', content: userContent }],
                 max_tokens: 1024,
               }),
+              signal: AbortSignal.timeout(LLM_PROVIDER_TIMEOUT_MS),
             });
 
             if (!response.ok) {
