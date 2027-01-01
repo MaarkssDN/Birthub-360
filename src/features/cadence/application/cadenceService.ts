@@ -520,8 +520,25 @@ export async function advanceCadenceRunPendingTouch(
   const run = await deps.runRepo.findById(organizationId, runId);
   if (!run) return;
 
-  const lock = await deps.lock.acquire(organizationId, runId);
-  if (!lock.acquired) return; // Se está locked, tentaremos novamente depois ou o worker pegará? Mas isso é o webhook
+  // Trava contendida NÃO pode descartar a resolução em silêncio: o webhook do
+  // provedor não tem retry garantido, e a tentativa ficaria `pending` até o
+  // TTL de 24h convertê-la em `failed` — um toque de voz que FOI entregue
+  // seria re-despachado (duplicado) ou avançado como falha. Quem segura a
+  // trava neste run (ciclo do worker decidindo wait/locked, pause/stop
+  // manual) libera em segundos; retry curto e limitado resolve a contenção
+  // transitória sem segurar o webhook indefinidamente.
+  let lock = await deps.lock.acquire(organizationId, runId);
+  for (let attempt = 1; !lock.acquired && attempt <= 10; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    lock = await deps.lock.acquire(organizationId, runId);
+  }
+  if (!lock.acquired) {
+    logger.error(
+      { organizationId, runId, providerMessageId },
+      'Toque pendente de cadência não resolvido: trava do run contendida após retries — resolução do webhook perdida até a expiração do pending.',
+    );
+    return;
+  }
   const heartbeat = startLockHeartbeat(lock, organizationId, runId);
 
   try {
