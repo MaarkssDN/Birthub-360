@@ -103,6 +103,16 @@ describe('POST /api/cadence/runs/:id/{pause,resume,stop} — id malformado (ST10
     expect(acquire).not.toHaveBeenCalled();
   });
 
+  it('id válido gigante (10k) → 404 antes da trava, sem cap não passava', async () => {
+    const res = await request(buildApp())
+      .post(`/api/cadence/runs/${'a'.repeat(10_000)}/pause`)
+      .send({});
+
+    expect(res.status).toBe(404);
+    expect(acquire).not.toHaveBeenCalled();
+    expect(findById).not.toHaveBeenCalled();
+  });
+
   it('id válido inexistente → 404 (regressão), com trava adquirida', async () => {
     const res = await request(buildApp()).post('/api/cadence/runs/run-inexistente/pause').send({});
 
