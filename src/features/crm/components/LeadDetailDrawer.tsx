@@ -35,6 +35,9 @@ import {
 // Central unificada de conversas (item #18) — mescla lead.timeline com WhatsApp/e-mail/ligações.
 import {
   type RawTimelineEvent,
+  type ConversationSource,
+  timelineItemType,
+  timelineTypeLabel,
   useUnifiedLeadConversation,
 } from '../hooks/useUnifiedLeadConversation.js';
 import { LeadActionBar } from './LeadActionBar.js';
@@ -43,7 +46,8 @@ import { LeadDetailDrawerBitrixSection } from './LeadDetailDrawerBitrixSection.j
 import { LeadDetailDrawerHeader } from './LeadDetailDrawerHeader.js';
 import { LeadDetailDrawerNotesSection } from './LeadDetailDrawerNotesSection.js';
 import { LeadCompanySection, LeadContactSection } from './LeadDetailDrawerProfileSections.js';
-import { isWonLeadStatus, leadDrawerTimelineLabel } from './leadDetailDrawerCopy.js';
+import { isWonLeadStatus } from './leadDetailDrawerCopy.js';
+const FAILED_SOURCE_LABEL: Record<ConversationSource, string> = { whatsapp: 'WhatsApp', email: 'e-mail', voice: 'ligações' };
 
 // UX-11 (DEBT-0065): apiFetch (src/lib/api.ts) propaga erros HTTP como `Error(message)` sem
 // expor status — o backend responde 404 de GET /api/leads/:id com {error:'Lead not found'}
@@ -357,21 +361,19 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   // GET /api/leads/:id já inclui `timeline` (TimelineEvent[], PrismaLeadRepository.ts:99) desde
   // sempre — a UI nunca chegou a renderizar esse dado, só as notas manuais abaixo. Nenhuma rota,
   // migration ou campo novo foi necessário para esta seção.
-  const nativeTimelineEvents: RawTimelineEvent[] = (lead?.timeline ?? []).map((event) => {
-    const label = leadDrawerTimelineLabel(event.type);
-    return {
-      id: event.id,
-      title: label.title,
-      description: event.description,
-      createdAt: event.createdAt,
-      type: label.type,
-    };
-  });
+  const nativeTimelineEvents: RawTimelineEvent[] = (lead?.timeline ?? []).map((event) => ({
+    id: event.id,
+    title: timelineTypeLabel(event.type),
+    description: event.description,
+    createdAt: event.createdAt,
+    type: timelineItemType(event.type),
+    nativeType: event.type,
+  }));
   // Central unificada de conversas (item #18) — mescla os eventos nativos acima com WhatsApp,
   // e-mail e ligações de voz do mesmo lead num único feed cronológico. Ver
   // `useUnifiedLeadConversation.ts` — três buscas independentes, nunca bloqueiam a timeline
   // nativa se uma integração falhar.
-  const { items: timelineItems } = useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
+  const { items: timelineItems, failedSources: timelineFailedSources } = useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -475,6 +477,12 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                     · CRM, WhatsApp, e-mail e ligações num só feed
                   </span>
                 </h3>
+                {timelineFailedSources.length > 0 && (
+                  <p className="text-xs text-ink-2">Não foi possível carregar: {timelineFailedSources.map((s) => FAILED_SOURCE_LABEL[s]).join(', ')}.</p>
+                )}
+                {lead?.timelineTruncated && (
+                  <p className="text-xs text-ink-2">Mostrando os 50 eventos mais recentes da timeline.</p>
+                )}
                 <Timeline
                   items={timelineItems}
                   emptyMessage="Nenhum evento registrado para este lead ainda."
