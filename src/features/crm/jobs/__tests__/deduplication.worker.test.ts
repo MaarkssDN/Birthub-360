@@ -119,7 +119,9 @@ describe('runDeduplicationJob', () => {
 
     const results = await runDeduplicationJob();
 
-    expect(results).toEqual([{ organizationId: 'org-1', duplicatesByEmail: 1, duplicatesByPhone: 0 }]);
+    expect(results).toEqual([
+      { organizationId: 'org-1', duplicatesByEmail: 1, duplicatesByPhone: 0 },
+    ]);
   });
 
   it('sem organizações, retorna vazio sem consultar contatos', async () => {
