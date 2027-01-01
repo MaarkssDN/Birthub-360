@@ -26,7 +26,9 @@ describe('parseCompanyMergeBody (FIX-CODIGO-6-20261215)', () => {
     expect(parseCompanyMergeBody({ maxGroups: Number.NaN })).toBeNull();
     expect(parseCompanyMergeBody({ maxGroups: Number.POSITIVE_INFINITY })).toBeNull();
     expect(parseCompanyMergeBody([])).toBeNull();
-    expect(parseCompanyMergeBody({ groups: [{ survivorId: '', duplicateIds: ['c2'] }] })).toBeNull();
+    expect(
+      parseCompanyMergeBody({ groups: [{ survivorId: '', duplicateIds: ['c2'] }] }),
+    ).toBeNull();
     expect(
       parseCompanyMergeBody({ groups: [{ survivorId: 'c1', duplicateIds: ['c2', 3] }] }),
     ).toBeNull();
