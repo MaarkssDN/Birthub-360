@@ -15,10 +15,10 @@ export function Landing360LoginDossier() {
         </div>
 
         {/* Título de Alto Contraste Editorial */}
-        <h1 className="font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.15] mb-4">
+        <p className="font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.15] mb-4">
           A infraestrutura definitiva de{' '}
           <span className="text-[#0369A1] dark:text-[#38BDF8]">Revenue Intelligence</span>
-        </h1>
+        </p>
 
         <p className="font-sans text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-8">
           Orquestre seu pipeline comercial com 20+ agentes especialistas autônomos, visão unificada

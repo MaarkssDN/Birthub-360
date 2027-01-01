@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
@@ -74,7 +74,6 @@ const PROOF_POINTS = [
 ] as const;
 
 export function Landing360V2() {
-  const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-navy-900 font-body text-white antialiased">
@@ -91,20 +90,21 @@ export function Landing360V2() {
         </div>
         <nav aria-label="Navegação principal" className="flex items-center gap-3">
           <Button
+            asChild
             variant="ghost"
             size="sm"
-            onClick={() => navigate('/login')}
             className="text-slate-300 hover:bg-white/5 hover:text-white"
           >
-            Entrar
+            <Link to="/login">Entrar</Link>
           </Button>
-          <Button variant="default" size="sm" onClick={() => navigate('/login')}>
-            Começar agora
+          <Button asChild variant="default" size="sm">
+            <Link to="/login">Começar agora</Link>
           </Button>
         </nav>
       </header>
 
       {/* ===================== HERO ===================== */}
+      <main>
       <section className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-24">
         <Reveal>
           <Badge variant="default" className="mb-6">
@@ -125,25 +125,22 @@ export function Landing360V2() {
         </Reveal>
         <Reveal>
           <div className="mt-10 flex flex-wrap items-center gap-4">
-            <Button
-              variant="default"
-              size="lg"
-              onClick={() => navigate('/login')}
-              className="group"
-            >
-              Explorar a plataforma
-              <ArrowRight
-                className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                aria-hidden="true"
-              />
+            <Button asChild variant="default" size="lg" className="group">
+              <Link to="/login">
+                Explorar a plataforma
+                <ArrowRight
+                  className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                  aria-hidden="true"
+                />
+              </Link>
             </Button>
             <Button
+              asChild
               variant="outline"
               size="lg"
-              onClick={() => navigate('/login')}
               className="border-white/15 bg-transparent text-white hover:bg-white/5"
             >
-              Falar com vendas
+              <Link to="/login">Falar com vendas</Link>
             </Button>
           </div>
         </Reveal>
@@ -210,13 +207,17 @@ export function Landing360V2() {
               Comece com o Hub Central e ative os módulos que sua operação precisa — sem instalar
               nada.
             </p>
-            <Button variant="default" size="lg" onClick={() => navigate('/login')} className="mt-8">
-              Criar minha conta
-              <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+            <Button asChild variant="default" size="lg" className="mt-8">
+              <Link to="/login">
+                Criar minha conta
+                <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+              </Link>
             </Button>
           </div>
         </Reveal>
       </section>
+
+      </main>
 
       {/* ===================== FOOTER ===================== */}
       <footer className="border-t border-white/5">

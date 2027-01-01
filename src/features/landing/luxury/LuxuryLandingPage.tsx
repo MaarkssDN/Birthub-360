@@ -16,7 +16,8 @@ export function LuxuryLandingPage() {
   const scrollToPrivateAccess = () => {
     const el = document.getElementById('acesso');
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth' });
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
     }
   };
 
@@ -30,8 +31,9 @@ export function LuxuryLandingPage() {
       {/* HUD Flutuante Superior */}
       <LuxuryHeaderHUD onOpenPrivateAccess={scrollToPrivateAccess} />
 
-      {/* ATO I: O Núcleo de Comando (Hero 3D WebGL) */}
-      <Act1Hero onOpenPrivateAccess={scrollToPrivateAccess} />
+      <main>
+        {/* ATO I: O Núcleo de Comando (Hero 3D WebGL) */}
+        <Act1Hero onOpenPrivateAccess={scrollToPrivateAccess} />
 
       {/* ATO II: A Dissonância Operacional (O Caos do Mercado) */}
       <Act2Dissonance />
@@ -46,7 +48,8 @@ export function LuxuryLandingPage() {
       <Act5SovereigntyMetrics />
 
       {/* ATO VI: O Portal Privado (Acesso Reservado / CTA) */}
-      <Act6PrivatePortal />
+        <Act6PrivatePortal />
+      </main>
 
       {/* Rodapé Soberano */}
       <LuxuryFooter />

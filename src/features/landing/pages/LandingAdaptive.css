@@ -49,6 +49,14 @@
   transition: all 0.3s ease;
 }
 
+/* Âncoras da topbar sticky (80px; 70px mobile) não pousam sob o header.
+   112px = mesmo respiro já usado pela V4 em .b360-section/.b360-pillars-stage;
+   cobre também #inicio (hero) e #demonstracao (lead capture), fora da V4. */
+.b360-adaptive-landing
+  :is(#inicio, #destaques, #ia, #ecossistema, #provas-sociais, #demonstracao) {
+  scroll-margin-top: 112px;
+}
+
 .b360-toprow {
   height: 80px;
   display: flex;

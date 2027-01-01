@@ -25,11 +25,14 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
     const target = document.getElementById(targetId);
     if (target && typeof target.scrollIntoView === 'function') {
       event.preventDefault();
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const reduce =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
       if (targetId === 'demonstracao') {
         const firstInput = document.getElementById('lead-nome') as HTMLInputElement | null;
         if (firstInput) {
-          window.setTimeout(() => firstInput.focus({ preventScroll: true }), 650);
+          window.setTimeout(() => firstInput.focus({ preventScroll: true }), reduce ? 0 : 650);
         }
       }
     }

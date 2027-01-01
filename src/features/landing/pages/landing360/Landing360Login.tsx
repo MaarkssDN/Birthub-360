@@ -146,7 +146,7 @@ export function Landing360Login({
                 <span>Revenue Command Center · Antessala</span>
               </div>
 
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-1.5 leading-tight text-center">
+              <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mb-1.5 leading-tight text-center">
                 <span>
                   {authMode === 'signup'
                     ? 'Solicitar Acesso Corporativo'
@@ -154,7 +154,7 @@ export function Landing360Login({
                       ? 'Redefinir Senha'
                       : 'Acessar o Command Center'}
                 </span>
-              </h2>
+              </h1>
               <p className="font-sans text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-[380px] mx-auto leading-relaxed text-center">
                 {authMode === 'signup'
                   ? 'Preencha suas informações corporativas para provisionamento de acesso seguro.'
@@ -268,9 +268,9 @@ export function Landing360Login({
                   <div className="w-10 h-10 rounded-xl bg-[#00D4FF]/10 text-[#00D4FF] flex items-center justify-center mx-auto mb-2.5 border border-[#00D4FF]/20">
                     <Lock className="w-5 h-5" />
                   </div>
-                  <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">
+                  <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-1">
                     Single Sign-On Corporativo
-                  </h4>
+                  </h3>
                   <p className="font-sans text-xs text-slate-600 dark:text-slate-400 leading-relaxed mb-3.5">
                     Autenticação federada OpenID Connect / SAML 2.0 (Google Workspace / Microsoft
                     Entra ID / Okta) com provisionamento Just-in-Time.
@@ -287,9 +287,10 @@ export function Landing360Login({
                       type="text"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
+                      aria-required="true"
                       aria-invalid={Boolean(errorMessage)}
                       aria-describedby={errorMessage ? 'auth-error-message' : undefined}
-                      className="w-full h-11 bg-white dark:bg-[#0F172A] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none placeholder:text-slate-400 transition-all"
+                      className="w-full h-11 bg-white dark:bg-[#0F172A] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none placeholder:text-slate-500 dark:placeholder:text-slate-400 transition-all"
                       placeholder="empresa.com.br"
                     />
                   </div>
@@ -299,7 +300,7 @@ export function Landing360Login({
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleSsoSubmit}
-                  className="w-full h-12 rounded-xl font-mono text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all disabled:opacity-50 text-white bg-gradient-to-r from-[#0284C7] to-[#00D4FF] hover:from-[#0369A1] hover:to-[#0284C7] shadow-[#00D4FF]/20"
+                  className="w-full h-12 rounded-xl font-mono text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer shadow-lg transition-all disabled:opacity-50 text-white bg-gradient-to-r from-[#075985] to-[#0369A1] hover:from-[#0C4A6E] hover:to-[#075985] shadow-[#00D4FF]/20"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-5 h-5 animate-spin text-white" />
@@ -327,15 +328,18 @@ export function Landing360Login({
                       htmlFor="login-name"
                       className="block font-mono text-[11px] font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider"
                     >
-                      Nome Completo
+                      Nome Completo <span aria-hidden="true">*</span>
                     </label>
                     <input
                       id="login-name"
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      className="w-full h-11 bg-slate-50 dark:bg-[#070D18] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700/80 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                      aria-invalid={Boolean(errorMessage)}
+                      aria-describedby={errorMessage ? 'auth-error-message' : undefined}
+                      className="w-full h-11 bg-slate-50 dark:bg-[#070D18] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700/80 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400"
                       placeholder="Seu nome completo"
+                      required
                       autoComplete="name"
                     />
                   </div>
@@ -360,7 +364,7 @@ export function Landing360Login({
                     onChange={(e) => setEmail(e.target.value)}
                     aria-invalid={Boolean(errorMessage)}
                     aria-describedby={errorMessage ? 'auth-error-message' : undefined}
-                    className="w-full h-11 bg-slate-50 dark:bg-[#070D18] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700/80 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-full h-11 bg-slate-50 dark:bg-[#070D18] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700/80 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400"
                     placeholder="nome@empresa.com.br"
                     required
                     autoComplete="email"
@@ -384,8 +388,15 @@ export function Landing360Login({
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         aria-invalid={Boolean(errorMessage)}
-                        aria-describedby={errorMessage ? 'auth-error-message' : undefined}
-                        className="w-full h-11 bg-slate-50 dark:bg-[#070D18] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700/80 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none transition-all pr-11 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                        aria-describedby={
+                          [
+                            errorMessage ? 'auth-error-message' : null,
+                            password.length > 0 ? 'password-strength' : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' ') || undefined
+                        }
+                        className="w-full h-11 bg-slate-50 dark:bg-[#070D18] text-slate-900 dark:text-white border border-slate-300 dark:border-slate-700/80 focus:border-[#00D4FF] focus:ring-2 focus:ring-[#00D4FF]/20 rounded-xl px-4 text-sm font-sans outline-none transition-all pr-11 placeholder:text-slate-500 dark:placeholder:text-slate-400"
                         placeholder="••••••••"
                         required
                         autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
@@ -409,7 +420,7 @@ export function Landing360Login({
 
                     {/* Medidor de força de senha dinâmico para novo acesso */}
                     {password.length > 0 && (
-                      <div className="pt-1.5 space-y-1">
+                      <div id="password-strength" className="pt-1.5 space-y-1">
                         <div className="flex items-center justify-between text-[10px] font-mono">
                           <span className="text-slate-500 dark:text-slate-400">
                             Complexidade da Senha
@@ -438,7 +449,10 @@ export function Landing360Login({
                                   : 'Forte'}
                           </span>
                         </div>
-                        <div className="grid grid-cols-4 gap-1 h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800">
+                        <div
+                          aria-hidden="true"
+                          className="grid grid-cols-4 gap-1 h-1.5 rounded-full overflow-hidden bg-slate-200 dark:bg-slate-800"
+                        >
                           <div
                             className={`h-full transition-all duration-300 ${password.length > 0 ? (password.length < 8 ? 'bg-red-500' : 'bg-emerald-500') : 'bg-transparent'}`}
                           />
@@ -487,7 +501,7 @@ export function Landing360Login({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full h-12 rounded-xl cursor-pointer shadow-lg transition-all duration-200 disabled:opacity-50 text-white dark:text-[#041c32] font-mono text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#0369A1] via-[#0284C7] to-[#0369A1] dark:from-[#00D4FF] dark:via-[#38BDF8] dark:to-[#00D4FF] hover:brightness-105 shadow-[#00D4FF]/20 hover:shadow-[#00D4FF]/35 active:scale-[0.99]"
+                  className="w-full h-12 rounded-xl cursor-pointer shadow-lg transition-all duration-200 disabled:opacity-50 text-white dark:text-[#041c32] font-mono text-sm font-bold uppercase tracking-wider flex items-center justify-center gap-2.5 bg-gradient-to-r from-[#075985] via-[#0369A1] to-[#075985] dark:from-[#00D4FF] dark:via-[#38BDF8] dark:to-[#00D4FF] hover:brightness-105 shadow-[#00D4FF]/20 hover:shadow-[#00D4FF]/35 active:scale-[0.99]"
                 >
                   {isSubmitting ? (
                     <Loader2 className="w-5 h-5 animate-spin text-white dark:text-[#041c32]" />

@@ -173,11 +173,20 @@ export function useLanding360Auth({
   };
 
   const handleTabKeyDown = (e: React.KeyboardEvent, currentTab: 'email' | 'sso') => {
+    const tabs = ['email', 'sso'] as const;
+    let nextTab: (typeof tabs)[number] | null = null;
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const nextTab = currentTab === 'email' ? 'sso' : 'email';
-      setAuthMethod(nextTab);
+      nextTab = currentTab === 'email' ? 'sso' : 'email';
+    } else if (e.key === 'Home') {
+      nextTab = tabs[0];
+    } else if (e.key === 'End') {
+      nextTab = tabs[tabs.length - 1];
     }
+    if (!nextTab) return;
+    e.preventDefault();
+    setAuthMethod(nextTab);
+    // Roving tabindex: o foco acompanha a aba selecionada (padrao WAI-ARIA tabs).
+    document.getElementById(`auth-tab-${nextTab}`)?.focus();
   };
   return {
     authMode,

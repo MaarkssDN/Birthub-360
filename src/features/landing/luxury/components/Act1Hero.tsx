@@ -68,7 +68,6 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
 
               <a
                 href="#tese"
-                onPointerDown={() => SoundFX.play('focus')}
                 className="lux-btn-secondary"
               >
                 <span>Compreender a Arquitetura</span>
