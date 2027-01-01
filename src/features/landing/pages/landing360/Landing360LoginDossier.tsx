@@ -15,7 +15,7 @@ export function Landing360LoginDossier() {
         </div>
 
         {/* Título de Alto Contraste Editorial */}
-        <p className="font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-[1.15] mb-4">
+        <p className="login-dossier-title font-display text-3xl xl:text-4xl font-extrabold text-slate-900 dark:text-white tracking-[-0.02em] leading-[1.15] mb-4">
           A infraestrutura definitiva de{' '}
           <span className="text-[#0369A1] dark:text-[#38BDF8]">Revenue Intelligence</span>
         </p>
