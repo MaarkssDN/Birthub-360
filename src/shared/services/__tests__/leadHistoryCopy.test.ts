@@ -10,7 +10,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const prismaMock = {
   $executeRaw: vi.fn().mockResolvedValue(1),
   lead: { findFirst: vi.fn().mockResolvedValue({ id: 'lead-1' }) },
-  leadStageHistory: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn(), create: vi.fn() },
+  leadStageHistory: {
+    findFirst: vi.fn().mockResolvedValue(null),
+    updateMany: vi.fn(),
+    create: vi.fn(),
+  },
   leadFieldChange: { createMany: vi.fn() },
 };
 vi.mock('../../../lib/prisma.js', () => ({

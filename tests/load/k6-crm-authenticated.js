@@ -61,6 +61,7 @@ import http from 'k6/http';
 import { check, sleep, group } from 'k6';
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(50)', 'p(95)', 'p(99)', 'count'],
   scenarios: {
     // Aquecimento fora do SLO: a primeira leva (pool do Postgres, JIT, sessao) puxa p95/p99
     // sem representar o regime estavel que docs/SRE.md 1.2 mede.
@@ -191,7 +192,7 @@ export function setup() {
       { headers, tags: { endpoint: 'setup_seed_company' } },
     ]);
   }
-  const companyResponses = http.batch(companyRequests);
+  const companyResponses = [];   for (let s = 0; s < companyRequests.length; s += 25) {     companyResponses.push(...http.batch(companyRequests.slice(s, s + 25)));   }   const firstSeedFailure = companyResponses.find((res) => res.status !== 201);   if (firstSeedFailure) {     console.error(`Seed empresa falhou: status=${firstSeedFailure.status} body=${String(firstSeedFailure.body).slice(0, 500)}`);   }
   const companyIds = companyResponses
     .filter((res) => res.status === 201)
     .map((res) => res.json('data.id'));
@@ -281,4 +282,20 @@ export default function (data) {
   });
 
   sleep(1);
+}
+
+const ROUTES = ['leads_list', 'companies_list', 'activity_create'];
+export function extractP99(data) {
+  const out = {};
+  for (const route of ROUTES) {
+    const key = `http_req_duration{endpoint:${route},scenario:measure}`;
+    const values = data?.metrics?.[key]?.values ?? {};
+    out[route] = { p50: values['p(50)'] ?? null, p95: values['p(95)'] ?? null,
+      p99: values['p(99)'] ?? null, max: values.max ?? null, count: values.count ?? null };
+  }
+  return out;
+}
+export function handleSummary(data) {
+  return { 'k6-crm-p99.json': JSON.stringify(
+    { generatedBy: 'handleSummary', routes: extractP99(data) }, null, 2) };
 }

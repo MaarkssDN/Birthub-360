@@ -10,7 +10,8 @@ import { logger } from '../../../../lib/logger.js';
  */
 export const bitrixSyncDriftDetectedTotal =
   (client.register.getSingleMetric('bitrix_sync_drift_detected_total') as
-    client.Counter<'tenant' | 'entity' | 'reason'> | undefined) ??
+    | client.Counter<'tenant' | 'entity' | 'reason'>
+    | undefined) ??
   new client.Counter({
     name: 'bitrix_sync_drift_detected_total',
     help: 'Total de divergências (drift) detectadas por checksum entre registros do Bitrix24 e o banco local.',

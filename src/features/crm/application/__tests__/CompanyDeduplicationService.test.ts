@@ -878,3 +878,28 @@ describe('FIX-DEDUP-43 — agrupamento de empresa: placeholder compartilhado sem
     expect(groups[0].companies.map((c) => c.id).sort()).toEqual(['a', 'b', 'c']);
   });
 });
+
+describe('FIX-DEDUP-9 — varredura de agrupamento com select mínimo', () => {
+  it('findGroups não carrega PII/escalares de todas as empresas; merge relê completo sob lock', async () => {
+    companyFindMany.mockResolvedValue([
+      { id: 'survivor', legalName: 'X', tradeName: 'X', cnpj: '11222333000181', ...enriched() },
+      {
+        id: 'dup',
+        legalName: 'X',
+        tradeName: 'X',
+        cnpj: '11222333000181',
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-03-01'),
+      },
+    ]);
+    await new CompanyDeduplicationService().deduplicate('org-1');
+    const [scanCall, revalidationCall] = companyFindMany.mock.calls;
+    expect(scanCall[0].where).toEqual({ organizationId: 'org-1', deletedAt: null });
+    expect(Object.keys(scanCall[0].select).sort()).toEqual(
+      ['cnpj', 'createdAt', 'enrichmentStatus', 'id', 'legalName', 'tradeName'].sort(),
+    );
+    // Revalidação do grupo continua com select completo (escalares/snapshot).
+    expect(revalidationCall[0].select).toHaveProperty('customFields');
+    expect(revalidationCall[0].select).toHaveProperty('phones');
+  });
+});
