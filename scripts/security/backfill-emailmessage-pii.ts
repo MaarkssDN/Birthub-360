@@ -98,24 +98,33 @@ async function main() {
 
         for (const row of rows) {
           if (!needsMigration(row)) continue;
+          if (dryRun) {
+            migrated++;
+            continue;
+          }
           const encrypted = encryptRow(row);
-          migrated++;
-          if (dryRun) continue;
-          // `WHERE id = $1 AND "organizationId" = $6` — defesa em profundidade (RLS já
+          // Só entra no SET o campo que este lote está de fato tocando — reescrever as 4
+          // colunas com o snapshot do SELECT sobrescreveria uma escrita concorrente da app
+          // entre SELECT e UPDATE (mesma disciplina do backfill de Contact).
+          const sets: string[] = [];
+          const params: unknown[] = [];
+          for (const f of PII_FIELDS) {
+            const v = encrypted[f];
+            if (v === undefined) continue;
+            params.push(v);
+            sets.push(`"${f}" = $${params.length}`);
+          }
+          params.push(row.id);
+          // `WHERE id = $n AND "organizationId" = $n+1` — defesa em profundidade (RLS já
           // restringe à organização corrente, mesmo padrão do backfill de Contact).
-          await client.query(
-            `UPDATE "EmailMessage"
-                SET "fromEmail" = $2, "toEmail" = $3, subject = $4, body = $5
-              WHERE id = $1 AND "organizationId" = $6`,
-            [
-              row.id,
-              encrypted.fromEmail ?? row.fromEmail,
-              encrypted.toEmail ?? row.toEmail,
-              encrypted.subject ?? row.subject,
-              encrypted.body ?? row.body,
-              org.id,
-            ],
+          params.push(org.id);
+          const result = await client.query(
+            `UPDATE "EmailMessage" SET ${sets.join(', ')} WHERE id = $${params.length - 1} AND "organizationId" = $${params.length}`,
+            params,
           );
+          // Contador é confirmação (rowCount), não tentativa: linha deletada entre
+          // SELECT e UPDATE não conta como migrada.
+          migrated += result.rowCount ?? 0;
         }
       }
     }
