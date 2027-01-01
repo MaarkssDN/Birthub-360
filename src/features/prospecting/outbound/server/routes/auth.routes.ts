@@ -26,7 +26,8 @@ export function normalizeCompany(value: unknown): string | null {
     .toLowerCase();
   if (!v) return null;
   // Aliases exatos — substring colapsava tenants distintos (ex.: 'empresa360x')
-  if (v === 'birthhub' || v === 'birth hub' || v === 'birthhub360' || v === 'birth hub 360') return 'birthhub360';
+  if (v === 'birthhub' || v === 'birth hub' || v === 'birthhub360' || v === 'birth hub 360')
+    return 'birthhub360';
   return v;
 }
 
