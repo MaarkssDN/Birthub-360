@@ -11,7 +11,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import path from 'node:path';
 import { prisma } from '../../src/lib/prisma';
-import { withRlsBypass } from '../helpers/rbac-e2e-helpers';
+import { requestContext } from '../../src/lib/async-context';
 
 const KEY = 'bug_report_module'; // default true no catálogo real
 const ROLLOUT_KEY = 'ROI_SIMULATOR_ENABLED';
@@ -113,26 +113,30 @@ describe('C5 rota A — propagação real 2 réplicas (Postgres efêmero)', () =
 
   afterAll(async () => {
     a?.stop(); b?.stop();
-    await withRlsBypass(async () => {
-      await prisma.organizationFeatureFlag.deleteMany({ where: { organizationId: ORG } });
-    }).catch(() => undefined);
+    // OrganizationFeatureFlag exige current_tenant_id = organizationId na
+    // policy (bypass não vale para esta tabela): limpar no contexto do tenant.
+    await requestContext
+      .run({ tenantId: ORG }, async () => {
+        await prisma.organizationFeatureFlag.deleteMany({ where: { organizationId: ORG } });
+      })
+      .catch(() => undefined);
     // Log de medição com ambiente/sha — distribuição, sem SLA fabricado.
     console.log('[C5-ROTA-A-REAL]', JSON.stringify(report));
   });
 
   it(`override: ${N} mudanças, commit→primeira resolução nas 2 réplicas, zero divergência`, async () => {
-    const latA: number[] = []; const latB: number[] = []; let failures = 0;
+    const latA: number[] = []; const latB: number[] = []; let failures = 0; let firstError = '';
     for (let i = 0; i < N; i += 1) {
       const enabled = i % 2 === 0;
       const t0 = performance.now();
       const w = await a.call('setOverride', { org: ORG, key: KEY, enabled, user: USER });
-      if (!w.ok) failures += 1;
+      if (!w.ok) { failures += 1; if (!firstError) firstError = String(w.error); }
       const [ra, rb] = await Promise.all([a.isEnabled(), b.isEnabled()]);
       latA.push(performance.now() - t0); latB.push(performance.now() - t0);
       if (ra !== enabled || rb !== enabled) failures += 1;
     }
-    report.override = { replicaA: stats(latA), replicaB: stats(latB), failures };
-    expect(failures).toBe(0);
+    report.override = { replicaA: stats(latA), replicaB: stats(latB), failures, firstError };
+    expect(failures, `primeiro erro de escrita: ${firstError || '(nenhum)'}`).toBe(0);
     await a.call('clearOverride', { org: ORG, key: KEY });
     expect(await b.isEnabled()).toBe(true); // volta ao default global
   }, 120_000);

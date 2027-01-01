@@ -32,7 +32,13 @@ const useCases = new FeatureFlagsUseCases(
 type Cmd = { id: number; op: string; key?: string; org?: string; enabled?: boolean; user?: string };
 
 async function handle(cmd: Cmd): Promise<unknown> {
-  return requestContext.run({ bypassRls: true }, async () => {
+  // Contexto igual ao caminho real de produção: tenantId da organização da
+  // operação + bypass só para o catálogo global FeatureFlag (allowlist).
+  // OrganizationFeatureFlag NÃO está no allowlist de bypass: a policy exige
+  // app.current_tenant_id = organizationId — só com bypassRls (tenant vazio)
+  // o upsert do override viola a RLS e a leitura do override volta invisível,
+  // resolvendo sempre o default (failures=150 no CI: 100 writes + 50 divergências).
+  return requestContext.run({ bypassRls: true, tenantId: cmd.org }, async () => {
     switch (cmd.op) {
       case 'ping':
         return { pid: process.pid, epoch: useCases.getObservabilitySnapshot().configEpoch };
