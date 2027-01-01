@@ -167,14 +167,14 @@
 ### CHANGED
 
 - **06-IMPLEMENTATION-PLAN.html**
-  - Atualizado de "AtlasGR" para "Birth Hub 360"
+  - Atualizado de "marca legada" para "Birth Hub 360"
   - Expandido de formato simples (ID/Task/Priority/Status) para formato robusto (ID/TASK/PRIORITY/STATUS/EVIDENCE/FILES/VALIDATION)
   - Adicionadas 6 fases: Audit, Foundation, Backend, Frontend, Integrations, Security, Testing
   - Cada item agora possui evidência, arquivos envolvidos e comando de validação
   - Linhas: 447 → 707
 
 - **00-INDEX.html**
-  - Atualizado de "AtlasGR" para "Birth Hub 360"
+  - Atualizado de "marca legada" para "Birth Hub 360"
   - Layout consistente com outros documentos (gradient, sidebar, metadata)
   - Adicionada seção de estatísticas (documentos, rotas, endpoints, migrations, workers, integrações)
   - Adicionada seção de consistência da documentação com checks
@@ -184,9 +184,9 @@
 ### DETECTED
 
 - **Identity Inconsistency:**
-  - 06-IMPLEMENTATION-PLAN.html referenciava "AtlasGR" no título e metadata
-  - 00-INDEX.html referenciava "AtlasGR" no título e metadata
-  - CHANGELOG.md referenciava "AtlasGR" na v1.0
+  - 06-IMPLEMENTATION-PLAN.html referenciava "marca legada" no título e metadata
+  - 00-INDEX.html referenciava "marca legada" no título e metadata
+  - CHANGELOG.md referenciava "marca legada" na v1.0
   - **Action:** Todos atualizados para "Birth Hub 360"
 
 - **Commit Inconsistency:**
@@ -209,7 +209,7 @@
 
 - **data/repository-snapshot.json**
   - Snapshot centralizado do repositório com metadata, identidade do projeto, snapshot técnico e snapshot de evidência
-  - Contém detectedLegacyNames: ["AtlasGR", "Atlas"]
+  - Contém detectedLegacyNames: ["marca legada", "Atlas"]
   - Servirá como fonte única de verdade para gerações futuras
 
 - **data/consistency-report.json**
@@ -261,11 +261,11 @@
 
 ### ADDED
 
-- Documentação inicial para "AtlasGR" (nome legado)
+- Documentação inicial para "marca legada" (nome legado)
 - Estrutura básica de 6 documentos HTML + INDEX + CHANGELOG
 
 ### NOTES
 
-- Nome do projeto era "AtlasGR" (legado)
+- Nome do projeto era "marca legada" (legado)
 - Commit 7a71a56 não corresponde ao commit atual do repositório
 - Documentos tinham profundidade variável, sem governança de snapshot
