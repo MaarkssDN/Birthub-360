@@ -401,6 +401,7 @@ export async function scanAndGenerateAccountInsights(
         await generateEconomicRelationshipsForOrganization(organizationId, companies, now);
       } catch (err: any) {
         errors += 1;
+        failures.push(err);
         logger.error(
           { err, organizationId },
           'Falha ao gerar relações de grupo econômico (D.4) para a organização.',
@@ -423,6 +424,7 @@ export async function scanAndGenerateAccountInsights(
       processed += 1;
     } catch (err: any) {
       errors += 1;
+      failures.push(err);
       logger.error(
         { err, organizationId: account.organizationId, companyId: account.id },
         'Falha ao calcular insights de Account Intelligence para a conta.',
@@ -430,9 +432,13 @@ export async function scanAndGenerateAccountInsights(
     }
   }
 
-  // Nenhuma organização varrida com sucesso e houve falha = falha do job (retry/DLQ),
+  // Nenhuma conta processada e houve falha (listagem total ou todas as contas) = falha do job (retry/DLQ),
   // nunca retorno de sucesso com processed: 0.
-  if (failures.length > 0 && organizationsOk === 0 && processed === 0) {
+  if (
+    failures.length > 0 &&
+    processed === 0 &&
+    (organizationsOk === 0 || accounts.length > 0)
+  ) {
     throw failures[0];
   }
   return { processed, errors };

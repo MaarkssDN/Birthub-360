@@ -168,10 +168,13 @@ export async function runWinLossAnalysis(): Promise<WinLossOrgAnalysis[]> {
     await requestContext.run({ tenantId: organizationId }, async () => {
       try {
         const result = await analyzeOrgWinLoss(organizationId);
-        organizationsOk++;
-        if (!result) return;
+        if (!result) {
+          organizationsOk++;
+          return;
+        }
 
         await persistWinLossReport(result, ReportSource.WEEKLY_WIN_LOSS_AUTO);
+        organizationsOk++;
         logger.info(
           { organizationId, leadsAnalyzed: result.leadsAnalyzed },
           'Win/Loss Analysis concluída e persistida para a organização',
