@@ -11,6 +11,13 @@ import { sendWhatsAppMessage } from '../../integrations/whatsapp/whatsapp.servic
 
 export const FOLLOWUP_QUEUE_NAME = 'whatsapp-followup-queue';
 
+// FIX-QUERY-INDICES-4-20261215 (Cora 16): teto por rodada da varredura diária. Antes a
+// descoberta cross-tenant carregava TODOS os leads elegíveis (linha inteira, sem ordem, sem
+// teto) — memória e tempo de rodada sem limite. Com orderBy lastInteraction asc, id asc, o
+// teto processa os mais antigos primeiro e o restante entra na próxima rodada (o envio
+// atualiza lastInteraction, então há progresso garantido, sem lead adiado indefinidamente).
+const MAX_LEADS_PER_FOLLOWUP_SCAN = 500;
+
 /**
  * Varre leads elegíveis para follow-up e dispara o WhatsApp automático. Exportado à parte do
  * worker BullMQ (mesmo padrão de `runColdLeadsScan`) para permitir teste de integração direto,
@@ -53,11 +60,24 @@ export async function runDailyFollowUpScan(): Promise<{
           lte: oneDayAgo,
         },
       },
+      // Select mínimo: a varredura só usa id/contactId/organizationId — nada de carregar a
+      // linha inteira do lead (customFields etc.) sob bypass cross-tenant.
+      select: { id: true, contactId: true, organizationId: true },
+      orderBy: [{ lastInteraction: 'asc' }, { id: 'asc' }],
+      take: MAX_LEADS_PER_FOLLOWUP_SCAN,
     }),
   );
 
   let sentCount = 0;
   let skippedOptOut = 0;
+  // Cache por rodada (org:contato): vários leads do mesmo contato não repetem a checagem de
+  // opt-out nem a leitura do telefone. A ordem opt-out → telefone é preservada no primeiro
+  // lead do contato; os demais reusam o resultado desta rodada (snapshot da rodada — o
+  // sendWhatsAppMessage ainda re-checa OptOutRecord no envio, defesa em profundidade).
+  const contactResolutionCache = new Map<
+    string,
+    { blocked: boolean; code?: string | null; matchedBy?: string | null; phone?: string | null }
+  >();
   for (const lead of leadsToFollowUp) {
     if (!lead.contactId || !lead.organizationId) continue;
     const { contactId, organizationId } = lead;
@@ -69,22 +89,33 @@ export async function runDailyFollowUpScan(): Promise<{
         // com filtro por organização. Fail-closed: contato ausente neste tenant também bloqueia.
         // O `sendWhatsAppMessage` ainda repete a checagem por OptOutRecord no momento do envio
         // (defesa em profundidade, inclusive no consumer da fila).
-        const optOut = await checkOptOutStatus(contactId, 'whatsapp', organizationId);
-        if (optOut.blocked) {
+        const cacheKey = `${organizationId}:${contactId}`;
+        let resolution = contactResolutionCache.get(cacheKey);
+        if (!resolution) {
+          const optOut = await checkOptOutStatus(contactId, 'whatsapp', organizationId);
+          if (optOut.blocked) {
+            resolution = { blocked: true, code: optOut.code, matchedBy: optOut.matchedBy };
+          } else {
+            // Filtro de tenant EXPLÍCITO além da RLS: um lead cujo contactId aponte para contato
+            // de outra organização nunca resolve telefone. Select mínimo (só os telefones).
+            const contact = await prisma.contact.findFirst({
+              where: { id: contactId, organizationId, deletedAt: null },
+              select: { whatsapp: true, phone: true },
+            });
+            resolution = { blocked: false, phone: contact?.whatsapp || contact?.phone };
+          }
+          contactResolutionCache.set(cacheKey, resolution);
+        }
+        if (resolution.blocked) {
           skippedOptOut++;
           logger.info(
-            { leadId: lead.id, organizationId, code: optOut.code, matchedBy: optOut.matchedBy },
+            { leadId: lead.id, organizationId, code: resolution.code, matchedBy: resolution.matchedBy },
             'Follow-up de WhatsApp não enviado: opt-out/supressão do titular.',
           );
           return;
         }
 
-        // Filtro de tenant EXPLÍCITO além da RLS: um lead cujo contactId aponte para contato de
-        // outra organização nunca resolve telefone.
-        const contact = await prisma.contact.findFirst({
-          where: { id: contactId, organizationId, deletedAt: null },
-        });
-        const phone = contact?.whatsapp || contact?.phone;
+        const phone = resolution.phone;
         if (!phone) return;
 
         await sendWhatsAppMessage(

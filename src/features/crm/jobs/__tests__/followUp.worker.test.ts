@@ -149,6 +149,7 @@ describe('runDailyFollowUpScan — opt-out oficial (LGPD B-13) e isolamento de t
 
     expect(contactFindFirstMock).toHaveBeenCalledWith({
       where: { id: 'contact-1', organizationId: 'org-1', deletedAt: null },
+      select: { whatsapp: true, phone: true },
     });
     expect(result.sentCount).toBe(0);
     expect(sendWhatsAppMessageMock).not.toHaveBeenCalled();
@@ -163,5 +164,44 @@ describe('runDailyFollowUpScan — opt-out oficial (LGPD B-13) e isolamento de t
 
     expect(result.sentCount).toBe(1);
     expect(sendWhatsAppMessageMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runDailyFollowUpScan — descoberta limitada e cache por contato (FIX-QUERY-INDICES-4-20261215)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sendWhatsAppMessageMock.mockResolvedValue(true);
+    leadUpdateMock.mockResolvedValue({});
+    checkOptOutMock.mockResolvedValue({ blocked: false, allowed: true, code: null, reason: null });
+  });
+
+  it('descoberta com select mínimo, ordem estável e teto por rodada', async () => {
+    leadFindManyMock.mockResolvedValue([]);
+
+    await runDailyFollowUpScan();
+
+    expect(leadFindManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: { id: true, contactId: true, organizationId: true },
+        orderBy: [{ lastInteraction: 'asc' }, { id: 'asc' }],
+        take: 500,
+      }),
+    );
+  });
+
+  it('vários leads do mesmo contato: opt-out e telefone resolvidos 1× na rodada, envio por lead', async () => {
+    leadFindManyMock.mockResolvedValue([
+      { id: 'lead-1', contactId: 'contact-1', organizationId: 'org-1' },
+      { id: 'lead-2', contactId: 'contact-1', organizationId: 'org-1' },
+      { id: 'lead-3', contactId: 'contact-1', organizationId: 'org-1' },
+    ]);
+    contactFindFirstMock.mockResolvedValue({ whatsapp: '+5511999990000', phone: null });
+
+    const result = await runDailyFollowUpScan();
+
+    expect(checkOptOutMock).toHaveBeenCalledTimes(1);
+    expect(contactFindFirstMock).toHaveBeenCalledTimes(1);
+    expect(sendWhatsAppMessageMock).toHaveBeenCalledTimes(3);
+    expect(result.sentCount).toBe(3);
   });
 });
