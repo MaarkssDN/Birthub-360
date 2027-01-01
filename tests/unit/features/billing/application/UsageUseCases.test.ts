@@ -32,6 +32,8 @@ let repo: UsageRepository;
 let useCases: UsageUseCases;
 
 beforeEach(() => {
+  // PF005: relógio fixo — o resumo depende de "hoje"/mês corrente; sem pin, o teste
+  // fica refém da data de execução (virada de dia/mês) e não do comportamento.
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-15T15:00:00.000Z'));
   repo = buildFakeRepository();
@@ -122,7 +124,7 @@ describe('UsageUseCases.summary', () => {
     expect(r.byModel[0].calls).toBe(3);
   });
 
-  it('não expõe nem consulta chamadas sem organização no resumo do tenant', async () => {
+  it('R25: resumo do tenant não inclui contagem global sem organização', async () => {
     const countUnattributed = vi.fn().mockResolvedValue(7);
     repo = buildFakeRepository({ countUnattributed });
     useCases = new UsageUseCases(repo);
