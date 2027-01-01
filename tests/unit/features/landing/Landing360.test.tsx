@@ -5,19 +5,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { Landing360 } from '@/features/landing/pages/Landing360';
 
-const {
-  signInEmailMock,
-  signUpEmailMock,
-  requestPasswordResetMock,
-  signInSocialMock,
-  authState,
-} = vi.hoisted(() => ({
-  signInEmailMock: vi.fn(),
-  signUpEmailMock: vi.fn(),
-  requestPasswordResetMock: vi.fn(),
-  signInSocialMock: vi.fn(),
-  authState: { currentUser: null as unknown },
-}));
+const { signInEmailMock, signUpEmailMock, requestPasswordResetMock, signInSocialMock, authState } =
+  vi.hoisted(() => ({
+    signInEmailMock: vi.fn(),
+    signUpEmailMock: vi.fn(),
+    requestPasswordResetMock: vi.fn(),
+    signInSocialMock: vi.fn(),
+    authState: { currentUser: null as unknown },
+  }));
 
 vi.mock('../../../contexts/AuthContext.js', () => ({
   useAuth: () => ({
@@ -40,7 +35,8 @@ vi.mock('@/contexts/AuthContext', () => ({
 // atrasa timers e renders a ponto de estourar o timeout. São efeitos puramente
 // visuais: o DOM renderizado e os comportamentos assertados não mudam.
 vi.mock('@/features/landing/components/CinematicFX.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/features/landing/components/CinematicFX.js')>();
+  const actual =
+    await importOriginal<typeof import('@/features/landing/components/CinematicFX.js')>();
   return {
     ...actual,
     useB360CardTilt: () => null,
@@ -172,6 +168,7 @@ describe('Landing360', () => {
     await waitFor(() => {
       expect(signInEmailMock).toHaveBeenCalledWith(
         expect.objectContaining({ callbackURL: '/app/crm/leads?status=novo&pagina=2' }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
     await waitFor(() => {
@@ -215,6 +212,7 @@ describe('Landing360', () => {
     await waitFor(() => {
       expect(signInEmailMock).toHaveBeenCalledWith(
         expect.objectContaining({ callbackURL: '/app' }),
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
     });
     await waitFor(() => {
@@ -319,9 +317,7 @@ describe('Landing360', () => {
     expect(stickyBar).toBeInTheDocument();
   });
 
-  it(
-    'deve validar e submeter formulários de signin, signup e forgot password',
-    async () => {
+  it('deve validar e submeter formulários de signin, signup e forgot password', async () => {
     const { container } = renderWithProviders('/login', 'login');
 
     const getForm = () => container.querySelector('#auth-panel-email') as HTMLFormElement;
@@ -448,10 +444,13 @@ describe('Landing360', () => {
 
     fireEvent.click(screen.getByText(/Continuar com SSO/i));
     await waitFor(() => {
-      expect(signInSocialMock).toHaveBeenCalledWith({
-        provider: 'okta',
-        callbackURL: '/app',
-      });
+      expect(signInSocialMock).toHaveBeenCalledWith(
+        {
+          provider: 'okta',
+          callbackURL: '/app',
+        },
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      );
     });
 
     fetchSpy.mockRestore();
@@ -501,9 +500,7 @@ describe('Landing360', () => {
     fireEvent.change(emailInput, { target: { value: 'mariana@vanguarda.com.br' } });
     fireEvent.change(whatsappInput, { target: { value: '(11) 99999-9999' } });
 
-    const consentCheckbox = container.querySelector(
-      'input[type="checkbox"]',
-    ) as HTMLInputElement;
+    const consentCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     fireEvent.click(consentCheckbox);
 
     const submitBtn = screen.getByRole('button', { name: /Solicitar demonstração →/i });
@@ -528,9 +525,7 @@ describe('Landing360', () => {
   it('deve abrir e fechar o menu de navegação mobile com aria-expanded correto', () => {
     const { container } = renderWithProviders('/', 'intro');
 
-    const toggle = container.querySelector(
-      '.b360-mobile-nav-toggle',
-    ) as HTMLButtonElement;
+    const toggle = container.querySelector('.b360-mobile-nav-toggle') as HTMLButtonElement;
     expect(toggle).toBeInTheDocument();
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(container.querySelector('#b360-mobile-nav')).not.toBeInTheDocument();
@@ -565,9 +560,7 @@ describe('Landing360', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/tratamento de dados/i);
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    const consentCheckbox = container.querySelector(
-      'input[type="checkbox"]',
-    ) as HTMLInputElement;
+    const consentCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     fireEvent.click(consentCheckbox);
 
     fireEvent.change(whatsappInput, { target: { value: '123' } });
@@ -600,9 +593,7 @@ describe('Landing360', () => {
     fireEvent.change(nomeInput, { target: { value: 'Sem WhatsApp' } });
     fireEvent.change(emailInput, { target: { value: 'semwa@empresa.com.br' } });
 
-    const consentCheckbox = container.querySelector(
-      'input[type="checkbox"]',
-    ) as HTMLInputElement;
+    const consentCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     fireEvent.click(consentCheckbox);
 
     fireEvent.submit(leadFormEl);
@@ -639,9 +630,7 @@ describe('Landing360', () => {
 
     fireEvent.click(within(leadFormEl).getByRole('radio', { name: '16 a 50' }));
 
-    const consentCheckbox = container.querySelector(
-      'input[type="checkbox"]',
-    ) as HTMLInputElement;
+    const consentCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
     fireEvent.click(consentCheckbox);
 
     fireEvent.submit(leadFormEl);
@@ -667,9 +656,7 @@ describe('Landing360', () => {
       const emailInput = container.querySelector('#lead-email') as HTMLInputElement;
       fireEvent.change(nomeInput, { target: { value: 'Erro Mapeado' } });
       fireEvent.change(emailInput, { target: { value: 'erro@empresa.com.br' } });
-      const consentCheckbox = container.querySelector(
-        'input[type="checkbox"]',
-      ) as HTMLInputElement;
+      const consentCheckbox = container.querySelector('input[type="checkbox"]') as HTMLInputElement;
       if (!consentCheckbox.checked) fireEvent.click(consentCheckbox);
       const submitBtn = screen.getByRole('button', {
         name: /Solicitar demonstração →/i,

@@ -54,12 +54,12 @@ describe('MagneticButton', () => {
     expect(playMock).not.toHaveBeenCalled();
   });
 
-  it('mouse move/enter/leave atualizam posição magnética e tocam som de hover', () => {
+  it('mouse move/enter/leave atualizam posição magnética sem som de hover (Leo 36)', () => {
     render(<MagneticButton onClick={vi.fn()}>Hover</MagneticButton>);
     const btn = screen.getByRole('button', { name: 'Hover' });
 
     fireEvent.mouseEnter(btn);
-    expect(playMock).toHaveBeenCalledWith('hover');
+    expect(playMock).not.toHaveBeenCalledWith('hover');
 
     // jsdom retorna rect zerado — o cálculo ainda executa sem erro
     fireEvent.mouseMove(btn, { clientX: 30, clientY: 20 });
