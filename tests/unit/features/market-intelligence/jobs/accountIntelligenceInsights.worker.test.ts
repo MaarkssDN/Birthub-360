@@ -9,8 +9,12 @@ vi.mock('../../../../../src/lib/prisma.js', () => ({
   },
 }));
 vi.mock('bullmq', () => {
-  class MockQueue { on() {} }
-  class MockWorker { on() {} }
+  class MockQueue {
+    on() {}
+  }
+  class MockWorker {
+    on() {}
+  }
   return { Queue: MockQueue, Worker: MockWorker };
 });
 vi.mock('../../../../../src/lib/logger.js', () => ({

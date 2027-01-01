@@ -434,11 +434,7 @@ export async function scanAndGenerateAccountInsights(
 
   // Nenhuma conta processada e houve falha (listagem total ou todas as contas) = falha do job (retry/DLQ),
   // nunca retorno de sucesso com processed: 0.
-  if (
-    failures.length > 0 &&
-    processed === 0 &&
-    (organizationsOk === 0 || accounts.length > 0)
-  ) {
+  if (failures.length > 0 && processed === 0 && (organizationsOk === 0 || accounts.length > 0)) {
     throw failures[0];
   }
   return { processed, errors };
