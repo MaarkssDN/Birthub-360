@@ -5,6 +5,7 @@ const mockDsrCreate = vi.fn();
 const mockDsrFindUnique = vi.fn();
 const mockDsrFindFirst = vi.fn();
 const mockDsrUpdate = vi.fn();
+const mockDsrUpdateMany = vi.fn();
 const mockAuditCreate = vi.fn();
 const mockSendEmail = vi.fn();
 const mockExportContactData = vi.fn();
@@ -21,6 +22,7 @@ vi.mock('@/lib/prisma.js', () => ({
       findUnique: (...args: unknown[]) => mockDsrFindUnique(...args),
       findFirst: (...args: unknown[]) => mockDsrFindFirst(...args),
       update: (...args: unknown[]) => mockDsrUpdate(...args),
+      updateMany: (...args: unknown[]) => mockDsrUpdateMany(...args),
     },
     auditLog: {
       create: (...args: unknown[]) => mockAuditCreate(...args),
@@ -135,19 +137,20 @@ describe('dsrRequest.service', () => {
 
     mockContactFindFirst.mockResolvedValue({ id: 'contact-1' });
     mockDsrUpdate.mockResolvedValue({});
+    mockDsrUpdateMany.mockResolvedValue({ count: 1 });
     mockExportContactData.mockResolvedValue({
       jsonPackage: '{"ok":true}',
       dossier: { metadata: { exportId: 'exp-1' } },
     });
 
-    mockDsrFindUnique.mockResolvedValueOnce({ ...baseRequest, rightType: 'PORTABILITY' });
+    mockDsrFindFirst.mockResolvedValueOnce({ ...baseRequest, rightType: 'PORTABILITY' });
     const portRes = await verifyDataSubjectRequest({
       protocol: baseRequest.protocol,
       token: rawToken,
     });
     expect(portRes).toEqual({ status: 'COMPLETED', package: '{"ok":true}' });
 
-    mockDsrFindUnique.mockResolvedValueOnce({ ...baseRequest, rightType: 'ERASURE' });
+    mockDsrFindFirst.mockResolvedValueOnce({ ...baseRequest, rightType: 'ERASURE' });
     const eraseRes = await verifyDataSubjectRequest({
       protocol: baseRequest.protocol,
       token: rawToken,
@@ -155,7 +158,7 @@ describe('dsrRequest.service', () => {
     expect(eraseRes).toEqual({ status: 'COMPLETED' });
     expect(mockEraseContact).toHaveBeenCalledWith('org-dsr-1', 'contact-1');
 
-    mockDsrFindUnique.mockResolvedValueOnce({ ...baseRequest, rightType: 'CONSENT_REVOCATION' });
+    mockDsrFindFirst.mockResolvedValueOnce({ ...baseRequest, rightType: 'CONSENT_REVOCATION' });
     mockSendEmail.mockRejectedValueOnce(new MailerNotConfiguredError('smtp off'));
     const revRes = await verifyDataSubjectRequest({
       protocol: baseRequest.protocol,
@@ -164,7 +167,7 @@ describe('dsrRequest.service', () => {
     expect(revRes).toEqual({ status: 'COMPLETED' });
     expect(mockRevokeConsent).toHaveBeenCalled();
 
-    mockDsrFindUnique.mockResolvedValueOnce({ ...baseRequest, rightType: 'SHARING_INFO' });
+    mockDsrFindFirst.mockResolvedValueOnce({ ...baseRequest, rightType: 'SHARING_INFO' });
     mockSendEmail.mockRejectedValueOnce(new Error('smtp fail'));
     const manRes = await verifyDataSubjectRequest({
       protocol: baseRequest.protocol,
@@ -174,13 +177,13 @@ describe('dsrRequest.service', () => {
   });
 
   it('verifyDataSubjectRequest rejeita token inválido/expirado e titular ausente (404)', async () => {
-    mockDsrFindUnique.mockResolvedValueOnce(null);
+    mockDsrFindFirst.mockResolvedValueOnce(null);
     await expect(
       verifyDataSubjectRequest({ protocol: 'DSR-0000', token: 'invalid-token-123' }),
     ).rejects.toBeInstanceOf(DsrInvalidTokenError);
 
     const rawToken = 'valid-token-abc-12345';
-    mockDsrFindUnique.mockResolvedValueOnce({
+    mockDsrFindFirst.mockResolvedValueOnce({
       id: 'dsr-2',
       protocol: 'DSR-2222',
       rightType: 'ERASURE',
@@ -191,10 +194,48 @@ describe('dsrRequest.service', () => {
       verificationExpiresAt: new Date(Date.now() + 60_000),
     });
     mockContactFindFirst.mockResolvedValueOnce(null);
+    mockDsrUpdateMany.mockResolvedValue({ count: 1 });
 
     await expect(
       verifyDataSubjectRequest({ protocol: 'DSR-2222', token: rawToken }),
     ).rejects.toBeInstanceOf(DsrSubjectNotFoundError);
+  });
+
+  it('verifyDataSubjectRequest claim atomico: concorrente que perde nao executa o direito (D1)', async () => {
+    const rawToken = 'valid-secret-token-race';
+    mockDsrFindFirst.mockResolvedValueOnce({
+      id: 'dsr-race',
+      protocol: 'DSR-RACE-0001',
+      rightType: 'PORTABILITY',
+      status: 'PENDING_VERIFICATION',
+      emailIndex: 'idx-race',
+      emailEncrypted: encryptField('titular@example.com'),
+      verificationTokenHash: sha256(rawToken),
+      verificationExpiresAt: new Date(Date.now() + 60_000),
+    });
+    // Outro /verify consumiu o token primeiro: claim condicional nao casa.
+    mockDsrUpdateMany.mockResolvedValueOnce({ count: 0 });
+
+    await expect(
+      verifyDataSubjectRequest({ protocol: 'DSR-RACE-0001', token: rawToken }),
+    ).rejects.toBeInstanceOf(DsrInvalidTokenError);
+    expect(mockExportContactData).not.toHaveBeenCalled();
+    expect(mockEraseContact).not.toHaveBeenCalled();
+    expect(mockDsrUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          id: 'dsr-race',
+          organizationId: 'org-dsr-1',
+          status: 'PENDING_VERIFICATION',
+          verificationTokenHash: sha256(rawToken),
+        }),
+        data: expect.objectContaining({
+          status: 'VERIFIED',
+          verificationTokenHash: null,
+          verificationExpiresAt: null,
+        }),
+      }),
+    );
   });
 
   it('getDataSubjectRequestStatus retorna metadados ou lança DsrInvalidTokenError', async () => {

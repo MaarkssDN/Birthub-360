@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { env } from '../../config/env.js';
 import { requestContext } from '../../lib/async-context.js';
 import { contactEmailIndex } from '../../lib/crypto/piiIndex.js';
@@ -263,101 +263,139 @@ export async function verifyDataSubjectRequest(input: DsrVerifyInput): Promise<D
   const organizationId = resolveDsrOrganizationId();
 
   return requestContext.run({ tenantId: organizationId }, async () => {
-    const request = await prisma.dataSubjectRequest.findUnique({
-      where: { protocol: input.protocol },
+    const request = await prisma.dataSubjectRequest.findFirst({
+      where: { protocol: input.protocol, organizationId },
     });
     if (
       request?.status !== 'PENDING_VERIFICATION' ||
       !request.verificationTokenHash ||
       !request.verificationExpiresAt ||
       request.verificationExpiresAt.getTime() < Date.now() ||
-      request.verificationTokenHash !== sha256Hex(input.token)
+      request.verificationTokenHash.length !== 64 ||
+      !timingSafeEqual(
+        Buffer.from(request.verificationTokenHash, 'hex'),
+        Buffer.from(sha256Hex(input.token), 'hex'),
+      )
     ) {
       throw new DsrInvalidTokenError();
     }
 
-    // Resolve o titular AGORA, pelo blind index do e-mail gravado — nunca por
-    // contactId vindo do cliente.
-    const contact = await prisma.contact.findFirst({
-      where: { organizationId, emailIndex: request.emailIndex, deletedAt: null },
-      select: { id: true },
-    });
-    if (!contact) {
-      await prisma.dataSubjectRequest.update({
-        where: { id: request.id },
-        data: { status: 'REJECTED', resultSummary: { reason: 'subject_not_found' } },
-      });
-      await auditDsr(organizationId, 'DSR_REJECTED', request.protocol, request.rightType);
-      throw new DsrSubjectNotFoundError();
-    }
-
-    const email = decryptField(request.emailEncrypted);
-    const hash = subjectHash(organizationId, contact.id);
-    let status: 'COMPLETED' | 'IN_PROGRESS' = 'COMPLETED';
-    let resultSummary: Prisma.InputJsonValue = {};
-    let portabilityPackage: string | undefined;
-
-    switch (request.rightType) {
-      case 'ACCESS':
-      case 'PORTABILITY': {
-        const dossier = await lgpdService.exportContactData(organizationId, contact.id);
-        portabilityPackage = dossier.jsonPackage;
-        resultSummary = { exportId: dossier.dossier.metadata.exportId };
-        break;
-      }
-      case 'ERASURE': {
-        // eraseContact já encadeia consentAuditChain.revokeConsent (mesmo caminho
-        // das rotas autenticadas /api/lgpd) — revogação + crypto-shredding.
-        await lgpdService.eraseContact(organizationId, contact.id);
-        resultSummary = { erased: true };
-        break;
-      }
-      case 'CONSENT_REVOCATION': {
-        await consentAuditChain.revokeConsent(organizationId, email, 'TITULAR_REQUEST', undefined, {
-          detail: `dsr:${request.protocol}`,
-        });
-        resultSummary = { revoked: true };
-        break;
-      }
-      case 'CORRECTION':
-      case 'SHARING_INFO': {
-        // Não há aplicação automática segura de correção/detalhe de
-        // compartilhamento — vai para tratamento manual do DPO. Os detalhes do
-        // titular ficam em detailsEncrypted para o operador.
-        status = 'IN_PROGRESS';
-        break;
-      }
-    }
-
-    await prisma.dataSubjectRequest.update({
-      where: { id: request.id },
+    // Claim atômico (Dora 08, D1): só um /verify concorrente consome o token.
+    // Sem isto, dois verify simultâneos passam na checagem de status e executam
+    // o direito duas vezes (dossiê entregue em dobro). O token é anulado no claim.
+    const claimed = await prisma.dataSubjectRequest.updateMany({
+      where: {
+        id: request.id,
+        organizationId,
+        status: 'PENDING_VERIFICATION',
+        verificationTokenHash: request.verificationTokenHash,
+      },
       data: {
-        status,
-        contactId: contact.id,
+        status: 'VERIFIED',
         verifiedAt: new Date(),
-        resultSummary,
+        verificationTokenHash: null,
+        verificationExpiresAt: null,
       },
     });
+    if (claimed.count !== 1) {
+      throw new DsrInvalidTokenError();
+    }
 
-    await auditDsr(
-      organizationId,
-      status === 'COMPLETED' ? 'DSR_COMPLETED' : 'DSR_IN_PROGRESS',
-      request.protocol,
-      request.rightType,
-      hash,
-    );
+    try {
+      // Resolve o titular AGORA, pelo blind index do e-mail gravado — nunca por
+      // contactId vindo do cliente.
+      const contact = await prisma.contact.findFirst({
+        where: { organizationId, emailIndex: request.emailIndex, deletedAt: null },
+        select: { id: true },
+      });
+      if (!contact) {
+        await prisma.dataSubjectRequest.update({
+          where: { id: request.id },
+          data: { status: 'REJECTED', resultSummary: { reason: 'subject_not_found' } },
+        });
+        await auditDsr(organizationId, 'DSR_REJECTED', request.protocol, request.rightType);
+        throw new DsrSubjectNotFoundError();
+      }
 
-    // O token de status em claro não é recuperável (só o hash é persistido) — o
-    // link de acompanhamento já foi entregue no e-mail de verificação; aqui vai
-    // só o protocolo para o titular reconhecer o pedido.
-    await sendCompletionEmail({
-      to: email,
-      protocol: request.protocol,
-      rightType: request.rightType,
-      status,
-    });
+      const email = decryptField(request.emailEncrypted);
+      const hash = subjectHash(organizationId, contact.id);
+      let status: 'COMPLETED' | 'IN_PROGRESS' = 'COMPLETED';
+      let resultSummary: Prisma.InputJsonValue = {};
+      let portabilityPackage: string | undefined;
 
-    return { status, ...(portabilityPackage ? { package: portabilityPackage } : {}) };
+      switch (request.rightType) {
+        case 'ACCESS':
+        case 'PORTABILITY': {
+          const dossier = await lgpdService.exportContactData(organizationId, contact.id);
+          portabilityPackage = dossier.jsonPackage;
+          resultSummary = { exportId: dossier.dossier.metadata.exportId };
+          break;
+        }
+        case 'ERASURE': {
+          // eraseContact já encadeia consentAuditChain.revokeConsent (mesmo caminho
+          // das rotas autenticadas /api/lgpd) — revogação + crypto-shredding.
+          await lgpdService.eraseContact(organizationId, contact.id);
+          resultSummary = { erased: true };
+          break;
+        }
+        case 'CONSENT_REVOCATION': {
+          await consentAuditChain.revokeConsent(organizationId, email, 'TITULAR_REQUEST', undefined, {
+            detail: `dsr:${request.protocol}`,
+          });
+          resultSummary = { revoked: true };
+          break;
+        }
+        case 'CORRECTION':
+        case 'SHARING_INFO': {
+          // Não há aplicação automática segura de correção/detalhe de
+          // compartilhamento — vai para tratamento manual do DPO. Os detalhes do
+          // titular ficam em detailsEncrypted para o operador.
+          status = 'IN_PROGRESS';
+          break;
+        }
+      }
+
+      await prisma.dataSubjectRequest.update({
+        where: { id: request.id },
+        data: {
+          status,
+          contactId: contact.id,
+          verifiedAt: new Date(),
+          resultSummary,
+        },
+      });
+
+      await auditDsr(
+        organizationId,
+        status === 'COMPLETED' ? 'DSR_COMPLETED' : 'DSR_IN_PROGRESS',
+        request.protocol,
+        request.rightType,
+        hash,
+      );
+
+      // O token de status em claro não é recuperável (só o hash é persistido) — o
+      // link de acompanhamento já foi entregue no e-mail de verificação; aqui vai
+      // só o protocolo para o titular reconhecer o pedido.
+      await sendCompletionEmail({
+        to: email,
+        protocol: request.protocol,
+        rightType: request.rightType,
+        status,
+      });
+
+      return { status, ...(portabilityPackage ? { package: portabilityPackage } : {}) };
+    } catch (err) {
+      // Falha pos-claim: token ja consumido, nunca reabrir. Pedido vai para
+      // tratamento manual do DPO (IN_PROGRESS) em vez de ficar preso em VERIFIED.
+      if (!(err instanceof DsrSubjectNotFoundError)) {
+        await prisma.dataSubjectRequest.updateMany({
+          where: { id: request.id, organizationId, status: 'VERIFIED' },
+          data: { status: 'IN_PROGRESS', resultSummary: { reason: 'execution_failed' } },
+        });
+        await auditDsr(organizationId, 'DSR_IN_PROGRESS', request.protocol, request.rightType);
+      }
+      throw err;
+    }
   });
 }
 
