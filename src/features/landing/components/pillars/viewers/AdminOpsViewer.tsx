@@ -56,7 +56,7 @@ export function AdminOpsViewer({ theme = 'dark' }: PillarViewerProps) {
             </span>
             <span className="flex items-center gap-2">
               <span
-                className={`text-[9px] font-sans ${isDark ? 'text-slate-500' : 'text-slate-400'}`}
+                className={`text-[9px] font-sans ${isDark ? 'text-slate-400' : 'text-slate-600'}`}
               >
                 {r.meta}
               </span>

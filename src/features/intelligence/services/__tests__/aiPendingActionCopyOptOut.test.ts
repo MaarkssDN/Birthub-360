@@ -11,6 +11,7 @@ const { FakeMailerNotConfiguredError } = vi.hoisted(() => ({
   FakeMailerNotConfiguredError: class FakeMailerNotConfiguredError extends Error {},
 }));
 vi.mock('../../../../lib/email/mailer.js', () => ({
+  effectiveFromEmail: () => 'remetente@birthub.test',
   sendEmail: (...a: unknown[]) => sendEmailMock(...a),
   MailerNotConfiguredError: FakeMailerNotConfiguredError,
 }));

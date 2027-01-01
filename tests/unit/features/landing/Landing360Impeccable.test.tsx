@@ -157,6 +157,7 @@ describe('Landing360Impeccable', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Criar$/i }));
     const nome = screen.getByLabelText('Nome');
     expect(nome).toHaveAttribute('id', 'landing-auth-name');
+    expect(nome).toHaveAttribute('type', 'text');
     expect(nome).toHaveAttribute('autoComplete', 'name');
     expect(screen.getByLabelText('Senha')).toHaveAttribute('autoComplete', 'new-password');
   });
@@ -284,7 +285,12 @@ describe('Landing360Impeccable', () => {
   it('alterna para SSO, inicia o fluxo Microsoft e trata falha', async () => {
     renderPage('/login', 'login');
     fireEvent.click(screen.getByRole('tab', { name: /^SSO$/i }));
-    expect(screen.getByPlaceholderText('empresa.com.br')).toBeInTheDocument();
+    const dominio = screen.getByLabelText('Domínio corporativo');
+    expect(dominio).toHaveAttribute('id', 'landing-sso-domain');
+    expect(dominio).toHaveAttribute('name', 'sso-domain');
+    expect(dominio).toHaveAttribute('type', 'text');
+    expect(dominio).toHaveAttribute('autoComplete', 'organization');
+    expect(dominio).toHaveAttribute('inputMode', 'url');
 
     signInSocialMock.mockRejectedValueOnce(new Error('sso'));
     fireEvent.click(screen.getByRole('button', { name: /Conectar via SSO/i }));

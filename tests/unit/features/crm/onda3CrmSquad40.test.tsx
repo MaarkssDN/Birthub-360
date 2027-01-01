@@ -183,19 +183,21 @@ describe('[Squad 40 · CRM & Receita] Onda 3 — Ravi (40), Cadu (41), Lívia (4
     it('pondera o pipeline aberto pela taxa real histórica de conversão e soma ao fechado/ganho', () => {
       const forecast = calculateWeightedForecast(
         [
-          { id: 'd1', stageId: 'discovery', valueCents: 100_000, status: 'OPEN' },
-          { id: 'd2', stageId: 'negotiation', valueCents: 200_000, status: 'OPEN' },
-          { id: 'd3', stageId: 'closed', valueCents: 150_000, status: 'WON' },
-          { id: 'd4', stageId: 'discovery', valueCents: 90_000, status: 'LOST' },
+          { id: 'd1', tenantId: 'org-1', stageId: 'discovery', valueCents: 100_000, status: 'OPEN' },
+          { id: 'd2', tenantId: 'org-1', stageId: 'negotiation', valueCents: 200_000, status: 'OPEN' },
+          { id: 'd3', tenantId: 'org-1', stageId: 'closed', valueCents: 150_000, status: 'WON' },
+          { id: 'd4', tenantId: 'org-1', stageId: 'discovery', valueCents: 90_000, status: 'LOST' },
         ],
         [
           {
+            tenantId: 'org-1',
             stageId: 'discovery',
             defaultProbability: 0.2,
             historicalEnteredCount: 20,
             historicalWonCount: 5, // 25% real
           },
           {
+            tenantId: 'org-1',
             stageId: 'negotiation',
             defaultProbability: 0.6,
             historicalEnteredCount: 20,

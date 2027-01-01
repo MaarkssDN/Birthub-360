@@ -150,6 +150,19 @@ export async function extractEntityPages(
       throw new AppError(`Falha ao obter dados da página start=${start} do Bitrix24.`, 502);
     }
 
+    // FIX-BITRIX-BATCH-7 (frente 8): cursor que não avança (next <= start, não inteiro ou
+    // result malformado) faria o loop repetir a mesma página até o teto de 500, duplicando
+    // registros no spool. Falha antes de entregar a página — retomada não grava duplicado.
+    if (!Array.isArray(data.result)) {
+      throw new AppError(`Resposta inválida do Bitrix24 na página start=${start}.`, 502);
+    }
+    if (data.next != null && (!Number.isInteger(data.next) || data.next <= start)) {
+      throw new AppError(
+        `Cursor de paginação inválido do Bitrix24 (start=${start}, next=${data.next}).`,
+        502,
+      );
+    }
+
     totalRows += data.result.length;
     if (onRows) {
       await onRows(data.result);

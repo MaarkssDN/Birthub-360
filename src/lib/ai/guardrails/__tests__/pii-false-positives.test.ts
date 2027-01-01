@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateFalsePositives, type FalsePositiveCategory } from '../pii-harness.js';
-import {
-  PII_ACTION_THRESHOLD,
-  PII_REVIEW_THRESHOLD,
-  detectPiiBr,
-} from '../pii-recognizers-br.js';
+import { PII_ACTION_THRESHOLD, PII_REVIEW_THRESHOLD, detectPiiBr } from '../pii-recognizers-br.js';
 
 // Corpus sintético de negativos duros (seed fixa, nenhum dado real).
 // Objetivo: FP acionável por categoria antes de qualquer enforce —
@@ -27,53 +23,61 @@ const CATEGORIES: FalsePositiveCategory[] = [
   {
     name: 'comercial-operacional',
     expected: 'preserve',
-    documents: many(100, () =>
-      [
-        `pedido PED-${digits(6)} confirmado para entrega`,
-        `protocolo ${digits(9)} aberto no sistema`,
-        `SKU-${digits(6)} em estoque no centro de distribuicao`,
-        `identificador interno ${uuid()} registrado`,
-        `reuniao em ${10 + Math.floor(rnd() * 18)}/0${1 + Math.floor(rnd() * 9)}/2026 as 10h`,
-        `valor total R$ ${digits(3)},90 aprovado no orcamento`,
-        `versao 2.${Math.floor(rnd() * 9)}.${Math.floor(rnd() * 9)} publicada`,
-        `codigo de rastreio BR${digits(9)}BR postado`,
-        `central de atendimento 0800 ${digits(3)} ${digits(4)} gratuita`,
-        `operacao em Ribeirao Preto com coleta diaria`,
-      ][Math.floor(rnd() * 10)],
+    documents: many(
+      100,
+      () =>
+        [
+          `pedido PED-${digits(6)} confirmado para entrega`,
+          `protocolo ${digits(9)} aberto no sistema`,
+          `SKU-${digits(6)} em estoque no centro de distribuicao`,
+          `identificador interno ${uuid()} registrado`,
+          `reuniao em ${10 + Math.floor(rnd() * 18)}/0${1 + Math.floor(rnd() * 9)}/2026 as 10h`,
+          `valor total R$ ${digits(3)},90 aprovado no orcamento`,
+          `versao 2.${Math.floor(rnd() * 9)}.${Math.floor(rnd() * 9)} publicada`,
+          `codigo de rastreio BR${digits(9)}BR postado`,
+          `central de atendimento 0800 ${digits(3)} ${digits(4)} gratuita`,
+          `operacao em Ribeirao Preto com coleta diaria`,
+        ][Math.floor(rnd() * 10)],
     ),
   },
   {
     name: 'formato-sem-contexto',
     expected: 'review',
-    documents: many(100, () =>
-      [
-        `codigo ${digits(5)}-${digits(3)} solto no relatorio`,
-        `codigo ${['ABC', 'XYZ', 'BRA'][Math.floor(rnd() * 3)]}${Math.floor(rnd() * 10)}D${digits(2)} solto`,
-        `codigo ${digits(2)}.${digits(3)}.${digits(3)}-${Math.floor(rnd() * 10)} solto`,
-      ][Math.floor(rnd() * 3)],
+    documents: many(
+      100,
+      () =>
+        [
+          `codigo ${digits(5)}-${digits(3)} solto no relatorio`,
+          `codigo ${['ABC', 'XYZ', 'BRA'][Math.floor(rnd() * 3)]}${Math.floor(rnd() * 10)}D${digits(2)} solto`,
+          `codigo ${digits(2)}.${digits(3)}.${digits(3)}-${Math.floor(rnd() * 10)} solto`,
+        ][Math.floor(rnd() * 3)],
     ),
   },
   {
     name: 'checksum-invalido-sem-contexto',
     expected: 'review',
-    documents: many(60, () =>
-      [
-        // CPF/CNPJ/cartão com dígito verificador quebrado de propósito
-        // (valores fixos inválidos; aleatório acertaria o DV por acaso).
-        `sequencia 111.222.333-44 no teste de formato ${digits(3)}`,
-        `sequencia 11.222.333/0001-82 no teste ${digits(3)}`,
-        `numero 4111 1111 1111 1112 no teste de pagamento ${digits(3)}`,
-      ][Math.floor(rnd() * 3)],
+    documents: many(
+      60,
+      () =>
+        [
+          // CPF/CNPJ/cartão com dígito verificador quebrado de propósito
+          // (valores fixos inválidos; aleatório acertaria o DV por acaso).
+          `sequencia 111.222.333-44 no teste de formato ${digits(3)}`,
+          `sequencia 11.222.333/0001-82 no teste ${digits(3)}`,
+          `numero 4111 1111 1111 1112 no teste de pagamento ${digits(3)}`,
+        ][Math.floor(rnd() * 3)],
     ),
   },
   {
     name: 'documento-fiscal',
     expected: 'review',
-    documents: many(40, () =>
-      [
-        `nota fiscal ${digits(4)} ${digits(4)} ${digits(4)} ${digits(4)} emitida`,
-        `linha digitavel ${digits(5)}.${digits(5)} ${digits(5)}.${digits(6)} conferida`,
-      ][Math.floor(rnd() * 2)],
+    documents: many(
+      40,
+      () =>
+        [
+          `nota fiscal ${digits(4)} ${digits(4)} ${digits(4)} ${digits(4)} emitida`,
+          `linha digitavel ${digits(5)}.${digits(5)} ${digits(5)}.${digits(6)} conferida`,
+        ][Math.floor(rnd() * 2)],
     ),
   },
   {

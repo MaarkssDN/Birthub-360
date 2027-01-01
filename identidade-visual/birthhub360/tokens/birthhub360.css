@@ -89,6 +89,10 @@
   --color-warning: #FFC107;
   --color-danger: #EF4444;
   --color-info: #3B82F6;
+  --color-success-text: var(--color-heading-success);
+  --color-warning-text: var(--color-heading-gold);
+  --color-danger-text: var(--color-heading-danger);
+  --color-info-text: var(--color-heading-blue);
   --color-border: rgba(0, 212, 255, 0.22);
   --color-focus: #00D4FF;
   --color-primary: #00D4FF;
@@ -136,7 +140,7 @@ html.light,
   --palette-surface3: #E2E8F0;
   --palette-surface-hover: #E2E8F0;
   --palette-ink: #0F172A;
-  --palette-muted: #64748B;
+  --palette-muted: #475569;
   --palette-muted-subtle: #475569;
   --palette-code-bg: #F8FAFC;
   --palette-success: #22C55E;
@@ -160,7 +164,7 @@ html.light,
   --color-surface-elevated: #EDF2F7;
   --color-surface-hover: #E2E8F0;
   --color-text-primary: #0F172A;
-  --color-text-secondary: #64748B;
+  --color-text-secondary: #475569;
   --color-text-muted: #475569;
   --color-border-subtle: rgba(11, 19, 43, 0.12);
   --color-border-strong: rgba(2, 132, 199, 0.5);
@@ -174,6 +178,10 @@ html.light,
   --color-warning: #FFC107;
   --color-danger: #EF4444;
   --color-info: #3B82F6;
+  --color-success-text: var(--color-heading-success);
+  --color-warning-text: var(--color-heading-gold);
+  --color-danger-text: var(--color-heading-danger);
+  --color-info-text: var(--color-heading-blue);
   --color-border: rgba(2, 132, 199, 0.25);
   --color-focus: #0369A1;
   --color-primary: #0369A1;
@@ -237,6 +245,10 @@ html.dark,
   --color-warning: #FFC107;
   --color-danger: #EF4444;
   --color-info: #3B82F6;
+  --color-success-text: var(--color-heading-success);
+  --color-warning-text: var(--color-heading-gold);
+  --color-danger-text: var(--color-heading-danger);
+  --color-info-text: var(--color-heading-blue);
   --color-border: rgba(0, 212, 255, 0.22);
   --color-focus: #00D4FF;
   --color-primary: #00D4FF;

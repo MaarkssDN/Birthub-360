@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useEffect } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -8,6 +8,7 @@ import {
   type Role,
 } from '../lib/auth/authorization.js';
 import { authClient } from '../lib/auth-client.js';
+import { offlineScopeGuard } from '../features/mobile/offlineScopeGuard.js';
 
 export interface UserSession {
   id: string;
@@ -115,7 +116,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })()
     : null;
 
+  // ID223 (rebase sobre main): a main não tem o escopo tenant do #1329
+  // (setTenantScope/suspendSync), então a guarda é liberada aqui somente
+  // com sessão autenticada resolvida. Pendente ou sem sessão, enqueue/sync
+  // ficam fechados (fail-closed); token monotônico descarta transições
+  // tardias e nenhuma sessão anterior reabre o escopo.
+  const sessionUserId = sessionUser?.id ?? null;
+  useEffect(() => {
+    const guardToken = offlineScopeGuard.invalidate();
+    if (!isPending && sessionUserId) {
+      offlineScopeGuard.release(guardToken, sessionUserId);
+    }
+  }, [isPending, sessionUserId]);
+
   const logout = async () => {
+    // ID223: fecha a guarda offline sincronamente, antes de qualquer await —
+    // nenhum enqueue/sync da sessão que sai pode correr durante o logout.
+    offlineScopeGuard.invalidate();
+    // OP-005: desregistra o aparelho de push ainda autenticado, para o token
+    // não seguir recebendo push da conta anterior em aparelho compartilhado.
+    try {
+      const { unregisterNativePushDevice } = await import(
+        '../features/notifications/pushRegistration.js'
+      );
+      await unregisterNativePushDevice();
+    } catch {
+      // Sem registro de push ou API indisponível — segue o logout normalmente.
+    }
     try {
       await authClient.signOut();
     } catch (err: any) {

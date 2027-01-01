@@ -35,12 +35,6 @@ export function MagneticButton({
     setPosition({ x: middleX * strength, y: middleY * strength });
   };
 
-  const handleMouseEnter = () => {
-    if (playSound) {
-      SoundFX.play('hover');
-    }
-  };
-
   const handleMouseLeave = () => {
     setPosition({ x: 0, y: 0 });
   };
@@ -59,7 +53,6 @@ export function MagneticButton({
       disabled={disabled}
       onClick={handleClick}
       onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       animate={{ x: position.x, y: position.y }}
       transition={{ type: 'spring', damping: 15, stiffness: 220, mass: 0.1 }}

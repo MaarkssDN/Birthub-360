@@ -49,6 +49,13 @@
   transition: all 0.3s ease;
 }
 
+/* Âncoras da topbar sticky (80px; 70px mobile) não pousam sob o header.
+   112px = mesmo respiro já usado pela V4 em .b360-section/.b360-pillars-stage;
+   cobre também #inicio (hero) e #demonstracao (lead capture), fora da V4. */
+.b360-adaptive-landing :is(#inicio, #destaques, #ia, #ecossistema, #provas-sociais, #demonstracao) {
+  scroll-margin-top: 112px;
+}
+
 .b360-toprow {
   height: 80px;
   display: flex;
@@ -3003,7 +3010,7 @@ html.light .b360-adaptive-landing .b360-hero-secondary-btn:hover,
 [data-theme="light"] .b360-adaptive-landing .b360-hero-secondary-btn:hover {
   background: #f1f5f9;
   color: #38bdf8;
-  border-color: #94a3b8;
+  border-color: #475569;
 }
 
 /* 8 Pilares Light */
@@ -3092,7 +3099,7 @@ html.light .b360-adaptive-landing .b360-kanban-card,
 html:not(.dark) .b360-adaptive-landing .b360-deal-name,
 html.light .b360-adaptive-landing .b360-deal-name,
 [data-theme="light"] .b360-adaptive-landing .b360-deal-name {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-fbar-val,
@@ -3104,7 +3111,7 @@ html.light .b360-adaptive-landing .b360-fbar-val,
 html:not(.dark) .b360-adaptive-landing .b360-copilot-recommendation,
 html.light .b360-adaptive-landing .b360-copilot-recommendation,
 [data-theme="light"] .b360-adaptive-landing .b360-copilot-recommendation {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-integ-chip,
@@ -3115,7 +3122,7 @@ html.light .b360-adaptive-landing .b360-integ-chip,
     linear-gradient(160deg, #0d1a32 0%, #071122 100%);
   background-color: #0d1a32;
   border-color: #e2e8f0;
-  color: #94a3b8;
+  color: #475569;
 }
 
 /* Problemas Light */
@@ -3139,7 +3146,7 @@ html.light .b360-adaptive-landing .b360-problem-card h3,
 html:not(.dark) .b360-adaptive-landing .b360-problem-row p,
 html.light .b360-adaptive-landing .b360-problem-row p,
 [data-theme="light"] .b360-adaptive-landing .b360-problem-row p {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-problem-kpi,
@@ -3171,14 +3178,14 @@ html.light .b360-adaptive-landing .b360-platform-card h3,
 html:not(.dark) .b360-adaptive-landing .b360-platform-card p,
 html.light .b360-adaptive-landing .b360-platform-card p,
 [data-theme="light"] .b360-adaptive-landing .b360-platform-card p {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-platform-badge,
 html.light .b360-adaptive-landing .b360-platform-badge,
 [data-theme="light"] .b360-adaptive-landing .b360-platform-badge {
   background: #f1f5f9;
-  color: #94a3b8;
+  color: #475569;
 }
 
 /* Flow Light */
@@ -3202,19 +3209,19 @@ html.light .b360-adaptive-landing .b360-flow-card h3,
 html:not(.dark) .b360-adaptive-landing .b360-flow-card p,
 html.light .b360-adaptive-landing .b360-flow-card p,
 [data-theme="light"] .b360-adaptive-landing .b360-flow-card p {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-flow-num-badge,
 html.light .b360-adaptive-landing .b360-flow-num-badge,
 [data-theme="light"] .b360-adaptive-landing .b360-flow-num-badge {
-  color: #7dd3fc;
+  color: #0369a1;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-flow-kpi,
 html.light .b360-adaptive-landing .b360-flow-kpi,
 [data-theme="light"] .b360-adaptive-landing .b360-flow-kpi {
-  color: #7dd3fc;
+  color: #0369a1;
   background: rgba(56, 189, 248, 0.12);
 }
 
@@ -3243,9 +3250,9 @@ html.light .b360-adaptive-landing .b360-console-kpi [class*="text-[#FFC107]"],
   color: #b45309 !important;
 }
 
-html:not(.dark) .b360-adaptive-landing .b360-console-kpi [class*="text-[#00D4FF]"],
-html.light .b360-adaptive-landing .b360-console-kpi [class*="text-[#00D4FF]"],
-[data-theme="light"] .b360-adaptive-landing .b360-console-kpi [class*="text-[#00D4FF]"] {
+html:not(.dark) .b360-adaptive-landing .b360-console-kpi [class*="text-[#0369a1]"],
+html.light .b360-adaptive-landing .b360-console-kpi [class*="text-[#0369a1]"],
+[data-theme="light"] .b360-adaptive-landing .b360-console-kpi [class*="text-[#0369a1]"] {
   color: #0369a1 !important;
 }
 
@@ -3259,7 +3266,7 @@ html.light .b360-adaptive-landing .b360-console-kpi [class*="text-[#FF2D9B]"],
 html:not(.dark) .b360-adaptive-landing .b360-card-visual .b360-kanban-tag,
 html.light .b360-adaptive-landing .b360-card-visual .b360-kanban-tag,
 [data-theme="light"] .b360-adaptive-landing .b360-card-visual .b360-kanban-tag {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-card-visual [class*="text-slate-400"],
@@ -3271,7 +3278,7 @@ html.light .b360-adaptive-landing .b360-card-visual [class*="text-slate-400"],
 html:not(.dark) .b360-adaptive-landing .b360-card-visual [class*="text-slate-300"],
 html.light .b360-adaptive-landing .b360-card-visual [class*="text-slate-300"],
 [data-theme="light"] .b360-adaptive-landing .b360-card-visual [class*="text-slate-300"] {
-  color: #334155 !important;
+  color: #a8bdd6 !important;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-card-visual .b360-match-badge,
@@ -3305,13 +3312,13 @@ html.light .b360-adaptive-landing .b360-card-visual .b360-cadence-step.active > 
 html:not(.dark) .b360-adaptive-landing .b360-card-visual .b360-cadence-step.pending > span,
 html.light .b360-adaptive-landing .b360-card-visual .b360-cadence-step.pending > span,
 [data-theme="light"] .b360-adaptive-landing .b360-card-visual .b360-cadence-step.pending > span {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-card-visual .b360-fbar-lbl,
 html.light .b360-adaptive-landing .b360-card-visual .b360-fbar-lbl,
 [data-theme="light"] .b360-adaptive-landing .b360-card-visual .b360-fbar-lbl {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-card-visual .b360-copilot-pill > span,
@@ -3361,7 +3368,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul span,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col ul button,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col ul a,
 [data-theme="light"] .b360-adaptive-landing .b360-footer-col ul span {
-  color: #94a3b8;
+  color: #475569;
 }
 
 html:not(.dark) .b360-adaptive-landing .b360-footer-col ul button:hover,
@@ -3440,7 +3447,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 .b360-stage-lights::before {
   left: -15%;
   top: -20%;
-  background: #00d4ff;
+  background: #0369a1;
   opacity: 0.22;
 }
 
@@ -3470,7 +3477,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 }
 
 .b360-grad-a {
-  background: linear-gradient(100deg, #00d4ff 0%, #8b7dff 100%);
+  background: linear-gradient(100deg, #0369a1 0%, #6d28d9 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -3520,7 +3527,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 }
 
 .b360-bento-grid .b360-feature-card {
-  --a: #00d4ff;
+  --a: #0369a1;
   --b: #3b82f6;
   --title-tone: #e4f7ff;
   --sub-tone: #cedbf5;
@@ -3787,10 +3794,10 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 .b360-bento-grid .b360-bento-p1 {
   grid-column: 1 / 5;
   grid-row: 1 / 2;
-  --a: #00d4ff;
+  --a: #0369a1;
   --b: #3b82f6;
   --title-tone: #38bdf8;
-  --sub-tone: #7dd3fc;
+  --sub-tone: #0369a1;
   --bg-pos: center 40%;
 }
 
@@ -3817,8 +3824,8 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 .b360-bento-grid .b360-bento-p4 {
   grid-column: 1 / 5;
   grid-row: 2 / 3;
-  --a: #8b7dff;
-  --b: #00d4ff;
+  --a: #6d28d9;
+  --b: #0369a1;
   --title-tone: #a78bfa;
   --sub-tone: #c4b5fd;
   --bg-pos: center 25%;
@@ -3828,7 +3835,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
   grid-column: 5 / 9;
   grid-row: 2 / 3;
   --a: #19e3c8;
-  --b: #00d4ff;
+  --b: #0369a1;
   --title-tone: #2dd4bf;
   --sub-tone: #5eead4;
   --bg-pos: center 30%;
@@ -3838,7 +3845,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
   grid-column: 9 / 13;
   grid-row: 2 / 3;
   --a: #ff2d9b;
-  --b: #8b7dff;
+  --b: #6d28d9;
   --title-tone: #ff5fb2;
   --sub-tone: #fda4d0;
   --bg-pos: center 40%;
@@ -3857,7 +3864,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 .b360-bento-grid .b360-bento-p8 {
   grid-column: 5 / 9;
   grid-row: 3 / 4;
-  --a: #8b7dff;
+  --a: #6d28d9;
   --b: #ff2d9b;
   --title-tone: #a78bfa;
   --sub-tone: #c4b5fd;
@@ -3872,10 +3879,10 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
 .b360-bento-grid .b360-bento-p9 {
   grid-column: 9 / 13;
   grid-row: 3 / 4;
-  --a: #00d4ff;
+  --a: #0369a1;
   --b: #3b82f6;
   --title-tone: #38bdf8;
-  --sub-tone: #7dd3fc;
+  --sub-tone: #0369a1;
   --bg-pos: center 40%;
 }
 
@@ -3883,7 +3890,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
   grid-column: 1 / 7;
   grid-row: 4 / 5;
   --a: #ff2d9b;
-  --b: #8b7dff;
+  --b: #6d28d9;
   --title-tone: #ff5fb2;
   --sub-tone: #fda4d0;
   --bg-pos: center 40%;
@@ -4010,7 +4017,7 @@ html.light .b360-adaptive-landing .b360-footer-col ul a:hover,
   width: 3px;
   height: var(--h, 12px);
   border-radius: 3px;
-  background: linear-gradient(#00d4ff, #8b7dff);
+  background: linear-gradient(#0369a1, #6d28d9);
 }
 
 /* ==========================================================================
@@ -4414,4 +4421,108 @@ html.light .b360-adaptive-landing .b360-bento-grid .b360-pillar-tag,
 .login-antessala-backdrop > *:not(.b360-ambient) {
   position: relative;
   z-index: 1;
+}
+
+/* Secoes escuras fixas no tema claro: texto secundario legivel sobre #0a162b. */
+[data-theme="light"] .b360-footer p,
+[data-theme="light"] .b360-footer span,
+[data-theme="light"] .b360-footer div,
+[data-theme="light"] .b360-footer a,
+[data-theme="light"] .b360-footer button,
+[data-theme="light"] .b360-dark-card p,
+[data-theme="light"] .b360-dark-card span,
+[data-theme="light"] .b360-dark-card div {
+  color: #a8bdd6;
+}
+
+[data-theme="light"] .b360-footer .b360-footer-col span,
+[data-theme="light"] .b360-footer .b360-footer-col button,
+[data-theme="light"] .b360-footer .b360-footer-col a,
+[data-theme="light"] .b360-footer .b360-footer-col p {
+  color: #a8bdd6 !important;
+}
+[data-theme="light"] .bh-n1-deal-kicker {
+  color: #475569 !important;
+}
+
+/* WCAG 2.2 AA — texto no tema claro (Ari34, head 4781d5e8).
+   Neon #00d4ff e pastéis são identidade no escuro/decorativo; como texto
+   sobre claro falham (1,64:1 etc.). Variantes *-text escuras da mesma
+   família, sem mudar identidade/fontes/gradientes. Ratios calculados:
+   #0369a1/#f4f7fb 5,52 · #475569/#fff 7,58 · #be185d/#f3f8f9 5,64 ·
+   #6d28d9/#f4f7fb 6,61 · #334155/#b7bec9 5,53 · #155e75/#fff 7,27 ·
+   #86198f/#fff 8,24 · #92400e/#fff 7,09 (todos ≥4,5:1). */
+html.light .b360-adaptive-landing,
+[data-theme="light"] .b360-adaptive-landing {
+  --b360-ink: #0369a1;
+  --b360-blue: #0369a1;
+  --b360-iris: #6d28d9;
+  --b360-muted: #475569;
+}
+html.light
+  .b360-adaptive-landing
+  :is(.bh-n1-plate, .b360-copilot-panel, .b360-integration-card, .b360-platform-card)
+  :is(p, span, small, li),
+[data-theme="light"]
+  .b360-adaptive-landing
+  :is(.bh-n1-plate, .b360-copilot-panel, .b360-integration-card, .b360-platform-card)
+  :is(p, span, small, li) {
+  color: #334155;
+}
+
+/* Correção 003 (CI #1403): data-theme="light" vive no próprio elemento
+   .b360-adaptive-landing, não num ancestral — seletores anteriores não
+   casavam. Overrides diretos WCAG AA no tema claro. */
+.b360-adaptive-landing[data-theme="light"],
+.b360-adaptive-landing.light {
+  --b360-ink: #0369a1;
+  --b360-blue: #0369a1;
+  --b360-iris: #6d28d9;
+  --b360-muted: #475569;
+}
+.b360-adaptive-landing[data-theme="light"] .bh-n1-deal-name,
+.b360-adaptive-landing.light .bh-n1-deal-name {
+  color: #0369a1 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-copilot-top span,
+.b360-adaptive-landing.light .b360-copilot-top span {
+  color: #075985 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-copilot-card small,
+.b360-adaptive-landing.light .b360-copilot-card small {
+  color: #475569 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-copilot-deal-tag,
+.b360-adaptive-landing.light .b360-copilot-deal-tag {
+  color: #be185d !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-filter-pill.is-active,
+.b360-adaptive-landing.light .b360-filter-pill.is-active {
+  color: #155e75 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-gain-num,
+.b360-adaptive-landing.light .b360-gain-num {
+  color: #0369a1 !important;
+  opacity: 1 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-gain-pink .b360-gain-num,
+.b360-adaptive-landing.light .b360-gain-pink .b360-gain-num {
+  color: #be185d !important;
+  opacity: 1 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-gain-gold .b360-gain-num,
+.b360-adaptive-landing.light .b360-gain-gold .b360-gain-num {
+  color: #92400e !important;
+  opacity: 1 !important;
+}
+.b360-adaptive-landing[data-theme="light"] .b360-footer :is(p, span, div, a, button),
+.b360-adaptive-landing.light .b360-footer :is(p, span, div, a, button) {
+  color: #a8bdd6 !important;
+}
+
+/* Badge da marca no footer: fundo #b7bec9; #155e75 = 3,88:1 (axe v4),
+   #083344 (cyan-950) passa AA ≥4,5:1. */
+.b360-adaptive-landing[data-theme="light"] .b360-footer-col.brand span,
+.b360-adaptive-landing.light .b360-footer-col.brand span {
+  color: #083344 !important;
 }

@@ -28,8 +28,15 @@
 //   qualquer query.
 // - `save` faz merge: campo ausente, `''` ou contendo `••••` (máscara devolvida pelo GET)
 //   PRESERVA o valor atual. A única forma de remover é `clear`.
+// - Concorrência: `save`/`clear` serializam por tenant+provider com advisory lock transacional.
+//   O `@@unique([organizationId, userId, key])` NÃO basta: `userId` é null nestas linhas e, no
+//   Postgres, NULL é distinto em unique — duas gravações concorrentes criariam linhas duplicadas
+//   e a leitura divergiria. Os `update` reafirmam organizationId/userId/key e o count é verificado
+//   (0 = mudança concorrente, nunca sucesso silencioso). Leitura ordenada (createdAt, id): se já
+//   houver duplicata legada, a linha mais antiga vence de forma determinística em todo caminho.
 
-import type { Prisma } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import {
   INTEGRATION_SETTING_DEFINITIONS,
   type IntegrationProvider,
@@ -38,7 +45,7 @@ import {
 import { AppError } from '../../shared/middlewares/errorHandler.js';
 import { getTenantId, requestContext } from '../async-context.js';
 import { DECRYPTION_FAILED_MARKER, encryptField, tryDecryptField } from '../crypto/secretFields.js';
-import { prisma } from '../prisma.js';
+import { prisma, runInTransaction } from '../prisma.js';
 
 export type { IntegrationProvider } from '../../features/intelligence/services/universalConnectors.catalog.js';
 
@@ -80,6 +87,17 @@ export class UnknownIntegrationProviderError extends AppError {
 }
 
 /**
+ * Campo fora do catálogo do provider num `clear` parcial. Lançar é obrigatório: aceitar em
+ * silêncio faria o caller acreditar que removeu uma credencial que continua gravada.
+ */
+export class UnknownIntegrationFieldError extends AppError {
+  constructor(provider: string, fields: readonly string[]) {
+    super(`Campos desconhecidos para ${provider}: ${fields.join(', ')}`, 400);
+    this.name = 'UnknownIntegrationFieldError';
+  }
+}
+
+/**
  * A linha existe mas algum campo secreto não decifra. Distinto de "não configurado" de propósito:
  * quem recebe isto NÃO pode cair em fallback de plataforma — deve pedir reconfiguração.
  * A mensagem nunca carrega valor (só provider/campos).
@@ -102,6 +120,65 @@ export function isIntegrationConfigUnreadableError(
   err: unknown,
 ): err is IntegrationConfigUnreadableError {
   return err instanceof IntegrationConfigUnreadableError;
+}
+
+/**
+ * A linha lida deixou de casar com o escopo tenant/chave no momento do update (removida ou
+ * alterada concorrentemente). Lançar é obrigatório: reportar sucesso sem ter gravado esconderia
+ * divergência de credencial. A mensagem nunca carrega valor.
+ */
+export class IntegrationSettingsConcurrentChangeError extends Error {
+  constructor(provider: string) {
+    super(
+      `Credenciais de ${provider} mudaram concorrentemente durante a gravação. Recarregue e tente de novo.`,
+    );
+    this.name = 'IntegrationSettingsConcurrentChangeError';
+  }
+}
+
+/** Chave determinística do advisory lock por tenant+provider (bigint assinado p/ pg_advisory). */
+export function integrationSettingsLockKey(orgId: string, settingKey: string): string {
+  return createHash('sha256')
+    .update(`integration-settings:${orgId}:${settingKey}`)
+    .digest()
+    .readBigInt64BE(0)
+    .toString();
+}
+
+type SettingClient = Pick<PrismaClient, 'setting'>;
+
+async function withProviderLock<T>(
+  orgId: string,
+  settingKey: string,
+  fn: (tx: PrismaClient) => Promise<T>,
+): Promise<T> {
+  return runInTransaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${integrationSettingsLockKey(orgId, settingKey)}::bigint)`;
+      return fn(tx);
+    },
+    { organizationId: orgId },
+  );
+}
+
+/** Update reafirmando o escopo completo; count != 1 é mudança concorrente, nunca sucesso. */
+async function scopedUpdate(
+  client: SettingClient,
+  orgId: string,
+  provider: IntegrationProvider,
+  id: string,
+  value: Prisma.InputJsonObject,
+): Promise<void> {
+  const { count } = await client.setting.updateMany({
+    where: {
+      id,
+      organizationId: orgId,
+      userId: null,
+      key: INTEGRATION_SETTING_DEFINITIONS[provider].settingKey,
+    },
+    data: { value },
+  });
+  if (count !== 1) throw new IntegrationSettingsConcurrentChangeError(provider);
 }
 
 function assertTenant(orgId: string): void {
@@ -216,13 +293,15 @@ function toStatus(provider: IntegrationProvider, decoded: DecodedFields): Integr
   };
 }
 
-function findRow(orgId: string, provider: IntegrationProvider) {
-  return prisma.setting.findFirst({
+function findRow(orgId: string, provider: IntegrationProvider, client: SettingClient = prisma) {
+  return client.setting.findFirst({
     where: {
       organizationId: orgId,
       userId: null,
       key: INTEGRATION_SETTING_DEFINITIONS[provider].settingKey,
     },
+    // Determinístico mesmo com duplicata legada: a linha mais antiga é a canônica.
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, value: true, updatedAt: true },
   });
 }
@@ -234,11 +313,16 @@ async function findRows(orgId: string, providers: readonly IntegrationProvider[]
   if (keyToProvider.size === 0) return [];
   const rows = await prisma.setting.findMany({
     where: { organizationId: orgId, userId: null, key: { in: [...keyToProvider.keys()] } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true, key: true, value: true, updatedAt: true },
   });
+  // Primeira linha por provider vence (mesma regra de findRow); duplicata legada não diverge.
+  const seen = new Set<IntegrationProvider>();
   return rows.flatMap((row) => {
     const provider = keyToProvider.get(row.key);
-    return provider ? [{ ...row, provider }] : [];
+    if (!provider || seen.has(provider)) return [];
+    seen.add(provider);
+    return [{ ...row, provider }];
   });
 }
 
@@ -350,40 +434,45 @@ export async function save(
 ): Promise<{ updatedFields: string[] }> {
   const def = definitionFor(provider);
   assertTenant(orgId);
-  const existing = await findRow(orgId, provider);
-  const previous = asObject(existing?.value);
-  const next: Record<string, unknown> = { ...previous };
-  const updatedFields: string[] = [];
+  // Serializa find+merge+create/update por tenant+provider: sem o lock, duas gravações
+  // concorrentes sem linha prévia criariam duplicatas (unique não cobre userId null).
+  return withProviderLock(orgId, def.settingKey, async (tx) => {
+    const existing = await findRow(orgId, provider, tx);
+    const previous = asObject(existing?.value);
+    const next: Record<string, unknown> = { ...previous };
+    const updatedFields: string[] = [];
 
-  for (const field of def.fields) {
-    const isSecret = 'secret' in field && field.secret === true;
-    const incoming = patch[field.key];
-    const trimmed = typeof incoming === 'string' ? incoming.trim() : '';
-    if (!isPreserveSentinel(trimmed)) {
-      next[field.key] = isSecret ? encryptField(trimmed) : trimmed;
-      updatedFields.push(field.key);
-      continue;
+    for (const field of def.fields) {
+      const isSecret = 'secret' in field && field.secret === true;
+      const incoming = patch[field.key];
+      const trimmed = typeof incoming === 'string' ? incoming.trim() : '';
+      if (!isPreserveSentinel(trimmed)) {
+        next[field.key] = isSecret ? encryptField(trimmed) : trimmed;
+        updatedFields.push(field.key);
+        continue;
+      }
+      const prev = previous[field.key];
+      if (isSecret && typeof prev === 'string' && prev.length > 0) {
+        next[field.key] = encryptIfNeeded(prev);
+      }
     }
-    const prev = previous[field.key];
-    if (isSecret && typeof prev === 'string' && prev.length > 0) {
-      next[field.key] = encryptIfNeeded(prev);
-    }
-  }
 
-  const value = next as Prisma.InputJsonObject;
-  if (existing) {
-    await prisma.setting.update({ where: { id: existing.id }, data: { value } });
-  } else {
-    await prisma.setting.create({
-      data: { organizationId: orgId, key: def.settingKey, value },
-    });
-  }
-  return { updatedFields };
+    const value = next as Prisma.InputJsonObject;
+    if (existing) {
+      await scopedUpdate(tx, orgId, provider, existing.id, value);
+    } else {
+      await tx.setting.create({
+        data: { organizationId: orgId, userId: null, key: def.settingKey, value },
+      });
+    }
+    return { updatedFields };
+  });
 }
 
 /**
- * Única forma de remover credenciais. Sem `fields`, apaga a linha inteira; com `fields`, remove só
- * essas chaves (e apaga a linha se não sobrar nada).
+ * Única forma de remover credenciais. Sem `fields`, apaga todas as linhas do tenant+chave; com
+ * `fields` (só chaves do catálogo — desconhecida lança), remove essas chaves de TODAS as linhas,
+ * inclusive duplicatas legadas (e apaga a linha que ficar vazia).
  */
 export async function clear(
   orgId: string,
@@ -392,25 +481,45 @@ export async function clear(
 ): Promise<void> {
   const def = definitionFor(provider);
   assertTenant(orgId);
-  const existing = await findRow(orgId, provider);
-  if (!existing) return;
-  if (!fields || fields.length === 0) {
-    await prisma.setting.deleteMany({
-      where: { organizationId: orgId, userId: null, key: def.settingKey },
-    });
-    return;
+  if (fields && fields.length > 0) {
+    const known = new Set<string>(def.fields.map((f) => f.key));
+    const unknown = [...new Set(fields.filter((f) => !known.has(f)))];
+    if (unknown.length > 0) throw new UnknownIntegrationFieldError(provider, unknown);
   }
-  const next = { ...asObject(existing.value) };
-  for (const f of fields) delete next[f];
-  if (Object.keys(next).length === 0) {
-    await prisma.setting.deleteMany({
+  // Mesmo lock do save: clear concorrente com save não pode ressuscitar nem apagar pela metade.
+  await withProviderLock(orgId, def.settingKey, async (tx) => {
+    if (!fields || fields.length === 0) {
+      await tx.setting.deleteMany({
+        where: { organizationId: orgId, userId: null, key: def.settingKey },
+      });
+      return;
+    }
+    // TODAS as linhas do tenant+chave, não só a canônica: duplicata legada reteria o segredo
+    // "removido" e ele voltaria a valer se a linha canônica fosse apagada depois.
+    const rows = await tx.setting.findMany({
       where: { organizationId: orgId, userId: null, key: def.settingKey },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, value: true },
     });
-    return;
-  }
-  await prisma.setting.update({
-    where: { id: existing.id },
-    data: { value: next as Prisma.InputJsonObject },
+    for (const existing of rows) {
+      const next = { ...asObject(existing.value) };
+      let changed = false;
+      for (const f of fields) {
+        if (f in next) {
+          delete next[f];
+          changed = true;
+        }
+      }
+      if (!changed) continue;
+      if (Object.keys(next).length === 0) {
+        const { count } = await tx.setting.deleteMany({
+          where: { id: existing.id, organizationId: orgId, userId: null, key: def.settingKey },
+        });
+        if (count !== 1) throw new IntegrationSettingsConcurrentChangeError(provider);
+        continue;
+      }
+      await scopedUpdate(tx, orgId, provider, existing.id, next as Prisma.InputJsonObject);
+    }
   });
 }
 

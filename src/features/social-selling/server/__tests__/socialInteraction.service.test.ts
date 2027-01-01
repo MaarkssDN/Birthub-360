@@ -49,7 +49,7 @@ describe('SocialInteractionService.recordInteraction — timeline do CRM (RN-SOC
     });
 
     expect(leadFindFirstMock).toHaveBeenCalledWith({
-      where: { id: 'lead-1', organizationId: 'org-1' },
+      where: { id: 'lead-1', organizationId: 'org-1', deletedAt: null },
       select: { id: true },
     });
     expect(timelineEventCreateMock).toHaveBeenCalledWith({

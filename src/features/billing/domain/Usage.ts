@@ -74,4 +74,5 @@ export interface UsageRepository {
   groupByModel(organizationId: string, since: Date): Promise<UsageByModelRow[]>;
   groupByPrompt(organizationId: string, since: Date): Promise<UsageByPromptRow[]>;
   sumCostSince(organizationId: string, since: Date): Promise<number>;
+  countUnattributed(since: Date): Promise<number>;
 }

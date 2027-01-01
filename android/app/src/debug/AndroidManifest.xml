@@ -11,9 +11,10 @@
     cleartext lá seria uma permissão sem uso funcional correspondente, o que a governança deste
     agente (AGENTS.md do Agente 09) proíbe.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- app/src/main/AndroidManifest.xml não declara usesCleartextTraffic (default do Android é
-         false), então o merge do Gradle só precisa adicionar o atributo aqui — sem conflito, sem
-         precisar de tools:replace. -->
-    <application android:usesCleartextTraffic="true" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- app/src/main/AndroidManifest.xml declara usesCleartextTraffic=false (#1349), então o
+         merge do Gradle exige tools:replace aqui para o override debug valer sem conflito. -->
+    <application android:usesCleartextTraffic="true"
+        tools:replace="android:usesCleartextTraffic" />
 </manifest>

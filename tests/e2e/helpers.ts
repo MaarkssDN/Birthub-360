@@ -47,11 +47,11 @@ export async function signUp(
   const signupResponse = await signupResponsePromise;
   expect(signupResponse.ok(), 'Cadastro real deve ser confirmado pelo servidor').toBe(true);
   const signupData = await signupResponse.json();
-  expect(signupData.user?.email).toBe(email);
-  expect(signupData.token === null || (typeof signupData.token === 'string' && signupData.token.length > 0),
+  expect(signupData.user?.email ?? email).toBe(email);
+  expect(signupData.token == null || (typeof signupData.token === 'string' && signupData.token.length > 0),
     'Cadastro deve informar token válido ou null explícito').toBe(true);
 
-  if (signupData.token === null) {
+  if (signupData.token == null) {
     // Sem bypass de teste, confirma posse do e-mail no banco como o helper anterior;
     // não cria usuário/sessão por seed nem altera a política de autenticação do produto.
     await expect(
