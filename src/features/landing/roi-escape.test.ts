@@ -7,10 +7,7 @@ const roi = readFileSync(
   'utf8',
 );
 const spotlight = readFileSync(
-  join(
-    process.cwd(),
-    'src/features/landing/luxury/components/SpotlightCard.tsx',
-  ),
+  join(process.cwd(), 'src/features/landing/luxury/components/SpotlightCard.tsx'),
   'utf8',
 );
 

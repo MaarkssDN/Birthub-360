@@ -66,10 +66,7 @@ export function Act1Hero({ onOpenPrivateAccess }: Act1HeroProps) {
                 <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </MagneticButton>
 
-              <a
-                href="#tese"
-                className="lux-btn-secondary"
-              >
+              <a href="#tese" className="lux-btn-secondary">
                 <span>Compreender a Arquitetura</span>
               </a>
             </div>

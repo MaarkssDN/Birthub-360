@@ -47,7 +47,9 @@ describe('login contraste (id3924)', () => {
     expect(contrast('#94A3B8', '#0F172A')).toBeGreaterThanOrEqual(4.5);
     expect(login).not.toMatch(/(?<!dark:)placeholder:text-slate-400/);
     expect(login).not.toContain('dark:placeholder:text-slate-500');
-    expect(login.match(/placeholder:text-slate-500 dark:placeholder:text-slate-400/g)).toHaveLength(4);
+    expect(login.match(/placeholder:text-slate-500 dark:placeholder:text-slate-400/g)).toHaveLength(
+      4,
+    );
   });
 
   it('placeholder Act6 white/60 em vez de white/30', () => {

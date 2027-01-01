@@ -847,7 +847,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
               <h3>Empresa</h3>
               <ul className="lp-ft-links">
                 <li>
-                  <a href="/about" aria-label="Sobre a Birth Hub 360°">Sobre</a>
+                  <a href="/about" aria-label="Sobre a Birth Hub 360°">
+                    Sobre
+                  </a>
                 </li>
                 <li>
                   <a href="/careers">Carreiras</a>
@@ -867,7 +869,9 @@ export function Landing360({ initialScreen = 'intro' }: { initialScreen?: 'intro
                   <a href="/terms">Termos</a>
                 </li>
                 <li>
-                  <a href="/security" aria-label="Política de segurança">Segurança</a>
+                  <a href="/security" aria-label="Política de segurança">
+                    Segurança
+                  </a>
                 </li>
               </ul>
             </div>

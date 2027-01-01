@@ -1,14 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const hook = readFileSync(
-  'src/features/landing/pages/landing360/useLanding360Auth.ts',
-  'utf8',
-);
-const login = readFileSync(
-  'src/features/landing/pages/landing360/Landing360Login.tsx',
-  'utf8',
-);
+const hook = readFileSync('src/features/landing/pages/landing360/useLanding360Auth.ts', 'utf8');
+const login = readFileSync('src/features/landing/pages/landing360/Landing360Login.tsx', 'utf8');
 
 describe('abas do login — teclado (Leo 36, id4070)', () => {
   it('setas trocam a aba e movem o foco para ela (roving tabindex)', () => {

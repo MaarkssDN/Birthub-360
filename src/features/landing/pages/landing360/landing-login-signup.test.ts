@@ -19,6 +19,8 @@ describe('Landing360Login signup (gap id3737)', () => {
     expect(source).toContain("password.length > 0 ? 'password-strength' : null");
     expect(source).toContain("errorMessage ? 'auth-error-message' : null");
     // barras são decorativas; o nível textual (Fraca/Média/Forte/Excelente) é o conteúdo lido
-    expect(source).toContain('aria-hidden="true"\n                          className="grid grid-cols-4');
+    expect(source).toContain(
+      'aria-hidden="true"\n                          className="grid grid-cols-4',
+    );
   });
 });

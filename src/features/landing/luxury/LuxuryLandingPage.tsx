@@ -35,19 +35,19 @@ export function LuxuryLandingPage() {
         {/* ATO I: O Núcleo de Comando (Hero 3D WebGL) */}
         <Act1Hero onOpenPrivateAccess={scrollToPrivateAccess} />
 
-      {/* ATO II: A Dissonância Operacional (O Caos do Mercado) */}
-      <Act2Dissonance />
+        {/* ATO II: A Dissonância Operacional (O Caos do Mercado) */}
+        <Act2Dissonance />
 
-      {/* ATO III: A Singularidade 360º (Scrollytelling & 4 Quadrantes) */}
-      <Act3Singularity />
+        {/* ATO III: A Singularidade 360º (Scrollytelling & 4 Quadrantes) */}
+        <Act3Singularity />
 
-      {/* ATO IV: O Motor Tático (Enxame de IA & Interface Real) */}
-      <Act4TacticalEngine />
+        {/* ATO IV: O Motor Tático (Enxame de IA & Interface Real) */}
+        <Act4TacticalEngine />
 
-      {/* ATO V: O Índice de Soberania (Métricas & Conformidade) */}
-      <Act5SovereigntyMetrics />
+        {/* ATO V: O Índice de Soberania (Métricas & Conformidade) */}
+        <Act5SovereigntyMetrics />
 
-      {/* ATO VI: O Portal Privado (Acesso Reservado / CTA) */}
+        {/* ATO VI: O Portal Privado (Acesso Reservado / CTA) */}
         <Act6PrivatePortal />
       </main>
 

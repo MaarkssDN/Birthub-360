@@ -74,7 +74,6 @@ const PROOF_POINTS = [
 ] as const;
 
 export function Landing360V2() {
-
   return (
     <div className="min-h-screen bg-navy-900 font-body text-white antialiased">
       {/* ===================== NAV ===================== */}
@@ -105,118 +104,122 @@ export function Landing360V2() {
 
       {/* ===================== HERO ===================== */}
       <main>
-      <section className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-24">
-        <Reveal>
-          <Badge variant="default" className="mb-6">
-            Plataforma comercial completa
-          </Badge>
-        </Reveal>
-        <Reveal>
-          <h1 className="max-w-3xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-            Sua operação comercial,
-            <span className="text-gold-400"> inteira em um só lugar.</span>
-          </h1>
-        </Reveal>
-        <Reveal>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">
-            CRM, prospecção, voz, IA e automações integrados — com multi-tenancy e LGPD nativos.
-            Feito para equipes que precisam de previsibilidade, não de mais uma ferramenta.
-          </p>
-        </Reveal>
-        <Reveal>
-          <div className="mt-10 flex flex-wrap items-center gap-4">
-            <Button asChild variant="default" size="lg" className="group">
-              <Link to="/login">
-                Explorar a plataforma
-                <ArrowRight
-                  className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="border-white/15 bg-transparent text-white hover:bg-white/5"
-            >
-              <Link to="/login">Falar com vendas</Link>
-            </Button>
-          </div>
-        </Reveal>
-
-        {/* Proof points */}
-        <Reveal>
-          <ul className="mt-16 flex flex-wrap gap-x-8 gap-y-3">
-            {PROOF_POINTS.map(({ icon: Icon, label }) => (
-              <li key={label} className="flex items-center gap-2 text-sm text-slate-400">
-                <Icon className="h-4 w-4 text-gold-400" aria-hidden="true" />
-                {label}
-              </li>
-            ))}
-          </ul>
-        </Reveal>
-      </section>
-
-      {/* ===================== PILLARS ===================== */}
-      <section aria-labelledby="pillars-heading" className="border-t border-white/5 bg-navy-800/60">
-        <div className="mx-auto max-w-6xl px-6 py-24">
+        <section className="mx-auto max-w-6xl px-6 pb-24 pt-16 sm:pt-24">
           <Reveal>
-            <p className="text-sm font-medium uppercase tracking-widest text-gold-400">Pilares</p>
-            <h2
-              id="pillars-heading"
-              className="mt-3 max-w-2xl font-display text-3xl font-bold tracking-tight text-white sm:text-4xl"
-            >
-              Um ecossistema, não um amontoado de ferramentas.
-            </h2>
+            <Badge variant="default" className="mb-6">
+              Plataforma comercial completa
+            </Badge>
+          </Reveal>
+          <Reveal>
+            <h1 className="max-w-3xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
+              Sua operação comercial,
+              <span className="text-gold-400"> inteira em um só lugar.</span>
+            </h1>
+          </Reveal>
+          <Reveal>
+            <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate-300">
+              CRM, prospecção, voz, IA e automações integrados — com multi-tenancy e LGPD nativos.
+              Feito para equipes que precisam de previsibilidade, não de mais uma ferramenta.
+            </p>
+          </Reveal>
+          <Reveal>
+            <div className="mt-10 flex flex-wrap items-center gap-4">
+              <Button asChild variant="default" size="lg" className="group">
+                <Link to="/login">
+                  Explorar a plataforma
+                  <ArrowRight
+                    className="ml-2 h-4 w-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="border-white/15 bg-transparent text-white hover:bg-white/5"
+              >
+                <Link to="/login">Falar com vendas</Link>
+              </Button>
+            </div>
           </Reveal>
 
-          <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {PILLARS.map(({ icon: Icon, title, description }, i) => (
-              <li
-                key={title}
-                className={cn(
-                  'group h-full rounded-xl border border-white/10 bg-navy-800 p-6',
-                  'transition-colors duration-200 hover:border-gold-500/40',
-                )}
+          {/* Proof points */}
+          <Reveal>
+            <ul className="mt-16 flex flex-wrap gap-x-8 gap-y-3">
+              {PROOF_POINTS.map(({ icon: Icon, label }) => (
+                <li key={label} className="flex items-center gap-2 text-sm text-slate-400">
+                  <Icon className="h-4 w-4 text-gold-400" aria-hidden="true" />
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </Reveal>
+        </section>
+
+        {/* ===================== PILLARS ===================== */}
+        <section
+          aria-labelledby="pillars-heading"
+          className="border-t border-white/5 bg-navy-800/60"
+        >
+          <div className="mx-auto max-w-6xl px-6 py-24">
+            <Reveal>
+              <p className="text-sm font-medium uppercase tracking-widest text-gold-400">Pilares</p>
+              <h2
+                id="pillars-heading"
+                className="mt-3 max-w-2xl font-display text-3xl font-bold tracking-tight text-white sm:text-4xl"
               >
-                <Reveal className="h-full">
-                  <div className="grid h-10 w-10 place-items-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-400">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                  <h3 className="mt-4 font-display text-base font-semibold text-white">{title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-400">{description}</p>
-                  <span className="sr-only">
-                    Item {i + 1} de {PILLARS.length}
-                  </span>
-                </Reveal>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+                Um ecossistema, não um amontoado de ferramentas.
+              </h2>
+            </Reveal>
 
-      {/* ===================== CTA FINAL ===================== */}
-      <section className="mx-auto max-w-6xl px-6 py-24">
-        <Reveal>
-          <div className="rounded-2xl border border-gold-500/20 bg-gradient-to-br from-navy-800 to-navy-900 px-8 py-14 text-center sm:px-16">
-            <h2 className="mx-auto max-w-xl font-display text-3xl font-bold tracking-tight text-white">
-              Pronto para dar previsibilidade à sua receita?
-            </h2>
-            <p className="mx-auto mt-4 max-w-lg text-slate-300">
-              Comece com o Hub Central e ative os módulos que sua operação precisa — sem instalar
-              nada.
-            </p>
-            <Button asChild variant="default" size="lg" className="mt-8">
-              <Link to="/login">
-                Criar minha conta
-                <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
+            <ul className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {PILLARS.map(({ icon: Icon, title, description }, i) => (
+                <li
+                  key={title}
+                  className={cn(
+                    'group h-full rounded-xl border border-white/10 bg-navy-800 p-6',
+                    'transition-colors duration-200 hover:border-gold-500/40',
+                  )}
+                >
+                  <Reveal className="h-full">
+                    <div className="grid h-10 w-10 place-items-center rounded-lg border border-gold-500/25 bg-gold-500/10 text-gold-400">
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <h3 className="mt-4 font-display text-base font-semibold text-white">
+                      {title}
+                    </h3>
+                    <p className="mt-2 text-sm leading-relaxed text-slate-400">{description}</p>
+                    <span className="sr-only">
+                      Item {i + 1} de {PILLARS.length}
+                    </span>
+                  </Reveal>
+                </li>
+              ))}
+            </ul>
           </div>
-        </Reveal>
-      </section>
+        </section>
 
+        {/* ===================== CTA FINAL ===================== */}
+        <section className="mx-auto max-w-6xl px-6 py-24">
+          <Reveal>
+            <div className="rounded-2xl border border-gold-500/20 bg-gradient-to-br from-navy-800 to-navy-900 px-8 py-14 text-center sm:px-16">
+              <h2 className="mx-auto max-w-xl font-display text-3xl font-bold tracking-tight text-white">
+                Pronto para dar previsibilidade à sua receita?
+              </h2>
+              <p className="mx-auto mt-4 max-w-lg text-slate-300">
+                Comece com o Hub Central e ative os módulos que sua operação precisa — sem instalar
+                nada.
+              </p>
+              <Button asChild variant="default" size="lg" className="mt-8">
+                <Link to="/login">
+                  Criar minha conta
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </Reveal>
+        </section>
       </main>
 
       {/* ===================== FOOTER ===================== */}
