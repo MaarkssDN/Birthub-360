@@ -149,4 +149,119 @@ describe('withRetry (Agente 24 — Ivo)', () => {
     expect(delays).toEqual([0]);
     expect(DEFAULT_BACKOFF.baseMs).toBe(1000);
   });
+  it('maxAttempts NaN/Infinity não vira loop sem fim', async () => {
+    const { sleep } = recordingSleep();
+    const fn = vi.fn(async () => {
+      throw new Error('x');
+    });
+    await expect(withRetry(fn, { sleep, maxAttempts: Number.NaN, random: () => 0 })).rejects.toThrow('x');
+    expect(fn).toHaveBeenCalledTimes(3);
+  });
+
+  it('onExhausted que lança não mascara o erro original', async () => {
+    const { sleep } = recordingSleep();
+    await expect(
+      withRetry(
+        async () => {
+          throw new Error('causa raiz');
+        },
+        {
+          sleep,
+          maxAttempts: 2,
+          random: () => 0,
+          onExhausted: () => {
+            throw new Error('erro do hook');
+          },
+        },
+      ),
+    ).rejects.toThrow('causa raiz');
+  });
+
+  it('shouldRetry que lança não mascara o erro original nem força retry', async () => {
+    const { sleep } = recordingSleep();
+    const fn = vi.fn(async () => {
+      throw new Error('original');
+    });
+    await expect(
+      withRetry(fn, {
+        sleep,
+        maxAttempts: 5,
+        shouldRetry: () => {
+          throw new Error('classificador quebrado');
+        },
+      }),
+    ).rejects.toThrow('original');
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('withRetry default shouldRetry (classify)', () => {
+  it('erro permanente 400 não retenta por padrão', async () => {
+    const fn = vi.fn(async () => {
+      throw Object.assign(new Error('bad request'), { status: 400 });
+    });
+    await expect(withRetry(fn, { sleep: async () => {}, maxAttempts: 5 })).rejects.toThrow(
+      'bad request',
+    );
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  it('erro transitório 503 retenta por padrão', async () => {
+    const fn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status: 503 }))
+      .mockResolvedValue('ok');
+    await expect(withRetry(fn, { sleep: async () => {}, random: () => 0 })).resolves.toBe('ok');
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('withRetry respeita Retry-After como piso', () => {
+  it('429 com Retry-After espera pelo menos o piso', async () => {
+    const delays: number[] = [];
+    const fn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(Object.assign(new Error('rate'), { status: 429, retryAfter: 2 }))
+      .mockResolvedValue('ok');
+    await withRetry(fn, {
+      sleep: async (ms) => {
+        delays.push(ms);
+      },
+      random: () => 0,
+    });
+    expect(delays).toEqual([2000]);
+  });
+});
+
+describe('withRetry orçamento total maxElapsedMs', () => {
+  it('não agenda espera que estoura o orçamento e chama onExhausted', async () => {
+    let clock = 0;
+    const onExhausted = vi.fn();
+    const fn = vi.fn(async () => {
+      throw Object.assign(new Error('rate'), { status: 429, retryAfter: 60 });
+    });
+    await expect(
+      withRetry(fn, {
+        sleep: async () => {},
+        maxAttempts: 5,
+        maxElapsedMs: 10_000,
+        now: () => clock,
+        onExhausted,
+      }),
+    ).rejects.toThrow('rate');
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(onExhausted).toHaveBeenCalledOnce();
+    clock = 1;
+  });
+
+  it('dentro do orçamento retenta normalmente', async () => {
+    const fn = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(Object.assign(new Error('x'), { status: 503 }))
+      .mockResolvedValue('ok');
+    await expect(
+      withRetry(fn, { sleep: async () => {}, random: () => 0, maxElapsedMs: 60_000 }),
+    ).resolves.toBe('ok');
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
 });
