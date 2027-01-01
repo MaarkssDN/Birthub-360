@@ -8,8 +8,16 @@ let redis: EphemeralRedisInstance;
 let acquire: (org: string, run: string) => Promise<{ acquired: boolean; release: () => Promise<void>; renew: (ttl: number) => Promise<boolean> }>;
 
 beforeAll(async () => {
-  redis = await startRedisTestcontainer();
-  process.env.REDIS_URL = redis.redisUrl;
+  // CI já fornece REDIS_URL de serviço real: usar o mesmo Redis do lock.
+  // Sem REDIS_URL, sobe Redis efêmero via testcontainer (PC/Docker).
+  if (process.env.REDIS_URL) {
+    const { default: Redis } = await import('ioredis');
+    const client = new Redis(process.env.REDIS_URL, { maxRetriesPerRequest: 1 });
+    redis = { client, redisUrl: process.env.REDIS_URL, stop: async () => { await client.quit(); } } as EphemeralRedisInstance;
+  } else {
+    redis = await startRedisTestcontainer();
+    process.env.REDIS_URL = redis.redisUrl;
+  }
   const mod = await import('../../../../src/features/cadence/infra/RedisCadenceRunLock.js');
   acquire = (org, run) => mod.redisCadenceRunLock.acquire(org, run);
 }, 120_000);
