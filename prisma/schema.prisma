@@ -745,6 +745,28 @@ model Lead {
   @@index([savedSearchId])
   @@index([companyId])
   @@index([contactId])
+  // Cora 16 (P1-1/P1-3, migration 20261212220000_lead_scanner_indexes):
+  // scanners cross-tenant de Lead não têm organizationId no WHERE, então os
+  // índices org-liderados acima não servem e a varredura caía em Seq Scan.
+  // 1) Follow-up WhatsApp (followUp.worker.ts): lotes keyset
+  //    (lastInteraction, id) sobre status IN ('Lead Recebido', 'Qualificação (SDR)')
+  //    — rótulos físicos do enum via @map, não os nomes Prisma Lead_Recebido/
+  //    Qualificacao_SDR usados no código (correção Vera 12, 2026-12-12).
+  //    e deletedAt IS NULL. O predicado parcial vive só na migration SQL (a
+  //    DSL do Prisma não expressa WHERE parcial — mesmo precedente do
+  //    CadenceRun_leadId_idx); este @@index plano mapeia o nome real
+  //    "Lead_followup_scan_idx" para não virar drift não gerenciado. Mudar o
+  //    conjunto de status do scanner exige atualizar o predicado na migration.
+  //    NÃO rode `prisma db push` num banco novo sem aplicar as migrations:
+  //    sem elas o índice nasce sem o predicado (maior, mas funcional).
+  @@index([lastInteraction, id], map: "Lead_followup_scan_idx")
+  // 2) Retenção de landing (landingLeadRetention.worker.ts):
+  //    { source, status: 'Lead Recebido', updatedAt <= cutoff } take 100, sem
+  //    filtro de deletedAt — por isso este é geral, não parcial. Limita o
+  //    pior caso quando os elegíveis são raros (antes: Seq Scan até achar o
+  //    lote). Auto-anonimização por org já é servida por
+  //    (organizationId, status, funnel) e não depende deste índice.
+  @@index([status, updatedAt])
 }
 
 model Activity {

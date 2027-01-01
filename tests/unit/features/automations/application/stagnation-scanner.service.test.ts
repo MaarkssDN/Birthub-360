@@ -41,13 +41,13 @@ vi.mock('../../../../../src/lib/queue/deadLetter.js', () => ({
 const organizationFindMany = vi.fn();
 const automationFindMany = vi.fn();
 const leadFindMany = vi.fn();
-const auditLogFindFirst = vi.fn();
+const auditLogFindMany = vi.fn();
 vi.mock('../../../../../src/lib/prisma.js', () => ({
   prisma: {
     organization: { findMany: (...args: unknown[]) => organizationFindMany(...args) },
     automation: { findMany: (...args: unknown[]) => automationFindMany(...args) },
     lead: { findMany: (...args: unknown[]) => leadFindMany(...args) },
-    auditLog: { findFirst: (...args: unknown[]) => auditLogFindFirst(...args) },
+    auditLog: { findMany: (...args: unknown[]) => auditLogFindMany(...args) },
   },
 }));
 
@@ -81,7 +81,7 @@ beforeEach(() => {
   organizationFindMany.mockResolvedValue([]);
   automationFindMany.mockResolvedValue([]);
   leadFindMany.mockResolvedValue([]);
-  auditLogFindFirst.mockResolvedValue(null);
+  auditLogFindMany.mockResolvedValue([]);
   handleMock.mockResolvedValue(1);
 });
 
@@ -169,7 +169,7 @@ describe('runStagnationScan', () => {
         createdAt: lastInteraction,
       },
     ]);
-    auditLogFindFirst.mockResolvedValue(null);
+    auditLogFindMany.mockResolvedValue([]);
 
     const result = await runStagnationScan();
 
@@ -209,12 +209,22 @@ describe('runStagnationScan', () => {
         createdAt: lastInteraction,
       },
     ]);
-    auditLogFindFirst.mockResolvedValue({ id: 'audit-existing' });
+    auditLogFindMany.mockResolvedValue([
+      {
+        details: JSON.stringify({
+          entityId: 'lead-1',
+          status: 'success',
+          eventData: { streakKey: lastInteraction.toISOString() },
+        }),
+      },
+    ]);
 
     const result = await runStagnationScan();
 
     expect(handleMock).not.toHaveBeenCalled();
     expect(result.fired).toBe(0);
+    // P1-4 (Cora 16): uma única query de histórico por automação, não por lead.
+    expect(auditLogFindMany).toHaveBeenCalledTimes(1);
   });
 
   it('uma falha ao reavaliar uma automação não impede as demais automações/organizações', async () => {

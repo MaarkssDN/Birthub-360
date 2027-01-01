@@ -40,6 +40,8 @@ ou entra neste plano — nunca se suprime. Exclusão por pasta (blanket) proibid
 | organizationId da requisição | 6→0 | 13 | merge do #761 | Regra já ERROR; baseline protege o existente até o merge |
 | ai-voice-load-server (fora do escopo, 4 sites) | — | 60 + 99 | junto do PR-C | Exclusão explícita nomeada em `.semgrepignore` (ferramenta de carga, não produto); entra na revisão mensal com a condição de **nunca ser deployado** |
 
+Categoria B, atualização de 2026-12-14 (item 03/15, Cora 16): o bypass do scanner `followUp.worker.ts` (pré-existente, entrou pelo #746) passou a ser acusado como achado novo pelo baseline ao ser reescrito em lotes keyset no PR #825; supressão pontual justificada na linha (model `Lead` em `BYPASS_RLS_ALLOWED_MODELS`, select enxuto, trabalho por lead em contexto de tenant), dono 16 + revisão 13/99, revisão até 2027-03-14 junto do helper governado da categoria B. Não é baixa do inventário: o site segue contado até o helper existir.
+
 Categoria B, atualização de 2026-12-12: a leitura só dos ids de `Organization` sob bypass (descoberta
 de tenants) passou a ser exceção nomeada na própria regra, com fixtures `ok`/`ruleid`. Depende da
 revisão do Nilo (13). As demais leituras sob bypass dos workers continuam no inventário.
