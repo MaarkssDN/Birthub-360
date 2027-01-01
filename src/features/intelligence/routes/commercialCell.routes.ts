@@ -519,7 +519,7 @@ router.post(
         // Mesmo erro honesto que `defaultServiceFactory` de accountIntelligence.routes.ts — não
         // cair para um cliente Prisma sem escopo de tenant.
         res
-          .status(500)
+          .status(503)
           .json({ success: false, error: 'Contexto de organização não inicializado.' });
         return;
       }
