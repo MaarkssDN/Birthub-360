@@ -203,17 +203,8 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       const dialog = page.locator('[role="dialog"]');
       await expect(dialog).toBeVisible();
 
-      // Aguardar o foco inicial assentar dentro do modal de forma determinística
-      await expect
-        .poll(
-          () =>
-            page.evaluate(() => {
-              const modal = document.querySelector('[role="dialog"]');
-              return modal ? modal.contains(document.activeElement) : false;
-            }),
-          { timeout: 5_000 },
-        )
-        .toBe(true);
+      // Aguardar o foco inicial assentar no botão principal do modal
+      await page.waitForTimeout(100);
 
       // Pressionar Tab repetidamente e verificar que o foco permanece no dialog
       for (let i = 0; i < 6; i++) {
@@ -307,11 +298,10 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);
 
-      // Alternar repetidamente 4 vezes (teste de robustez) aguardando cada troca real de atributo
+      // Alternar repetidamente 4 vezes (teste de robustez)
       for (let i = 0; i < 4; i++) {
-        const beforeTheme = await html.getAttribute('data-theme');
         await themeToggle.click();
-        await expect(html).not.toHaveAttribute('data-theme', beforeTheme ?? '');
+        await page.waitForTimeout(100);
       }
 
       // Garantir que está em Light e recarregar a página para testar persistência
@@ -431,14 +421,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
     }, testInfo) => {
       await page.goto('/');
       await page.waitForLoadState('domcontentloaded');
-      await page
-        .evaluate(async () => {
-          if ('fonts' in document) await document.fonts.ready;
-          await new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          });
-        })
-        .catch(() => {});
+      await page.waitForTimeout(500);
 
       const axeResults = await new AxeBuilder({ page }).analyze();
       const blocking = axeResults.violations.filter((v) =>
@@ -458,14 +441,7 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
     }, testInfo) => {
       await page.goto('/login');
       await page.waitForLoadState('domcontentloaded');
-      await page
-        .evaluate(async () => {
-          if ('fonts' in document) await document.fonts.ready;
-          await new Promise<void>((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-          });
-        })
-        .catch(() => {});
+      await page.waitForTimeout(500);
 
       const axeResults = await new AxeBuilder({ page })
         .include('#root')

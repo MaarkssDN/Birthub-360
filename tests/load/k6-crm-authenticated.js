@@ -105,7 +105,6 @@ const SESSION_COOKIE_NAME = 'better-auth.session_token';
 // primeira vez contra a app real com um pool de 40 empresas para 400 leads (360 dos 400 POSTs de
 // seed voltaram 409). Com 1 empresa por lead essa colisão nunca acontece.
 const COMPANY_SEED_COUNT = 400;
-const COMPANY_SEED_BATCH_SIZE = 20;
 const LEAD_SEED_COUNT = 400;
 const LEAD_SEED_BATCH_SIZE = 20;
 
@@ -178,47 +177,28 @@ export function setup() {
   }
   const headers = jsonHeaders(cookie);
 
-  // Seed de empresas em lotes de COMPANY_SEED_BATCH_SIZE (paralelo dentro do lote, sequencial
-  // entre lotes) — evita rajada unica de 400 conexoes simultaneas contra o pool do Postgres (max 20)
-  // e o event loop do Node, que causava falha total no setup (exit 107) e pressao de GC/pool na fase
-  // de medicao (exit 99 intermitente em CI).
-  const companyIds = [];
-  let firstCompanyFailure = null;
-  for (let batchStart = 0; batchStart < COMPANY_SEED_COUNT; batchStart += COMPANY_SEED_BATCH_SIZE) {
-    const companyRequests = [];
-    for (
-      let i = batchStart;
-      i < Math.min(batchStart + COMPANY_SEED_BATCH_SIZE, COMPANY_SEED_COUNT);
-      i++
-    ) {
-      companyRequests.push([
-        'POST',
-        `${baseUrl}/api/companies`,
-        JSON.stringify({
-          legalName: `K6 Load Empresa ${i} LTDA`,
-          tradeName: `K6 Load ${i}`,
-          segment: i % 3 === 0 ? 'Logística' : i % 3 === 1 ? 'Varejo' : 'Indústria',
-        }),
-        { headers, tags: { endpoint: 'setup_seed_company' } },
-      ]);
-    }
-    const batchResponses = http.batch(companyRequests);
-    for (const res of batchResponses) {
-      if (res.status === 201) {
-        companyIds.push(res.json('data.id'));
-      } else if (!firstCompanyFailure) {
-        firstCompanyFailure = `status=${res.status} body=${String(res.body).slice(0, 300)}`;
-      }
-    }
+  // Seed de empresas (paralelo, em lotes) — dados reais criados via API autenticada, nao INSERT
+  // direto, para que o seed em si tambem passe pela mesma validacao/RLS que a fase de medicao.
+  const companyRequests = [];
+  for (let i = 0; i < COMPANY_SEED_COUNT; i++) {
+    companyRequests.push([
+      'POST',
+      `${baseUrl}/api/companies`,
+      JSON.stringify({
+        legalName: `K6 Load Empresa ${i} LTDA`,
+        tradeName: `K6 Load ${i}`,
+        segment: i % 3 === 0 ? 'Logística' : i % 3 === 1 ? 'Varejo' : 'Indústria',
+      }),
+      { headers, tags: { endpoint: 'setup_seed_company' } },
+    ]);
   }
+  const companyResponses = [];   for (let s = 0; s < companyRequests.length; s += 25) {     companyResponses.push(...http.batch(companyRequests.slice(s, s + 25)));   }   const firstSeedFailure = companyResponses.find((res) => res.status !== 201);   if (firstSeedFailure) {     console.error(`Seed empresa falhou: status=${firstSeedFailure.status} body=${String(firstSeedFailure.body).slice(0, 500)}`);   }
+  const companyIds = companyResponses
+    .filter((res) => res.status === 201)
+    .map((res) => res.json('data.id'));
 
-  if (firstCompanyFailure) {
-    console.error(`Seed de empresas teve falhas (criadas=${companyIds.length}): ${firstCompanyFailure}`);
-  }
   if (companyIds.length === 0) {
-    throw new Error(
-      `Seed de empresas falhou completamente — nenhuma empresa criada em setup() (${firstCompanyFailure ?? 'sem detalhe'}).`,
-    );
+    throw new Error('Seed de empresas falhou completamente — nenhuma empresa criada em setup().');
   }
 
   // Seed de leads em lotes de LEAD_SEED_BATCH_SIZE (paralelo dentro do lote, sequencial entre

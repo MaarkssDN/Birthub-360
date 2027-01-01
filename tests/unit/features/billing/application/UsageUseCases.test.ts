@@ -2,7 +2,7 @@
  * Cobre a agregação de consumo de IA — a segunda ressalva: a tela só mostraria dados depois que
  * houvesse chamadas gravadas com a coluna de tenant, então nada disso tinha sido exercitado.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UsageUseCases } from '@/features/billing/application/UsageUseCases';
 import type {
   UsageRepository,
@@ -32,16 +32,8 @@ let repo: UsageRepository;
 let useCases: UsageUseCases;
 
 beforeEach(() => {
-  // Fixa relógio ao meio-dia UTC para evitar flakiness de virada de dia entre 00:00 e 01:59 UTC
-  // quando horasAtras(2) cairia no dia anterior ao bucket "hoje" (daily.at(-1)).
-  vi.useFakeTimers();
-  vi.setSystemTime(new Date('2026-12-15T15:00:00.000Z'));
   repo = buildFakeRepository();
   useCases = new UsageUseCases(repo);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
 });
 
 describe('UsageUseCases.summary', () => {
