@@ -61,6 +61,7 @@ import http from 'k6/http';
 import { check, sleep, group } from 'k6';
 
 export const options = {
+  summaryTrendStats: ['avg', 'min', 'med', 'max', 'p(50)', 'p(95)', 'p(99)', 'count'],
   scenarios: {
     // Aquecimento fora do SLO: a primeira leva (pool do Postgres, JIT, sessao) puxa p95/p99
     // sem representar o regime estavel que docs/SRE.md 1.2 mede.
@@ -301,4 +302,20 @@ export default function (data) {
   });
 
   sleep(1);
+}
+
+const ROUTES = ['leads_list', 'companies_list', 'activity_create'];
+export function extractP99(data) {
+  const out = {};
+  for (const route of ROUTES) {
+    const key = `http_req_duration{endpoint:${route},scenario:measure}`;
+    const values = data?.metrics?.[key]?.values ?? {};
+    out[route] = { p50: values['p(50)'] ?? null, p95: values['p(95)'] ?? null,
+      p99: values['p(99)'] ?? null, max: values.max ?? null, count: values.count ?? null };
+  }
+  return out;
+}
+export function handleSummary(data) {
+  return { 'k6-crm-p99.json': JSON.stringify(
+    { generatedBy: 'handleSummary', routes: extractP99(data) }, null, 2) };
 }

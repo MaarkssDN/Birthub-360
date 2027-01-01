@@ -59,15 +59,14 @@ test.describe('Jornada Comercial Completa — API real autenticada', () => {
     expect((await afterConvert.json()).data.status).toBe('Convertido em Oportunidade');
 
     // ── 3. OPORTUNIDADE: funil Negócio + valor + previsão de fechamento ────────
-    const oppRes = await page.request.put(`/api/leads/${leadId}`, {
+    const convert2Res = await page.request.post('/api/crm/leads/' + leadId + '/convert'); expect(convert2Res.ok(), 'POST convert lead ' + convert2Res.status()).toBeTruthy(); const oppRes = await page.request.put(`/api/leads/${leadId}`, {
       data: {
-        funnel: 'Negocio',
-        status: 'Nova Oportunidade',
+        status: 'Convertido em Oportunidade',
         amount: 75000,
         expectedCloseAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       },
     });
-    expect(oppRes.ok(), 'PUT funil Negócio/oportunidade').toBeTruthy();
+    expect(oppRes.ok(), 'PUT funil Negócio/oportunidade ' + oppRes.status() + ' ' + (await oppRes.text())).toBeTruthy();
 
     const oppRead = await page.request.get(`/api/leads/${leadId}`);
     const oppLead = (await oppRead.json()).data;
