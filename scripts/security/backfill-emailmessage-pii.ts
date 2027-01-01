@@ -101,16 +101,19 @@ async function main() {
           const encrypted = encryptRow(row);
           migrated++;
           if (dryRun) continue;
+          // `WHERE id = $1 AND "organizationId" = $6` — defesa em profundidade (RLS já
+          // restringe à organização corrente, mesmo padrão do backfill de Contact).
           await client.query(
             `UPDATE "EmailMessage"
                 SET "fromEmail" = $2, "toEmail" = $3, subject = $4, body = $5
-              WHERE id = $1`,
+              WHERE id = $1 AND "organizationId" = $6`,
             [
               row.id,
               encrypted.fromEmail ?? row.fromEmail,
               encrypted.toEmail ?? row.toEmail,
               encrypted.subject ?? row.subject,
               encrypted.body ?? row.body,
+              org.id,
             ],
           );
         }
