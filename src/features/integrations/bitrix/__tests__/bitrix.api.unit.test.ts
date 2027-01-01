@@ -20,9 +20,11 @@ describe('bitrixApi', () => {
         {
           id: 'conn-1',
           label: 'Bitrix CRM SP',
-          webhookUrl: 'https://b24.test/rest/1',
-          createdAt: '2026-01-01T00:00:00.000Z',
+          portalDomain: 'b24.test',
+          webhookReceiverUrl: 'https://app.test/api/integrations/bitrix/webhook/conn-1',
+          hasWebhookSecret: true,
           inboundEventsEnabled: true,
+          lastImportedAt: null,
         },
       ];
       vi.mocked(api.get).mockResolvedValueOnce(mockConnections);
@@ -31,6 +33,8 @@ describe('bitrixApi', () => {
 
       expect(api.get).toHaveBeenCalledWith('/api/bitrix/connections');
       expect(result).toEqual(mockConnections);
+      // A URL do webhook é a credencial: nunca pode voltar para o cliente.
+      expect(result[0]).not.toHaveProperty('webhookUrl');
     });
 
     it('deve desempacotar res.data quando o backend retorna envelope { data: [...] }', async () => {
@@ -38,9 +42,11 @@ describe('bitrixApi', () => {
         {
           id: 'conn-2',
           label: 'Bitrix CRM RJ',
-          webhookUrl: 'https://b24.test/rest/2',
-          createdAt: '2026-01-02T00:00:00.000Z',
+          portalDomain: null,
+          webhookReceiverUrl: 'https://app.test/api/integrations/bitrix/webhook/conn-2',
+          hasWebhookSecret: false,
           inboundEventsEnabled: false,
+          lastImportedAt: '2026-01-02T00:00:00.000Z',
         },
       ];
       vi.mocked(api.get).mockResolvedValueOnce({ data: mockConnections });
