@@ -104,6 +104,10 @@ const envSchema = z
     // Limite do agendamento público /api/calendar/book, por IP — 10/15min contém scraping
     // de slots e spam de reservas sem atrapalhar um convidado real.
     PUBLIC_BOOKING_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+    // Limite dedicado do POST /api/integrations/external-crm/:id/test, por tenant+usuário —
+    // cada teste dispara chamada autenticada ao CRM externo com a credencial do tenant;
+    // 10/15min é folgado para validar conexão e contém abuso/enumeração de credenciais.
+    EXTERNAL_CRM_TEST_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
     // Organização dona dos leads da landing institucional. O endpoint público NÃO aceita
     // tenantId/organizationId do cliente — só este valor, configurado no servidor, resolve o
     // tenant. Sem ele o POST responde 503 (fail-closed). Use o id (cuid) da Organization, não um
