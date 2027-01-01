@@ -3,6 +3,7 @@ import path from 'node:path';
 // Named exports apenas (sem `export default`/`export =` no .d.ts do pacote) — mesmo padrão de
 // extractionFiles.ts.
 import * as ExcelJS from 'exceljs';
+import { logger } from '../../../../lib/logger.js';
 import { sanitizeCsvCell } from './extractionFiles.js';
 
 /**
@@ -21,7 +22,13 @@ import { sanitizeCsvCell } from './extractionFiles.js';
 export interface EntitySpoolWriter {
   /** Acrescenta uma página de registros ao spool (JSONL — uma linha por registro). */
   append(rows: Record<string, unknown>[]): Promise<void>;
-  /** Fecha o arquivo e devolve metadados do spool (caminho + contagem real de linhas gravadas). */
+  /**
+   * Fecha o arquivo e devolve metadados do spool (caminho + contagem real de linhas gravadas).
+   * Faz `sync()` antes de fechar (1×/entidade): após o close, as páginas contadas estão
+   * duráveis em disco. Janela residual: crash ANTES do close pode perder páginas já
+   * contadas no progresso — a retomada detecta a divergência via `inspectEntitySpool`
+   * e refaz a entidade (integridade preservada, custo é re-extração).
+   */
   close(): Promise<{ spoolPath: string; rowCount: number }>;
   /** Descarta o spool (cancelamento/falha) — remove o arquivo parcial do disco. */
   discard(): Promise<void>;
@@ -57,6 +64,27 @@ function spoolFilePath(organizationId: string, runId: string, entity: string): s
  * spool do segmento anterior sem truncar — usado só quando o cursor já avançou além das
  * páginas gravadas, para a retomada não duplicar registros no arquivo final.
  */
+/**
+ * Inspeciona o spool persistido de uma entidade (retomada após restart): conta as linhas
+ * JSON válidas em disco. `exists:false` quando não há arquivo. Quem chama só retoma se
+ * `rowCount` bater exatamente com o progresso persistido — divergência (escrita parcial,
+ * arquivo removido, outro processo) força refazer a entidade, nunca duplicar/pular.
+ */
+export async function inspectEntitySpool(
+  organizationId: string,
+  runId: string,
+  entity: string,
+): Promise<{ exists: boolean; rowCount: number; spoolPath: string }> {
+  const filePath = spoolFilePath(organizationId, runId, entity);
+  let rowCount = 0;
+  try {
+    for await (const _row of iterateSpoolRows(filePath)) rowCount++;
+  } catch {
+    return { exists: false, rowCount: 0, spoolPath: filePath };
+  }
+  return { exists: true, rowCount, spoolPath: filePath };
+}
+
 export async function openEntitySpoolWriter(
   organizationId: string,
   runId: string,
@@ -85,15 +113,34 @@ export async function openEntitySpoolWriter(
     async close() {
       if (closed) return { spoolPath: filePath, rowCount };
       closed = true;
-      await handle.close();
+      // sync antes do close: sem ele, crash do SO pode perder páginas já contadas e a
+      // retomada refaz a entidade inteira. Erro de sync propaga (close no finally não
+      // vaza o handle) — quem chama não pode tratar o spool como durável.
+      try {
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
       return { spoolPath: filePath, rowCount };
     },
     async discard() {
+      // Não lança (cancelamento/falha não pode virar outra falha), mas erro aqui deixa PII
+      // residual em disco — precisa ser visível com org/run/entidade, nunca engolido em silêncio.
       if (!closed) {
         closed = true;
-        await handle.close().catch(() => undefined);
+        await handle.close().catch((err) => {
+          logger.error(
+            { err, organizationId, runId, entity },
+            '[bitrix] Falha ao fechar spool no descarte — arquivo parcial pode restar em disco',
+          );
+        });
       }
-      await fs.rm(filePath, { force: true }).catch(() => undefined);
+      await fs.rm(filePath, { force: true }).catch((err) => {
+        logger.error(
+          { err, organizationId, runId, entity },
+          '[bitrix] Falha ao remover spool descartado — PII residual em disco até expurgo/exclusão da run',
+        );
+      });
     },
   };
 }

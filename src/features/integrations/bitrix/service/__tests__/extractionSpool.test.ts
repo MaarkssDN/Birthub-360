@@ -1,7 +1,11 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../../../../../lib/logger.js', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
+}));
 
 // ONDA-022/P1-03 item 5 — testes do spool incremental em disco que substituiu o acúmulo de
 // todas as linhas em memória na extração Bitrix. Usa filesystem real em tmpdir (mesmo padrão
@@ -40,6 +44,31 @@ describe('extractionSpool — escrita incremental JSONL', () => {
     expect(JSON.parse(lines[0])).toEqual({ ID: '1', NAME: 'Ana' });
   });
 
+  it('close faz sync 1× antes de fechar, sem mudar rowCount nem conteúdo', async () => {
+    const { openEntitySpoolWriter } = await import('../extractionSpool.js');
+    // Espiona o protótipo de FileHandle (mesma classe do handle interno do writer).
+    const probe = await fs.open(path.join(TMP_ROOT, 'sync-probe.tmp'), 'w');
+    const proto = Object.getPrototypeOf(probe) as { sync: () => Promise<void> };
+    await probe.close();
+    const syncSpy = vi.spyOn(proto, 'sync');
+    try {
+      const spool = await openEntitySpoolWriter(ORG, RUN, 'sync-close');
+      await spool.append([{ ID: '1' }, { ID: '2' }]);
+      expect(syncSpy).not.toHaveBeenCalled();
+      const meta = await spool.close();
+      expect(syncSpy).toHaveBeenCalledTimes(1);
+      expect(meta.rowCount).toBe(2);
+      const raw = await fs.readFile(meta.spoolPath, 'utf8');
+      expect(raw.trim().split('\n')).toHaveLength(2);
+      // Segundo close é idempotente: sem novo sync, mesma contagem.
+      const again = await spool.close();
+      expect(syncSpy).toHaveBeenCalledTimes(1);
+      expect(again.rowCount).toBe(2);
+    } finally {
+      syncSpy.mockRestore();
+    }
+  });
+
   it('iterateSpoolRows lê registros sem carregar o arquivo inteiro (linhas grandes)', async () => {
     const { openEntitySpoolWriter, iterateSpoolRows } = await import('../extractionSpool.js');
     const spool = await openEntitySpoolWriter(ORG, RUN, 'deal');
@@ -68,6 +97,24 @@ describe('extractionSpool — escrita incremental JSONL', () => {
     await expect(fs.stat(partialPath)).rejects.toThrow();
   });
 
+  it('discard que falha ao remover loga org/run/entidade e não lança (PII residual visível)', async () => {
+    const { openEntitySpoolWriter } = await import('../extractionSpool.js');
+    const { logger } = await import('../../../../../lib/logger.js');
+    vi.mocked(logger.error).mockClear();
+    const spool = await openEntitySpoolWriter(ORG, RUN, 'contact');
+    await spool.append([{ ID: '1' }]);
+    // Troca o arquivo por diretório: fs.rm sem recursive falha, como permissão/FS falharia.
+    const spoolPath = path.join(TMP_ROOT, ORG, RUN, 'spool', 'contact.jsonl');
+    await fs.rm(spoolPath, { force: true });
+    await fs.mkdir(spoolPath);
+    await expect(spool.discard()).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ organizationId: ORG, runId: RUN, entity: 'contact' }),
+      expect.stringContaining('PII residual'),
+    );
+    await fs.rm(spoolPath, { recursive: true, force: true });
+  });
+
   it('retomada append preserva o segmento anterior e soma rowCount sem duplicar', async () => {
     const { openEntitySpoolWriter, iterateSpoolRows } = await import('../extractionSpool.js');
     const first = await openEntitySpoolWriter(ORG, RUN, 'company');
@@ -85,6 +132,16 @@ describe('extractionSpool — escrita incremental JSONL', () => {
     const ids: string[] = [];
     for await (const row of iterateSpoolRows(meta.spoolPath)) ids.push(String(row.ID));
     expect(ids).toEqual(['1', '2', '3']);
+  });
+
+  it('inspectEntitySpool conta linhas válidas e reporta ausência sem lançar', async () => {
+    const { inspectEntitySpool } = await import('../extractionSpool.js');
+    const present = await inspectEntitySpool(ORG, RUN, 'company');
+    expect(present.exists).toBe(true);
+    expect(present.rowCount).toBe(3);
+    const absent = await inspectEntitySpool(ORG, RUN, 'entidade-inexistente');
+    expect(absent.exists).toBe(false);
+    expect(absent.rowCount).toBe(0);
   });
 });
 
