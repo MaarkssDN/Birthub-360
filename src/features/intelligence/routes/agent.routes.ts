@@ -442,7 +442,10 @@ router.get('/golden-dataset/summary', async (_req: Request, res: Response, next:
   }
 });
 
-router.post('/swarm/learn', async (req, res, next) => {
+// HUGO22: mutação (dispara reflexão LLM e cria versão pendente) — mesmo gate de
+// escrita de /tts, /swarm/mission, /swarm/learn/approve|reject. Sem ele, VISUALIZADOR
+// (somente leitura) executava a rota.
+router.post('/swarm/learn', writeRoles, async (req, res, next) => {
   try {
     // userId/organizationId vêm da sessão autenticada, nunca do body — do contrário qualquer
     // usuário logado poderia passar o organizationId de outro tenant e ler o AuditLog dele
@@ -505,6 +508,9 @@ const learningRollbackSchema = z.object({
 
 router.post(
   '/swarm/learn/rollback',
+  // HUGO22: rollback muda o comportamento ativo do perfil — mutação, mesmo gate
+  // de escrita das rotas irmãs approve/reject.
+  writeRoles,
   validateRequest(learningRollbackSchema),
   async (req: Request, res: Response, next: NextFunction) => {
     try {
