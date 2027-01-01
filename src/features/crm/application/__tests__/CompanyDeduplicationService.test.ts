@@ -1256,7 +1256,7 @@ describe('porte #1127 — adaptações sobre a main (tenant/hardening)', () => {
     );
   });
 
-  it('trilha trunca em 5000 IDs com flag e captura Note com escopo pelo pai', async () => {
+  it('trilha trunca em 5000 IDs com flag (captura para no teto; Note não é lida)', async () => {
     companyFindMany.mockResolvedValue([
       {
         id: 'a-survivor',
@@ -1289,10 +1289,48 @@ describe('porte #1127 — adaptações sobre a main (tenant/hardening)', () => {
     };
     expect(audit.afterState.reassignedIdsTruncated).toBe(true);
     expect(audit.afterState.reassignedIds.contact['a-dup']).toHaveLength(5000);
+    // contact (1ª relação) já estoura o teto: a captura para de propósito —
+    // trilha truncada é rejeitada no unmerge, ler mais IDs seria inútil.
+    // A captura de Note com escopo pelo pai é provada no teste seguinte,
+    // sem truncamento.
+    expect(noteFindMany).not.toHaveBeenCalled();
+  });
+
+  it('captura Note com escopo pelo pai na trilha (sem truncamento)', async () => {
+    companyFindMany.mockResolvedValue([
+      {
+        id: 'a-survivor',
+        legalName: 'Acme LTDA',
+        tradeName: 'Acme',
+        cnpj: '11222333000181',
+        enrichmentStatus: 'Enriquecido',
+        createdAt: new Date('2026-01-01'),
+      },
+      {
+        id: 'a-dup',
+        legalName: 'Acme LTDA',
+        tradeName: 'Acme',
+        cnpj: '11222333000181',
+        enrichmentStatus: 'Pendente',
+        createdAt: new Date('2026-02-01'),
+      },
+    ]);
+    noteFindMany.mockResolvedValue([{ id: 'note-1', companyId: 'a-dup' }]);
+
+    await new CompanyDeduplicationService().deduplicate('org-1');
+
     expect(noteFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { companyId: { in: ['a-dup'] }, company: { organizationId: 'org-1' } },
       }),
     );
+    const audit = auditLog.mock.calls[0][0] as {
+      afterState: {
+        reassignedIds: Record<string, Record<string, string[]>>;
+        reassignedIdsTruncated: boolean;
+      };
+    };
+    expect(audit.afterState.reassignedIdsTruncated).toBe(false);
+    expect(audit.afterState.reassignedIds.note['a-dup']).toEqual(['note-1']);
   });
 });

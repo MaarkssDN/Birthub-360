@@ -759,9 +759,12 @@ describe('FIX-DEDUP-46: critério de sobrevivente do lead determinístico', () =
 describe('FIX-DEDUP-JADE-20261215 — atomicidade, escalares e auditoria do merge', () => {
   it('preenche só campos vazios do sobrevivente, une tags/customFields, não sobrescreve conflito e grava LEAD_MERGE com ator e snapshot', async () => {
     leadGroupBy.mockResolvedValue([{ contactId: 'contact-1' }]);
+    // contactId nas linhas: a revalidação anti-TOCTOU exige a linha fresca ainda
+    // no mesmo contato (forma limpa) — sem ele o grupo é pulado como stale.
     leadFindMany.mockResolvedValue([
       {
         id: 'survivor',
+        contactId: 'contact-1',
         amount: 5000,
         currency: 'BRL',
         title: null,
@@ -772,6 +775,7 @@ describe('FIX-DEDUP-JADE-20261215 — atomicidade, escalares e auditoria do merg
       },
       {
         id: 'dup-1',
+        contactId: 'contact-1',
         amount: 100,
         currency: 'BRL',
         title: 'Título do duplicado',
