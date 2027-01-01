@@ -25,7 +25,18 @@ vi.mock('@/lib/prisma', () => ({
       create: (...args: [{ data: Record<string, unknown> }]) => createOmieMock(...args),
       findFirst: (...args: [{ where: { id: string; organizationId: string } }]) =>
         findFirstOmieMock(...args),
-      findMany: () => Promise.resolve(omieStore),
+      findMany: (args?: { where?: { organizationId?: string } }) =>
+        Promise.resolve(
+          args?.where?.organizationId
+            ? omieStore.filter((c) => c.organizationId === args.where?.organizationId)
+            : omieStore,
+        ),
+      update: (args: { where: { id: string }; data: Record<string, unknown> }) => {
+        const record = omieStore.find((c) => c.id === args.where.id);
+        if (!record) return Promise.reject(new Error('record not found'));
+        Object.assign(record, args.data);
+        return Promise.resolve(record);
+      },
       deleteMany: (args: { where: { id: string; organizationId: string } }) => {
         const before = omieStore.length;
         omieStore = omieStore.filter(
@@ -419,5 +430,36 @@ describe('validação de contato antes da rede (58 ELISA, 6ª frente)', () => {
       }),
     ).rejects.toThrow(/E-mail inválido/);
     expect(fetchWithTimeoutMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('connectOmie idempotente por tenant+appKey (58 ELISA, 2027-01-01)', () => {
+  it('repetir o connect com a mesma appKey não duplica e atualiza o segredo', async () => {
+    fetchWithTimeoutMock.mockResolvedValue(jsonResponse(200, { clientes_encontrados: [] }));
+
+    const first = await connectOmie(ORG_ID, {
+      label: 'Omie matriz',
+      appKey: 'valid-key-1234',
+      appSecret: 'secret-antigo',
+    });
+    const second = await connectOmie(ORG_ID, {
+      appKey: 'valid-key-1234',
+      appSecret: 'secret-rotacionado',
+    });
+
+    expect(second.id).toBe(first.id);
+    expect(second.label).toBe('Omie matriz');
+    expect(omieStore).toHaveLength(1);
+    expect(omieStore[0].appSecret).toBe('secret-rotacionado');
+  });
+
+  it('mesma appKey em outro tenant cria conexão separada (isolamento)', async () => {
+    fetchWithTimeoutMock.mockResolvedValue(jsonResponse(200, { clientes_encontrados: [] }));
+
+    const a = await connectOmie(ORG_ID, { appKey: 'valid-key-1234', appSecret: 's1' });
+    const b = await connectOmie('org-outra', { appKey: 'valid-key-1234', appSecret: 's2' });
+
+    expect(b.id).not.toBe(a.id);
+    expect(omieStore).toHaveLength(2);
   });
 });
