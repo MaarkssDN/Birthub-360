@@ -125,4 +125,26 @@ describe('Isolamento de dono da fila offline (A→B)', () => {
 
     service.destroy();
   });
+
+  it('expurgo invocado já sob sessão B remove só itens de B e preserva quarentena de A', async () => {
+    const request = vi.fn(async () => ({ id: 'real_4' }));
+    const service = makeService(request);
+    await service.ready;
+
+    loginAs('user-a');
+    const itemA = await service.enqueueCreateLead({ name: 'Lead da conta A' });
+    offlineScopeGuard.invalidate();
+    loginAs('user-b');
+    await service.enqueueCreateLead({ name: 'Lead da conta B' });
+
+    await service.clearQueue();
+    expect(service.getQueue().map((i) => i.id)).toEqual([itemA.id]);
+
+    // Expurgo total continua sendo o do logout (guarda invalidada).
+    offlineScopeGuard.invalidate();
+    await service.clearQueue();
+    expect(service.getQueue()).toHaveLength(0);
+
+    service.destroy();
+  });
 });
