@@ -47,15 +47,18 @@ searchQueueEvents?.on('failed', ({ jobId, failedReason }) => {
 export function organizationIdFromSearchJob(jobData: unknown): string | null {
   const docs = (jobData as { data?: unknown } | null)?.data;
   if (!Array.isArray(docs) || docs.length === 0) return null;
-  const orgs = new Set(
-    docs
-      .map((doc) =>
-        doc && typeof doc === 'object'
-          ? (doc as { organizationId?: unknown }).organizationId
-          : undefined,
-      )
-      .filter((org): org is string => typeof org === 'string' && org.length > 0),
-  );
+  // Fail-closed: TODOS os documentos precisam declarar a mesma organização.
+  // Documento sem organizationId válido (ou org em branco) torna a derivação
+  // ambígua — o payload inteiro cai em escopo system, só metadados.
+  const orgs = new Set<string>();
+  for (const doc of docs) {
+    const org =
+      doc && typeof doc === 'object'
+        ? (doc as { organizationId?: unknown }).organizationId
+        : undefined;
+    if (typeof org !== 'string' || org.trim().length === 0) return null;
+    orgs.add(org);
+  }
   return orgs.size === 1 ? [...orgs][0] : null;
 }
 

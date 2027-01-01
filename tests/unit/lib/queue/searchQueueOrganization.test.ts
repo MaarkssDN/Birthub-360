@@ -60,11 +60,34 @@ describe('organizationIdFromSearchJob (B2-15)', () => {
     expect(organizationIdFromSearchJob(undefined)).toBeNull();
   });
 
-  it('ignora documentos sem organização válida quando os demais têm tenant único', () => {
+  it('retorna null quando algum documento não declara organização (fail-closed)', () => {
+    // Documento sem org no payload de um tenant derivado vazaria num scan
+    // tenant-scoped; ambiguidade cai em escopo system, só metadados.
     expect(
       organizationIdFromSearchJob({
         data: [{ id: 'lead-1' }, null, { id: 'lead-2', organizationId: 'org-9' }],
       }),
-    ).toBe('org-9');
+    ).toBeNull();
+    expect(
+      organizationIdFromSearchJob({ data: [{ id: 'lead-1', organizationId: '  ' }] }),
+    ).toBeNull();
+    expect(
+      organizationIdFromSearchJob({
+        data: [
+          { id: 'lead-1', organizationId: 'org-9' },
+          { id: 'lead-2', organizationId: '' },
+        ],
+      }),
+    ).toBeNull();
+    expect(
+      organizationIdFromSearchJob({
+        data: [{ id: 'lead-1', organizationId: 'org-9' }, { id: 'lead-2', organizationId: 9 }],
+      }),
+    ).toBeNull();
+    expect(
+      organizationIdFromSearchJob({
+        data: [{ id: 'lead-1', organizationId: 'org-9' }, 'lead-2'],
+      }),
+    ).toBeNull();
   });
 });

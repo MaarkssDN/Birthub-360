@@ -89,7 +89,7 @@ export function buildFailureState(
 export type DeadLetterScope = 'tenant' | 'system';
 
 export function deadLetterScope(input: Pick<DeadLetterInput, 'organizationId'>): DeadLetterScope {
-  return input.organizationId ? 'tenant' : 'system';
+  return input.organizationId?.trim() ? 'tenant' : 'system';
 }
 
 /** Nunca lança: failure-state não pode transformar a falha original numa segunda falha. */
