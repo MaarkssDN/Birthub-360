@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { callBitrix } from './client.js';
 import { logger } from '../../../../lib/logger.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
@@ -98,42 +99,55 @@ export async function callBitrixPaginated<T>(
 }
 
 // ── Trava de Idempotência em Memória com TTL ──────────────────────────────────────────────
-const syncLocks = new Map<string, number>();
+// Cada aquisição devolve um token de posse: só o dono libera a trava. Sem isso, uma execução
+// que estourasse o TTL liberava no `finally` a trava da execução seguinte (que já tinha
+// readquirido após a expiração), abrindo a porta para uma terceira execução concorrente.
+const syncLocks = new Map<string, { token: string; acquiredAt: number }>();
 const LOCK_TTL_MS = 60_000; // 60s lock window
+
+function sweepExpiredLocks(now: number): void {
+  if (syncLocks.size < 512) return;
+  for (const [key, lock] of syncLocks) {
+    if (now - lock.acquiredAt >= LOCK_TTL_MS) syncLocks.delete(key);
+  }
+}
 
 /**
   Tenta adquirir a trava de idempotência para um evento/registro do Bitrix.
-  Retorna `true` se o bloqueio foi adquirido com sucesso; `false` se já estiver sendo processado.
+  Retorna o token de posse, ou `null` se já estiver sendo processado.
  */
 export function acquireBitrixSyncLock(
   organizationId: string,
   entityType: 'lead' | 'deal' | 'contact',
   entityId: string,
-): boolean {
+): string | null {
   const lockKey = `bitrix:${organizationId}:${entityType}:${entityId}`;
   const now = Date.now();
-  const existingLockTime = syncLocks.get(lockKey);
+  sweepExpiredLocks(now);
+  const existing = syncLocks.get(lockKey);
 
-  if (existingLockTime && now - existingLockTime < LOCK_TTL_MS) {
+  if (existing && now - existing.acquiredAt < LOCK_TTL_MS) {
     logger.info(
       { organizationId, entityType, entityId },
       '[BitrixSyncLock] Execução duplicada/concorrente ignorada (lock ativo).',
     );
-    return false;
+    return null;
   }
 
-  syncLocks.set(lockKey, now);
-  return true;
+  const token = randomUUID();
+  syncLocks.set(lockKey, { token, acquiredAt: now });
+  return token;
 }
 
 /**
-  Libera a trava de idempotência.
+  Libera a trava de idempotência — somente se `token` ainda for o dono atual.
  */
 export function releaseBitrixSyncLock(
   organizationId: string,
   entityType: 'lead' | 'deal' | 'contact',
   entityId: string,
+  token: string,
 ): void {
   const lockKey = `bitrix:${organizationId}:${entityType}:${entityId}`;
-  syncLocks.delete(lockKey);
+  if (syncLocks.get(lockKey)?.token === token) syncLocks.delete(lockKey);
 }

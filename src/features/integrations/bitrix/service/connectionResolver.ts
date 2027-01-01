@@ -79,15 +79,20 @@ export async function resolveBitrixConnectionForLead(
   }
 
   // 2) Evidência de sync por lead — qualquer direção conta: o registro vive no portal que
-  // já o importou/exportou/webhookou, independente de quem falou primeiro.
+  // já o importou/exportou/webhookou, independente de quem falou primeiro. Só log de
+  // SUCESSO (ou 'skipped' de webhook, que prova que o registro existe naquele portal) é
+  // evidência: um log 'failed' é só uma TENTATIVA — contá-lo travaria o lead no portal
+  // onde a tentativa falhou, ou geraria ambiguidade falsa com o portal certo depois.
   const logs = await prisma.bitrixSyncLog.findMany({
     where: {
       organizationId,
       leadId,
       connectionId: { not: null },
+      status: { in: ['success', 'skipped'] },
     },
     select: { connectionId: true },
     distinct: ['connectionId'],
+    take: 2, // só precisamos distinguir 0, 1 ou "mais de uma"
   });
   const evidenceConnectionIds = [
     ...new Set(logs.map((l) => l.connectionId).filter((id): id is string => id !== null)),

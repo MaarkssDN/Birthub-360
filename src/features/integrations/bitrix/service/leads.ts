@@ -251,8 +251,8 @@ export async function importSelectedBitrixLeads(
   const importedLeadIds: string[] = [];
 
   for (const bitrixLeadId of bitrixLeadIds) {
-    const lockAcquired = acquireBitrixSyncLock(organizationId, 'lead', bitrixLeadId);
-    if (!lockAcquired) {
+    const lockToken = acquireBitrixSyncLock(organizationId, 'lead', bitrixLeadId);
+    if (!lockToken) {
       skipped++;
       continue;
     }
@@ -415,7 +415,7 @@ export async function importSelectedBitrixLeads(
         '[bitrix] Falha ao importar item — contabilizado como falha, importação continua para os demais',
       );
     } finally {
-      releaseBitrixSyncLock(organizationId, 'lead', bitrixLeadId);
+      releaseBitrixSyncLock(organizationId, 'lead', bitrixLeadId, lockToken);
     }
   }
 

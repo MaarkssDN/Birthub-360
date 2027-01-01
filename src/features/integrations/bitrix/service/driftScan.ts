@@ -107,6 +107,12 @@ type BitrixDealListPage = {
   next?: number;
 };
 
+// Inserções concorrentes no portal deslocam as páginas: o mesmo registro pode aparecer em
+// duas páginas do mesmo scan. Última ocorrência vence (é a leitura mais recente).
+function dedupeRecords(records: CanonicalSyncRecord[]): CanonicalSyncRecord[] {
+  return [...new Map(records.map((r) => [r.bitrixRecordId, r])).values()];
+}
+
 async function fetchRemoteLeadRecords(webhookUrl: string): Promise<RemotePageResult> {
   const records: CanonicalSyncRecord[] = [];
   let start: number | null = 0;
@@ -140,9 +146,14 @@ async function fetchRemoteLeadRecords(webhookUrl: string): Promise<RemotePageRes
         fields: {},
       });
     }
-    start = data.next ?? null;
+    // Cursor que não avança (next <= start) encerraria em loop até o teto relendo a mesma
+    // página e duplicando registros — trata como scan incompleto, não como esgotado.
+    start = data.next !== undefined && data.next > start ? data.next : null;
+    if (data.next !== undefined && start === null) {
+      return { records: dedupeRecords(records), categoryIds: new Set(), pagesScanned, pagesExhausted: false };
+    }
   }
-  return { records, categoryIds: new Set(), pagesScanned, pagesExhausted: start === null };
+  return { records: dedupeRecords(records), categoryIds: new Set(), pagesScanned, pagesExhausted: start === null };
 }
 
 async function fetchRemoteDealRecords(webhookUrl: string): Promise<RemotePageResult> {
@@ -174,10 +185,13 @@ async function fetchRemoteDealRecords(webhookUrl: string): Promise<RemotePageRes
         fields: {},
       });
     }
-    start = data.next ?? null;
+    start = data.next !== undefined && data.next > start ? data.next : null;
+    if (data.next !== undefined && start === null) {
+      return { records: dedupeRecords(records), categoryIds, pagesScanned, pagesExhausted: false };
+    }
   }
 
-  return { records, categoryIds, pagesScanned, pagesExhausted: start === null };
+  return { records: dedupeRecords(records), categoryIds, pagesScanned, pagesExhausted: start === null };
 }
 
 interface LocalLeadRow {
@@ -193,10 +207,14 @@ interface LocalLeadRow {
 async function fetchLocalLeads(
   organizationId: string,
   entityType: DriftEntityType,
+  onlyBitrixIds?: string[],
 ): Promise<LocalLeadRow[]> {
   const idField = entityType === 'lead' ? 'bitrixLeadId' : 'bitrixDealId';
   return prisma.lead.findMany({
-    where: { organizationId, [idField]: { not: null } },
+    where: {
+      organizationId,
+      [idField]: onlyBitrixIds ? { in: onlyBitrixIds } : { not: null },
+    },
     select: {
       id: true,
       bitrixLeadId: true,
@@ -286,7 +304,14 @@ async function scanEntityForConnection(
       if (r.stage) validStageIds.add(r.stage);
     }
 
-    const localRows = await fetchLocalLeads(organizationId, entityType);
+    // Scan remoto incompleto (teto de páginas): comparar contra TODOS os locais marcaria
+    // como missing-remote tudo que ficou além do teto — drift falso em massa. Restringe o
+    // lado local aos IDs efetivamente escaneados; scan esgotado compara o conjunto inteiro.
+    const localRows = await fetchLocalLeads(
+      organizationId,
+      entityType,
+      remote.pagesExhausted ? undefined : remote.records.map((r) => r.bitrixRecordId),
+    );
     const localRecords = toLocalCanonicalRecords(
       localRows,
       entityType,
@@ -392,6 +417,7 @@ export async function runBitrixDriftScan(): Promise<{
     try {
       await requestContext.run({ tenantId: organizationId }, async () => {
         const connections = (await prisma.bitrixConnection.findMany({
+          where: { organizationId },
           select: { id: true, webhookUrl: true },
         })) as BitrixConnectionRef[];
         if (connections.length === 0) return;

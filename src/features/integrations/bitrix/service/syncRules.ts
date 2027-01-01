@@ -46,6 +46,21 @@ export async function createSyncRule(organizationId: string, input: BitrixSyncRu
   if (!connection)
     throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
 
+  // Criação idempotente: regra idêntica já existente é devolvida em vez de duplicada —
+  // duplicatas fariam o tick importar/logar em dobro a cada 15 min (double-submit da tela
+  // ou retry de rede bastavam para criar duas).
+  const identical = await prisma.bitrixSyncRule.findFirst({
+    where: {
+      organizationId,
+      connectionId: input.connectionId,
+      source: input.source,
+      categoryId: input.source === 'deal' ? input.categoryId : null,
+      stageId: input.stageId || null,
+      assignedById: input.assignedById || null,
+    },
+  });
+  if (identical) return identical;
+
   const rule = await prisma.bitrixSyncRule.create({
     data: {
       organizationId,
@@ -69,7 +84,12 @@ export async function createSyncRule(organizationId: string, input: BitrixSyncRu
 export async function setSyncRuleActive(organizationId: string, ruleId: string, active: boolean) {
   const rule = await prisma.bitrixSyncRule.findFirst({ where: { id: ruleId, organizationId } });
   if (!rule) throw new AppError('Regra não encontrada.', 404);
-  const updated = await prisma.bitrixSyncRule.update({ where: { id: ruleId }, data: { active } });
+  const { count } = await prisma.bitrixSyncRule.updateMany({
+    where: { id: ruleId, organizationId },
+    data: { active },
+  });
+  if (count === 0) throw new AppError('Regra não encontrada.', 404);
+  const updated = { ...rule, active };
   await AuditService.log({
     action: 'UPDATE',
     entity: 'BitrixSyncRule',
@@ -84,7 +104,10 @@ export async function setSyncRuleActive(organizationId: string, ruleId: string, 
 export async function deleteSyncRule(organizationId: string, ruleId: string): Promise<void> {
   const rule = await prisma.bitrixSyncRule.findFirst({ where: { id: ruleId, organizationId } });
   if (!rule) throw new AppError('Regra não encontrada.', 404);
-  await prisma.bitrixSyncRule.delete({ where: { id: ruleId } });
+  const { count } = await prisma.bitrixSyncRule.deleteMany({
+    where: { id: ruleId, organizationId },
+  });
+  if (count === 0) throw new AppError('Regra não encontrada.', 404);
   await AuditService.log({
     action: 'DELETE',
     entity: 'BitrixSyncRule',
@@ -190,7 +213,9 @@ export async function runBitrixSyncTick(): Promise<{
 
   for (const { id: organizationId } of organizations) {
     await requestContext.run({ tenantId: organizationId }, async () => {
-      const rules = await prisma.bitrixSyncRule.findMany({ where: { active: true } });
+      const rules = await prisma.bitrixSyncRule.findMany({
+        where: { active: true, organizationId },
+      });
       if (rules.length === 0) return;
       organizationsProcessed++;
 
@@ -201,8 +226,8 @@ export async function runBitrixSyncTick(): Promise<{
             rule,
           );
           totalImported += imported;
-          await prisma.bitrixSyncRule.update({
-            where: { id: rule.id },
+          await prisma.bitrixSyncRule.updateMany({
+            where: { id: rule.id, organizationId },
             data: { lastRunAt: new Date(), lastImportedCount: imported, lastError: null },
           });
           await prisma.bitrixSyncLog.create({
@@ -255,8 +280,8 @@ export async function runBitrixSyncTick(): Promise<{
           // da última falha também fica visível (ver BitrixSyncRulesPanel.tsx).
           const errorMessage = err instanceof Error ? err.message : String(err);
           await prisma.bitrixSyncRule
-            .update({
-              where: { id: rule.id },
+            .updateMany({
+              where: { id: rule.id, organizationId },
               data: { lastRunAt: new Date(), lastError: errorMessage },
             })
             .catch((updateErr) => {

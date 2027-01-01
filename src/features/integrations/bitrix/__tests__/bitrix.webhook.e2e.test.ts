@@ -98,6 +98,9 @@ vi.mock('@/shared/security/webhookReplayGuard', () => ({
     deliveredFingerprints.add(fingerprint);
     return 'fresh' as const;
   }),
+  releaseWebhookDelivery: vi.fn(async (_provider: string, fingerprint: string) => {
+    deliveredFingerprints.delete(fingerprint);
+  }),
   validateWebhookTimestamp: vi.fn().mockReturnValue({ valid: true }),
   // O fingerprint real (webhookReplayGuard) é um hash do corpo — NUNCA embute o payload cru
   // (que contém application_token). Este mock reproduz o contrato: determinístico por corpo,
@@ -127,8 +130,8 @@ vi.mock('@/lib/async-context', () => ({
 
 const prismaMock = {
   bitrixConnection: { findUnique: vi.fn() },
-  lead: { findFirst: vi.fn(), update: vi.fn() },
-  contact: { update: vi.fn() },
+  lead: { findFirst: vi.fn(), updateMany: vi.fn() },
+  contact: { updateMany: vi.fn() },
   bitrixSyncLog: { create: vi.fn() },
 };
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
@@ -193,7 +196,7 @@ beforeEach(() => {
   workerInstances.length = 0;
   handlers.clear();
   prismaMock.bitrixSyncLog.create.mockResolvedValue({});
-  prismaMock.lead.update.mockResolvedValue({});
+  prismaMock.lead.updateMany.mockResolvedValue({ count: 1 });
 });
 
 describe('ONDA-021 T03 — fluxo ponta a ponta webhook→fila→worker→persistência', () => {
@@ -244,9 +247,9 @@ describe('ONDA-021 T03 — fluxo ponta a ponta webhook→fila→worker→persist
     expect(clientMock.callBitrix).toHaveBeenCalledWith(CONNECTION.webhookUrl, 'crm.lead.get', {
       id: '123',
     });
-    expect(prismaMock.lead.update).toHaveBeenCalledWith(
+    expect(prismaMock.lead.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { id: 'lead-local-1' },
+        where: { id: 'lead-local-1', organizationId: 'org-1' },
         data: expect.objectContaining({ bitrixStageLabel: 'IN_PROCESS' }),
       }),
     );
@@ -388,7 +391,7 @@ describe('ONDA-021 T03 — fluxo ponta a ponta webhook→fila→worker→persist
         }),
       );
     });
-    expect(prismaMock.lead.update).toHaveBeenCalled();
+    expect(prismaMock.lead.updateMany).toHaveBeenCalled();
   });
 
   it('CENÁRIO 7 — falha de persistência registra BitrixSyncLog failed + métrica bitrix_sync_failures_total (observabilidade, sem silêncio)', async () => {

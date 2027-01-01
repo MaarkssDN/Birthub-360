@@ -87,4 +87,18 @@ describe('connectionResolver — PEND-170 fail-closed', () => {
       statusCode: 400,
     });
   });
+
+  it('evidência só conta log success/skipped — tentativa failed não trava o lead no portal errado', async () => {
+    prismaMock.bitrixSyncLog.findMany.mockResolvedValue([]);
+    prismaMock.bitrixConnection.findMany.mockResolvedValue([conn('conn-1')]);
+    const { resolveBitrixConnectionForLead } = await import('../connectionResolver.js');
+    const resolved = await resolveBitrixConnectionForLead(ORG, LEAD);
+    expect(resolved.id).toBe('conn-1');
+    expect(prismaMock.bitrixSyncLog.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ status: { in: ['success', 'skipped'] } }),
+        take: 2,
+      }),
+    );
+  });
 });

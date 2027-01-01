@@ -124,8 +124,8 @@ async function syncLeadToBitrix(
   leadId: string,
   overrides: SyncLeadOverrides = {},
 ): Promise<{ bitrixLeadId: string }> {
-  const lockAcquired = acquireBitrixSyncLock(organizationId, 'lead', leadId);
-  if (!lockAcquired) {
+  const lockToken = acquireBitrixSyncLock(organizationId, 'lead', leadId);
+  if (!lockToken) {
     throw new AppError(
       'Este lead já está sendo sincronizado com o Bitrix24 (trava de idempotência ativa).',
       409,
@@ -192,8 +192,8 @@ async function syncLeadToBitrix(
           { id: lead.bitrixLeadId, fields },
           { correlationId },
         );
-        await prisma.lead.update({
-          where: { id: lead.id },
+        await prisma.lead.updateMany({
+          where: { id: lead.id, organizationId },
           data: { bitrixSyncStatus: 'synced', bitrixSyncError: null, bitrixSyncedAt: new Date() },
         });
         await logSync({
@@ -242,8 +242,8 @@ async function syncLeadToBitrix(
           { id: existingBitrixId, fields },
           { correlationId },
         );
-        await prisma.lead.update({
-          where: { id: lead.id },
+        await prisma.lead.updateMany({
+          where: { id: lead.id, organizationId },
           data: {
             bitrixLeadId: existingBitrixId,
             bitrixSyncStatus: 'synced',
@@ -283,6 +283,9 @@ async function syncLeadToBitrix(
           bitrixSyncedAt: new Date(),
         },
       });
+      // Comentário de timeline é acessório: o lead já foi criado e o bitrixLeadId já foi
+      // persistido acima. Falhar aqui NÃO pode marcar o sync como 'failed' (o catch externo
+      // faria isso) nem induzir retry que duplicaria o comentário.
       await callBitrix(
         webhookUrl,
         'crm.timeline.comment.add',
@@ -294,6 +297,11 @@ async function syncLeadToBitrix(
           },
         },
         { correlationId },
+      ).catch((timelineErr) =>
+        logger.warn(
+          { err: timelineErr, correlationId, leadId, bitrixLeadId: String(newId) },
+          '[bitrix] Lead criado, mas comentário de timeline falhou (sync mantido como sucesso)',
+        ),
       );
       await logSync({
         organizationId,
@@ -311,8 +319,8 @@ async function syncLeadToBitrix(
       // bitrixSyncStatus só some de 'syncing' aqui em caso de erro — o caminho de sucesso acima
       // já sobrescreve para 'synced' antes de chegar neste catch.
       await prisma.lead
-        .update({
-          where: { id: lead.id },
+        .updateMany({
+          where: { id: lead.id, organizationId },
           data: { bitrixSyncStatus: 'failed', bitrixSyncError: errorMessage },
         })
         .catch((updateErr) => {
@@ -335,7 +343,7 @@ async function syncLeadToBitrix(
       throw err;
     }
   } finally {
-    releaseBitrixSyncLock(organizationId, 'lead', leadId);
+    releaseBitrixSyncLock(organizationId, 'lead', leadId, lockToken);
   }
 }
 
@@ -564,7 +572,7 @@ export async function exportLeadToBitrixNow(
   leadId?: string,
   connectionId?: string,
   overrides: SyncLeadOverrides = {},
-): Promise<{ bitrixLeadId?: string; exportedCount?: number; skippedCount?: number }> {
+): Promise<{ bitrixLeadId?: string; exportedCount?: number; skippedCount?: number; remainingCount?: number }> {
   let webhookUrl: string;
   let resolvedConnectionId: string;
   if (connectionId) {
@@ -601,12 +609,20 @@ export async function exportLeadToBitrixNow(
     return result;
   }
 
-  // Exportação em lote de todos os leads da organização
+  // Exportação em lote com teto por chamada: sem teto, uma organização grande carregava
+  // TODOS os leads e fazia N chamadas sequenciais ao Bitrix numa única requisição HTTP
+  // (timeout garantido, sem progresso parcial visível). Ordem ascendente (mais antigos
+  // primeiro) para chamadas repetidas drenarem a fila em vez de reexportarem sempre os
+  // mesmos mais recentes; remainingCount diz quantos ficaram para a próxima chamada.
+  const EXPORT_BATCH_LIMIT = 500;
+  const totalLeads = await prisma.lead.count({ where: { organizationId } });
   const leads = await prisma.lead.findMany({
     where: { organizationId },
     select: { id: true },
-    orderBy: { createdAt: 'desc' },
+    orderBy: { createdAt: 'asc' },
+    take: EXPORT_BATCH_LIMIT,
   });
+  const remainingCount = Math.max(0, totalLeads - leads.length);
 
   let exportedCount = 0;
   let skippedCount = 0;
@@ -625,9 +641,9 @@ export async function exportLeadToBitrixNow(
     action: 'EXPORT',
     entity: 'Lead',
     tenantId: organizationId,
-    afterState: { exportedCount, skippedCount, total: leads.length },
+    afterState: { exportedCount, skippedCount, total: leads.length, remainingCount },
   });
-  return { exportedCount, skippedCount };
+  return { exportedCount, skippedCount, remainingCount };
 }
 
 export interface SyncActivityToBitrixParams {
