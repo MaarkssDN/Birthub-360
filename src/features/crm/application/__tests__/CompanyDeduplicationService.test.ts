@@ -18,7 +18,9 @@ const noteFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: str
 const enrichmentLogFindMany = vi.fn(
   async () => [] as Array<{ id: string; companyId?: string | null }>,
 );
-const attachmentFindMany = vi.fn(async () => [] as Array<{ id: string; companyId?: string | null }>);
+const attachmentFindMany = vi.fn(
+  async () => [] as Array<{ id: string; companyId?: string | null }>,
+);
 const crmCommercialDocumentFindMany = vi.fn(
   async () => [] as Array<{ id: string; companyId?: string | null }>,
 );
@@ -138,8 +140,7 @@ const {
   groupDuplicateCompanies,
   planCompanyScalarMerge,
   planCompanyUnmerge,
-} =
-  await import('../CompanyDeduplicationService.js');
+} = await import('../CompanyDeduplicationService.js');
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -1088,6 +1089,44 @@ describe('FIX-CODIGO-8-20261215 — unmerge Company a partir da trilha', () => {
     ).toThrow(/sem IDs por duplicado/);
   });
 
+  it('B1: trilha antiga da main só com reassignmentCounts (sem reassignedIds) rejeita sem escrever', async () => {
+    // Formato exato que a main gravava em COMPANY_MERGE (só contagens).
+    const oldTrail = JSON.stringify({
+      afterState: {
+        survivorId: 'a-survivor',
+        duplicateIds: ['a-dup'],
+        filledFields: [],
+        conflicts: [],
+        reassignmentCounts: { contact: 4, lead: 2, accountScore: 1 },
+      },
+    });
+    expect(() => planCompanyUnmerge(oldTrail)).toThrow(/trilha antiga sem reassignedIds/);
+
+    auditLogFindFirst.mockResolvedValueOnce({ id: 'audit-1', details: oldTrail });
+    await expect(
+      new CompanyDeduplicationService().executeCompanyUnmerge('org-1', 'audit-1'),
+    ).rejects.toThrow(/trilha antiga sem reassignedIds/);
+    expect(contactUpdateMany).not.toHaveBeenCalled();
+    expect(companyUpdateMany).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('B1: reassignedIds vazio com contagens de relação > 0 é incoerente; só Account Intelligence é legítimo', () => {
+    expect(() =>
+      planCompanyUnmerge(mergeDetails({ reassignedIds: {}, reassignmentCounts: { contact: 2 } })),
+    ).toThrow(/incoerente/);
+    // Merge que só limpou Account Intelligence (deleção física, não devolvida)
+    // grava {} com contagens de intelligence > 0: plano válido.
+    expect(
+      planCompanyUnmerge(
+        mergeDetails({
+          reassignedIds: {},
+          reassignmentCounts: { contact: 0, accountScore: 3, decisionMaker: 1 },
+        }),
+      ).reassignedIds,
+    ).toEqual({});
+  });
+
   it('executeCompanyUnmerge devolve, restaura e declara intelligence não restaurada', async () => {
     auditLogFindFirst
       .mockResolvedValueOnce({ id: 'audit-1', details: mergeDetails() })
@@ -1109,7 +1148,7 @@ describe('FIX-CODIGO-8-20261215 — unmerge Company a partir da trilha', () => {
       data: { companyId: 'a-dup' },
     });
     expect(companyUpdateMany).toHaveBeenCalledWith({
-      where: { id: { in: ['a-dup'] }, organizationId: 'org-1' },
+      where: { id: { in: ['a-dup'] }, organizationId: 'org-1', deletedAt: { not: null } },
       data: { deletedAt: null, deletedBy: null, deleteReason: null },
     });
     expect(result).toMatchObject({
@@ -1183,6 +1222,10 @@ describe('porte #1127 — adaptações sobre a main (tenant/hardening)', () => {
 
   it('planCompanyUnmerge rejeita survivor entre duplicados e IDs fora da trilha', () => {
     expect(() => planCompanyUnmerge(mergeDetails({ duplicateIds: ['a-survivor'] }))).toThrow(
+      /incompleta/,
+    );
+    // R3 (G4 #1445): duplicado repetido rejeita, paridade com o Lead.
+    expect(() => planCompanyUnmerge(mergeDetails({ duplicateIds: ['a-dup', 'a-dup'] }))).toThrow(
       /incompleta/,
     );
     expect(() =>

@@ -131,8 +131,9 @@ vi.mock('../../../../lib/audit/audit.service.js', () => ({
 }));
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { LeadDeduplicationService, planLeadScalarMerge, planLeadUnmerge } =
-  await import('../LeadDeduplicationService.js');
+const { LeadDeduplicationService, planLeadScalarMerge, planLeadUnmerge } = await import(
+  '../LeadDeduplicationService.js'
+);
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -161,7 +162,12 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     const service = new LeadDeduplicationService();
     const result = await service.deduplicateByEmail('org-1');
 
-    expect(result).toEqual({ merged: 0, groupsProcessed: 0, groupsSkippedStale: 0, groupsRemaining: 0 });
+    expect(result).toEqual({
+      merged: 0,
+      groupsProcessed: 0,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
     expect(leadFindMany).not.toHaveBeenCalled();
     expect(leadDeleteMany).not.toHaveBeenCalled();
   });
@@ -304,7 +310,12 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     expect(leadDeleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['lead-mid-value', 'lead-low-value'] }, organizationId: 'org-1' },
     });
-    expect(result).toEqual({ merged: 2, groupsProcessed: 1, groupsSkippedStale: 0, groupsRemaining: 0 });
+    expect(result).toEqual({
+      merged: 2,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
   });
 
   it('soma o mergedCount de vários grupos de contato duplicados', async () => {
@@ -343,7 +354,12 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     const result = await service.deduplicateByEmail('org-1');
 
     expect(leadFindMany).not.toHaveBeenCalled();
-    expect(result).toEqual({ merged: 0, groupsProcessed: 0, groupsSkippedStale: 0, groupsRemaining: 0 });
+    expect(result).toEqual({
+      merged: 0,
+      groupsProcessed: 0,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
   });
 
   it('não apaga nada se, ao buscar de novo, sobrar só 1 lead para o contato (condição de corrida)', async () => {
@@ -355,7 +371,12 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
 
     expect(leadDeleteMany).not.toHaveBeenCalled();
     expect(noteUpdateMany).not.toHaveBeenCalled();
-    expect(result).toEqual({ merged: 0, groupsProcessed: 0, groupsSkippedStale: 0, groupsRemaining: 0 });
+    expect(result).toEqual({
+      merged: 0,
+      groupsProcessed: 0,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
   });
 
   it('R2: descoberta em chunks de 500 grupos, processando chunk a chunk', async () => {
@@ -387,9 +408,7 @@ describe('LeadDeduplicationService.deduplicateByEmail', () => {
     });
     const discoveryCalls = leadFindMany.mock.calls.filter((c: any) => c[0].where.contactId);
     expect(discoveryCalls).toHaveLength(3);
-    expect(discoveryCalls.map((c: any) => c[0].where.contactId.in.length)).toEqual([
-      500, 500, 200,
-    ]);
+    expect(discoveryCalls.map((c: any) => c[0].where.contactId.in.length)).toEqual([500, 500, 200]);
   });
 
   it('R2: falha no 2º chunk propaga e não busca o 3º', async () => {
@@ -664,7 +683,12 @@ describe('FIX-DEDUP-40: contactId fantasma/variante no agrupamento de leads', ()
     expect(leadDeleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['lead-low-value'] }, organizationId: 'org-1' },
     });
-    expect(result).toEqual({ merged: 1, groupsProcessed: 1, groupsSkippedStale: 0, groupsRemaining: 0 });
+    expect(result).toEqual({
+      merged: 1,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
   });
 });
 
@@ -705,7 +729,12 @@ describe('FIX-DEDUP-46: critério de sobrevivente do lead determinístico', () =
     expect(preview.groups[0].survivorId).toBe('lead-antigo');
 
     const result = await service.deduplicateByEmail('org-1');
-    expect(result).toEqual({ merged: 1, groupsProcessed: 1, groupsSkippedStale: 0, groupsRemaining: 0 });
+    expect(result).toEqual({
+      merged: 1,
+      groupsProcessed: 1,
+      groupsSkippedStale: 0,
+      groupsRemaining: 0,
+    });
     expect(leadDeleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['lead-novo'] }, organizationId: 'org-1' },
     });
@@ -1138,9 +1167,7 @@ describe('FIX-CODIGO-7-20261215 — unmerge a partir da trilha LEAD_MERGE', () =
     expect(planLeadUnmerge(mergeDetails()).survivorId).toBe('lead-1');
     // Trilha malformada/adulterada nunca vira plano: sobrevivente entre os
     // duplicados, duplicado repetido, ID de duplicado desconhecido, ids não-texto.
-    expect(() => planLeadUnmerge(mergeDetails({ duplicateIds: ['lead-1'] }))).toThrow(
-      /incompleta/,
-    );
+    expect(() => planLeadUnmerge(mergeDetails({ duplicateIds: ['lead-1'] }))).toThrow(/incompleta/);
     expect(() => planLeadUnmerge(mergeDetails({ duplicateIds: ['lead-2', 'lead-2'] }))).toThrow(
       /incompleta/,
     );
@@ -1152,6 +1179,40 @@ describe('FIX-CODIGO-7-20261215 — unmerge a partir da trilha LEAD_MERGE', () =
     ).toThrow(/incompleta/);
     expect(() => planLeadUnmerge('não-json')).toThrow(/JSON válido/);
     expect(() => planLeadUnmerge(null)).toThrow(/sem details/);
+  });
+
+  it('B1: trilha antiga só com reassignmentCounts (sem reassignedIds) rejeita sem escrever', async () => {
+    // Formato exato da trilha pré-unmerge: contagens, sem o campo de IDs.
+    const oldTrail = JSON.stringify({
+      afterState: {
+        survivorId: 'lead-1',
+        duplicateIds: ['lead-2'],
+        filledFields: [],
+        conflicts: [],
+        reassignmentCounts: { note: 3, activity: 1 },
+      },
+    });
+    expect(() => planLeadUnmerge(oldTrail)).toThrow(/trilha antiga sem reassignedIds/);
+
+    auditLogFindFirst.mockResolvedValueOnce({ id: 'audit-1', details: oldTrail });
+    await expect(
+      new LeadDeduplicationService().executeLeadUnmerge('org-1', 'audit-1'),
+    ).rejects.toThrow(/trilha antiga sem reassignedIds/);
+    expect(noteUpdateMany).not.toHaveBeenCalled();
+    expect(leadUpdateMany).not.toHaveBeenCalled();
+    expect(auditLog).not.toHaveBeenCalled();
+  });
+
+  it('B1: reassignedIds vazio com contagens > 0 é incoerente; vazio com contagens zeradas é legítimo', () => {
+    expect(() =>
+      planLeadUnmerge(mergeDetails({ reassignedIds: {}, reassignmentCounts: { note: 2 } })),
+    ).toThrow(/incoerente/);
+    // Merge sem nenhuma linha reatribuída grava {} + contagens zeradas: plano válido.
+    expect(
+      planLeadUnmerge(
+        mergeDetails({ reassignedIds: {}, reassignmentCounts: { note: 0, activity: 0 } }),
+      ).reassignedIds,
+    ).toEqual({});
   });
 
   it('executeLeadUnmerge devolve linhas, restaura duplicado e audita LEAD_UNMERGE', async () => {

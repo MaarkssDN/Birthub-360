@@ -530,7 +530,8 @@ export interface LeadUnmergePlan {
 /**
  * FIX-CODIGO-7-20261215: lê a trilha LEAD_MERGE (details JSON do AuditLog) e monta o
  * plano de unmerge. Trilha antiga sem IDs por duplicado (formato plano da
- * FIX-CODIGO-5) é rejeitada — sem saber de qual duplicado cada linha veio, desfazer
+ * FIX-CODIGO-5) ou sem o campo `reassignedIds` é rejeitada — sem saber de qual
+ * duplicado cada linha veio, desfazer
  * seria chute. Trilha truncada também é rejeitada (reversão parcial silenciosa não).
  * A trilha é entrada não confiável (JSON persistido/sanitizado): forma, tipos e
  * coerência (sobrevivente fora dos duplicados, IDs por duplicado conhecido) são
@@ -560,7 +561,14 @@ export function planLeadUnmerge(detailsJson: string | null | undefined): LeadUnm
   if (after.reassignedIdsTruncated) {
     throw new Error('planLeadUnmerge: trilha truncada (teto de IDs) — reversão manual');
   }
-  const reassignedIds = after.reassignedIds ?? {};
+  // B1 (G4 #1445): ausência de `reassignedIds` NÃO é plano vazio válido. O merge
+  // novo sempre grava o campo (mesmo `{}` sem linhas); trilha sem o campo é
+  // antiga/adulterada/sanitizada e desfazer por ela restauraria duplicados
+  // vazios, queimando a reversão (guarda anti-repetição). Rejeita sem escrever.
+  if (!Object.hasOwn(after, 'reassignedIds')) {
+    throw new Error('planLeadUnmerge: trilha antiga sem reassignedIds — reversão manual');
+  }
+  const reassignedIds = after.reassignedIds;
   if (typeof reassignedIds !== 'object' || reassignedIds === null || Array.isArray(reassignedIds)) {
     throw new Error('planLeadUnmerge: trilha LEAD_MERGE incompleta');
   }
@@ -578,6 +586,31 @@ export function planLeadUnmerge(detailsJson: string | null | undefined): LeadUnm
       ) {
         throw new Error(`planLeadUnmerge: trilha LEAD_MERGE incompleta em ${relation}`);
       }
+    }
+  }
+  // B1 (G4 #1445), incoerência: contagens de reatribuição > 0 sem NENHUM ID
+  // capturado é indistinguível de trilha com IDs removidos — e também cobre o
+  // caso extremo da ressalva R2 (todas as linhas reatribuídas soft-deletadas,
+  // contadas no updateMany mas fora do findMany de captura). Nos dois casos o
+  // unmerge automático devolveria zero linhas e queimaria a reversão; falha
+  // segura é rejeitar para reversão manual. Captura parcial (algum ID presente)
+  // segue aceita — divergência parcial é a R2 declarada, não este bloqueio.
+  const capturedIds = Object.values(reassignedIds as Record<string, Record<string, string[]>>)
+    .flatMap((byDuplicate) => Object.values(byDuplicate))
+    .reduce((total, ids) => total + ids.length, 0);
+  const counts = after.reassignmentCounts;
+  if (capturedIds === 0 && counts && typeof counts === 'object' && !Array.isArray(counts)) {
+    const relationNames = new Set(Object.keys(leadRelationDelegates()));
+    const countedReassignments = Object.entries(counts as Record<string, unknown>)
+      .filter(([relation]) => relationNames.has(relation))
+      .reduce(
+        (total, [, count]) => total + (typeof count === 'number' && count > 0 ? count : 0),
+        0,
+      );
+    if (countedReassignments > 0) {
+      throw new Error(
+        'planLeadUnmerge: trilha incoerente (reassignmentCounts > 0 sem reassignedIds) — reversão manual',
+      );
     }
   }
   return {
@@ -623,8 +656,7 @@ export class LeadDeduplicationService {
                 (contactId) => !allDuplicates.some((dup) => dup.contactId === contactId),
               ).length
             : 0;
-          const duplicates =
-            maxGroups === undefined ? eligible : eligible.slice(0, maxGroups);
+          const duplicates = maxGroups === undefined ? eligible : eligible.slice(0, maxGroups);
           const groupsRemaining = eligible.length - duplicates.length;
           let mergedCount = 0;
           let groupsProcessed = 0;
@@ -705,9 +737,7 @@ export class LeadDeduplicationService {
                   }
                   const freshById = new Map(freshLeads.map((lead) => [lead.id, lead]));
                   const survivor = freshById.get(initialSurvivor.id) as LeadRecord;
-                  const duplicateLeads = duplicateIds.map(
-                    (id) => freshById.get(id) as LeadRecord,
-                  );
+                  const duplicateLeads = duplicateIds.map((id) => freshById.get(id) as LeadRecord);
                   const scalarPlan = planLeadScalarMerge(survivor, duplicateLeads);
 
                   const counts: Record<string, number> = {};
@@ -925,9 +955,7 @@ export class LeadDeduplicationService {
             if (deletedDuplicates.length !== plan.duplicateIds.length) {
               const found = new Set(deletedDuplicates.map((lead) => lead.id));
               const missing = plan.duplicateIds.find((id) => !found.has(id));
-              throw new Error(
-                `executeLeadUnmerge: duplicado ${missing} ausente ou já restaurado`,
-              );
+              throw new Error(`executeLeadUnmerge: duplicado ${missing} ausente ou já restaurado`);
             }
 
             const counts: Record<string, number> = {};
@@ -1023,8 +1051,7 @@ export class LeadDeduplicationService {
       async () => {
         const duplicates = await duplicateContactGroups(cleanOrganizationId);
         const totalGroups = duplicates.length;
-        const displayed =
-          maxGroups === undefined ? duplicates : duplicates.slice(0, maxGroups);
+        const displayed = maxGroups === undefined ? duplicates : duplicates.slice(0, maxGroups);
         // Descoberta em lote por chunk de 500 grupos (R2); sem teto, o retorno
         // segue com todos os grupos por contrato da API.
         const groups = [];

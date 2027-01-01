@@ -640,7 +640,6 @@ export function groupDuplicateCompanies(rawCompanies: CompanyRecord[]): CompanyG
   return groups;
 }
 
-
 export interface CompanyDedupConfirmedGroup {
   survivorId: string;
   duplicateIds: string[];
@@ -704,8 +703,9 @@ export interface CompanyUnmergePlan {
 
 /**
  * FIX-CODIGO-8-20261215 (paridade com Lead FIX-CODIGO-7): plano de unmerge a partir da
- * trilha COMPANY_MERGE. Rejeita trilha truncada e formato antigo plano (IDs sem
- * duplicado de origem). Account Intelligence apagada no merge NÃO volta — foi delete
+ * trilha COMPANY_MERGE. Rejeita trilha truncada, formato antigo plano (IDs sem
+ * duplicado de origem) e trilha da main sem `reassignedIds` (só contagens).
+ * Account Intelligence apagada no merge NÃO volta — foi delete
  * físico da cadeia, declarado no retorno do executor.
  */
 export function planCompanyUnmerge(detailsJson: string | null | undefined): CompanyUnmergePlan {
@@ -724,6 +724,7 @@ export function planCompanyUnmerge(detailsJson: string | null | undefined): Comp
     !Array.isArray(after.duplicateIds) ||
     after.duplicateIds.length === 0 ||
     !after.duplicateIds.every((id: unknown) => typeof id === 'string' && id.length > 0) ||
+    new Set(after.duplicateIds).size !== after.duplicateIds.length ||
     after.duplicateIds.includes(after.survivorId)
   ) {
     throw new Error('planCompanyUnmerge: trilha COMPANY_MERGE incompleta');
@@ -731,8 +732,15 @@ export function planCompanyUnmerge(detailsJson: string | null | undefined): Comp
   if (after.reassignedIdsTruncated) {
     throw new Error('planCompanyUnmerge: trilha truncada (teto de IDs) — reversão manual');
   }
-  const reassignedIds = after.reassignedIds ?? {};
-  if (typeof reassignedIds !== 'object' || Array.isArray(reassignedIds)) {
+  // B1 (G4 #1445): a main gravava COMPANY_MERGE só com `reassignmentCounts`,
+  // sem `reassignedIds`. Ausência do campo NÃO é plano vazio válido: o merge
+  // novo sempre grava o campo (mesmo `{}` sem linhas) e desfazer trilha antiga
+  // restauraria duplicados vazios, queimando a reversão. Rejeita sem escrever.
+  if (!Object.hasOwn(after, 'reassignedIds')) {
+    throw new Error('planCompanyUnmerge: trilha antiga sem reassignedIds — reversão manual');
+  }
+  const reassignedIds = after.reassignedIds;
+  if (typeof reassignedIds !== 'object' || reassignedIds === null || Array.isArray(reassignedIds)) {
     throw new Error('planCompanyUnmerge: trilha COMPANY_MERGE incompleta');
   }
   for (const [relation, byDuplicate] of Object.entries(reassignedIds)) {
@@ -751,6 +759,31 @@ export function planCompanyUnmerge(detailsJson: string | null | undefined): Comp
           `planCompanyUnmerge: trilha COMPANY_MERGE incompleta em ${relation} — reversão manual`,
         );
       }
+    }
+  }
+  // B1 (G4 #1445), incoerência: contagens de reatribuição > 0 sem NENHUM ID
+  // capturado é indistinguível de trilha com IDs removidos — e também cobre o
+  // caso extremo da ressalva R2 (todas as linhas soft-deletadas). Só contam as
+  // relações de reatribuição: as chaves de Account Intelligence em
+  // `reassignmentCounts` são deleções físicas do merge, não linhas devolvidas,
+  // então merge só com limpeza de intelligence e `reassignedIds: {}` continua
+  // legítimo. Captura parcial segue aceita (R2 declarada).
+  const capturedIds = Object.values(reassignedIds as Record<string, Record<string, string[]>>)
+    .flatMap((byDuplicate) => Object.values(byDuplicate))
+    .reduce((total, ids) => total + ids.length, 0);
+  const counts = after.reassignmentCounts;
+  if (capturedIds === 0 && counts && typeof counts === 'object' && !Array.isArray(counts)) {
+    const relationNames = new Set(Object.keys(companyRelationDelegates()));
+    const countedReassignments = Object.entries(counts as Record<string, unknown>)
+      .filter(([relation]) => relationNames.has(relation))
+      .reduce(
+        (total, [, count]) => total + (typeof count === 'number' && count > 0 ? count : 0),
+        0,
+      );
+    if (countedReassignments > 0) {
+      throw new Error(
+        'planCompanyUnmerge: trilha incoerente (reassignmentCounts > 0 sem reassignedIds) — reversão manual',
+      );
     }
   }
   return {
@@ -854,6 +887,11 @@ export class CompanyDeduplicationService {
         // do updateMany da mesma relação, dentro da mesma transação/lock.
         // Note/EnrichmentLog sem organizationId próprio: escopo pelo pai
         // (FIX-LEADS-TENANT-5 da main preservado; o PR filtrava só companyId).
+        // Ressalva R2 (G4 #1445, paridade com o Lead): linhas soft-deletadas de
+        // models auditáveis não aparecem no findMany de captura, mas são
+        // reatribuídas pelo updateMany e entram na contagem — não voltam no
+        // unmerge e `reassignmentCounts` pode divergir da soma de
+        // `reassignedIds`. Correção estrutural é frente própria (até 2027-01-07).
         const MAX_REASSIGNED_IDS_IN_AUDIT = 5000;
         const delegates = companyRelationDelegates();
         const reassignedIds: Record<string, Record<string, string[]>> = {};
@@ -1066,7 +1104,13 @@ export class CompanyDeduplicationService {
             }
 
             await prisma.company.updateMany({
-              where: { id: { in: plan.duplicateIds }, organizationId },
+              // R3 (G4 #1445): paridade com o Lead — restore só sobre linha
+              // ainda soft-deletada, sem depender só da validação sob lock.
+              where: {
+                id: { in: plan.duplicateIds },
+                organizationId,
+                deletedAt: { not: null },
+              },
               data: { deletedAt: null, deletedBy: null, deleteReason: null },
             });
 
