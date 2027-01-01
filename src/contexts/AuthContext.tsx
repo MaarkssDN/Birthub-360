@@ -181,7 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [offlineScope, sessionState, sessionUserId]);
 
   const logout = async () => {
-    // Fechamento síncrono antes de qualquer await/import/timeout (ID223).
+    // ID223: fecha a guarda offline sincronamente, antes de qualquer await —
+    // nenhum enqueue/sync da sessão que sai pode correr durante o logout.
     loggedOutUserRef.current = sessionUserId;
     offlineScopeGuard.invalidate();
     // OP-005: desregistra o aparelho de push ainda autenticado, para o token

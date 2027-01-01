@@ -1191,6 +1191,17 @@ export class OfflineSyncService {
     if (offlineScopeGuard.currentToken() !== generation && !offlineScopeGuard.isInvalidated()) {
       return;
     }
+    // Expurgo invocado já sob sessão ativa identificada (ressalva Bianca
+    // 106): remove só itens do dono vigente; itens de outro dono/legado em
+    // quarentena e o idMap não são apagados por esta sessão. Expurgo total
+    // continua sendo o do logout, com a guarda invalidada.
+    const sessionOwner = offlineScopeGuard.currentOwner();
+    if (sessionOwner) {
+      this.queue = this.queue.filter((item) => item.ownerId !== sessionOwner);
+      await this.persistQueue();
+      this.emit({ type: 'queue_cleared' });
+      return;
+    }
     this.queue = [];
     this.idMap.clear();
     for (const key of keys) {
