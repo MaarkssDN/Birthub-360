@@ -52,10 +52,26 @@ export function CompanyDedupPanel() {
   const handleMerge = async () => {
     setMerging(true);
     try {
-      const result = await api.post<{ merged: number; groups: number }>(
-        '/api/companies/dedup/merge',
+      // FIX-CODIGO-6-20261215 (porte #1127): confirma exatamente os grupos exibidos
+      // no preview (normalizeCompanyDedupGroups da main preservado) — grupo que
+      // mudou desde a leitura é pulado pelo servidor, nunca mesclado às cegas.
+      const result = await api.post<{
+        merged: number;
+        groups: number;
+        groupsSkippedStale?: number;
+        groupsRemaining?: number;
+      }>('/api/companies/dedup/merge', {
+        groups: groups.map((g) => ({ survivorId: g.survivorId, duplicateIds: g.duplicateIds })),
+      });
+      const skipped = result.groupsSkippedStale ?? 0;
+      const remaining = result.groupsRemaining ?? 0;
+      toast.success(
+        `${result.merged} empresa(s) duplicada(s) mesclada(s) com sucesso.` +
+          (skipped > 0 ? ` ${skipped} grupo(s) alterado(s) desde o preview foram pulados.` : '') +
+          (remaining > 0
+            ? ` ${remaining} grupo(s) restantes — execute de novo para continuar.`
+            : ''),
       );
-      toast.success(`${result.merged} empresa(s) duplicada(s) mesclada(s) com sucesso.`);
       await loadPreview();
     } catch (err: any) {
       clientLogger.error({ err }, 'Erro ao mesclar empresas duplicadas');

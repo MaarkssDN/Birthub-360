@@ -3156,6 +3156,49 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  # Fragmento para inserir em docs/openapi.yaml (paths), logo após /leads/dedup/merge.
+# Helena: aplicar sobre o arquivo vigente da main, não substituir o arquivo inteiro.
+  /leads/dedup/unmerge:
+    post:
+      tags: [Lead Dedup]
+      summary: >-
+        Desfaz um merge de leads a partir do ID da trilha LEAD_MERGE: restaura os
+        duplicados soft-deletados e devolve as linhas reatribuídas registradas na trilha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mergeAuditLogId]
+              properties:
+                mergeAuditLogId:
+                  type: string
+                  description: ID do registro LEAD_MERGE na trilha de auditoria
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      survivorId: { type: string }
+                      restoredDuplicateIds:
+                        type: array
+                        items: { type: string }
+                      reassignmentCounts:
+                        type: object
+                        additionalProperties: { type: integer }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: Guarda de estado do unmerge (trilha inválida, já desfeito ou duplicado restaurado)
   /leads/{leadId}/attachments:
     parameters:
       - name: leadId
