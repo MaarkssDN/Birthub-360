@@ -133,11 +133,25 @@ describe('GET /api/analytics/cohort e /api/analytics/export/csv — banco real, 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
 
-    const cohorts: Array<{ month: string; total: number; won30d: number; won60d: number }> =
+    const cohorts: Array<{
+      month: string;
+      total: number;
+      won30d: number;
+      won60d: number;
+      mature30: boolean;
+      mature60: boolean;
+    }> =
       res.body.data.cohorts;
     const bucket = cohorts.find((row) => row.month === currentMonth);
     expect(bucket).toBeDefined();
-    expect(bucket).toEqual({ month: currentMonth, total: 3, won30d: 1, won60d: 2 });
+    expect(bucket).toEqual({
+      month: currentMonth,
+      total: 3,
+      won30d: 1,
+      won60d: 2,
+      mature30: false,
+      mature60: false,
+    });
 
     const directCount = await withTenant(orgA.organizationId, () =>
       prisma.lead.count({
@@ -172,10 +186,14 @@ describe('GET /api/analytics/cohort e /api/analytics/export/csv — banco real, 
 
     const csvBody: string = exportRes.text;
     const lines = csvBody.trim().split('\n');
-    expect(lines[0]).toBe('Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias');
+    expect(lines[0]).toBe(
+      'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias,Maduro 30 dias,Maduro 60 dias',
+    );
     expect(lines.length - 1).toBe(cohorts.length);
 
     const currentLine = lines.find((line) => line.startsWith(`${currentMonth},`));
-    expect(currentLine).toBe(`${bucket?.month},${bucket?.total},${bucket?.won30d},${bucket?.won60d}`);
+    expect(currentLine).toBe(
+      `${bucket?.month},${bucket?.total},${bucket?.won30d},${bucket?.won60d},nao,nao`,
+    );
   });
 });

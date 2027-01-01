@@ -59,8 +59,11 @@ function toDistribution(
 
 /** Serializa o relatório de cohort em CSV (mesmo dado de `cohortAnalysis`, nunca recalculado aqui). */
 export function buildCohortCsv(rows: CohortRow[]): string {
-  const header = 'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias';
-  const lines = rows.map((row) => `${row.month},${row.total},${row.won30d},${row.won60d}`);
+  const header = 'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias,Maduro 30 dias,Maduro 60 dias';
+  const lines = rows.map(
+    (row) =>
+      `${row.month},${row.total},${row.won30d},${row.won60d},${row.mature30 ? 'sim' : 'nao'},${row.mature60 ? 'sim' : 'nao'}`,
+  );
   return [header, ...lines].join('\n');
 }
 
@@ -274,14 +277,26 @@ export class AnalyticsUseCases {
       bucket.total++;
       if (lead.status === WON && lead.closedAt) {
         const daysToClose = (lead.closedAt.getTime() - lead.createdAt.getTime()) / DAY_MS;
-        if (daysToClose <= 30) bucket.won30d++;
-        if (daysToClose <= 60) bucket.won60d++;
+        // closedAt anterior a createdAt é dado inconsistente, não ganho rápido:
+        // sem o piso, dias negativos satisfaziam <= 30/60 e inflavam a conversão.
+        if (daysToClose >= 0 && daysToClose <= 30) bucket.won30d++;
+        if (daysToClose >= 0 && daysToClose <= 60) bucket.won60d++;
       }
     }
 
     return [...buckets.entries()]
       .filter(([, bucket]) => bucket.total > 0)
-      .map(([month, bucket]) => ({ month, ...bucket }));
+      .map(([month, bucket]) => {
+        // Maturidade conservadora: só é comparável quando até o lead criado no
+        // último instante do mês já teve a janela inteira (fim do mês + 30/60d).
+        const monthEnd = brazilMonthRange(month).end.getTime();
+        return {
+          month,
+          ...bucket,
+          mature30: monthEnd + 30 * DAY_MS <= now.getTime(),
+          mature60: monthEnd + 60 * DAY_MS <= now.getTime(),
+        };
+      });
   }
 
   /** Monta o dashboard inteiro com métricas de vendas e funil integradas. */
