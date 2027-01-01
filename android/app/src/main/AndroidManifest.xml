@@ -115,6 +115,8 @@
          com consentimento prévio do titular (LGPD) e enfileirar na fila do OfflineSyncService. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- ACCESS_FINE_LOCATION e ACCESS_COARSE_LOCATION REMOVIDAS (auditoria DEM-20261115-001,
          Agente 09): o comentário anterior alegava "geofencing consentido em campo", mas não
