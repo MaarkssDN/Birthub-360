@@ -127,6 +127,28 @@ describe('POST /api/cadence/runs/:id/{pause,resume,stop} — id malformado (ST10
     expect(acquire).toHaveBeenCalledTimes(1);
   });
 
+  for (const action of ['resume', 'stop']) {
+    it(`${action}: fronteira do teto — 128 passa da validação; 129 → 404 antes da trava`, async () => {
+      const noTeto = await request(buildApp())
+        .post(`/api/cadence/runs/${'a'.repeat(128)}/${action}`)
+        .send({});
+      expect(noTeto.status).toBe(404);
+      expect(acquire).toHaveBeenCalledTimes(1);
+      expect(findById).toHaveBeenCalledWith('org-1', 'a'.repeat(128));
+
+      vi.clearAllMocks();
+      acquire.mockResolvedValue({ acquired: true, release: vi.fn(async () => {}) });
+      findById.mockResolvedValue(null);
+
+      const acima = await request(buildApp())
+        .post(`/api/cadence/runs/${'a'.repeat(129)}/${action}`)
+        .send({});
+      expect(acima.status).toBe(404);
+      expect(acquire).not.toHaveBeenCalled();
+      expect(findById).not.toHaveBeenCalled();
+    });
+  }
+
   it('id válido inexistente → 404 (regressão), com trava adquirida', async () => {
     const res = await request(buildApp()).post('/api/cadence/runs/run-inexistente/pause').send({});
 
