@@ -12,36 +12,32 @@ import { reconcileOfflineFieldLevelMerge } from '../../../src/mobile/offline/syn
 
 describe('[Squad 80 · Mobile & Multiplataforma] Onda 3 — Navi (80), Ceci (83), Pia (84), Bóris (85)', () => {
   describe('[80 · Navi] Paridade de endpoints do CRM360 entre Web e Mobile', () => {
-    it('expõe todos os 7 endpoints canônicos do CRM360 e roteia com tenantId e parâmetros codificados', async () => {
-      expect(Object.keys(CRM360_PARITY_ENDPOINT_MAP)).toEqual([
-        'overview',
-        'leadDetail',
-        'leadTimeline',
-        'dealsPipeline',
-        'activitiesFeed',
-        'customerHealthScore',
-        'omnichannelInbox',
-      ]);
+    it('expõe somente as rotas reais do CRM360 (/api/crm) e roteia com tenantId e parâmetros codificados', async () => {
+      // Fonte da verdade: crm360Routes montado em /api/crm (bootstrap/routes.ts).
+      // Capacidades sem rota real (timeline, health-score, inbox) não são paridade.
+      expect(CRM360_PARITY_ENDPOINT_MAP).toEqual({
+        overview: '/api/crm/overview',
+        pipelines: '/api/crm/pipelines',
+        board: '/api/crm/board',
+        deals: '/api/crm/deals',
+        dealItems: '/api/crm/deals/:leadId/items',
+        products: '/api/crm/products',
+        documents: '/api/crm/documents',
+      });
 
-      expect(resolveCrm360EndpointPath('leadTimeline', { leadId: 'lead-42' })).toBe(
-        '/api/crm360/leads/lead-42/timeline',
+      expect(resolveCrm360EndpointPath('dealItems', { leadId: 'lead/42' })).toBe(
+        '/api/crm/deals/lead%2F42/items',
       );
 
-      const requestSpy = vi.fn().mockResolvedValue({ items: [], nextCursor: null });
+      const requestSpy = vi.fn().mockResolvedValue({ items: [] });
       const client = new MobileCrm360ParityClient({ request: requestSpy });
 
-      await client.fetchLeadTimeline({
-        tenantId: 'tenant-m1',
-        leadId: 'lead-42',
-        cursor: 'evt-20',
-        limit: 20,
-      });
+      await client.fetchDealItems({ tenantId: 'tenant-m1', leadId: 'lead-42' });
 
       expect(requestSpy).toHaveBeenCalledWith({
         method: 'GET',
-        path: '/api/crm360/leads/lead-42/timeline',
+        path: '/api/crm/deals/lead-42/items',
         tenantId: 'tenant-m1',
-        query: { cursor: 'evt-20', limit: 20 },
       });
     });
   });

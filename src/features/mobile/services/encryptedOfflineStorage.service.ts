@@ -109,9 +109,9 @@ async function loadKeyFromIndexedDb(): Promise<CryptoKey | null> {
   });
 }
 
-async function saveKeyToIndexedDb(key: CryptoKey): Promise<void> {
-  if (typeof indexedDB === 'undefined') return;
-  await new Promise<void>((resolve) => {
+async function saveKeyToIndexedDb(key: CryptoKey): Promise<boolean> {
+  if (typeof indexedDB === 'undefined') return false;
+  return new Promise<boolean>((resolve) => {
     try {
       const request = indexedDB.open(KEY_STORE_DB_NAME, KEY_STORE_DB_VERSION);
       request.onupgradeneeded = () => {
@@ -120,7 +120,7 @@ async function saveKeyToIndexedDb(key: CryptoKey): Promise<void> {
           db.createObjectStore(KEY_STORE_NAME);
         }
       };
-      request.onerror = () => resolve();
+      request.onerror = () => resolve(false);
       request.onsuccess = () => {
         const db = request.result;
         try {
@@ -128,23 +128,23 @@ async function saveKeyToIndexedDb(key: CryptoKey): Promise<void> {
           tx.objectStore(KEY_STORE_NAME).put(key, OFFLINE_QUEUE_KEY_ID);
           tx.oncomplete = () => {
             db.close();
-            resolve();
+            resolve(true);
           };
           tx.onerror = () => {
             db.close();
-            resolve();
+            resolve(false);
           };
           tx.onabort = () => {
             db.close();
-            resolve();
+            resolve(false);
           };
         } catch {
           db.close();
-          resolve();
+          resolve(false);
         }
       };
     } catch {
-      resolve();
+      resolve(false);
     }
   });
 }
@@ -188,6 +188,18 @@ export class EncryptedStorageAdapter implements StorageAdapter {
   }
 
   private async loadOrCreateKey(): Promise<CryptoKey> {
+    // Serializa criação da chave entre instâncias/abas: sem isso, duas
+    // instâncias no primeiro uso geram chaves distintas, a segunda
+    // sobrescreve a primeira no IndexedDB e tudo que foi cifrado com a
+    // chave perdedora vira null silencioso (fila offline perdida).
+    const locks = (globalThis as { navigator?: { locks?: LockManager } }).navigator?.locks;
+    if (locks?.request) {
+      return locks.request('birthhub360-offline-key-init', () => this.loadOrCreateKeyLocked());
+    }
+    return this.loadOrCreateKeyLocked();
+  }
+
+  private async loadOrCreateKeyLocked(): Promise<CryptoKey> {
     const existing = await loadKeyFromIndexedDb();
     if (existing) return existing;
 
@@ -197,14 +209,18 @@ export class EncryptedStorageAdapter implements StorageAdapter {
       ['encrypt', 'decrypt'],
     );
 
-    if (typeof indexedDB === 'undefined' && !this.warnedNoKeyPersistence) {
+    const persisted = await saveKeyToIndexedDb(key);
+    if (!persisted && !this.warnedNoKeyPersistence) {
+      // Inclui falha de gravação com IndexedDB presente (quota/bloqueio):
+      // antes isso era silencioso e o ciphertext persistido ficava
+      // ilegível após reload sem nenhum sinal.
       this.warnedNoKeyPersistence = true;
       console.warn(
-        '[EncryptedStorage] IndexedDB indisponível: chave AES-GCM ficará apenas em memória ' +
-          'da sessão. Dados offline cifrados não sobreviverão a reload do app.',
+        '[EncryptedStorage] chave AES-GCM não persistida (IndexedDB indisponível ou gravação ' +
+          'falhou): ficará apenas em memória da sessão. Dados offline cifrados não ' +
+          'sobreviverão a reload do app.',
       );
     }
-    await saveKeyToIndexedDb(key);
     return key;
   }
 
