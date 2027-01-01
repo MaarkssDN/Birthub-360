@@ -26,6 +26,7 @@ import {
 } from '@/features/api-keys/apiKey.service';
 import { AuditService } from '@/lib/audit/audit.service';
 import type { AuthRequest } from '@/shared/middlewares/authenticateToken';
+import { errorHandler } from '@/shared/middlewares/errorHandler';
 
 const ORG_A = 'org-a';
 const USER = { id: 'user-1', email: 'admin@org-a.test', role: 'ADMIN', organizationId: ORG_A };
@@ -40,13 +41,14 @@ function buildApp(user: typeof USER = USER) {
     next();
   });
   app.use('/api/api-keys', apiKeyRoutes);
+  app.use(errorHandler);
   return app;
 }
 
 const apiKeyRow = {
   id: 'key-1',
   name: 'ci-key',
-  scopes: ['crm:read'],
+  scopes: ['leads:read'],
   createdAt: new Date('2026-01-01T00:00:00Z'),
   expiresAt: null,
   lastUsedAt: null,
@@ -66,6 +68,7 @@ describe('GET /api/api-keys', () => {
     expect(res.body).toEqual({
       success: true,
       keys: [{ ...apiKeyRow, createdAt: apiKeyRow.createdAt.toISOString() }],
+      legacySummary: { total: 1, legacyInert: 0, revoked: 0 },
     });
     expect(listApiKeys).toHaveBeenCalledTimes(1);
     expect(listApiKeys).toHaveBeenCalledWith(ORG_A);
@@ -94,7 +97,7 @@ describe('POST /api/api-keys — validação de payload', () => {
     expect(res.status).toBe(400);
     expect(res.body.success).toBe(false);
     expect(res.body.error).toBe('Payload inválido.');
-    expect(res.body.issues).toBeDefined();
+    expect(res.body.details).toBeDefined();
     expect(createApiKey).not.toHaveBeenCalled();
     expect(AuditService.log).not.toHaveBeenCalled();
   });
@@ -109,7 +112,7 @@ describe('POST /api/api-keys — emissão', () => {
 
     const res = await request(buildApp())
       .post('/api/api-keys')
-      .send({ name: '  ci-key  ', scopes: ['crm:read'], expiresInDays: 30 });
+      .send({ name: '  ci-key  ', scopes: ['leads:read'], expiresInDays: 30 });
 
     expect(res.status).toBe(201);
     expect(res.body.success).toBe(true);
@@ -125,7 +128,7 @@ describe('POST /api/api-keys — emissão', () => {
       organizationId: ORG_A,
       createdByUserId: 'user-1',
       name: 'ci-key',
-      scopes: ['crm:read'],
+      scopes: ['leads:read'],
       expiresInDays: 30,
     });
 
@@ -137,7 +140,7 @@ describe('POST /api/api-keys — emissão', () => {
       entityId: 'key-1',
       actorId: 'user-1',
       tenantId: ORG_A,
-      afterState: { name: 'ci-key', scopes: ['crm:read'] },
+      afterState: { name: 'ci-key', scopes: ['leads:read'] },
     });
     // A chave bruta e o hash NUNCA entram na trilha de auditoria.
     expect(JSON.stringify(auditArg)).not.toContain('bhk_raw_super_secreta');
@@ -145,16 +148,20 @@ describe('POST /api/api-keys — emissão', () => {
 
   it('expiresInDays ausente vira null (chave sem expiração)', async () => {
     vi.mocked(createApiKey).mockResolvedValue({ key: apiKeyRow, rawKey: 'bhk_x' } as never);
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp())
+      .post('/api/api-keys')
+      .send({ name: 'k', scopes: ['leads:read'] });
     expect(res.status).toBe(201);
     expect(createApiKey).toHaveBeenCalledWith(
-      expect.objectContaining({ scopes: [], expiresInDays: null }),
+      expect.objectContaining({ scopes: ['leads:read'], expiresInDays: null }),
     );
   });
 
   it('erro do service propaga para next(error) — 500, sem vazar rawKey', async () => {
     vi.mocked(createApiKey).mockRejectedValue(new Error('pg down'));
-    const res = await request(buildApp()).post('/api/api-keys').send({ name: 'k' });
+    const res = await request(buildApp())
+      .post('/api/api-keys')
+      .send({ name: 'k', scopes: ['leads:read'] });
     expect(res.status).toBe(500);
     expect(res.body.rawKey).toBeUndefined();
   });

@@ -61,7 +61,7 @@ describe('Email deliverability check', () => {
 
     const result = await checkEmailDeliverability('Ｃｏｍｅｒｃｉａｌ\u200b＠Ｅｍｐｒｅｓａ．ｃｏｍ．ｂｒ');
 
-    expect(result).toEqual({ email: 'comercial@empresa.com.br', status: 'verified' });
+    expect(result).toMatchObject({ email: 'comercial@empresa.com.br', status: 'verified', hasMx: true });
     expect(resolveMx).toHaveBeenCalledWith('empresa.com.br');
   });
 

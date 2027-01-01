@@ -134,8 +134,8 @@ export function ActiveSessionsPanel() {
           Sessões ativas
         </CardTitle>
         <CardDescription>
-          Dispositivos com acesso à sua conta. Se não reconhecer algum, encerre a sessão dele —
-          ela perde o acesso imediatamente, sem precisar trocar a senha.
+          Dispositivos com acesso à sua conta. Se não reconhecer algum, encerre a sessão dele — ela
+          perde o acesso imediatamente, sem precisar trocar a senha.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

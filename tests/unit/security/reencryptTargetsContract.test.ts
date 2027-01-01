@@ -74,6 +74,7 @@ describe('quem cifra em src/ está coberto por algum alvo da rotação', () => {
     'src/features/integrations/whatsapp/useRedisAuthState.ts': '--target=redis-wa-auth',
     'src/features/lgpd/dsrRequest.service.ts': 'DataSubjectRequest (emailEncrypted, detailsEncrypted) → TARGET_MODELS',
     'src/lib/security/credentialCrypto.ts': 'definição de encryptCredential (sem chamadores em src/)',
+    'src/features/notifications/push/pushDevice.service.ts': 'PushDeviceToken.tokenEncrypted (credencial de push cifrada)',
   };
   const CALL = /\b(encryptField|encryptCredential|encryptCredentialSync|encryptSensitiveFields)\(/;
 

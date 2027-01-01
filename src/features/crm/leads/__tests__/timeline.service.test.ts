@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  type LeadTimelineEvent,
-  LeadTimelineService,
-} from '../timeline.service.js';
+import { type LeadTimelineEvent, LeadTimelineService } from '../timeline.service.js';
 
 function event(overrides: Partial<LeadTimelineEvent> = {}): LeadTimelineEvent {
   return {

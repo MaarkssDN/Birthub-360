@@ -135,6 +135,18 @@ function cleanCopyLineItems<
   }));
 }
 
+function calculateDocumentTotals<T extends Parameters<typeof calculateItem>[0]>(lineItems: T[]) {
+  try {
+    const calculatedLineItems = lineItems.map(calculateItem);
+    return { lineItems: calculatedLineItems, ...computeDocumentTotals(calculatedLineItems) };
+  } catch (error) {
+    if (error instanceof Error && error.message.endsWith('inválido para cálculo monetário.')) {
+      throw new AppError(error.message, 400);
+    }
+    throw error;
+  }
+}
+
 /**
  * Sub-repositório de documentos comerciais do CRM360 (CYC-005/CYC-006, BILLING-003, ACH-17-08),
  * extraído de `PrismaCrm360Repository.ts` na refatoração de hotspot (Onda 3, handoff 00→04).
@@ -164,11 +176,13 @@ export class PrismaCrmDocumentRepository {
   ): Promise<CrmCommercialDocument> {
     organizationId = requireCopyId(organizationId, 'organizationId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
+    const documentType = cleanCopyDocumentType(input.type);
+    const documentStatus = cleanCopyDocumentStatus(input.status ?? 'Rascunho');
     input = {
       ...input,
       number: input.number ? requireCopyId(input.number, 'number') : undefined,
-      type: cleanCopyDocumentType(input.type) as CrmDocumentInput['type'],
-      status: cleanCopyDocumentStatus(input.status ?? 'Rascunho') as CrmDocumentInput['status'],
+      type: documentType as CrmDocumentInput['type'],
+      status: documentStatus as CrmDocumentInput['status'],
       title: requireCopyId(input.title, 'title'),
       currency: cleanCopyCurrency(input.currency ?? 'BRL'),
       notes: cleanCopyFreeText(input.notes),
@@ -181,8 +195,7 @@ export class PrismaCrmDocumentRepository {
     const issueDate = cleanCopyDate(input.issueDate, 'issueDate');
     const validUntil = cleanCopyDate(input.validUntil, 'validUntil');
     const dueDate = cleanCopyDate(input.dueDate, 'dueDate');
-    const lineItems = input.lineItems.map(calculateItem);
-    const { subtotal, discount, tax, total } = computeDocumentTotals(lineItems);
+    const { lineItems, subtotal, discount, tax, total } = calculateDocumentTotals(input.lineItems);
 
     // RN-CRM-02 (trava transacional da alçada de desconto — auditoria MOD-01/JOR-08): a
     // avaliação do desconto acontece DENTRO da mesma transação que grava documento + versão 1,
@@ -245,6 +258,8 @@ export class PrismaCrmDocumentRepository {
             deletedAt: undefined,
             deletedBy: undefined,
             deleteReason: undefined,
+            type: documentType,
+            status: documentStatus,
             number: input.number ?? `DOC-${Date.now()}`,
             subtotal,
             discount,
@@ -316,8 +331,7 @@ export class PrismaCrmDocumentRepository {
     };
     const validUntil = cleanCopyDate(input.validUntil, 'validUntil');
     const dueDate = cleanCopyDate(input.dueDate, 'dueDate');
-    const lineItems = input.lineItems.map(calculateItem);
-    const { subtotal, discount, tax, total } = computeDocumentTotals(lineItems);
+    const { lineItems, subtotal, discount, tax, total } = calculateDocumentTotals(input.lineItems);
 
     // RN-CRM-02 (trava transacional da alçada de desconto — auditoria MOD-01/JOR-08): TODA a
     // leitura-validação-escrita roda dentro de UM `runInTransaction`, e a linha do documento é

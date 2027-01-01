@@ -19,11 +19,7 @@ import {
   LANDING_LEAD_EQUIPE_VALUES,
 } from '@/shared/contracts/publicLead.constants';
 import { LandingHero } from '../../components/hero-n1/index.js';
-import {
-  ADAPTIVE_INTEGRATIONS,
-  ADAPTIVE_PILLARS,
-  renderPillarIcon,
-} from './landing360.data.js';
+import { ADAPTIVE_INTEGRATIONS, ADAPTIVE_PILLARS, renderPillarIcon } from './landing360.data.js';
 import type { UseLanding360LeadFormResult } from './useLanding360LeadForm.js';
 
 interface Landing360PublicPageProps {
@@ -57,17 +53,35 @@ const WORKFLOW_COMPARE = {
   before: {
     badge: 'Operação fragmentada',
     steps: [
-      { time: '09:10', text: 'Proposta enviada por e-mail sem vínculo com a conversa de WhatsApp.' },
-      { time: 'Dia 3', text: 'Decisor faz pergunta técnica; histórico fica espalhado entre abas e planilhas.' },
-      { time: 'Dia 7', text: 'Negócio esfria sem alerta — a gestão só descobre no fechamento do mês.' },
+      {
+        time: '09:10',
+        text: 'Proposta enviada por e-mail sem vínculo com a conversa de WhatsApp.',
+      },
+      {
+        time: 'Dia 3',
+        text: 'Decisor faz pergunta técnica; histórico fica espalhado entre abas e planilhas.',
+      },
+      {
+        time: 'Dia 7',
+        text: 'Negócio esfria sem alerta — a gestão só descobre no fechamento do mês.',
+      },
     ],
   },
   after: {
     badge: 'Com Birth Hub 360° (cenário ilustrativo)',
     steps: [
-      { time: '09:10', text: 'Bitrix24, WhatsApp e telefonia registram o contexto na mesma linha do tempo.' },
-      { time: 'Dia 4', text: 'Alerta identifica proposta parada e aponta o motivo sem precisar caçar abas.' },
-      { time: 'Ação', text: 'Copiloto sugere o próximo passo priorizado para o vendedor agir no mesmo dia.' },
+      {
+        time: '09:10',
+        text: 'Bitrix24, WhatsApp e telefonia registram o contexto na mesma linha do tempo.',
+      },
+      {
+        time: 'Dia 4',
+        text: 'Alerta identifica proposta parada e aponta o motivo sem precisar caçar abas.',
+      },
+      {
+        time: 'Ação',
+        text: 'Copiloto sugere o próximo passo priorizado para o vendedor agir no mesmo dia.',
+      },
     ],
   },
 } as const;
@@ -230,7 +244,10 @@ export function Landing360PublicPage({
             </div>
           </div>
 
-          <div className="b360-copilot-card b360-spotlight-surface" onMouseMove={handleSpotlightMove}>
+          <div
+            className="b360-copilot-card b360-spotlight-surface"
+            onMouseMove={handleSpotlightMove}
+          >
             <div className="b360-copilot-top">
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-[#00D4FF]" aria-hidden="true" />
@@ -291,9 +308,7 @@ export function Landing360PublicPage({
         <div className="b360-sectionhead">
           <div className="b360-eyebrow">TRÊS GANHOS COMERCIAIS</div>
           <h2>Menos tempo caçando contexto, mais foco no que fecha.</h2>
-          <p>
-            O Birth Hub 360° reúne histórico, alertas e prioridades no fluxo diário de vendas.
-          </p>
+          <p>O Birth Hub 360° reúne histórico, alertas e prioridades no fluxo diário de vendas.</p>
         </div>
 
         <div className="b360-platform-grid">
@@ -619,8 +634,8 @@ export function Landing360PublicPage({
                     role="note"
                     className="mb-5 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-mono text-[#92400E] dark:text-[#FCD34D]"
                   >
-                    Ambiente de prévia local: o envio só é confirmado se o servidor de e-mail
-                    (SMTP) estiver configurado. Nenhum contato real é disparado em modo de prévia.
+                    Ambiente de prévia local: o envio só é confirmado se o servidor de e-mail (SMTP)
+                    estiver configurado. Nenhum contato real é disparado em modo de prévia.
                   </p>
                 )}
 
