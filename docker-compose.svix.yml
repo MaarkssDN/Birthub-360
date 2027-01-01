@@ -1,0 +1,40 @@
+# Overlay opt-in do Svix self-hosted (Onda 2, Agente 29 Lia; dono do arquivo a
+# atribuir no despacho — revisão 93 Max / 90 Hélio).
+# Uso local sintético: docker compose -f docker-compose.postgres-local.yml -f docker-compose.svix.yml up svix
+# Gate Lote A (NÃO EXECUTADO nesta VM, sem Docker): pinar o digest do manifest
+# list com `docker buildx imagetools inspect svix/svix-server:v1.105.0` e
+# reler o LICENSE (MIT) na tag server-v1.105.0 antes de qualquer subida.
+services:
+  svix:
+    image: svix/svix-server:v1.105.0 # TODO gate: @sha256:<digest-do-manifest-list>
+    container_name: birthhub-svix
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:8071:8071"
+    environment:
+      SVIX_ENVIRONMENT: dev
+      SVIX_LOG_FORMAT: json
+      SVIX_ENDPOINT_HTTPS_ONLY: "false" # só dev local; fora de dev deve ser true
+      SVIX_DB_POOL_MAX_SIZE: "10"
+      SVIX_REDIS_POOL_MAX_SIZE: "10"
+      SVIX_WORKER_MAX_TASKS: "20"
+      SVIX_WORKER_REQUEST_TIMEOUT: "30"
+      # Segredos fail-closed: sem default commitado. SVIX_MAIN_SECRET é
+      # imutável depois de definido (custódia 98 Safira).
+      SVIX_JWT_SECRET: ${SVIX_JWT_SECRET:?defina SVIX_JWT_SECRET no cofre/env local}
+      SVIX_MAIN_SECRET: ${SVIX_MAIN_SECRET:?defina SVIX_MAIN_SECRET no cofre/env local}
+      SVIX_DB_DSN: ${SVIX_DB_DSN:?DSN do database dedicado svix, nunca o DATABASE_URL da app}
+      SVIX_REDIS_DSN: ${SVIX_REDIS_DSN:?DSN do Valkey/Redis com isolamento da fila}
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+    healthcheck:
+      # Confirmar na tag pinada se /api/v1/health exige auth (gate Lote A).
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8071/api/v1/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
