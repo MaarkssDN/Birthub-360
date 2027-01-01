@@ -238,6 +238,33 @@ describe('dsrRequest.service', () => {
     );
   });
 
+  it('verifyDataSubjectRequest falha pos-claim vai para IN_PROGRESS sem reabrir token (D1)', async () => {
+    const rawToken = 'valid-secret-token-fail';
+    mockDsrFindFirst.mockResolvedValueOnce({
+      id: 'dsr-fail',
+      protocol: 'DSR-FAIL-0001',
+      rightType: 'PORTABILITY',
+      status: 'PENDING_VERIFICATION',
+      emailIndex: 'idx-fail',
+      emailEncrypted: encryptField('titular@example.com'),
+      verificationTokenHash: sha256(rawToken),
+      verificationExpiresAt: new Date(Date.now() + 60_000),
+    });
+    mockDsrUpdateMany.mockResolvedValue({ count: 1 });
+    mockContactFindFirst.mockResolvedValueOnce({ id: 'contact-1' });
+    mockExportContactData.mockRejectedValueOnce(new Error('export boom'));
+
+    await expect(
+      verifyDataSubjectRequest({ protocol: 'DSR-FAIL-0001', token: rawToken }),
+    ).rejects.toThrow('export boom');
+    expect(mockDsrUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'dsr-fail', status: 'VERIFIED' }),
+        data: expect.objectContaining({ status: 'IN_PROGRESS' }),
+      }),
+    );
+  });
+
   it('getDataSubjectRequestStatus retorna metadados ou lança DsrInvalidTokenError', async () => {
     const now = new Date();
     mockDsrFindFirst.mockResolvedValueOnce({
