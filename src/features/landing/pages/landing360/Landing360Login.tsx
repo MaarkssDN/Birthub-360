@@ -15,7 +15,6 @@ import {
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
-import { authClient } from '@/lib/auth-client';
 import { SoundFX } from '@/lib/soundEffects';
 
 // Extraído verbatim de ../Landing360.tsx (DEM-20261210-HOTSPOTS-MODULARIZACAO).
@@ -66,6 +65,7 @@ export function Landing360Login({
     setSuccessMessage,
     handleAuthSubmit,
     handleSsoSubmit,
+    handleSocialSubmit,
     handleTabKeyDown,
   },
 }: Landing360LoginProps) {
@@ -546,13 +546,8 @@ export function Landing360Login({
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      SoundFX.play('confirm');
-                      void authClient.signIn.social({
-                        provider: 'google',
-                        callbackURL: postLoginTarget,
-                      });
-                    }}
+                    disabled={isSubmitting}
+                    onClick={() => void handleSocialSubmit('google')}
                     className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-[#070D18] hover:bg-slate-50 dark:hover:bg-slate-800/50 text-xs font-mono font-medium text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
                   >
                     <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -578,13 +573,8 @@ export function Landing360Login({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      SoundFX.play('confirm');
-                      void authClient.signIn.social({
-                        provider: 'microsoft',
-                        callbackURL: postLoginTarget,
-                      });
-                    }}
+                    disabled={isSubmitting}
+                    onClick={() => void handleSocialSubmit('microsoft')}
                     className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-[#070D18] hover:bg-slate-50 dark:hover:bg-slate-800/50 text-xs font-mono font-medium text-slate-700 dark:text-slate-300 transition-all cursor-pointer"
                   >
                     <svg className="w-4 h-4" viewBox="0 0 23 23">

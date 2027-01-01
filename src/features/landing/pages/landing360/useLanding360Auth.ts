@@ -26,17 +26,21 @@ export function useLanding360Auth({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const AUTH_TIMEOUT_MS = 15000;
-  const withAuthTimeout = <T,>(promise: Promise<T>): Promise<T> =>
-    Promise.race([
-      promise,
-      new Promise<never>((_, reject) =>
-        setTimeout(() => {
-          reject(
-            new Error('Tempo de resposta excedido. Verifique sua conexão e tente novamente.'),
-          );
-        }, AUTH_TIMEOUT_MS),
-      ),
-    ]);
+  // Timeout com cancelamento real: o AbortSignal vai no fetchOptions do
+  // better-auth (better-fetch), entao a tentativa antiga e abortada, nao
+  // apenas ignorada por um Promise.race sobre chamada ja iniciada.
+  const withAuthTimeout = <T,>(start: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), AUTH_TIMEOUT_MS);
+    return start(controller.signal)
+      .catch((err: any) => {
+        if (controller.signal.aborted) {
+          throw new Error('Tempo de resposta excedido. Verifique sua conexão e tente novamente.');
+        }
+        throw err;
+      })
+      .finally(() => clearTimeout(timer));
+  };
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -96,13 +100,13 @@ export function useLanding360Auth({
 
     try {
       if (authMode === 'signin') {
-        const result = await withAuthTimeout(
+        const result = await withAuthTimeout((signal) =>
           authClient.signIn.email({
             email: trimmedEmail,
             password,
             rememberMe,
             callbackURL: postLoginTarget,
-          }),
+          }, { signal }),
         );
 
         if (result.error) {
@@ -112,13 +116,13 @@ export function useLanding360Auth({
 
         void navigate(postLoginTarget, { replace: true });
       } else if (authMode === 'signup') {
-        const result = await withAuthTimeout(
+        const result = await withAuthTimeout((signal) =>
           authClient.signUp.email({
             email: trimmedEmail,
             password,
             name: name.trim() || email.split('@')[0],
             callbackURL: postLoginTarget,
-          }),
+          }, { signal }),
         );
 
         if (result.error) {
@@ -132,11 +136,11 @@ export function useLanding360Auth({
           'Solicitação de provisionamento enviada com sucesso! Verifique seu e-mail corporativo.',
         );
       } else if (authMode === 'forgot') {
-        const result = await withAuthTimeout(
+        const result = await withAuthTimeout((signal) =>
           authClient.requestPasswordReset({
             email: trimmedEmail,
             redirectTo: '/reset-password',
-          }),
+          }, { signal }),
         );
 
         if (result.error) {
@@ -191,11 +195,11 @@ export function useLanding360Auth({
       }
 
       setSuccessMessage(`Conectando ao provedor empresarial ${data.providerName}...`);
-      await withAuthTimeout(
+      await withAuthTimeout((signal) =>
         authClient.signIn.social({
           provider: data.provider,
           callbackURL: postLoginTarget,
-        }),
+        }, { signal }),
       );
     } catch (err: any) {
       setErrorMessage(
@@ -203,6 +207,27 @@ export function useLanding360Auth({
           ? 'Tempo de resposta excedido. Verifique sua conexão e tente novamente.'
           : err.message || 'Falha ao contatar serviço de autenticação SSO.',
       );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSocialSubmit = async (provider: 'google' | 'microsoft') => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    setErrorMessage('');
+    SoundFX.play('confirm');
+    try {
+      const result = await withAuthTimeout((signal) =>
+        authClient.signIn.social({ provider, callbackURL: postLoginTarget }, { signal }),
+      );
+      if (result?.error) {
+        setErrorMessage(result.error.message || 'Falha ao conectar com o provedor. Tente novamente.');
+      }
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Falha ao conectar com o provedor. Tente novamente.');
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -247,6 +272,7 @@ export function useLanding360Auth({
     setSuccessMessage,
     handleAuthSubmit,
     handleSsoSubmit,
+    handleSocialSubmit,
     handleTabKeyDown,
   };
 }
