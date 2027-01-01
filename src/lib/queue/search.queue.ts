@@ -43,20 +43,32 @@ searchQueueEvents?.on('failed', ({ jobId, failedReason }) => {
   logger.error({ jobId, failedReason }, 'Job failed in search queue');
 });
 
-/** Organização única dos documentos do job de indexação, ou null se ausente/mista. */
-function organizationIdFromSearchJob(jobData: unknown): string | null {
+/**
+ * Organização única dos documentos do job de indexação, ou null (escopo system).
+ *
+ * Fail-closed (B1): só retorna organização se TODOS os documentos forem objetos
+ * com o mesmo `organizationId` não-vazio após trim. Qualquer documento sem
+ * organização, não-objeto ou de organização divergente derruba o lote inteiro
+ * para escopo system (só metadados na DLQ) — filtrar os sem organização e
+ * atribuir o payload inteiro à única org restante vazaria documento de outro
+ * tenant como se fosse dela.
+ */
+export function organizationIdFromSearchJob(jobData: unknown): string | null {
   const docs = (jobData as { data?: unknown } | null)?.data;
   if (!Array.isArray(docs) || docs.length === 0) return null;
-  const orgs = new Set(
-    docs
-      .map((doc) =>
-        doc && typeof doc === 'object'
-          ? (doc as { organizationId?: unknown }).organizationId
-          : undefined,
-      )
-      .filter((org): org is string => typeof org === 'string' && org.length > 0),
-  );
-  return orgs.size === 1 ? [...orgs][0] : null;
+  let organizationId: string | null = null;
+  for (const doc of docs) {
+    if (!doc || typeof doc !== 'object') return null;
+    const raw = (doc as { organizationId?: unknown }).organizationId;
+    if (typeof raw !== 'string' || raw.trim().length === 0) return null;
+    const trimmed = raw.trim();
+    if (organizationId === null) {
+      organizationId = trimmed;
+    } else if (organizationId !== trimmed) {
+      return null;
+    }
+  }
+  return organizationId;
 }
 
 export const createSearchWorker = () => {

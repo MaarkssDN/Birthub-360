@@ -38,18 +38,28 @@ export function createBulkhead(
   const queue: Array<() => void> = [];
 
   async function acquire(): Promise<void> {
-    if (active < maxConcurrent) {
+    // Fast path só sem fila: quem chega não fura quem já espera (B2).
+    if (active < maxConcurrent && queue.length === 0) {
       active += 1;
       return;
     }
     if (queue.length >= maxWaiting) throw new BulkheadFullError(name);
+    // Ao acordar, o slot já foi transferido por release() — active já conta
+    // esta execução, não incrementar de novo.
     await new Promise<void>((resolve) => queue.push(resolve));
-    active += 1;
   }
 
   function release(): void {
+    const next = queue.shift();
+    if (next) {
+      // Transferência direta de slot (B2): active NÃO decrementa; o slot passa
+      // ao waiter acordado. Decrementar e deixar o waiter incrementar numa
+      // microtask posterior abria janela para um newcomer adquirir o slot
+      // entre release e wakeup, furando a fila e estourando maxConcurrent.
+      next();
+      return;
+    }
     active -= 1;
-    queue.shift()?.();
   }
 
   return {
