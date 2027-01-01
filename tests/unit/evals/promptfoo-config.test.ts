@@ -19,6 +19,7 @@ interface PromptfooConfig {
   defaultTest?: { assert?: PromptfooAssert[] };
   tests: Array<{
     description: string;
+    prompts?: string[];
     vars: Record<string, string>;
     assert: PromptfooAssert[];
   }>;
@@ -47,16 +48,33 @@ describe('promptfoo.config.yaml (echo, sintético)', () => {
     expect(JSON.stringify(config)).not.toMatch(/apiKey|OPENAI|ANTHROPIC/i);
   });
 
-  it('todo caso passa em ao menos um template e defaultTest vale para todos', () => {
+  it('cada caso passa exatamente nos templates filtrados e defaultTest vale para todos', () => {
     const defaults = config.defaultTest?.assert ?? [];
     expect(defaults.length).toBeGreaterThan(0);
+    const allIds = config.prompts.map((prompt) => prompt.id);
     for (const test of config.tests) {
+      // Sem filtro `prompts`, o Promptfoo roda o caso em todos os templates;
+      // com filtro, só nos declarados. Filtro com id inexistente, vazio ou
+      // duplicado é erro de configuração, não caso aprovado por omissão.
+      const expected = test.prompts ?? allIds;
+      expect(expected.length, test.description).toBeGreaterThan(0);
+      expect(new Set(expected).size, test.description).toBe(expected.length);
+      for (const id of expected) {
+        expect(allIds, `${test.description}: prompt desconhecido ${id}`).toContain(id);
+      }
       const assertions = [...defaults, ...test.assert];
-      const passing = config.prompts.filter((prompt) => {
-        const rendered = prompt.raw.replace('{{query}}', test.vars.query);
-        return assertions.every((assertion) => evaluate(rendered, assertion));
-      });
-      expect(passing.length, test.description).toBeGreaterThan(0);
+      const passing = config.prompts
+        .filter((prompt) => {
+          const rendered = prompt.raw.replace('{{query}}', test.vars.query);
+          return assertions.every((assertion) => evaluate(rendered, assertion));
+        })
+        .map((prompt) => prompt.id);
+      // Exatamente os filtrados: se um template fora do filtro também
+      // passar, o assert não prova o template que diz verificar
+      // (mascaramento); se um filtrado falhar, é regressão do template.
+      expect(passing, test.description).toEqual(
+        allIds.filter((id) => expected.includes(id)),
+      );
     }
   });
 
