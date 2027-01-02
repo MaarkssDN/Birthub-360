@@ -3156,6 +3156,38 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 
+  /leads/dedup/unmerge:
+    post:
+      tags: [Lead Dedup]
+      summary: >-
+        Desfaz um merge de leads a partir da trilha LEAD_MERGE: restaura os duplicados
+        (soft-delete revertido) e devolve as linhas reatribuídas a cada duplicado de origem.
+        Mesma restrição do merge (ADMIN/GESTOR, auditado); guardas de estado (trilha antiga,
+        truncada, já desfeita, duplicado já restaurado) retornam 409 sem escrever
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mergeAuditLogId]
+              properties:
+                mergeAuditLogId:
+                  type: string
+                  maxLength: 200
+                  description: ID do registro de auditoria LEAD_MERGE a desfazer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LeadDedupUnmergeResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
   /leads/{leadId}/attachments:
     parameters:
       - name: leadId
@@ -16350,6 +16382,24 @@ components:
           type: object
           properties:
             merged: { type: integer, description: 'Quantidade de leads duplicados removidos (soft-delete)' }
+    LeadDedupUnmergeResponse:
+      type: object
+      properties:
+        success: { type: boolean }
+        data:
+          type: object
+          properties:
+            restoredDuplicateIds:
+              type: array
+              items: { type: string }
+              description: 'IDs dos leads duplicados restaurados (soft-delete revertido)'
+            reassignmentCounts:
+              type: object
+              additionalProperties: { type: integer }
+              description: 'Linhas devolvidas por relação (chave = relação, valor = quantidade)'
+            scalarReverted:
+              type: boolean
+              description: 'Campos escalares preenchidos no merge não são revertidos (sempre false)'
 
     # ── Automation ──
     AutomationInput:

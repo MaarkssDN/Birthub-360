@@ -21,7 +21,10 @@ export type AuditAction =
   | 'AGENT_EXECUTED'
   | 'INTEGRATION_CONNECTED'
   | 'INTEGRATION_EVENT_DISCARDED'
-  | 'COMPANY_MERGE';
+  | 'COMPANY_MERGE'
+  | 'COMPANY_UNMERGE'
+  | 'LEAD_MERGE'
+  | 'LEAD_UNMERGE';
 
 /** Origem declarada da escrita auditada (lineage). Valor fora da lista vira null. */
 export type AuditSource =
