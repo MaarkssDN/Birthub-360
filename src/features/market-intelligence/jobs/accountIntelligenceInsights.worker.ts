@@ -73,7 +73,12 @@ async function generateDecisionMakersForAccount(account: AccountForInsights): Pr
   const alreadyClassified = new Set(existingContactIds.map((row) => row.contactId));
 
   const contacts = await prisma.contact.findMany({
-    where: { companyId: account.id, organizationId: account.organizationId, status: 'Ativo' },
+    where: {
+      companyId: account.id,
+      organizationId: account.organizationId,
+      status: 'Ativo',
+      deletedAt: null,
+    },
     select: { id: true, role: true, seniority: true, department: true },
   });
 
@@ -316,81 +321,88 @@ export async function scanAndGenerateAccountInsights(
 
   const accounts: AccountForInsights[] = [];
   let errors = 0;
+  let organizationsOk = 0;
+  const failures: unknown[] = [];
 
   for (const organizationId of organizationIds) {
     if (accounts.length >= MAX_ACCOUNTS_PER_TICK) break;
-    // Company nunca é lida sob bypass (ver comentário do módulo) — cada organização é escopada
-    // por tenant real antes de listar suas próprias contas.
-    const companies = await requestContext.run({ tenantId: organizationId }, async () => {
-      const takeLimit = Math.min(
-        MAX_ACCOUNTS_PER_ORGANIZATION_PER_TICK,
-        MAX_ACCOUNTS_PER_TICK - accounts.length,
-      );
+    try {
+      // Company nunca é lida sob bypass (ver comentário do módulo) — cada organização é escopada
+      // por tenant real antes de listar suas próprias contas.
+      const companies = await requestContext.run({ tenantId: organizationId }, async () => {
+        const takeLimit = Math.min(
+          MAX_ACCOUNTS_PER_ORGANIZATION_PER_TICK,
+          MAX_ACCOUNTS_PER_TICK - accounts.length,
+        );
 
-      const cutoffHot = new Date(now.getTime() - 1 * 60 * 60 * 1000); // 1 hora
-      const cutoffWarm = new Date(now.getTime() - 12 * 60 * 60 * 1000); // 12 horas
-      const cutoffCold = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // 7 dias
-
-      // HOT (lookalikeScore >= 80)
-      const hotCompanies = await prisma.company.findMany({
-        where: {
-          deletedAt: null,
-          lookalikeScore: { gte: 80 },
-          intelligenceSnapshots: { none: { createdAt: { gte: cutoffHot } } },
-        },
-        select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
-        take: takeLimit,
+        // HOT (>= 80, 1h), WARM (50-79, 12h), COLD (< 50 ou null, 7d): mesma consulta
+        // por faixa, preenchendo o limite da organização em ordem de prioridade.
+        const tiers: Array<{
+          scoreWhere:
+            | { lookalikeScore: { gte: number; lt?: number } }
+            | { OR: Array<{ lookalikeScore: { lt: number } | null }> };
+          cutoff: Date;
+        }> = [
+          {
+            scoreWhere: { lookalikeScore: { gte: 80 } },
+            cutoff: new Date(now.getTime() - 3600000),
+          },
+          {
+            scoreWhere: { lookalikeScore: { gte: 50, lt: 80 } },
+            cutoff: new Date(now.getTime() - 12 * 3600000),
+          },
+          {
+            scoreWhere: { OR: [{ lookalikeScore: { lt: 50 } }, { lookalikeScore: null }] },
+            cutoff: new Date(now.getTime() - 7 * 24 * 3600000),
+          },
+        ];
+        const companies: Array<
+          EconomicGroupCompanyInputExtended & { lookalikeScore: number | null }
+        > = [];
+        for (const tier of tiers) {
+          if (companies.length >= takeLimit) break;
+          const tierCompanies = await prisma.company.findMany({
+            where: {
+              organizationId,
+              deletedAt: null,
+              ...tier.scoreWhere,
+              intelligenceSnapshots: { none: { createdAt: { gte: tier.cutoff } } },
+            },
+            select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
+            orderBy: [{ lookalikeScore: 'desc' }, { id: 'asc' }],
+            take: takeLimit - companies.length,
+          });
+          companies.push(...tierCompanies);
+        }
+        return companies;
       });
-
-      if (hotCompanies.length >= takeLimit) return hotCompanies;
-
-      // WARM (lookalikeScore >= 50 && < 80)
-      const warmCompanies = await prisma.company.findMany({
-        where: {
-          deletedAt: null,
-          lookalikeScore: { gte: 50, lt: 80 },
-          intelligenceSnapshots: { none: { createdAt: { gte: cutoffWarm } } },
-        },
-        select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
-        take: takeLimit - hotCompanies.length,
-      });
-
-      if (hotCompanies.length + warmCompanies.length >= takeLimit) {
-        return [...hotCompanies, ...warmCompanies];
+      for (const company of companies) {
+        accounts.push({
+          id: company.id,
+          organizationId,
+          lookalikeScore: company.lookalikeScore,
+          cnpj: company.cnpj,
+        });
       }
 
-      // COLD (lookalikeScore < 50 ou null)
-      const coldCompanies = await prisma.company.findMany({
-        where: {
-          deletedAt: null,
-          OR: [{ lookalikeScore: { lt: 50 } }, { lookalikeScore: null }],
-          intelligenceSnapshots: { none: { createdAt: { gte: cutoffCold } } },
-        },
-        select: { id: true, lookalikeScore: true, cnpj: true, qsa: true, website: true },
-        take: takeLimit - hotCompanies.length - warmCompanies.length,
-      });
-
-      return [...hotCompanies, ...warmCompanies, ...coldCompanies];
-    });
-    for (const company of companies) {
-      accounts.push({
-        id: company.id,
-        organizationId,
-        lookalikeScore: company.lookalikeScore,
-        cnpj: company.cnpj,
-      });
-    }
-
-    // D.4: agrupamento de CNPJ roda uma vez por organização, com todas as contas do lote desta
-    // organização — não por conta, para não processar cada dupla duas vezes.
-    try {
-      await generateEconomicRelationshipsForOrganization(organizationId, companies, now);
+      // D.4: agrupamento de CNPJ roda uma vez por organização, com todas as contas do lote desta
+      // organização — não por conta, para não processar cada dupla duas vezes.
+      try {
+        await generateEconomicRelationshipsForOrganization(organizationId, companies, now);
+      } catch (err: any) {
+        errors += 1;
+        failures.push(err);
+        logger.error(
+          { err, organizationId },
+          'Falha ao gerar relações de grupo econômico (D.4) para a organização.',
+        );
+      }
+      organizationsOk += 1;
     } catch (err: any) {
+      // Falha ao listar contas de uma organização não aborta as demais.
       errors += 1;
-      logger.error(
-        { err, organizationId },
-        'Falha ao gerar relações de grupo econômico (D.4) para a organização.',
-      );
+      failures.push(err);
+      logger.error({ err, organizationId }, 'Falha ao listar contas da organização.');
     }
   }
 
@@ -402,6 +414,7 @@ export async function scanAndGenerateAccountInsights(
       processed += 1;
     } catch (err: any) {
       errors += 1;
+      failures.push(err);
       logger.error(
         { err, organizationId: account.organizationId, companyId: account.id },
         'Falha ao calcular insights de Account Intelligence para a conta.',
@@ -409,6 +422,11 @@ export async function scanAndGenerateAccountInsights(
     }
   }
 
+  // Nenhuma conta processada e houve falha (listagem total ou todas as contas) = falha do job (retry/DLQ),
+  // nunca retorno de sucesso com processed: 0.
+  if (failures.length > 0 && processed === 0 && (organizationsOk === 0 || accounts.length > 0)) {
+    throw failures[0];
+  }
   return { processed, errors };
 }
 

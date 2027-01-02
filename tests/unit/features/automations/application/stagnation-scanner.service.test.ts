@@ -231,12 +231,26 @@ describe('runStagnationScan', () => {
     expect(result.automationsEvaluated).toBe(2);
   });
 
-  it('libera a trava distribuída mesmo quando a varredura falha', async () => {
+  it('libera a trava e relança quando a varredura falha (nunca sucesso silencioso)', async () => {
     organizationFindMany.mockRejectedValue(new Error('organização fora do ar'));
 
-    await runStagnationScan();
-
+    await expect(runStagnationScan()).rejects.toThrow('organização fora do ar');
     expect(releaseMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha ao listar automações de uma organização não aborta as demais', async () => {
+    organizationFindMany.mockResolvedValue([{ id: 'org-1' }, { id: 'org-2' }]);
+    automationFindMany
+      .mockRejectedValueOnce(new Error('db fora'))
+      .mockResolvedValueOnce([
+        { id: 'auto-1', conditions: { daysSinceLastInteraction: { gte: 1 } } },
+      ]);
+    leadFindMany.mockResolvedValue([]);
+
+    const result = await runStagnationScan();
+
+    expect(result.failures).toBe(1);
+    expect(result.automationsEvaluated).toBe(1);
   });
 });
 
