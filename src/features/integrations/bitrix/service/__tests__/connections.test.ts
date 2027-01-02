@@ -115,7 +115,6 @@ describe('testBitrixConnection — gap de auditoria: revalida SSRF mesmo para co
   });
 });
 
-
 describe('escritas de credencial — escopo de tenant na escrita, não só na leitura', () => {
   it('regenerateWebhookSecret grava com id + organizationId e devolve o segredo uma vez', async () => {
     bitrixConnectionMock.findFirst.mockResolvedValue({ id: 'conn-1' });
