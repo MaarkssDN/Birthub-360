@@ -887,11 +887,19 @@ model AuditLog {
   // migration 20260920010000_data007_organizationid_not_null_guarded).
   tenantId  String
   ipAddress String?
+  // Lineage (Ayla 18, 2027-01-01): correlationId liga esta linha ao request/evento/sync que a
+  // causou (mesmo valor de x-correlation-id / logs estruturados); source declara a origem da
+  // escrita ('api' | 'ui' | 'sync_bitrix' | 'sync_external' | 'worker' | 'agente' | 'sistema',
+  // validado em AuditService). Nullable: linhas antigas e chamadores sem contexto ficam null,
+  // nunca inferido retroativamente.
+  correlationId String?
+  source        String?
   details   String?  @db.Text
   timestamp DateTime @default(now())
 
   @@index([tenantId, entity, action])
   @@index([actorId, timestamp])
+  @@index([tenantId, correlationId])
 }
 
 model User {
