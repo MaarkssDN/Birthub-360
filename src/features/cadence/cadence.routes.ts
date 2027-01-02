@@ -794,6 +794,15 @@ router.post(
       );
 
       if (!result.scheduled) {
+        // Falha do provedor (sem evento criado) não é erro de validação do
+        // cliente: 502, para o vendedor tentar de novo em vez de corrigir um
+        // horário que estava certo.
+        if (result.rejectedReason === 'provider-failed') {
+          throw new AppError(
+            'Não foi possível criar o evento no calendário — tente novamente.',
+            502,
+          );
+        }
         throw new AppError(
           'Confirmação de horário não é verificável — informe um horário futuro válido (fim depois do início).',
           422,
