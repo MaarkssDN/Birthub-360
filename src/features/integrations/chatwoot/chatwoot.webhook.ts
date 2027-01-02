@@ -7,7 +7,11 @@ import {
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
 import { webhookPostOnly } from '../shared/webhookMethodGuard.js';
-import { type ChatwootWebhookEvent, isValidChatwootSignature } from './chatwoot.helpers.js';
+import {
+  type ChatwootWebhookEvent,
+  isValidChatwootSignature,
+  validateChatwootEventShape,
+} from './chatwoot.helpers.js';
 
 /**
  * Webhook de ENTRADA do Chatwoot (OS-6, docker-compose.services.yml) — hoje só valida a
@@ -47,21 +51,48 @@ async function handleWebhook(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  // A assinatura já é função do corpo + timestamp — reenvio idêntico produz o mesmo fingerprint.
-  const replayCheck = await claimWebhookDelivery(
-    'chatwoot',
-    webhookDeliveryFingerprint(signatureHeader),
-  );
-  if (replayCheck === 'replay') {
-    res.status(200).json({ success: true, outcome: 'duplicate-delivery' });
+  // Parse ANTES do claim de idempotência: reivindicar a entrega e só depois
+  // descobrir que o corpo não é JSON válido faria o retry legítimo cair em
+  // 'duplicate-delivery' (200) sem o evento jamais ter sido processado —
+  // falso sucesso com perda do evento.
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawBody.toString('utf8'));
+  } catch {
+    res.status(400).json({ success: false, error: 'Corpo não é JSON válido.' });
     return;
   }
 
-  let event: ChatwootWebhookEvent;
-  try {
-    event = JSON.parse(rawBody.toString('utf8'));
-  } catch {
-    res.status(400).json({ success: false, error: 'Corpo não é JSON válido.' });
+  // Forma inválida (sem event/account.id, ids malformados) é 400 sem claim:
+  // aceitar como 'logged' seria falso sucesso e o evento se perderia sem
+  // tenant identificável.
+  const shape = validateChatwootEventShape(parsed);
+  if (!shape.valid) {
+    logger.warn({ reason: shape.reason }, 'Webhook do Chatwoot com payload malformado — descartado.');
+    res.status(400).json({ success: false, error: 'Payload de evento inválido.' });
+    return;
+  }
+  const event: ChatwootWebhookEvent = shape.event;
+
+  // Fingerprint pela identidade do evento quando ela existe: retry do provedor
+  // pode vir reassinado (novo timestamp/assinatura) e a assinatura sozinha não
+  // deduparia. Sem id de mensagem, cai para a assinatura (função de corpo +
+  // timestamp — reenvio idêntico produz o mesmo fingerprint). account.id entra
+  // no fingerprint para o mesmo id de conversa/mensagem em contas (tenants)
+  // distintas do Chatwoot não colidirem.
+  const fingerprint =
+    event.message?.id != null
+      ? webhookDeliveryFingerprint(
+          'chatwoot-event',
+          String(event.account?.id ?? ''),
+          event.event ?? '',
+          String(event.conversation?.id ?? ''),
+          String(event.message.id),
+        )
+      : webhookDeliveryFingerprint(signatureHeader);
+  const replayCheck = await claimWebhookDelivery('chatwoot', fingerprint);
+  if (replayCheck === 'replay') {
+    res.status(200).json({ success: true, outcome: 'duplicate-delivery' });
     return;
   }
 
