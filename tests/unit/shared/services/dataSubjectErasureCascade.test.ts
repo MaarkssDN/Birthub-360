@@ -7,7 +7,11 @@ const prismaMock: any = {
   },
   lead: {
     findMany: vi.fn(),
+    updateMany: vi.fn(),
   },
+  emailMessage: { updateMany: vi.fn() },
+  note: { updateMany: vi.fn() },
+  multichannelCadenceEnrollment: { updateMany: vi.fn() },
   optOutRecord: {
     create: vi.fn(),
   },
@@ -76,6 +80,10 @@ describe('Agente 08 (Dora) - Expurgo Físico LGPD em Cascata para Logs e Telemet
     prismaMock.optOutRecord.create.mockResolvedValue({});
     prismaMock.contact.update.mockResolvedValue({});
     prismaMock.whatsAppMessage.updateMany.mockResolvedValue({ count: 2 });
+    prismaMock.emailMessage.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.note.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lead.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.multichannelCadenceEnrollment.updateMany.mockResolvedValue({ count: 0 });
     prismaMock.copilotoConversation.findMany.mockResolvedValue([]);
     prismaMock.agentMemory.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.auditLog.create.mockResolvedValue({});
@@ -88,6 +96,16 @@ describe('Agente 08 (Dora) - Expurgo Físico LGPD em Cascata para Logs e Telemet
 
     expect(result.contactId).toBe('contact-dora-1');
     expect(result.whatsAppMessagesMasked).toBe(2);
+    expect(result.notesRedacted).toBe(1);
+    // B-13/C29: blind indexes são pseudônimos ligáveis — devem ser anulados, e o
+    // telefone das mensagens substituído (não só o corpo).
+    const contactData = prismaMock.contact.update.mock.calls[0][0].data;
+    for (const f of ['emailIndex','emailDomainIndex','phoneIndex','phoneLast8Index','phoneLast9Index','whatsappIndex','whatsappLast8Index','whatsappLast9Index','role','birthDate']) {
+      expect(contactData[f]).toBeNull();
+    }
+    expect(prismaMock.whatsAppMessage.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { body: null, phoneE164: '[anonimizado-lgpd]' } }),
+    );
     expect(result.priorAuditLogsPurged).toBe(0);
 
     // AuditLog é append-only/imutável (gatilho auditlog_no_mutation): nenhum deleteMany é permitido.

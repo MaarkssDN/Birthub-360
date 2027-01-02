@@ -21,6 +21,8 @@ export interface ErasureTarget {
 export interface ErasureResult {
   contactId: string;
   whatsAppMessagesMasked: number;
+  emailMessagesMasked: number;
+  notesRedacted: number;
   conversationSignalsRedacted: number;
   timelineEventsRedacted: number;
   voiceCallLogsRedacted: number;
@@ -121,26 +123,83 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           });
         }
 
-        if (!alreadyAnonymized) {
-          await tx.contact.update({
-            where: { id: target.contactId },
-            data: {
-              name: ANONYMIZED_CONTACT_NAME,
-              phone: null,
-              whatsapp: null,
-              email: null,
-              linkedin: null,
-              birthDate: null,
-              observations: null,
-              customFields: {},
-            },
-          });
-        }
+        // Sempre atualiza (mesmo se já anonimizado): titulares anonimizados antes desta
+        // correção mantinham os blind indexes (emailIndex/phone*Index/whatsapp*Index),
+        // pseudônimos determinísticos que permitem religar o registro ao titular e
+        // casar buscas por e-mail/telefone — dado pessoal pseudonimizado (LGPD art. 5º, I
+        // c/c art. 12), não anonimizado. Idem role/department/source/seniority/emailStatus.
+        await tx.contact.update({
+          where: { id: target.contactId },
+          data: {
+            name: ANONYMIZED_CONTACT_NAME,
+            phone: null,
+            whatsapp: null,
+            email: null,
+            emailIndex: null,
+            emailDomainIndex: null,
+            phoneIndex: null,
+            phoneLast8Index: null,
+            phoneLast9Index: null,
+            whatsappIndex: null,
+            whatsappLast8Index: null,
+            whatsappLast9Index: null,
+            linkedin: null,
+            birthDate: null,
+            observations: null,
+            role: null,
+            department: null,
+            source: null,
+            seniority: null,
+            emailStatus: null,
+            aiProcessingConsent: null,
+            customFields: {},
+          },
+        });
 
         // Mensagens de WhatsApp guardam PII própria (telefone/conteúdo)
+        // phoneE164 é PII direta não-nulável: placeholder, não só o corpo. Inclui
+        // mensagens ligadas só ao lead (contactId nulo).
         const { count: whatsAppMessagesMasked } = await tx.whatsAppMessage.updateMany({
-          where: { contactId: target.contactId, body: { not: null } },
-          data: { body: null },
+          where: {
+            organizationId: target.organizationId,
+            OR: [
+              { contactId: target.contactId },
+              ...(leadIds.length > 0 ? [{ leadId: { in: leadIds } }] : []),
+            ],
+          },
+          data: { body: null, phoneE164: '[anonimizado-lgpd]' },
+        });
+
+        // E-mails do titular (from/to/subject/body) e notas livres ligadas a ele.
+        let emailMessagesMasked = 0;
+        if (leadIds.length > 0) {
+          const { count } = await tx.emailMessage.updateMany({
+            where: { organizationId: target.organizationId, leadId: { in: leadIds } },
+            data: {
+              fromEmail: '[anonimizado-lgpd]',
+              toEmail: '[anonimizado-lgpd]',
+              subject: null,
+              body: null,
+            },
+          });
+          emailMessagesMasked = count;
+          await tx.multichannelCadenceEnrollment.updateMany({
+            where: { organizationId: target.organizationId, leadId: { in: leadIds } },
+            data: { contactEmail: '[anonimizado-lgpd]', contactPhone: '[anonimizado-lgpd]' },
+          });
+          await tx.lead.updateMany({
+            where: { id: { in: leadIds }, organizationId: target.organizationId },
+            data: { title: null, customFields: {}, qualification: null, tags: [] },
+          });
+        }
+        const { count: notesRedacted } = await tx.note.updateMany({
+          where: {
+            OR: [
+              { contactId: target.contactId },
+              ...(leadIds.length > 0 ? [{ leadId: { in: leadIds } }] : []),
+            ],
+          },
+          data: { content: '[nota anonimizada — LGPD]' },
         });
 
         let conversationSignalsRedacted = 0;
@@ -301,6 +360,8 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
                 sanitizeAuditPayload({
                   subjectHash,
                   whatsAppMessagesMasked,
+                  emailMessagesMasked,
+                  notesRedacted,
                   conversationSignalsRedacted,
                   timelineEventsRedacted,
                   voiceCallLogsRedacted,
@@ -316,6 +377,8 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
         return {
           contactId: target.contactId,
           whatsAppMessagesMasked,
+          emailMessagesMasked,
+          notesRedacted,
           conversationSignalsRedacted,
           timelineEventsRedacted,
           voiceCallLogsRedacted,
@@ -361,6 +424,8 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           organizationId: target.organizationId,
           contactId: target.contactId,
           whatsAppMessagesMasked: dbResult.whatsAppMessagesMasked,
+          emailMessagesMasked: dbResult.emailMessagesMasked,
+          notesRedacted: dbResult.notesRedacted,
           conversationSignalsRedacted: dbResult.conversationSignalsRedacted,
           timelineEventsRedacted: dbResult.timelineEventsRedacted,
           voiceCallLogsRedacted: dbResult.voiceCallLogsRedacted,
@@ -375,6 +440,8 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
       return {
         contactId: dbResult.contactId,
         whatsAppMessagesMasked: dbResult.whatsAppMessagesMasked,
+        emailMessagesMasked: dbResult.emailMessagesMasked,
+        notesRedacted: dbResult.notesRedacted,
         conversationSignalsRedacted: dbResult.conversationSignalsRedacted,
         timelineEventsRedacted: dbResult.timelineEventsRedacted,
         voiceCallLogsRedacted: dbResult.voiceCallLogsRedacted,
