@@ -3,6 +3,14 @@ import { AuditService } from '../../../lib/audit/audit.service.js';
 import { logger } from '../../../lib/logger.js';
 import { prisma, runInTransaction } from '../../../lib/prisma.js';
 import { cleanDedupCopyText, cleanDedupOrganizationId } from '../deduplication/dedup.service.js';
+import {
+  assertKnownUnmergeRelations,
+  planDedupUnmerge,
+  reassignRelationsForMerge,
+  restoreRelationsForUnmerge,
+  type DedupRelationDelegate,
+  type DedupUnmergePlan,
+} from './dedupUnmerge.shared.js';
 
 /**
  * FIX-DEDUP-40: a chave de agrupamento (`Lead.contactId` legado/importado) também pode vir
@@ -521,73 +529,15 @@ function relationWhere(
   return { ...leadWhere, organizationId };
 }
 
-export interface LeadUnmergePlan {
-  survivorId: string;
-  duplicateIds: string[];
-  /** relation -> duplicateId -> ids das linhas que voltam para aquele duplicado. */
-  reassignedIds: Record<string, Record<string, string[]>>;
-  reassignedIdsTruncated: boolean;
-}
+export type LeadUnmergePlan = DedupUnmergePlan;
 
 /**
- * FIX-CODIGO-7-20261215: lê a trilha LEAD_MERGE (details JSON do AuditLog) e monta o
- * plano de unmerge. Trilha antiga sem IDs por duplicado (formato plano da
- * FIX-CODIGO-5) é rejeitada — sem saber de qual duplicado cada linha veio, desfazer
- * seria chute. Trilha truncada também é rejeitada (reversão parcial silenciosa não).
- * A trilha é entrada não confiável (JSON persistido/sanitizado): forma, tipos e
- * coerência (sobrevivente fora dos duplicados, IDs por duplicado conhecido) são
- * validados antes de qualquer escrita.
+ * FIX-CODIGO-7-20261215: plano de unmerge a partir da trilha LEAD_MERGE.
+ * Implementação compartilhada Lead/Company em dedupUnmerge.shared.ts
+ * (rejeita trilha truncada, formato antigo plano e incoerências).
  */
 export function planLeadUnmerge(detailsJson: string | null | undefined): LeadUnmergePlan {
-  if (!detailsJson) throw new Error('planLeadUnmerge: trilha sem details');
-  let parsed: any;
-  try {
-    parsed = JSON.parse(detailsJson);
-  } catch {
-    throw new Error('planLeadUnmerge: details não é JSON válido');
-  }
-  const after = parsed?.afterState;
-  if (
-    !after ||
-    typeof after.survivorId !== 'string' ||
-    !after.survivorId ||
-    !Array.isArray(after.duplicateIds) ||
-    after.duplicateIds.length === 0 ||
-    !after.duplicateIds.every((id: unknown) => typeof id === 'string' && id.length > 0) ||
-    new Set(after.duplicateIds).size !== after.duplicateIds.length ||
-    after.duplicateIds.includes(after.survivorId)
-  ) {
-    throw new Error('planLeadUnmerge: trilha LEAD_MERGE incompleta');
-  }
-  if (after.reassignedIdsTruncated) {
-    throw new Error('planLeadUnmerge: trilha truncada (teto de IDs) — reversão manual');
-  }
-  const reassignedIds = after.reassignedIds ?? {};
-  if (typeof reassignedIds !== 'object' || reassignedIds === null || Array.isArray(reassignedIds)) {
-    throw new Error('planLeadUnmerge: trilha LEAD_MERGE incompleta');
-  }
-  for (const [relation, byDuplicate] of Object.entries(reassignedIds)) {
-    if (Array.isArray(byDuplicate) || typeof byDuplicate !== 'object' || byDuplicate === null) {
-      throw new Error(
-        `planLeadUnmerge: trilha antiga sem IDs por duplicado em ${relation} — reversão manual`,
-      );
-    }
-    for (const [duplicateId, ids] of Object.entries(byDuplicate as Record<string, unknown>)) {
-      if (
-        !after.duplicateIds.includes(duplicateId) ||
-        !Array.isArray(ids) ||
-        !ids.every((id) => typeof id === 'string' && id.length > 0)
-      ) {
-        throw new Error(`planLeadUnmerge: trilha LEAD_MERGE incompleta em ${relation}`);
-      }
-    }
-  }
-  return {
-    survivorId: after.survivorId,
-    duplicateIds: after.duplicateIds,
-    reassignedIds,
-    reassignedIdsTruncated: false,
-  };
+  return planDedupUnmerge(detailsJson, { fn: 'planLeadUnmerge', mergeAction: 'LEAD_MERGE' });
 }
 
 export class LeadDeduplicationService {
@@ -716,47 +666,25 @@ export class LeadDeduplicationService {
                   );
                   const scalarPlan = planLeadScalarMerge(survivor, duplicateLeads);
 
-                  const counts: Record<string, number> = {};
                   // FIX-CODIGO-5/7: além das contagens, a trilha LEAD_MERGE registra os
                   // IDs das linhas reatribuídas por relação E por duplicado de origem
                   // (teto total abaixo) — é o que permite o unmerge sem a tabela
                   // MergeLog. Linhas soft-deletadas de models auditáveis não aparecem no
                   // findMany (filtro da extensão), mas são reatribuídas pelo updateMany e
                   // entram na contagem.
-                  const MAX_REASSIGNED_IDS_IN_AUDIT = 5000;
                   const delegates = leadRelationDelegates();
-                  const reassignedIds: Record<string, Record<string, string[]>> = {};
-                  let reassignedIdsTotal = 0;
-                  let reassignedIdsTruncated = false;
-                  for (const [relation, delegate] of Object.entries(delegates)) {
-                    const where = relationWhere(relation, organizationId, {
-                      leadId: { in: duplicateIds },
-                    });
-                    if (!reassignedIdsTruncated) {
-                      const remaining = MAX_REASSIGNED_IDS_IN_AUDIT - reassignedIdsTotal;
-                      const rows = await delegate.findMany({
-                        where,
-                        select: { id: true, leadId: true },
-                        take: remaining + 1,
-                      });
-                      if (rows.length > remaining) reassignedIdsTruncated = true;
-                      const kept = rows.slice(0, remaining);
-                      for (const row of kept) {
-                        if (!row.leadId) continue;
-                        if (!reassignedIds[relation]) reassignedIds[relation] = {};
-                        if (!reassignedIds[relation][row.leadId]) {
-                          reassignedIds[relation][row.leadId] = [];
-                        }
-                        reassignedIds[relation][row.leadId].push(row.id);
-                      }
-                      reassignedIdsTotal += kept.length;
-                    }
-                    const result = await delegate.updateMany({
-                      where,
-                      data: { leadId: survivor.id },
-                    });
-                    counts[relation] = result?.count ?? 0;
-                  }
+                  const {
+                    counts,
+                    reassignedIds,
+                    reassignedIdsTruncated,
+                  } = await reassignRelationsForMerge({
+                    delegates: delegates as Record<string, DedupRelationDelegate>,
+                    duplicateIds,
+                    survivorId: survivor.id,
+                    foreignKey: 'leadId',
+                    whereFor: (relation) =>
+                      relationWhere(relation, organizationId, { leadId: { in: duplicateIds } }),
+                  });
                   if (Object.keys(scalarPlan.data).length > 0) {
                     await prisma.lead.update({
                       where: { id: survivor.id },
@@ -883,13 +811,10 @@ export class LeadDeduplicationService {
         }
         const plan = planLeadUnmerge(mergeLog.details);
         const delegates = leadRelationDelegates();
-        for (const relation of Object.keys(plan.reassignedIds)) {
-          if (!delegates[relation]) {
-            throw new Error(
-              `executeLeadUnmerge: relação desconhecida na trilha (${relation}) — reversão manual`,
-            );
-          }
-        }
+        assertKnownUnmergeRelations(plan, delegates, {
+          fn: 'executeLeadUnmerge',
+          style: 'paren',
+        });
 
         return runInTransaction(
           async (tx) => {
@@ -933,24 +858,14 @@ export class LeadDeduplicationService {
               );
             }
 
-            const counts: Record<string, number> = {};
-            for (const [relation, byDuplicate] of Object.entries(plan.reassignedIds)) {
-              const delegate = delegates[relation];
-              let relationCount = 0;
-              for (const [duplicateId, ids] of Object.entries(byDuplicate)) {
-                if (ids.length === 0) continue;
-                const where = relationWhere(relation, organizationId, {
-                  id: { in: ids },
-                  leadId: plan.survivorId,
-                });
-                const result = await delegate.updateMany({
-                  where,
-                  data: { leadId: duplicateId },
-                });
-                relationCount += result?.count ?? 0;
-              }
-              counts[relation] = relationCount;
-            }
+            const counts = await restoreRelationsForUnmerge({
+              plan,
+              delegates,
+              foreignKey: 'leadId',
+              whereFor: (relation, ids) =>
+                relationWhere(relation, organizationId, { id: { in: ids }, leadId: plan.survivorId }),
+              labels: { fn: 'executeLeadUnmerge', style: 'paren' },
+            });
 
             await prisma.lead.updateMany({
               where: {
