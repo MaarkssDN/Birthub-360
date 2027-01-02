@@ -111,6 +111,12 @@ describe('[40 · Ravi] calculateWeightedForecast — tenant e verdade de estado'
     ).toThrow(/excede o inteiro seguro/);
   });
 
+  it('rejeita deal aberto em etapa sem configuração, sem probabilidade inventada', () => {
+    expect(() =>
+      calculateWeightedForecast([deal({ stageId: 'etapa-fantasma' })], [stage]),
+    ).toThrow(/etapa sem configuração/);
+  });
+
   it('rejeita status desconhecido e histórico impossível', () => {
     expect(() =>
       calculateWeightedForecast([deal({ status: 'PENDING' as never })], [stage]),
