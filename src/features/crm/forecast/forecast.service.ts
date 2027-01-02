@@ -178,13 +178,12 @@ export function calculateWeightedForecast(
 
   const breakdowns: StageForecastBreakdown[] = [];
   for (const [stageId, group] of groupedOpenByStage.entries()) {
-    const stageConfig = stageMap.get(stageId) ?? {
-      tenantId: tenantId ?? '',
-      stageId,
-      defaultProbability: 0.25,
-      historicalEnteredCount: 0,
-      historicalWonCount: 0,
-    };
+    const stageConfig = stageMap.get(stageId);
+    if (!stageConfig) {
+      // Etapa sem configuração não ganha probabilidade inventada (25%):
+      // receita projetada com taxa fabricada é pior que erro explícito.
+      throw new Error(`Forecast inválido: etapa sem configuração (${stageId}).`);
+    }
     const effectiveConversionProbability = computeEffectiveStageProbability(stageConfig);
     const weightedValueCents = Math.round(group.grossCents * effectiveConversionProbability);
     weightedForecastCents += weightedValueCents;
