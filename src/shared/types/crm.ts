@@ -190,7 +190,16 @@ export interface Activity<TDate = Date> {
 }
 
 export const TIMELINE_EVENT_TYPES = [
-  'creation','edition','movement','activity','comment','generic','conversion','social_selling','whatsapp','email',
+  'creation',
+  'edition',
+  'movement',
+  'activity',
+  'comment',
+  'generic',
+  'conversion',
+  'social_selling',
+  'whatsapp',
+  'email',
 ] as const;
 export type TimelineEventType = (typeof TIMELINE_EVENT_TYPES)[number];
 export function isTimelineEventType(value: string): value is TimelineEventType {

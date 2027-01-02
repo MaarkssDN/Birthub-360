@@ -47,7 +47,11 @@ import { LeadDetailDrawerHeader } from './LeadDetailDrawerHeader.js';
 import { LeadDetailDrawerNotesSection } from './LeadDetailDrawerNotesSection.js';
 import { LeadCompanySection, LeadContactSection } from './LeadDetailDrawerProfileSections.js';
 import { isWonLeadStatus } from './leadDetailDrawerCopy.js';
-const FAILED_SOURCE_LABEL: Record<ConversationSource, string> = { whatsapp: 'WhatsApp', email: 'e-mail', voice: 'ligações' };
+const FAILED_SOURCE_LABEL: Record<ConversationSource, string> = {
+  whatsapp: 'WhatsApp',
+  email: 'e-mail',
+  voice: 'ligações',
+};
 
 // UX-11 (DEBT-0065): apiFetch (src/lib/api.ts) propaga erros HTTP como `Error(message)` sem
 // expor status — o backend responde 404 de GET /api/leads/:id com {error:'Lead not found'}
@@ -373,7 +377,8 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   // e-mail e ligações de voz do mesmo lead num único feed cronológico. Ver
   // `useUnifiedLeadConversation.ts` — três buscas independentes, nunca bloqueiam a timeline
   // nativa se uma integração falhar.
-  const { items: timelineItems, failedSources: timelineFailedSources } = useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
+  const { items: timelineItems, failedSources: timelineFailedSources } =
+    useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
@@ -478,7 +483,10 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                   </span>
                 </h3>
                 {timelineFailedSources.length > 0 && (
-                  <p className="text-xs text-ink-2">Não foi possível carregar: {timelineFailedSources.map((s) => FAILED_SOURCE_LABEL[s]).join(', ')}.</p>
+                  <p className="text-xs text-ink-2">
+                    Não foi possível carregar:{' '}
+                    {timelineFailedSources.map((s) => FAILED_SOURCE_LABEL[s]).join(', ')}.
+                  </p>
                 )}
                 {lead?.timelineTruncated && (
                   <p className="text-xs text-ink-2">Mostrando os 50 eventos mais recentes da timeline.</p>
