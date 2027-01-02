@@ -1,5 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../../lib/logger.js';
+import {
+  type ApiErrorCode,
+  type ApiResponse,
+  buildApiErrorBody,
+  resolveRequestId,
+} from '../../../shared/http/apiError.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 
 /**
@@ -21,9 +27,19 @@ import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.
  * Tenancy (§26) fail-closed: o tenant vem SÓ da sessão
  * (`req.user.organizationId`, já autenticada e com `requireTenant` no mount).
  * `tenantId`/`organizationId` em query, body ou header nunca são lidos —
- * payload não escolhe tenant. Sem tenant na sessão → 401 tipado antes de
+ * payload não escolhe tenant. Sem tenant na sessão → 401 genérico antes de
  * qualquer serviço; lead de outro tenant → 404 genérico, indistinguível de
  * inexistente; porta não registrada no container → 503 tipado.
+ *
+ * Erros no contrato C45 (22 Hugo, `shared/http/apiError.ts`): corpo único
+ * pt-BR (envelope legado + RFC 7807 + `code` + `retryable` + requestId),
+ * 503 preserva `CAPABILITY_UNAVAILABLE` (+ `capability` do #1571), 401/404/400
+ * usam os códigos genéricos do núcleo e nada ecoa tenant, leadId, query ou
+ * valor recebido — `instance` sai sem query e com `:leadId` no lugar do id.
+ * Resposta direta (não `next(AppError)`): o errorHandler mascara mensagem e
+ * descarta `details` de 5xx em produção/staging, o que apagaria a capability
+ * e a explicação honesta do indisponível; aqui as mensagens são nossas e
+ * seguras, e o código tipado vai explícito ao `buildApiErrorBody`.
  */
 
 export type Crm360ParityCapability =
@@ -34,12 +50,14 @@ export type Crm360ParityCapability =
   | 'customerHealthScore'
   | 'omnichannelInbox';
 
-/** Corpo tipado de capacidade sem serviço real — o cliente distingue de erro genérico pelo `code`. */
-export interface Crm360ParityUnavailable {
+/** Corpo C45 de capacidade indisponível — o cliente distingue pelo `code` e lê `capability`. */
+export interface Crm360ParityUnavailable extends ApiResponse {
   success: false;
   code: 'CAPABILITY_UNAVAILABLE';
   capability: Crm360ParityCapability;
   error: string;
+  retryable: boolean;
+  status: 503;
 }
 
 export interface Crm360ParityLeadPort {
@@ -108,48 +126,95 @@ function queryInt(req: Request, name: string, min: number, max: number): number 
 export class Crm360ParityController {
   constructor(private readonly resolveDeps: () => Crm360ParityDeps) {}
 
-  /** Tenant só da sessão; sem tenant, 401 tipado e nenhum serviço é chamado. */
+  /**
+   * `instance` do RFC 7807 sem eco: query fora (núcleo C45 também corta) e
+   * leadId/tenant da sessão substituídos por placeholder — id em path não
+   * volta no corpo de erro.
+   */
+  private safeInstance(req: Request): string {
+    let instance = (req.originalUrl || req.url || '/').split('?')[0] || '/';
+    const leadId = cleanId(req.params?.leadId);
+    const organizationId = cleanId((req as AuthRequest).user?.organizationId);
+    for (const [value, placeholder] of [
+      [leadId, ':leadId'],
+      [organizationId, ':organizationId'],
+    ] as const) {
+      if (!value) continue;
+      instance = instance.split(value).join(placeholder);
+      const encoded = encodeURIComponent(value);
+      if (encoded !== value) instance = instance.split(encoded).join(placeholder);
+    }
+    return instance;
+  }
+
+  /** Corpo único C45; `capability` é a única extensão sobre o núcleo do Hugo. */
+  private sendError(
+    req: Request,
+    res: Response,
+    status: number,
+    error: string,
+    code: ApiErrorCode,
+    extra?: { capability?: Crm360ParityCapability; retryable?: boolean },
+  ): void {
+    const body = {
+      ...buildApiErrorBody(status, error, {
+        code,
+        retryable: extra?.retryable,
+        requestId: resolveRequestId(req, res),
+        instance: this.safeInstance(req),
+      }),
+      ...(extra?.capability ? { capability: extra.capability } : {}),
+    };
+    const accept = req.header?.('accept') ?? req.headers?.accept;
+    if (typeof accept === 'string' && accept.includes('application/problem+json')) {
+      res.setHeader('Content-Type', 'application/problem+json; charset=utf-8');
+    }
+    res.status(status).json(body);
+  }
+
+  /** Tenant só da sessão; sem tenant, 401 genérico C45 e nenhum serviço é chamado. */
   private requireOrganizationId(req: Request, res: Response): string | null {
     const organizationId = cleanId((req as AuthRequest).user?.organizationId);
     if (!organizationId) {
-      res.status(401).json({
-        success: false,
-        code: 'TENANT_NOT_IDENTIFIED',
-        error: 'Organização não identificada na sessão.',
-      });
+      this.sendError(req, res, 401, 'Autenticação necessária.', 'UNAUTHORIZED');
       return null;
     }
     return organizationId;
   }
 
-  private unavailable(res: Response, capability: Crm360ParityCapability, error: string): void {
-    const body: Crm360ParityUnavailable = {
-      success: false,
-      code: 'CAPABILITY_UNAVAILABLE',
-      capability,
-      error,
-    };
-    res.status(503).json(body);
+  /**
+   * 503 tipado C45. `retryable` pela natureza: porta não registrada é
+   * transitória (true, padrão 5xx do núcleo); capacidade sem serviço real é
+   * ausência de produto — repetir não resolve (false explícito).
+   */
+  private unavailable(
+    req: Request,
+    res: Response,
+    capability: Crm360ParityCapability,
+    error: string,
+    retryable?: boolean,
+  ): void {
+    this.sendError(req, res, 503, error, 'CAPABILITY_UNAVAILABLE', { capability, retryable });
   }
 
-  private badRequest(res: Response, error: string): void {
-    res.status(400).json({ success: false, code: 'INVALID_QUERY', error });
+  private badRequest(req: Request, res: Response, error: string): void {
+    this.sendError(req, res, 400, error, 'VALIDATION_ERROR');
   }
 
-  private leadNotFound(res: Response): void {
-    // Cross-tenant e inexistente são a mesma resposta: não vaza existência.
-    res.status(404).json({ success: false, code: 'LEAD_NOT_FOUND', error: 'Lead não encontrado.' });
+  private leadNotFound(req: Request, res: Response): void {
+    // Cross-tenant e inexistente são a mesma resposta: não vaza existência nem id.
+    this.sendError(req, res, 404, 'Lead não encontrado.', 'NOT_FOUND');
   }
 
   /** leadId limpo da rota; vazio → 400, gigante → 404 (nunca existe), ok → string. */
   private leadIdParam(req: Request, res: Response): string | null {
     const leadId = cleanId(req.params.leadId);
     if (!leadId) {
-      this.badRequest(res, 'leadId é obrigatório.');
+      this.badRequest(req, res, 'leadId é obrigatório.');
       return null;
     }
     if (leadId.length > MAX_LEAD_ID_LENGTH) {
-      this.leadNotFound(res);
+      this.leadNotFound(req, res);
       return null;
     }
     return leadId;
@@ -166,12 +231,12 @@ export class Crm360ParityController {
     if (!leadId) return null;
     const { leads } = this.resolveDeps();
     if (!leads) {
-      this.unavailable(res, capability, 'Serviço de leads indisponível no servidor.');
+      this.unavailable(req, res, capability, 'Serviço de leads indisponível no servidor.');
       return null;
     }
     const lead = await leads.findLeadById(organizationId, leadId);
     if (!lead || typeof lead !== 'object') {
-      this.leadNotFound(res);
+      this.leadNotFound(req, res);
       return null;
     }
     return { organizationId, lead: lead as Record<string, unknown> };
@@ -199,19 +264,21 @@ export class Crm360ParityController {
     try {
       const limit = queryInt(req, 'limit', 1, MAX_TIMELINE_LIMIT);
       if (limit === null)
-        return this.badRequest(res, `limit deve ser inteiro de 1 a ${MAX_TIMELINE_LIMIT}.`);
+        return this.badRequest(req, res, `limit deve ser inteiro de 1 a ${MAX_TIMELINE_LIMIT}.`);
       const cursor = queryString(req, 'cursor');
       if (cursor === null)
-        return this.badRequest(res, 'cursor deve ser uma string única não-vazia.');
+        return this.badRequest(req, res, 'cursor deve ser uma string única não-vazia.');
 
       const found = await this.findLead(req, res, 'leadTimeline');
       if (!found) return;
       const timeline = found.lead.timeline;
       if (!Array.isArray(timeline)) {
         return this.unavailable(
+          req,
           res,
           'leadTimeline',
           'Timeline do lead indisponível: a leitura do lead não trouxe eventos.',
+          false,
         );
       }
       let start = 0;
@@ -222,7 +289,8 @@ export class Crm360ParityController {
             typeof event === 'object' &&
             cleanId((event as Record<string, unknown>).id) === cursor,
         );
-        if (index === -1) return this.badRequest(res, 'cursor desconhecido para esta timeline.');
+        if (index === -1)
+          return this.badRequest(req, res, 'cursor desconhecido para esta timeline.');
         start = index + 1;
       }
       const pageSize = limit ?? MAX_TIMELINE_LIMIT;
@@ -252,11 +320,16 @@ export class Crm360ParityController {
       const funnel = queryString(req, 'funnel');
       const pipelineId = queryString(req, 'pipelineId');
       if (funnel === null || pipelineId === null) {
-        return this.badRequest(res, 'funnel e pipelineId devem ser strings únicas não-vazias.');
+        return this.badRequest(
+          req,
+          res,
+          'funnel e pipelineId devem ser strings únicas não-vazias.',
+        );
       }
       const { board } = this.resolveDeps();
       if (!board) {
         return this.unavailable(
+          req,
           res,
           'dealsPipeline',
           'Serviço de pipeline indisponível no servidor.',
@@ -282,23 +355,24 @@ export class Crm360ParityController {
       if (!organizationId) return;
       const limit = queryInt(req, 'limit', 1, MAX_ACTIVITIES_LIMIT);
       if (limit === null) {
-        return this.badRequest(res, `limit deve ser inteiro de 1 a ${MAX_ACTIVITIES_LIMIT}.`);
+        return this.badRequest(req, res, `limit deve ser inteiro de 1 a ${MAX_ACTIVITIES_LIMIT}.`);
       }
       const cursor = queryString(req, 'cursor');
       if (cursor === null)
-        return this.badRequest(res, 'cursor deve ser uma string única não-vazia.');
+        return this.badRequest(req, res, 'cursor deve ser uma string única não-vazia.');
       let page = 1;
       if (cursor !== undefined) {
         if (!/^\d+$/.test(cursor))
-          return this.badRequest(res, 'cursor desconhecido para este feed.');
+          return this.badRequest(req, res, 'cursor desconhecido para este feed.');
         page = Number.parseInt(cursor, 10);
         if (!Number.isSafeInteger(page) || page < 1) {
-          return this.badRequest(res, 'cursor desconhecido para este feed.');
+          return this.badRequest(req, res, 'cursor desconhecido para este feed.');
         }
       }
       const { activities } = this.resolveDeps();
       if (!activities) {
         return this.unavailable(
+          req,
           res,
           'activitiesFeed',
           'Serviço de atividades indisponível no servidor.',
@@ -338,9 +412,11 @@ export class Crm360ParityController {
       const found = await this.findLead(req, res, 'customerHealthScore');
       if (!found) return;
       this.unavailable(
+        req,
         res,
         'customerHealthScore',
         'Health score por cliente ainda não tem serviço real no backend; nenhum score foi calculado.',
+        false,
       );
     } catch (error) {
       logger.error({ err: error }, 'crm360.parity.getCustomerHealthScore falhou');
@@ -359,9 +435,11 @@ export class Crm360ParityController {
     const organizationId = this.requireOrganizationId(req, res);
     if (!organizationId) return;
     this.unavailable(
+      req,
       res,
       'omnichannelInbox',
       'Inbox omnichannel ainda não tem serviço real no backend; nenhuma conversa foi listada.',
+      false,
     );
   };
 }

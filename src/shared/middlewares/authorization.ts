@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { logger } from '../../lib/logger.js';
 import { getTenantPrisma } from '../../lib/tenant-prisma.js';
+import { sendApiError } from '../http/apiError.js';
 import type { AuthRequest } from './authenticateToken.js';
 // Nota de RBAC: este arquivo já teve `requirePermission`/`requireAnyPermission`, baseados num
 // sistema de permissões (SUPER_ADMIN/TENANT_OWNER/.../GUEST) que nunca esteve conectado a nenhuma
@@ -28,9 +29,7 @@ export const requireTenant = (req: Request, res: Response, next: NextFunction): 
     } catch {
       // Registro é acessório; a negação segue.
     }
-    res
-      .status(403)
-      .json({ success: false, error: 'User is not associated with any tenant/organization.' });
+    sendApiError(req, res, 403, 'Usuário sem organização vinculada.');
     return;
   }
   try {
@@ -42,6 +41,6 @@ export const requireTenant = (req: Request, res: Response, next: NextFunction): 
     } catch {
       // FIX-AUTH-94: idem — o 500 genérico segue mesmo com logger quebrado.
     }
-    res.status(500).json({ success: false, error: 'Internal Server Error.' });
+    sendApiError(req, res, 500, 'Erro Interno do Servidor');
   }
 };

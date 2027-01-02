@@ -3,84 +3,27 @@ import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { env } from '../../config/env.js';
 import { logger } from '../../lib/logger.js';
+import {
+  AppError,
+  buildApiErrorBody,
+  defaultMessageForStatus,
+  resolveRequestId,
+  sanitizeStatusCode,
+  type ApiErrorCode,
+} from '../http/apiError.js';
 import type { IObservabilityRequest } from './observability.js';
 
 /**
- * Taxonomia estável de `code` de erro, exposta no corpo da resposta (ver checklist de contratos
- * do produto — Agente 18). Deriva do status HTTP e, quando o tipo de erro já lançado no código
- * permite mais precisão (ZodError, `AppError`, `Prisma.PrismaClientKnownRequestError`), do próprio
- * tipo. Propositalmente pequena: cobre os status HTTP que este backend já lança hoje via
- * `AppError`/rotas (400, 401, 403, 404, 405, 409, 410, 415, 422, 429, 500, 502, 503, 504) — não é
- * uma taxonomia inventada do zero, e novos códigos só devem ser adicionados quando um novo status
- * HTTP passar a ser lançado de verdade.
+ * C45 — o formato único de erro (código estável + mensagem pt-BR + RFC 7807,
+ * sem ecoar PII/segredo/payload) vive no núcleo puro `src/shared/http/apiError.ts`.
+ * Este middleware é a borda Express: classifica Zod/Prisma/Postgres/AppError,
+ * mascara 5xx em produção/staging e delega o corpo ao núcleo. Reexports abaixo
+ * preservam todos os imports existentes (`AppError`, tipos) sem mudança.
+ * Códigos tipados (ex.: 503 CAPABILITY_UNAVAILABLE, BILLING_UNAVAILABLE) são
+ * preservados via `new AppError(msg, status, details, code)`.
  */
-export type ApiErrorCode =
-  | 'VALIDATION_ERROR'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'METHOD_NOT_ALLOWED'
-  | 'CONFLICT'
-  | 'GONE'
-  | 'UNSUPPORTED_MEDIA_TYPE'
-  | 'UNPROCESSABLE_ENTITY'
-  | 'RATE_LIMITED'
-  | 'INTERNAL_ERROR'
-  | 'BAD_GATEWAY'
-  | 'SERVICE_UNAVAILABLE'
-  | 'TIMEOUT'
-  | 'BAD_REQUEST';
-
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  message?: string;
-  details?: unknown;
-  /** Código estável de erro, para o consumidor decidir programaticamente sem parsear `error`. */
-  code?: ApiErrorCode;
-  /** Mesmo id de `x-request-id` (ver `observability.ts`) — nunca um segundo mecanismo de id. */
-  requestId?: string;
-  /** Regra: 5xx e timeouts (408/504) são retentáveis; 4xx de validação/autorização/conflito não são. */
-  retryable?: boolean;
-
-  // ── RFC 7807 (Problem Details for HTTP APIs) ───────────────────────────
-  type?: string;
-  title?: string;
-  status?: number;
-  detail?: string;
-  instance?: string;
-  stack?: never; // Estritamente proibido no envelope de resposta do cliente
-}
-
-export class AppError extends Error {
-  public readonly statusCode: number;
-  public readonly details?: unknown;
-
-  constructor(message: string, statusCode: number = 400, details?: unknown) {
-    super(message);
-    this.statusCode = statusCode;
-    this.details = details;
-    Object.setPrototypeOf(this, new.target.prototype); // restore prototype chain
-  }
-}
-
-/**
- * `err.statusCode` vem de fontes heterogêneas: `AppError` (a convenção é inteiro 4xx/5xx, mas
- * nada impede um dev de passar valor inválido), middlewares de terceiros (`http-errors`,
- * `multer`, `body-parser`) e erros arbitrários. Um status fora de 400–599 faria `res.status()`
- * lançar `RangeError` DENTRO do próprio error handler — o que faz o Express cair no handler de
- * erro default e devolver uma página HTML de erro (em dev, com stack). Normalizar aqui mantém o
- * contrato JSON garantido para qualquer entrada.
- */
-function sanitizeStatusCode(statusCode: unknown): number {
-  return typeof statusCode === 'number' &&
-    Number.isInteger(statusCode) &&
-    statusCode >= 400 &&
-    statusCode < 600
-    ? statusCode
-    : 500;
-}
+export { AppError };
+export type { ApiErrorCode, ApiResponse } from '../http/apiError.js';
 
 const PG_INPUT_DATA_SQLSTATES = ['22021', '22P05', '22P02', '22008'] as const;
 
@@ -125,76 +68,13 @@ function clientSafeMessage(err: Error, status: number): string {
   if (isRestrictedEnvironment() && status >= 500) {
     return 'Erro Interno do Servidor';
   }
-  return err.message || 'Erro Interno do Servidor';
+  return err.message?.trim() ? err.message : defaultMessageForStatus(status);
 }
 
 /** `details` pode carregar payload de upstream — suprimido junto com a mensagem mascarada em prod/staging. */
 function clientSafeDetails(err: Error & { details?: unknown }, status: number): unknown {
   if (isRestrictedEnvironment() && status >= 500) return undefined;
   return err.details;
-}
-
-/** Mapeia status HTTP -> `code` estável. Ver o comentário de `ApiErrorCode` acima. */
-function codeForStatus(status: number): ApiErrorCode {
-  switch (status) {
-    case 400:
-      return 'VALIDATION_ERROR';
-    case 401:
-      return 'UNAUTHORIZED';
-    case 403:
-      return 'FORBIDDEN';
-    case 404:
-      return 'NOT_FOUND';
-    case 405:
-      return 'METHOD_NOT_ALLOWED';
-    case 409:
-      return 'CONFLICT';
-    case 410:
-      return 'GONE';
-    case 415:
-      return 'UNSUPPORTED_MEDIA_TYPE';
-    case 422:
-      return 'UNPROCESSABLE_ENTITY';
-    case 429:
-      return 'RATE_LIMITED';
-    case 502:
-      return 'BAD_GATEWAY';
-    case 503:
-      return 'SERVICE_UNAVAILABLE';
-    case 408:
-    case 504:
-      return 'TIMEOUT';
-    default:
-      return status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST';
-  }
-}
-
-/**
- * Regra de `retryable` (checklist de contratos do produto): 5xx é falha do servidor/upstream —
- * repetir a mesma requisição pode funcionar (transiente). 408/504 são timeout — também vale
- * repetir. 429 é limite de taxa — repetir vale, só que com backoff (o cliente decide o tempo).
- * Qualquer outro 4xx (validação, autenticação, autorização, conflito, não encontrado) é erro do
- * pedido em si: repetir sem mudar o request só reproduz o mesmo erro.
- */
-function isRetryableStatus(status: number): boolean {
-  if (status === 408 || status === 429) return true;
-  return status >= 500;
-}
-
-/** Reaproveita o `x-request-id` já gerado por `observabilityMiddleware` — nunca gera um segundo id. */
-function resolveRequestId(req: Request, res: Response): string | undefined {
-  const fromObservability = (req as IObservabilityRequest).observability?.requestId;
-  if (typeof fromObservability === 'string' && fromObservability) return fromObservability;
-  if (Array.isArray(fromObservability) && fromObservability[0]) return fromObservability[0];
-
-  const headerValue = res.getHeader('x-request-id');
-  if (typeof headerValue === 'string' && headerValue) return headerValue;
-
-  const rawReqHeader = req.headers['x-request-id'];
-  if (typeof rawReqHeader === 'string' && rawReqHeader) return rawReqHeader;
-  if (Array.isArray(rawReqHeader) && rawReqHeader[0]) return rawReqHeader[0];
-
-  return undefined;
 }
 
 function sendError(
@@ -204,34 +84,18 @@ function sendError(
   error: string,
   options?: { code?: ApiErrorCode; details?: unknown; retryable?: boolean },
 ): void {
-  const code = options?.code ?? codeForStatus(status);
-  const codeSlug = code.toLowerCase().replace(/_/g, '-');
-  const rawInstance = req.originalUrl || req.url || '/';
-  const instance = rawInstance.split('?')[0] || '/';
-
-  const body: ApiResponse = {
-    success: false,
-    error,
-    code,
-    retryable: options?.retryable ?? isRetryableStatus(status),
-    requestId: resolveRequestId(req, res),
-
-    // RFC 7807 Problem Details
-    type: `https://api.birthhub360.com/errors/${codeSlug}`,
-    title: error,
-    status,
-    detail: error,
-    instance,
-  };
-  if (options?.details !== undefined) body.details = options.details;
-
+  const body = buildApiErrorBody(status, error, {
+    code: options?.code,
+    details: options?.details,
+    retryable: options?.retryable,
+    requestId: resolveRequestId(req as IObservabilityRequest, res),
+    instance: req.originalUrl || req.url || '/',
+  });
   const accept = req.header?.('accept') ?? req.headers?.accept;
-  const acceptsProblemJson = accept?.includes('application/problem+json');
-  if (acceptsProblemJson) {
+  if (accept?.includes('application/problem+json')) {
     res.setHeader('Content-Type', 'application/problem+json; charset=utf-8');
   }
-
-  res.status(status).json(body);
+  res.status(body.status ?? status).json(body);
 }
 
 export const errorHandler = (
@@ -252,7 +116,12 @@ export const errorHandler = (
   if (err instanceof ZodError) {
     sendError(req, res, 400, 'Erro de Validação', {
       code: 'VALIDATION_ERROR',
-      details: err.issues,
+      // Só path/message/code: `issues` cru pode ecoar o valor recebido (PII/payload).
+      details: err.issues.map((issue) => ({
+        path: issue.path,
+        message: issue.message,
+        code: issue.code,
+      })),
     });
     return;
   }
@@ -260,6 +129,7 @@ export const errorHandler = (
   if (err instanceof AppError) {
     const status = sanitizeStatusCode(err.statusCode);
     sendError(req, res, status, clientSafeMessage(err, status), {
+      code: err.code,
       details: clientSafeDetails(err, status),
     });
     return;
