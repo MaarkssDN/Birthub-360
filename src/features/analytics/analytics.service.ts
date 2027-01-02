@@ -83,6 +83,26 @@ export interface AnalyticsDashboard {
   isEmpty: boolean;
 }
 
+export interface WeeklyWindowMetrics {
+  /** Leads criados na janela (`createdAt`). */
+  newLeads: number;
+  /** Negócios ganhos fechados na janela (`closedAt` + status ganho). */
+  wonCount: number;
+  /** Soma de `Lead.amount` dos ganhos da janela; `null` se nenhum ganho tem valor. */
+  wonRevenue: number | null;
+  /** Negócios perdidos/desqualificados fechados na janela. */
+  lostCount: number;
+}
+
+export interface WeeklySummary {
+  /** Início da janela atual (inclusivo), ISO. */
+  periodStart: string;
+  /** Fim da janela atual (exclusivo), ISO. */
+  periodEnd: string;
+  current: WeeklyWindowMetrics;
+  previous: WeeklyWindowMetrics;
+}
+
 function startOfCurrentMonth(now: Date): Date {
   return brazilMonthRange(brazilMonthKey(now)).start;
 }
@@ -366,6 +386,60 @@ export class AnalyticsService {
     }
 
     return result;
+  }
+
+  /**
+   * Janela semanal real do relatório de sexta-feira (N99, 49 Malu): últimos
+   * 7 dias × 7 dias anteriores, sempre dentro da organização (tenancy) e fora
+   * de soft-delete. Ganho/perda contam pelo `closedAt` (transição de status),
+   * novos leads pelo `createdAt` — mesma definição do overview mensal, só muda
+   * a janela. Receita é `null` quando nenhum ganho da janela tem `amount`,
+   * nunca R$ 0 fabricado (§25).
+   */
+  async weeklySummary(organizationId: string, now = new Date()): Promise<WeeklySummary> {
+    const scope: AnalyticsScope = { organizationId, deletedAt: null };
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const currentStart = new Date(now.getTime() - 7 * DAY_MS);
+    const previousStart = new Date(now.getTime() - 14 * DAY_MS);
+
+    const windowMetrics = async (start: Date, end: Date): Promise<WeeklyWindowMetrics> => {
+      const closedInWindow = { gte: start, lt: end };
+      const [newLeads, wonCount, wonRevenueAggregate, wonWithAmount, lostCount] =
+        await Promise.all([
+          prisma.lead.count({ where: { ...scope, createdAt: closedInWindow } }),
+          prisma.lead.count({
+            where: { ...scope, status: WON, closedAt: closedInWindow },
+          }),
+          prisma.lead.aggregate({
+            where: { ...scope, status: WON, closedAt: closedInWindow, amount: { not: null } },
+            _sum: { amount: true },
+          }),
+          prisma.lead.count({
+            where: { ...scope, status: WON, closedAt: closedInWindow, amount: { not: null } },
+          }),
+          prisma.lead.count({
+            where: { ...scope, status: { in: CLOSED_LOST_STATUSES }, closedAt: closedInWindow },
+          }),
+        ]);
+      return {
+        newLeads,
+        wonCount,
+        wonRevenue: wonWithAmount > 0 ? (wonRevenueAggregate._sum.amount ?? 0) : null,
+        lostCount,
+      };
+    };
+
+    const [current, previous] = await Promise.all([
+      windowMetrics(currentStart, now),
+      windowMetrics(previousStart, currentStart),
+    ]);
+
+    return {
+      periodStart: currentStart.toISOString(),
+      periodEnd: now.toISOString(),
+      current,
+      previous,
+    };
   }
 
   private async performanceReport(_organizationId: string, scope: AnalyticsScope) {

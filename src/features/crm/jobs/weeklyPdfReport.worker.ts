@@ -10,30 +10,32 @@ import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
 import { discoverOrganizationIdsWithLeads } from '../../../lib/queue/organizationDiscovery.js';
 import { connection } from '../../../lib/queue/redis.js';
 import { analyticsService } from '../../analytics/analytics.service.js';
+import { buildWeeklyReportText } from './weeklyReportText.js';
 
 export const WEEKLY_PDF_QUEUE_NAME = 'weekly-pdf-report-queue';
 
-/** Corpo em texto simples do relatório semanal — dado real de `analyticsService.dashboard`, nunca fabricado. */
-async function buildWeeklyReportText(organizationId: string): Promise<string> {
-  const dashData = await analyticsService.dashboard(organizationId, 1); // Último mês
+/**
+ * Corpo em texto simples do relatório semanal (N99): janela real de 7 dias
+ * (`weeklySummary`) + retrato atual de funil/alertas do dashboard — nunca
+ * fabricado. Antes o texto usava só o dashboard mensal rotulado como semanal,
+ * sem receita, funil ou alertas.
+ */
+async function buildWeeklyReportTextForOrganization(organizationId: string): Promise<string> {
+  const [dashData, weekly] = await Promise.all([
+    analyticsService.dashboard(organizationId, 1),
+    analyticsService.weeklySummary(organizationId),
+  ]);
 
-  const lines = [
-    'Relatório Semanal de Vendas',
-    '',
-    'Visão Geral',
-    `- Novos Leads: ${dashData.overview.totalLeads}`,
-    `- Convertidos: ${dashData.overview.closedThisMonth}`,
-    `- Perdidos: ${dashData.overview.lostThisMonth}`,
-    `- Taxa de Conversão: ${dashData.overview.conversionRate.toFixed(2)}%`,
-    `- TMQ (Dias): ${dashData.tmqMetric != null ? dashData.tmqMetric.toFixed(2) : 'Não disponível'}`,
-    '',
-    'Performance de Agentes',
-    ...dashData.performanceReport
-      .slice(0, 5)
-      .map((a) => `- ${a.agent} (${a.isAi ? 'IA' : 'Humano'}): ${a.leadsQualified} Qualificados`),
-  ];
-
-  return lines.join('\n');
+  return buildWeeklyReportText({
+    weekly,
+    funnel: dashData.funnel,
+    pendingActivities: dashData.overview.pendingActivities,
+    overdueActivities: dashData.overview.overdueActivities,
+    pipelineValue: dashData.overview.pipelineValue,
+    topLostReasons: dashData.lostReasons,
+    performanceReport: dashData.performanceReport,
+    isEmpty: dashData.isEmpty,
+  });
 }
 
 export interface WeeklySalesReportOrgResult {
@@ -108,7 +110,7 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
           return;
         }
 
-        const text = await buildWeeklyReportText(organizationId);
+        const text = await buildWeeklyReportTextForOrganization(organizationId);
 
         let sent = 0;
         for (const email of uniqueEmails) {
