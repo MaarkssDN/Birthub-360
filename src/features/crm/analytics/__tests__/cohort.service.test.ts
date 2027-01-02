@@ -65,9 +65,9 @@ describe('[40 · Ravi] DailyAggregatedCohortService — verdade da coorte', () =
 
   it('rejeita centavos/contagens fora do inteiro seguro', async () => {
     await expect(
-      makeService([row({ mrrCents: Number.MAX_SAFE_INTEGER + 2 })]).service.getCommercialCohortReport(
-        'tenant-1',
-      ),
+      makeService([
+        row({ mrrCents: Number.MAX_SAFE_INTEGER + 2 }),
+      ]).service.getCommercialCohortReport('tenant-1'),
     ).rejects.toThrow(/inteiro seguro/);
     await expect(
       makeService([
