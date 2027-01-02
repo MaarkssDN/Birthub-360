@@ -86,25 +86,24 @@ const ACTIONS = [
 
 const TOOLS = [
   {
-    id: 'n8n',
-    title: 'n8n (Workflow Self-Hosted / Cloud)',
-    desc: 'Gratuito, open-source e sem limites de operações.',
+    id: 'make',
+    title: 'Make',
+    desc: 'Serviço externo: requer conta própria no Make, com os limites do plano contratado.',
   },
   {
-    id: 'make',
-    title: 'Make / Integromat',
-    desc: 'Interface visual altamente flexível para integração SaaS.',
+    id: 'zapier',
+    title: 'Zapier',
+    desc: 'Serviço externo: requer conta própria no Zapier, com os limites do plano contratado.',
   },
-  { id: 'zapier', title: 'Zapier', desc: 'Conexão simples em 2 cliques com milhares de apps.' },
   {
     id: 'python_script',
     title: 'Script Python Custom (Nativo)',
-    desc: 'Automação via código executado em servidor ou Docker.',
+    desc: 'Código seu, executado na sua infraestrutura (servidor ou Docker).',
   },
   {
     id: 'powershell_cron',
     title: 'PowerShell Scheduled Task',
-    desc: 'Automação nativa de infraestrutura Windows/Linux.',
+    desc: 'Agendamento na sua infraestrutura Windows/Linux, sob sua operação.',
   },
 ];
 
@@ -132,7 +131,7 @@ export function AutomationGuide() {
   );
   const [result, setResult] = useState<{
     blueprint: string;
-    n8nJson: string;
+    manifestJson: string;
     codeScript: string;
   } | null>(null);
   const [activeTabOutput, setActiveTabOutput] = useState<'blueprint' | 'json' | 'code'>(
@@ -177,52 +176,33 @@ PASSO 3: EXECUÇÃO DA AÇÃO FINAL (DESTINO)
 1. Conecte o nó do [${selectedActionObj.title}].
 2. Selecione a operação: "Create" ou "Upsert".
 3. Faça o mapeamento de campos (Field Mapping):
-   - Nome do Lead  <-- {{ $json.body.name }}
-   - E-mail        <-- {{ $json.body.email }}
-   - Observação IA <-- {{ $json.ai_summary }}
-4. Ative o Workflow em modo Produção!`;
+   - Nome do Lead  <-- campo "name" do payload de origem
+   - E-mail        <-- campo "email" do payload de origem
+   - Observação IA <-- campo "ai_summary" gerado na etapa anterior
+4. Revise e teste o fluxo na sua conta/infraestrutura antes de ativar qualquer automação real.`;
 
-      const n8nJson = JSON.stringify(
+      const manifestJson = JSON.stringify(
         {
           name: `Automação: ${selectedTriggerObj.title.split(' ')[0]} ➔ ${selectedActionObj.title.split(' ')[0]}`,
-          nodes: [
-            {
-              parameters: { httpMethod: 'POST', path: 'atlas-webhook-entry' },
-              name: 'Webhook Entry',
-              type: 'n8n-nodes-base.webhook',
-              typeVersion: 1,
-              position: [250, 300],
-            },
-            {
-              parameters: {
-                model: 'gemini-flash',
-                options: { temperature: 0.2 },
-                prompt: `Analise este lead para ${automationGoal}: {{ $json.body }}`,
-              },
-              name: 'LLM Qualifier',
-              type: '@n8n/n8n-nodes-langchain.chainLLM',
-              typeVersion: 1,
-              position: [480, 300],
-            },
-            {
-              parameters: {
-                resource: 'deal',
-                operation: 'create',
-                title: 'Lead {{ $json.body.name }}',
-                pipelineId: 'main_pipeline',
-              },
-              name: selectedActionObj.title.split(' ')[0],
-              type: 'n8n-nodes-base.bitrix24',
-              typeVersion: 1,
-              position: [710, 300],
-            },
-          ],
-          connections: {
-            'Webhook Entry': { main: [[{ node: 'LLM Qualifier', type: 'main', index: 0 }]] },
-            'LLM Qualifier': {
-              main: [[{ node: selectedActionObj.title.split(' ')[0], type: 'main', index: 0 }]],
+          status: 'draft',
+          requires_review_before_activation: true,
+          orchestration_target: selectedToolObj.id,
+          trigger: { id: selectedTriggerObj.id, label: selectedTriggerObj.title },
+          processing: {
+            ai_layer: selectedAiObj.id,
+            label: selectedAiObj.title,
+            output_contract: {
+              status: 'QUALIFIED | UNQUALIFIED | REVIEW_REQUIRED',
+              score: 'number (0-100)',
+              summary: 'string',
             },
           },
+          action: { id: selectedActionObj.id, label: selectedActionObj.title },
+          required_environment_variables: [
+            'SOURCE_API_URL',
+            'DESTINATION_API_URL',
+            'INTEGRATION_TOKEN',
+          ],
         },
         null,
         2,
@@ -232,7 +212,7 @@ PASSO 3: EXECUÇÃO DA AÇÃO FINAL (DESTINO)
 import json
 import logging
 
-# Automação Autônoma sem dependência de plataformas pagas
+# Automação executada na sua infraestrutura, com as suas credenciais
 # Origem: ${selectedTriggerObj.title}
 # Destino: ${selectedActionObj.title}
 
@@ -274,7 +254,7 @@ if __name__ == "__main__":
     run_automation_pipeline(sample_event)
 `;
 
-      setResult({ blueprint, n8nJson, codeScript });
+      setResult({ blueprint, manifestJson, codeScript });
       setResultSource('local');
       setGenerating(false);
       setCopied(false);
@@ -287,7 +267,7 @@ if __name__ == "__main__":
     setResult(null);
     try {
       const response = await api.post<{
-        result: { blueprint: string; n8nJson: string; codeScript: string };
+        result: { blueprint: string; manifestJson: string; codeScript: string };
       }>(
         '/api/intelligence/studio',
         {
@@ -325,7 +305,7 @@ if __name__ == "__main__":
     if (!result) return;
     let text = '';
     if (activeTabOutput === 'blueprint') text = result.blueprint;
-    if (activeTabOutput === 'json') text = result.n8nJson;
+    if (activeTabOutput === 'json') text = result.manifestJson;
     if (activeTabOutput === 'code') text = result.codeScript;
 
     navigator.clipboard.writeText(text);
@@ -341,8 +321,8 @@ if __name__ == "__main__":
       content = result.blueprint;
       filename = 'guia_automacao.txt';
     } else if (activeTabOutput === 'json') {
-      content = result.n8nJson;
-      filename = 'workflow_n8n.json';
+      content = result.manifestJson;
+      filename = 'manifesto_automacao.json';
     } else if (activeTabOutput === 'code') {
       content = result.codeScript;
       filename = 'automation_script.py';
@@ -396,7 +376,7 @@ if __name__ == "__main__":
           </h3>
           <p className="text-sm text-ink-2 max-w-2xl leading-relaxed">
             Mapeie fluxos de automação entre origens e destinos. Obtenha o blueprint passo a passo,
-            schema JSON pronto para n8n/Make e scripts de automação.
+            o manifesto JSON da automação e scripts para conectar as suas ferramentas.
           </p>
         </div>
 
@@ -743,7 +723,7 @@ if __name__ == "__main__":
                     : 'bg-surface-2 text-ink-2 hover:bg-line'
                 }`}
               >
-                Payload Workflow (n8n JSON)
+                Manifesto da Automação (JSON)
               </button>
               <button
                 type="button"
@@ -761,7 +741,7 @@ if __name__ == "__main__":
             <div data-accent="iris" className="bh-platform-card p-6 relative">
               <pre className="text-[13px] md:text-sm text-amber-200 whitespace-pre-wrap font-mono overflow-x-auto custom-scrollbar leading-relaxed max-h-[500px]">
                 {activeTabOutput === 'blueprint' && result.blueprint}
-                {activeTabOutput === 'json' && result.n8nJson}
+                {activeTabOutput === 'json' && result.manifestJson}
                 {activeTabOutput === 'code' && result.codeScript}
               </pre>
             </div>

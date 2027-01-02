@@ -58,7 +58,7 @@ precisam ser configurados. Retorne Markdown sem bloco de código.`;
 
   return {
     blueprint,
-    n8nJson: JSON.stringify(buildAutomationManifest(request), null, 2),
+    manifestJson: JSON.stringify(buildAutomationManifest(request), null, 2),
     codeScript: stripCodeFence(codeScript),
   };
 }
