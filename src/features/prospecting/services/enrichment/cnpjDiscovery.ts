@@ -37,7 +37,7 @@ export type CnpjDiscoveryState =
 
 export interface CnpjDiscoveryResult {
   state: CnpjDiscoveryState;
-  /** CNPJ pontuado (formato BrasilAPI) — só presente em 'confirmado'/'provavel'. */
+  /** CNPJ pontuado (formato BrasilAPI) — só presente em 'confirmado' (fail-closed DEC-02). */
   cnpj?: string;
   /** Lookup oficial já executado para o CNPJ escolhido — evita uma segunda chamada à BrasilAPI
    * quando o chamador for aplicar os dados (runEnrichment). */
@@ -171,11 +171,22 @@ export async function discoverCnpjByName(
   companyName: string,
   tradeNameHint?: string | null,
 ): Promise<CnpjDiscoveryResult> {
-  if (!companyName) {
+  if (!companyName?.trim()) {
     return { state: 'nao-encontrado', candidates: [], reason: 'Nome de empresa vazio.' };
   }
 
-  const candidates = await extractCnpjCandidatesByName(companyName);
+  // Contrato "nunca lança": falha da busca degrada para estado explícito, sem
+  // derrubar o enriquecimento inteiro por um provider de descoberta fora do ar.
+  let candidates: string[];
+  try {
+    candidates = await extractCnpjCandidatesByName(companyName.trim());
+  } catch {
+    return {
+      state: 'aguardando-humano',
+      candidates: [],
+      reason: 'Busca de candidatos falhou — revisão humana necessária.',
+    };
+  }
   if (candidates.length === 0) {
     return {
       state: 'nao-encontrado',
@@ -192,7 +203,9 @@ export async function discoverCnpjByName(
 
   const verified: VerifiedCandidate[] = [];
   for (const cnpj of candidates.slice(0, MAX_CANDIDATES_TO_VERIFY)) {
-    const lookup = await fetchCnpjData(cnpj);
+    // Falha de rede num candidato não derruba os demais nem o enriquecimento.
+    const lookup = await fetchCnpjData(cnpj).catch(() => null);
+    if (!lookup) continue;
     if (!lookup.found || !lookup.data) continue;
     // Evidência de identidade = melhor score entre razão social e nome fantasia contra
     // qualquer um dos nomes conhecidos da empresa.
@@ -209,10 +222,14 @@ export async function discoverCnpjByName(
 
   const classification = classifyVerified(verified);
   const best = classification.best;
+  // Fail-closed estrito (DEC-02/PEND-117, frente 6): SÓ 'confirmado' carrega
+  // cnpj/lookup aplicável. 'provavel' também não — nenhum caller futuro pode aplicar
+  // por engano um CNPJ não confirmado; evidência fica em candidates/bestScore/reason.
+  const applicable = classification.state === 'confirmado';
   return {
     state: classification.state,
-    cnpj: best?.cnpj,
-    lookup: best?.lookup,
+    cnpj: applicable ? best?.cnpj : undefined,
+    lookup: applicable ? best?.lookup : undefined,
     candidates,
     bestScore: best?.score,
     reason: classification.reason,

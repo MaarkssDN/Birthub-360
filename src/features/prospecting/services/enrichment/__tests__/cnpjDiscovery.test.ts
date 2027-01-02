@@ -99,7 +99,12 @@ describe('discoverCnpjByName — estados de correspondência (ONDA-021 P0-02)', 
     expect(['provavel', 'confirmado']).toContain(result.state);
     // Se cair em 'provavel', jamais pode carregar dataOrigin 'confirmado' rio abaixo — o
     // estado explícito é o que o caller usa para decidir.
-    if (result.state === 'provavel') expect(result.bestScore).toBeLessThan(0.6);
+    if (result.state === 'provavel') {
+      expect(result.bestScore).toBeLessThan(0.6);
+      expect(result.cnpj).toBeUndefined(); // fail-closed estrito: provavel não carrega CNPJ
+      expect(result.lookup).toBeUndefined();
+      expect(result.candidates).toContain(CNPJ_A); // evidência preservada p/ auditoria
+    }
   });
 
   it("ambíguo: dois candidatos plausíveis com scores próximos → 'ambiguo', sem escolher", async () => {
@@ -113,7 +118,8 @@ describe('discoverCnpjByName — estados de correspondência (ONDA-021 P0-02)', 
     const result = await discoverCnpjByName('Transportes Silva');
 
     expect(result.state).toBe('ambiguo');
-    expect(result.cnpj).toBeDefined(); // evidência do melhor, mas o caller NÃO deve aplicar
+    expect(result.cnpj).toBeUndefined(); // fail-closed: sem CNPJ aplicável em 'ambiguo'
+    expect(result.lookup).toBeUndefined();
     expect(result.candidates).toHaveLength(2);
   });
 
@@ -136,6 +142,8 @@ describe('discoverCnpjByName — estados de correspondência (ONDA-021 P0-02)', 
     const result = await discoverCnpjByName('Padaria Pão Quente');
 
     expect(result.state).toBe('divergente');
+    expect(result.cnpj).toBeUndefined(); // fail-closed: divergente nunca carrega CNPJ
+    expect(result.lookup).toBeUndefined();
     expect(result.bestScore).toBeLessThan(0.34);
   });
 
@@ -162,7 +170,8 @@ describe('discoverCnpjByName — estados de correspondência (ONDA-021 P0-02)', 
     const result = await discoverCnpjByName('Clínica Sorriso');
 
     expect(result.state).toBe('divergente');
-    expect(result.lookup?.data?.legalName).toBe('Restaurante Sabor Caseiro');
+    expect(result.cnpj).toBeUndefined();
+    expect(result.lookup).toBeUndefined(); // identidade divergente não vaza lookup aplicável
   });
 
   it('nome fantasia da Receita também serve como evidência de identidade', async () => {
@@ -183,5 +192,28 @@ describe('discoverCnpjByName — estados de correspondência (ONDA-021 P0-02)', 
     const result = await discoverCnpjByName('Nome Que Nao Bate Nada', 'Silva Log');
 
     expect(result.state).toBe('confirmado');
+  });
+  it('busca de candidatos lança → aguardando-humano, nunca exceção', async () => {
+    extractMock.mockRejectedValue(new Error('rede fora'));
+    const result = await discoverCnpjByName('Transportes Silva');
+    expect(result.state).toBe('aguardando-humano');
+    expect(result.cnpj).toBeUndefined();
+  });
+
+  it('nome só com espaços → nao-encontrado sem rede', async () => {
+    const result = await discoverCnpjByName('   ');
+    expect(result.state).toBe('nao-encontrado');
+    expect(extractMock).not.toHaveBeenCalled();
+  });
+
+  it('fetch de um candidato lança → demais candidatos seguem verificados', async () => {
+    extractMock.mockResolvedValue([CNPJ_A, CNPJ_B]);
+    fetchMock.mockImplementation(async (cnpj: string) => {
+      if (cnpj === CNPJ_A) throw new Error('timeout');
+      return lookupOk(CNPJ_B, 'Transportes Silva LTDA');
+    });
+    const result = await discoverCnpjByName('Transportes Silva');
+    expect(result.state).toBe('confirmado');
+    expect(result.cnpj).toBe(CNPJ_B);
   });
 });
