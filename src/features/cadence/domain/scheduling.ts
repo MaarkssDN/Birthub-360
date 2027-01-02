@@ -141,7 +141,7 @@ export interface ScheduleMeetingResult {
   scheduled: boolean;
   googleEventId: string | null;
   meetUrl: string | null;
-  rejectedReason: 'not-verifiable' | null;
+  rejectedReason: 'not-verifiable' | 'provider-failed' | null;
 }
 
 /**
@@ -166,5 +166,17 @@ export async function scheduleMeetingIfConfirmed(
 
   const draft = buildCalendarEventDraft(confirmation, context);
   const { googleEventId, meetUrl } = await scheduler.createEvent(draft);
+  // `googleEventId: null` é a resposta honesta de falha do provedor (ONDA-021
+  // P0-03): não há evento no Google, logo NÃO houve agendamento. Devolver
+  // `scheduled: true` aqui fazia a rota responder sucesso e o vendedor
+  // confiar numa reunião que não existe.
+  if (!googleEventId) {
+    return {
+      scheduled: false,
+      googleEventId: null,
+      meetUrl: null,
+      rejectedReason: 'provider-failed',
+    };
+  }
   return { scheduled: true, googleEventId, meetUrl: meetUrl ?? null, rejectedReason: null };
 }
