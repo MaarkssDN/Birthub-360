@@ -436,8 +436,10 @@ const envSchema = z
     // de IA externo (Groq/OpenAI/LiteLLM): SDRQualificationAgent, OpsAgent (quando há leadId),
     // SDROutboundDraftAgent e AIService.qualifyLead (fluxo padrão de qualificação de todo lead —
     // trava adicionada na AI-007, Sprint 07/onda-20; faltava até então). Os agentes BDR/Closer/CRM
-    // do enxame (autonomyRoleRunner) ainda NÃO passam por esta trava — gap documentado, não
-    // corrigido nesta rodada. Mesmo padrão de dois-fatores/fail-closed de SWARM_SCHEDULER_* e
+    // do enxame também passam por esta trava no AgentExecutor (provado em
+    // base.agent.consent.test.ts). Atenção: esta lista é trava operacional fail-closed por
+    // organização, não registro de consentimento/base legal LGPD por titular/finalidade/provedor.
+    // Mesmo padrão de dois-fatores/fail-closed de SWARM_SCHEDULER_* e
     // SDR_COLD_CALL_*: lista vazia = nenhuma organização autorizada, mesmo que o restante do enxame
     // esteja ligado. `*`/`all` libera todas (mesma sintaxe de SWARM_SCHEDULER_ORGANIZATIONS).
     AI_PII_EXTERNAL_CONSENT_ORGANIZATIONS: z.string().optional(),
