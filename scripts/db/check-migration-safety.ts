@@ -7,6 +7,14 @@
  * - DROP CONSTRAINT
  * - ALTER TABLE ... DROP
  *
+ * Migrations novas (timestamp posterior ao corte abaixo) também são
+ * reprovadas por padrões de risco que o gate não enxergava (auditoria
+ * Vera 12, 2027-01-01): ADD CONSTRAINT sem NOT VALID (validação sob
+ * ACCESS EXCLUSIVE — caso real 20261217010000), CREATE INDEX sem
+ * CONCURRENTLY em tabela preexistente (bloqueia escrita), RENAME,
+ * ALTER COLUMN ... TYPE, TRUNCATE e DELETE/UPDATE sem WHERE.
+ * Migrations aplicadas são imutáveis e não são rejulgadas.
+ *
  * Enforces strict 'Expand -> Migrate -> Contract' policy.
  * Historical migrations applied prior to Phase 1 governance are whitelisted in FROZEN_HISTORICAL_DROPS.
  */
@@ -57,6 +65,107 @@ const DESTRUCTIVE_PATTERNS = [
 // `-- ROLLBACK (manual, ...):` e `-- Rollback:`. Exigir só a primeira forma
 // reprovaria migrations novas que seguem o padrão real do repositório.
 const ROLLBACK_BLOCK_PATTERN = /^\s*--\s*ROLLBACK\b/im;
+
+// Corte prospectivo dos padrões de risco: última migration aplicada na main
+// quando a auditoria Vera 12 (2027-01-01) nomeou os defeitos. Só migrations
+// com timestamp posterior são julgadas pelos padrões novos; as aplicadas são
+// imutáveis (checksum em `_prisma_migrations`) e não podem ser corrigidas.
+export const RISKY_PATTERNS_CUTOFF_TIMESTAMP = '20261217010000';
+
+/**
+ * Divide o SQL em statements respeitando blocos DO $$ ... $$ (que contêm
+ * `;` internos) e removendo comentários de linha. Suficiente para os
+ * padrões do gate; não é um parser SQL completo.
+ */
+export function splitSqlStatements(sqlContent: string): string[] {
+  const withoutComments = sqlContent
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n');
+  const statements: string[] = [];
+  let current = '';
+  let inDollarQuote = false;
+  for (let i = 0; i < withoutComments.length; i++) {
+    if (withoutComments.startsWith('$$', i)) {
+      inDollarQuote = !inDollarQuote;
+      current += '$$';
+      i++;
+      continue;
+    }
+    const char = withoutComments[i];
+    if (char === ';' && !inDollarQuote) {
+      if (current.trim() !== '') statements.push(current.trim());
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim() !== '') statements.push(current.trim());
+  return statements;
+}
+
+const RISKY_STATEMENT_PATTERNS: Array<{ pattern: RegExp; reason: string }> = [
+  {
+    // ADD CONSTRAINT CHECK/FK sem NOT VALID valida a tabela inteira sob
+    // ACCESS EXCLUSIVE e, se houver linha inválida, derruba o deploy sem
+    // diagnóstico. Padrão correto do repo: NOT VALID + VALIDATE CONSTRAINT.
+    pattern: /\bADD\s+CONSTRAINT\b(?![\s\S]*\bNOT\s+VALID\b)/i,
+    reason: 'ADD CONSTRAINT sem NOT VALID (use NOT VALID + VALIDATE CONSTRAINT)',
+  },
+  { pattern: /\bALTER\s+TABLE\b[\s\S]*\bRENAME\b/i, reason: 'RENAME quebra código antigo em deploy/rollback' },
+  {
+    pattern: /\bALTER\s+TABLE\b[\s\S]*\bALTER\s+COLUMN\b[\s\S]*\bTYPE\b/i,
+    reason: 'ALTER COLUMN TYPE pode reescrever a tabela e perder dado',
+  },
+  { pattern: /^\s*TRUNCATE\b/i, reason: 'TRUNCATE apaga todos os dados da tabela' },
+  {
+    pattern: /^\s*DELETE\s+FROM\b(?![\s\S]*\bWHERE\b)/i,
+    reason: 'DELETE sem WHERE apaga todos os dados da tabela',
+  },
+  {
+    pattern: /^\s*UPDATE\b(?![\s\S]*\bWHERE\b)/i,
+    reason: 'UPDATE sem WHERE reescreve todas as linhas da tabela',
+  },
+];
+
+/**
+ * Padrões de risco (lock longo / perda de dado) em uma migration nova.
+ * CREATE INDEX sem CONCURRENTLY só é risco em tabela preexistente; índice
+ * em tabela criada na mesma migration é inofensivo.
+ */
+export function findRiskyStatements(sqlContent: string): string[] {
+  const statements = splitSqlStatements(sqlContent);
+  const createdTables = new Set<string>();
+  for (const statement of statements) {
+    const created = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([\w]+)"?/i.exec(statement);
+    if (created) createdTables.add(created[1].toLowerCase());
+  }
+
+  const risky: string[] = [];
+  for (const statement of statements) {
+    const index = /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:"[^"]+"\s+)?ON\s+"?([\w]+)"?/i.exec(
+      statement,
+    );
+    if (index && !index[1] && !createdTables.has(index[2].toLowerCase())) {
+      risky.push(
+        `${statement.replace(/\s+/g, ' ')} -- CREATE INDEX sem CONCURRENTLY em tabela preexistente bloqueia escrita`,
+      );
+      continue;
+    }
+    // ADD CONSTRAINT em tabela criada na mesma migration valida tabela
+    // vazia: sem lock relevante nem linha inválida possível.
+    const addConstraintTable =
+      /\bALTER\s+TABLE\s+"?([\w]+)"?[\s\S]*\bADD\s+CONSTRAINT\b/i.exec(statement)?.[1];
+    if (addConstraintTable && createdTables.has(addConstraintTable.toLowerCase())) continue;
+    for (const { pattern, reason } of RISKY_STATEMENT_PATTERNS) {
+      if (pattern.test(statement)) {
+        risky.push(`${statement.replace(/\s+/g, ' ')} -- ${reason}`);
+        break;
+      }
+    }
+  }
+  return risky;
+}
 
 // --- Higiene de migrations (item 20 do Mapa da Plataforma) ---
 // Migrations aplicadas são imutáveis: renomear uma pasta já aplicada quebra o
@@ -179,6 +288,14 @@ export function auditMigrations(migrationsDir: string): SafetyCheckResult[] {
           break;
         }
       }
+    }
+
+    // Padrões de risco só julgam migrations novas (posteriores ao corte);
+    // entram como destrutivas, então um bloco `-- ROLLBACK:` as aprova no
+    // gate automatizado como as demais (aprovação formal segue humana).
+    const timestamp = MIGRATION_NAME_PATTERN.exec(entry)?.[1];
+    if (timestamp && timestamp > RISKY_PATTERNS_CUTOFF_TIMESTAMP) {
+      destructiveQueries.push(...findRiskyStatements(sqlContent));
     }
 
     const isHistorical = FROZEN_HISTORICAL_DROPS.has(entry);
