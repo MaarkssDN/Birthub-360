@@ -172,3 +172,29 @@ describe.each([
     expect(mock).not.toHaveBeenCalled();
   });
 });
+
+describe('POST /api/agent/swarm/learn e /rollback — gate de escrita (HUGO22)', () => {
+  const viewer = { id: 'viewer-1', organizationId: 'org-1', role: 'VISUALIZADOR' };
+
+  it('VISUALIZADOR (somente leitura) recebe 403 em /swarm/learn, sem disparar a reflexão', async () => {
+    const res = await request(buildApp(viewer)).post('/api/agent/swarm/learn').send({});
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+  });
+
+  it('VISUALIZADOR recebe 403 em /swarm/learn/rollback, sem chamar o serviço', async () => {
+    const res = await request(buildApp(viewer))
+      .post('/api/agent/swarm/learn/rollback')
+      .send({ targetVersion: 1 });
+    expect(res.status).toBe(403);
+    expect(rollbackLearningProfileMock).not.toHaveBeenCalled();
+  });
+
+  it('SDR (piso do writeRoles) continua passando no rollback', async () => {
+    rollbackLearningProfileMock.mockResolvedValue({ success: true, activeVersion: 1 });
+    const res = await request(buildApp({ id: 'sdr-1', organizationId: 'org-1', role: 'SDR' }))
+      .post('/api/agent/swarm/learn/rollback')
+      .send({ targetVersion: 1 });
+    expect(res.status).toBe(200);
+  });
+});
