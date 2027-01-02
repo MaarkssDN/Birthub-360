@@ -12,7 +12,7 @@
 import { type Request, type Response, Router } from 'express';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
 import { getSwarmAuditLogs } from '../intelligence/services/swarmAudit.service.js';
-import { getSwarmConcurrencyState } from '../intelligence/services/swarmConcurrency.service.js';
+import { getSwarmConcurrencyStateDistributed } from '../intelligence/services/swarmConcurrency.service.js';
 import { getCharacterRuntimeEntry, listCharacterRuntime } from './characterRuntime.js';
 
 const router = Router();
@@ -45,7 +45,9 @@ router.get('/', async (req: Request, res: Response, next) => {
       data: {
         characters,
         swarm: {
-          concurrency: getSwarmConcurrencyState(organizationId),
+          // Estado global do gate (Redis), não o recorte deste processo:
+          // multi-réplica, o local subcontaria. Sem Redis, null honesto.
+          concurrency: await getSwarmConcurrencyStateDistributed(organizationId),
           circuitBreaker: breaker ? { state: breaker.state } : null,
         },
         generatedAt: new Date().toISOString(),
@@ -83,7 +85,7 @@ router.get('/concurrency', async (req: Request, res: Response, next) => {
     const { organizationId } = (req as AuthRequest).user;
     res.json({
       success: true,
-      data: getSwarmConcurrencyState(organizationId),
+      data: await getSwarmConcurrencyStateDistributed(organizationId),
     });
   } catch (err) {
     next(err);

@@ -20,7 +20,9 @@ vi.mock('../fallback.util.js', () => ({
   }),
 }));
 
-const { requestContext } = await import('../../../../lib/async-context.js');
+const { requestContext, TenantContextMissingError } = await import(
+  '../../../../lib/async-context.js'
+);
 const { SwarmOrchestrator, supervisorNode } = await import('../supervisor.agent.js');
 const { PiiConsentRequiredError } = await import('../../services/guardrails.service.js');
 
@@ -47,19 +49,31 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     });
   });
 
-  it('cai no tenant da requisição e, sem nenhum, no org_default', async () => {
+  it('cai no tenant da requisição quando nenhum explícito é passado', async () => {
     await requestContext.run({ tenantId: 'org-ctx' }, () =>
       orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.'),
     );
     expect(dispatchMission).toHaveBeenLastCalledWith(
       expect.objectContaining({ organizationId: 'org-ctx', agentId: 'sdr' }),
     );
+  });
 
-    dispatchMission.mockClear();
-    await orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' });
-    expect(dispatchMission).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_default', mission: 'Feche.' }),
-    );
+  it('sem tenant nenhum, rejeita fail-closed mesmo com consentimento * (nunca org_default)', async () => {
+    await expect(
+      orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' }),
+    ).rejects.toBeInstanceOf(TenantContextMissingError);
+    expect(dispatchMission).not.toHaveBeenCalled();
+  });
+
+  it('tenant explícito divergente do contexto é recusado, sem despachar em outra org', async () => {
+    await expect(
+      requestContext.run({ tenantId: 'org-ctx' }, () =>
+        orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.', {
+          organizationId: 'org-outra',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(TenantContextMissingError);
+    expect(dispatchMission).not.toHaveBeenCalled();
   });
 
   it('bloqueia o despacho sem base legal LGPD', async () => {

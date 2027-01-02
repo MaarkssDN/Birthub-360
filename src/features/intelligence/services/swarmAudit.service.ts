@@ -65,12 +65,15 @@ export async function logSwarmAction(params: {
   correlationId?: string;
   ipAddress?: string;
   userAgent?: string;
+  /** Estrito: falha de auditoria propaga (missão não executa sem trilha). Padrão: tolerante. */
+  strict?: boolean;
 }): Promise<void> {
   if (!swarmAuditLogDelegate) {
     logger.warn(
       { organizationId: params.organizationId, agentType: params.agentType, action: params.action },
       '[SwarmAudit] Delegate swarmAuditLog indisponível — ação não persistida',
     );
+    if (params.strict) throw new SwarmAuditUnavailableError();
     return;
   }
   try {
@@ -96,7 +99,8 @@ export async function logSwarmAction(params: {
     );
   } catch (error: any) {
     logger.error({ err: error }, '[SwarmAudit] Erro ao registrar ação');
-    // Não falhar a execução se auditoria falhar
+    // Modo estrito (início de missão): sem trilha, sem execução. Tolerante: não derruba.
+    if (params.strict) throw error;
   }
 }
 

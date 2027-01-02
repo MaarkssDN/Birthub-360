@@ -25,7 +25,7 @@ vi.mock('@/features/intelligence/services/swarmAudit.service', () => ({
 }));
 
 vi.mock('@/features/intelligence/services/swarmConcurrency.service', () => ({
-  getSwarmConcurrencyState: (...args: unknown[]) => getSwarmConcurrencyStateMock(...args),
+  getSwarmConcurrencyStateDistributed: (...args: unknown[]) => getSwarmConcurrencyStateMock(...args),
 }));
 
 vi.mock('@/features/intelligence/services/autonomyCircuitBreaker.service', () => ({
@@ -60,7 +60,7 @@ beforeEach(() => {
   getSwarmAuditLogsMock.mockReset();
   getSwarmAuditLogsMock.mockResolvedValue({ logs: [AUDIT_LOG], total: 1 });
   getSwarmConcurrencyStateMock.mockReset();
-  getSwarmConcurrencyStateMock.mockReturnValue({ maxConcurrent: 2, active: 0, waiting: 0 });
+  getSwarmConcurrencyStateMock.mockResolvedValue({ maxConcurrent: 2, active: 0, waiting: 0 });
   getCircuitBreakerStateMock.mockReset();
   getCircuitBreakerStateMock.mockReturnValue(null);
 });

@@ -14,7 +14,10 @@ vi.mock('../../../../../src/lib/ai/gateway.js', () => ({
   getAiModel: vi.fn(() => ({ invoke: vi.fn(async () => ({ content: '' })) })),
   logAiUsage: vi.fn(async () => undefined),
 }));
-vi.mock('../../../../../src/lib/async-context.js', () => ({ getTenantId: () => 'org-test' }));
+vi.mock('../../../../../src/lib/async-context.js', () => ({
+  getTenantId: () => 'org-test',
+  TenantContextMissingError: class TenantContextMissingError extends Error {},
+}));
 vi.mock('../../../../../src/lib/logger.js', () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
