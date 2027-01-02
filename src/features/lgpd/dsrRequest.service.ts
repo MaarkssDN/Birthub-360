@@ -339,9 +339,15 @@ export async function verifyDataSubjectRequest(input: DsrVerifyInput): Promise<D
           break;
         }
         case 'CONSENT_REVOCATION': {
-          await consentAuditChain.revokeConsent(organizationId, email, 'TITULAR_REQUEST', undefined, {
-            detail: `dsr:${request.protocol}`,
-          });
+          await consentAuditChain.revokeConsent(
+            organizationId,
+            email,
+            'TITULAR_REQUEST',
+            undefined,
+            {
+              detail: `dsr:${request.protocol}`,
+            },
+          );
           resultSummary = { revoked: true };
           break;
         }
