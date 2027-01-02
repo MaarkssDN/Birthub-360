@@ -126,12 +126,18 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
             where: { id: target.contactId },
             data: {
               name: ANONYMIZED_CONTACT_NAME,
+              role: null,
+              department: null,
               phone: null,
               whatsapp: null,
               email: null,
               linkedin: null,
               birthDate: null,
               observations: null,
+              source: null,
+              seniority: null,
+              emailStatus: null,
+              aiProcessingConsent: null,
               customFields: {},
             },
           });

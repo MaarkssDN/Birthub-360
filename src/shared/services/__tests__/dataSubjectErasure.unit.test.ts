@@ -129,12 +129,18 @@ describe('eraseDataSubject — mecanismo técnico de exclusão/anonimização LG
       where: { id: CONTACT_ID },
       data: {
         name: ANONYMIZED_CONTACT_NAME,
+        role: null,
+        department: null,
         phone: null,
         whatsapp: null,
         email: null,
         linkedin: null,
         birthDate: null,
         observations: null,
+        source: null,
+        seniority: null,
+        emailStatus: null,
+        aiProcessingConsent: null,
         customFields: {},
       },
     });
