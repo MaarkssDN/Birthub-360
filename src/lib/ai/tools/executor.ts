@@ -75,10 +75,38 @@ export interface AiToolDescriptor {
   parameters: Record<string, unknown>;
 }
 
-export class AiToolRegistry {
-  private readonly meta = new Map<string, AiToolDefinition>();
+/**
+ * B-08 (C13): metadados compartilhados por engine. Antes cada
+ * `new AiToolRegistry()` tinha seu próprio `meta` sobre o MESMO engine
+ * singleton: tool registrada por uma instância (com `isAvailable`/
+ * `argsSchema`) ficava invisível para `listToolsForModel`/`execute` de
+ * outra instância — split-brain na camada de metadados, mesmo com o
+ * engine unificado. WeakMap por engine: instâncias sobre o mesmo engine
+ * compartilham o catálogo; engine customizado (teste) fica isolado.
+ */
+const metaByEngine = new WeakMap<ToolExecutionEngine, Map<string, AiToolDefinition>>();
 
-  constructor(private readonly engine: ToolExecutionEngine = toolEngine) {}
+function metaFor(engine: ToolExecutionEngine): Map<string, AiToolDefinition> {
+  let meta = metaByEngine.get(engine);
+  if (!meta) {
+    meta = new Map<string, AiToolDefinition>();
+    metaByEngine.set(engine, meta);
+  }
+  return meta;
+}
+
+export interface AiToolAvailability {
+  name: string;
+  /** `available` = anunciável/executável agora; demais = motivo observável. */
+  status: 'available' | 'not_allowed' | 'missing_permission' | 'unavailable';
+}
+
+export class AiToolRegistry {
+  private readonly meta: Map<string, AiToolDefinition>;
+
+  constructor(private readonly engine: ToolExecutionEngine = toolEngine) {
+    this.meta = metaFor(engine);
+  }
 
   /** Registra a tool no engine compartilhado (mesma instância que o runtime executa). */
   public register(tool: AiToolDefinition): void {
@@ -132,6 +160,57 @@ export class AiToolRegistry {
         name: tool.name,
         description: tool.description,
         parameters: tool.parameters,
+      });
+    }
+    // B-08 (C13): tools registradas direto no engine (sem passar por esta
+    // camada) são executáveis via `execute` e anunciadas pelo gateway via
+    // `getAvailableTools`, mas sumiam desta listagem — catálogo partido.
+    // `getAvailableTools(ctx)` já filtra allowedTools + requiredPermission;
+    // aqui só entram as que não têm metadados (sem isAvailable a checar).
+    for (const tool of this.engine.getAvailableTools(ctx)) {
+      if (this.meta.has(tool.name)) continue;
+      out.push(tool);
+    }
+    return out;
+  }
+
+  /**
+   * Diagnóstico de disponibilidade (B-08): por que cada tool registrada
+   * está ou não acessível para este contexto. Torna "ferramenta
+   * inacessível" observável (Hub/ops) em vez de ausência silenciosa.
+   * Não executa nenhuma tool; `isAvailable` que lança = `unavailable`.
+   */
+  public async getAvailabilitySnapshot(ctx: ToolExecutionContext): Promise<AiToolAvailability[]> {
+    const out: AiToolAvailability[] = [];
+    const seen = new Set<string>();
+    for (const tool of this.meta.values()) {
+      seen.add(tool.name);
+      if (!ctx.allowedTools.includes(tool.name)) {
+        out.push({ name: tool.name, status: 'not_allowed' });
+      } else if (
+        tool.requiredPermission &&
+        !ctx.grantedPermissions.includes(tool.requiredPermission)
+      ) {
+        out.push({ name: tool.name, status: 'missing_permission' });
+      } else {
+        try {
+          await this.checkAvailability(tool, ctx);
+          out.push({ name: tool.name, status: 'available' });
+        } catch {
+          out.push({ name: tool.name, status: 'unavailable' });
+        }
+      }
+    }
+    const engineAvailable = new Set(this.engine.getAvailableTools(ctx).map((t) => t.name));
+    for (const tool of this.engine.getAvailableTools()) {
+      if (seen.has(tool.name)) continue;
+      out.push({
+        name: tool.name,
+        status: !ctx.allowedTools.includes(tool.name)
+          ? 'not_allowed'
+          : engineAvailable.has(tool.name)
+            ? 'available'
+            : 'missing_permission',
       });
     }
     return out;
