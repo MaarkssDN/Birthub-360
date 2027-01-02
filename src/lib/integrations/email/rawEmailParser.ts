@@ -294,7 +294,9 @@ export function htmlToPlainText(html: string): string {
           entity[1]?.toLowerCase() === 'x'
             ? parseInt(entity.slice(2), 16)
             : parseInt(entity.slice(1), 10);
-        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : m;
       }
       return HTML_ENTITIES[entity.toLowerCase()] ?? m;
     })

@@ -20,9 +20,9 @@ import {
   webhookDeliveryFingerprint,
 } from '../../../shared/security/webhookReplayGuard.js';
 import { isOptOutKeyword } from '../../../shared/services/optOutService.js';
-import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
 import { emailIntentClassifier } from '../../cadence/infra/emailIntentClassifier.js';
 import { prismaConversationSignalPort } from '../../cadence/infra/PrismaConversationSignalPort.js';
+import { recordOptOutAndPurgePendingJobs } from '../../notifications/opt-out/optout.service.js';
 import { sanitizeInboundEmailBody } from './emailSanitizer.js';
 
 export { sanitizeInboundEmailBody } from './emailSanitizer.js';

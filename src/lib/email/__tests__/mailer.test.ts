@@ -166,7 +166,11 @@ describe('sendEmail', () => {
 
   it('lança EmailDeliveryRejectedError quando o SMTP recusa o destinatário (verdade de envio)', async () => {
     mockedEnv = { SMTP_HOST: 'smtp.example.com', SMTP_PORT: 587, SMTP_SECURE: false };
-    sendMailMock.mockResolvedValueOnce({ messageId: '<x@y>', accepted: [], rejected: ['lead@empresa.com'] });
+    sendMailMock.mockResolvedValueOnce({
+      messageId: '<x@y>',
+      accepted: [],
+      rejected: ['lead@empresa.com'],
+    });
     const { sendEmail, EmailDeliveryRejectedError } = await import('../mailer.js');
     await expect(
       sendEmail({ to: 'lead@empresa.com', subject: 'Proposta', text: 'Corpo' }),

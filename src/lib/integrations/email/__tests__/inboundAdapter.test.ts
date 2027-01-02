@@ -97,7 +97,9 @@ describe('robustez frente 2 (reposicao 16/12)', () => {
 
   it('rejeita from/to que nao sao e-mail', () => {
     const ok = parseRawEmail('From: a@b.com\r\n\r\ncorpo');
-    expect(buildInboundEmailPayload(ok, { organizationId: 'o', toEmail: 'nao-e-email' })).toBeNull();
+    expect(
+      buildInboundEmailPayload(ok, { organizationId: 'o', toEmail: 'nao-e-email' }),
+    ).toBeNull();
     const parsed = { ...ok, from: { email: 'sem-arroba', name: null } };
     expect(buildInboundEmailPayload(parsed, OPTS)).toBeNull();
   });

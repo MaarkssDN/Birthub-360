@@ -1,4 +1,5 @@
 import { BRAND } from '../../config/brand.js';
+import { isPlausibleEmail } from './emailAddress.js';
 
 /**
  * Convite de reunião (ICS + e-mail HTML) — só o caminho de CRIAÇÃO existe hoje porque nenhum dos
@@ -67,8 +68,6 @@ export interface MeetingInviteInput {
   meetUrl: string | null;
 }
 
-const EMAIL_RE = /^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/;
-
 /** Só http(s) vira link clicável/LOCATION — `javascript:`/`data:` nunca entram no e-mail. */
 function safeMeetUrl(value: string | null): string | null {
   if (!value) return null;
@@ -96,12 +95,12 @@ function buildIcs(input: MeetingInviteInput, meetUrl: string | null): string {
     `SUMMARY:${icsEscape(input.title)}`,
     `DESCRIPTION:${icsEscape(`${input.notes}\n${meetUrl || ''}`.trim())}`,
     `LOCATION:${icsEscape(meetUrl || 'Google Meet')}`,
-    ...(EMAIL_RE.test(input.organizerEmail?.trim() ?? '')
+    ...(isPlausibleEmail(input.organizerEmail?.trim() ?? '')
       ? [`ORGANIZER:mailto:${input.organizerEmail.trim()}`]
       : []),
     ...input.attendeeEmails
       .map((email) => email?.trim() ?? '')
-      .filter((email) => EMAIL_RE.test(email))
+      .filter((email) => isPlausibleEmail(email))
       .map((email) => `ATTENDEE;RSVP=TRUE;ROLE=REQ-PARTICIPANT:mailto:${email}`),
     'STATUS:CONFIRMED',
     'END:VEVENT',

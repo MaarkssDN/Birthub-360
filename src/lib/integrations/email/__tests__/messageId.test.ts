@@ -5,18 +5,14 @@ describe('normalizeMessageId (55 Ícaro — dedup/threading)', () => {
   it('colchetes do SMTP e forma do parser MIME caem na mesma chave', () => {
     expect(normalizeMessageId('<abc123@smtp.example.com>')).toBe('abc123@smtp.example.com');
     expect(normalizeMessageId('abc123@smtp.example.com')).toBe('abc123@smtp.example.com');
-    expect(normalizeMessageId('  < abc123@smtp.example.com >  ')).toBe(
-      'abc123@smtp.example.com',
-    );
+    expect(normalizeMessageId('  < abc123@smtp.example.com >  ')).toBe('abc123@smtp.example.com');
   });
 
   it('largura total e zero-width de cópia não criam identidade fantasma', () => {
     expect(normalizeMessageId('＜ａｂｃ１２３＠ｓｍｔｐ.example.com＞')).toBe(
       'abc123@smtp.example.com',
     );
-    expect(normalizeMessageId('<abc\u200B123@smtp.example.com>')).toBe(
-      'abc123@smtp.example.com',
-    );
+    expect(normalizeMessageId('<abc\u200B123@smtp.example.com>')).toBe('abc123@smtp.example.com');
   });
 
   it('preserva caixa e chaves sintéticas de disparo', () => {

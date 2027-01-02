@@ -53,7 +53,9 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   // Header injection: CRLF em destinatário/assunto nunca é legítimo e poderia injetar
   // cabeçalhos/destinatários extras no envelope SMTP.
   if (/[\r\n]/.test(input.to) || /[\r\n]/.test(input.subject)) {
-    throw new EmailDeliveryRejectedError('Destinatário/assunto inválido (quebra de linha em cabeçalho).');
+    throw new EmailDeliveryRejectedError(
+      'Destinatário/assunto inválido (quebra de linha em cabeçalho).',
+    );
   }
   const transporter = getTransporter();
   const info = await transporter.sendMail({
@@ -69,9 +71,13 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   // "enviado" um e-mail que nunca saiu. Nenhuma credencial entra na mensagem de erro.
   const accepted = Array.isArray(info.accepted) ? info.accepted : null;
   const rejected = Array.isArray(info.rejected) ? info.rejected : null;
-  if ((rejected && rejected.length > 0 && (!accepted || accepted.length === 0)) ||
-      (accepted && accepted.length === 0)) {
-    throw new EmailDeliveryRejectedError('Servidor SMTP recusou o destinatário; e-mail não enviado.');
+  if (
+    (rejected && rejected.length > 0 && (!accepted || accepted.length === 0)) ||
+    (accepted && accepted.length === 0)
+  ) {
+    throw new EmailDeliveryRejectedError(
+      'Servidor SMTP recusou o destinatário; e-mail não enviado.',
+    );
   }
   return { messageId: info.messageId ?? null };
 }

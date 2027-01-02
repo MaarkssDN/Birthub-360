@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { InboundEmailReply } from '../../../shared/domain/replyTracking.js';
+import { isPlausibleEmail } from '../../email/emailAddress.js';
 import { normalizeMessageId } from './messageId.js';
 import type { ParsedInboundEmail, SenderAuthResults } from './rawEmailParser.js';
 
@@ -73,8 +74,7 @@ export function buildInboundEmailPayload(
   const fromEmail = parsed.from?.email?.trim();
   const organizationId = options.organizationId?.trim();
   const toEmail = options.toEmail?.trim();
-  const isEmail = (v: string) => /^[^\s@<>\r\n]+@[^\s@<>\r\n]+\.[^\s@<>\r\n]+$/.test(v);
-  if (!organizationId || !isEmail(toEmail) || !isEmail(fromEmail)) return null;
+  if (!organizationId || !isPlausibleEmail(toEmail) || !isPlausibleEmail(fromEmail)) return null;
 
   return {
     organizationId,

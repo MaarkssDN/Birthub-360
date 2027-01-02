@@ -1,6 +1,6 @@
-import { logger } from '../../logger.js';
 import type { OptOutRepository } from '../../../shared/domain/optOut.js';
 import { isOptedOut } from '../../../shared/services/optOutService.js';
+import { logger } from '../../logger.js';
 
 /**
  * Guarda de opt-out na porta de envio de e-mail (Ícaro 55, F2 do inventário).
