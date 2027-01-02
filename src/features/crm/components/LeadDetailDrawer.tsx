@@ -377,8 +377,10 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
   // e-mail e ligações de voz do mesmo lead num único feed cronológico. Ver
   // `useUnifiedLeadConversation.ts` — três buscas independentes, nunca bloqueiam a timeline
   // nativa se uma integração falhar.
-  const { items: timelineItems, failedSources: timelineFailedSources } =
-    useUnifiedLeadConversation(lead?.id ?? '', nativeTimelineEvents);
+  const { items: timelineItems, failedSources: timelineFailedSources } = useUnifiedLeadConversation(
+    lead?.id ?? '',
+    nativeTimelineEvents,
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
