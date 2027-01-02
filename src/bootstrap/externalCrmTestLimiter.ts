@@ -32,6 +32,8 @@ export function createExternalCrmTestLimiter(max: number, store?: Store) {
     keyGenerator: externalCrmTestRateLimitKey,
     skip: (req) => !isExternalCrmTestRequest(req),
     store,
+    // Fail-closed (decisão Marcelo): erro do store não libera a requisição.
+    passOnStoreError: false,
     message: {
       success: false,
       valid: false,
