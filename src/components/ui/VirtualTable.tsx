@@ -17,6 +17,7 @@
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { type CSSProperties, type ReactNode, useRef } from 'react';
+import { LoadingState } from '../feedback/LoadingState.js';
 
 export interface ColumnDef<T> {
   key: string;
@@ -42,14 +43,16 @@ interface VirtualTableProps<T> {
   onRowClick?: (row: T, index: number) => void;
   /** Renderiza uma mensagem quando data está vazio. */
   emptyState?: ReactNode;
-  /** Mostra N linhas de skeleton enquanto carrega. */
+  /** Carga inicial sem linhas: estado canônico anunciado. Com linhas: refetch
+   * mantém os dados exibidos (aria-busy), sem skeleton sobre dado válido. */
   loading?: boolean;
+  loadingLabel?: string;
+  /** @deprecated skeleton de refetch removido; mantido por compatibilidade de API. */
   skeletonRows?: number;
   className?: string;
 }
 
 const DEFAULT_ROW_HEIGHT = 56;
-const DEFAULT_SKELETON_ROWS = 8;
 
 export function VirtualTable<T>({
   data,
@@ -60,12 +63,12 @@ export function VirtualTable<T>({
   onRowClick,
   emptyState,
   loading = false,
-  skeletonRows = DEFAULT_SKELETON_ROWS,
+  loadingLabel = 'Carregando registros…',
   className = '',
 }: VirtualTableProps<T>) {
   const parentRef = useRef<HTMLDivElement>(null);
 
-  const rowCount = loading ? skeletonRows : data.length;
+  const rowCount = data.length;
 
   const virtualizer = useVirtualizer({
     count: rowCount,
@@ -77,7 +80,15 @@ export function VirtualTable<T>({
   const items = virtualizer.getVirtualItems();
   const totalHeight = virtualizer.getTotalSize();
 
-  // Estado vazio
+  if (loading && data.length === 0) {
+    return (
+      <div className={`flex items-center justify-center p-8 ${className}`} style={{ height }}>
+        <LoadingState variant="skeleton" label={loadingLabel} />
+      </div>
+    );
+  }
+
+  // Estado vazio confirmado
   if (!loading && data.length === 0) {
     return (
       <div className={`flex items-center justify-center ${className}`} style={{ height }}>
@@ -94,7 +105,13 @@ export function VirtualTable<T>({
       role="table"
       aria-label="Tabela de dados"
       aria-rowcount={rowCount + 1}
+      aria-busy={loading || undefined}
     >
+      {loading && (
+        <p className="sr-only" role="status" aria-live="polite">
+          {loadingLabel}
+        </p>
+      )}
       {/* Cabeçalho fixo (não virtualizado) — cabeçalho não é navegável por teclado (esta tabela
           não implementa grid ARIA completa com roving tabindex) — débito rastreado, não
           corrigido aqui para não expandir o escopo desta correção de CI. Também não pode usar
@@ -142,15 +159,14 @@ export function VirtualTable<T>({
           style={{ height: totalHeight, width: '100%', position: 'relative' }}
         >
           {items.map((virtualRow) => {
-            const isLoading = loading;
-            const row = isLoading ? null : data[virtualRow.index];
+            const row = data[virtualRow.index];
 
             return (
               // Linha virtualizada com position:absolute — não pode virar <tr> real, mesmo débito
               // documentado do cabeçalho/rowgroup acima.
               // biome-ignore lint/a11y/useSemanticElements: tabela virtualizada, ver comentário acima
               <div
-                key={row !== null ? getRowKey(row, virtualRow.index) : virtualRow.key}
+                key={getRowKey(row, virtualRow.index)}
                 role="row"
                 aria-rowindex={virtualRow.index + 2}
                 style={{
@@ -163,7 +179,6 @@ export function VirtualTable<T>({
                 }}
                 className={`flex items-center border-b border-line transition-colors duration-150 motion-gpu
                   ${onRowClick && row ? 'cursor-pointer hover:bg-surface-2' : ''}
-                  ${isLoading ? 'animate-pulse' : ''}
                 `}
                 onClick={onRowClick && row ? () => onRowClick(row, virtualRow.index) : undefined}
                 onKeyDown={
@@ -187,11 +202,7 @@ export function VirtualTable<T>({
                       ${col.align === 'center' ? 'text-center' : col.align === 'right' ? 'text-right' : 'text-left'}`}
                     style={colWidth(col.width)}
                   >
-                    {isLoading
-                      ? (col.skeleton?.() ?? <div className="h-4 w-3/4 rounded-lg bg-surface-2" />)
-                      : row !== null
-                        ? col.render(row, virtualRow.index)
-                        : null}
+                    {col.render(row, virtualRow.index)}
                   </div>
                 ))}
               </div>
