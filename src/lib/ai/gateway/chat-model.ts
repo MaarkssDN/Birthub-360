@@ -13,7 +13,7 @@ import { assertAiBudgetNotExceeded } from '../budget.js';
 import { tokenQuotaService } from '../finops/tokenQuota.service.js';
 import { detectPII, detectToxicity } from '../guardrails/index.js';
 import { recordAiUsageCost } from '../metrics.js';
-import { toolRegistry } from '../tools/registry.js';
+import { aiToolRegistry } from '../tools/executor.js';
 import {
   type DynamicRoutingOptions,
   recordLatency,
@@ -285,7 +285,7 @@ export const getAiModel = (
 
       const toolContext = options?.toolContext;
       const tools: ChatCompletionToolDefinition[] | undefined = toolContext
-        ? toolRegistry.getAvailableTools(toolContext).map((tool) => ({
+        ? (await aiToolRegistry.listToolsForModel(toolContext)).map((tool) => ({
             type: 'function',
             function: {
               name: tool.name,
@@ -339,7 +339,7 @@ export const getAiModel = (
 
         for (const toolCall of toolCalls) {
           const parsedArgs = parseToolArguments(toolCall.function.arguments);
-          const result = await toolRegistry.executeTool(
+          const result = await aiToolRegistry.execute(
             sessionId,
             toolCall.function.name,
             parsedArgs,
