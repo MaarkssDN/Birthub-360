@@ -28,7 +28,7 @@ describe('Onda 02 — Eixo 11: Multi-Agent Tactical Swarm (3 Competências Táti
 
       expect(dossier.companyName).toBe('TransLog Brasil S/A');
       expect(dossier.verifiedFacts.length).toBeGreaterThanOrEqual(3);
-      expect(dossier.verifiedFacts[0].source).toBe('Cadastro Base Receita Federal');
+      expect(dossier.verifiedFacts[0].source).toBe('Cadastro da conta no CRM do tenant');
       expect(dossier.recentSignals[0].summary).toContain('TransLog investe');
 
       // Garantir que hipóteses de dor são marcadas explicitamente como hipóteses (nunca fatos)
@@ -39,7 +39,7 @@ describe('Onda 02 — Eixo 11: Multi-Agent Tactical Swarm (3 Competências Táti
 
       // Perguntas de descoberta recomendadas
       expect(dossier.recommendedDiscoveryQuestions.length).toBeGreaterThanOrEqual(3);
-      expect(dossier.sourcesAndConfidence.overallConfidence).toBe('high');
+      expect(dossier.sourcesAndConfidence.overallConfidence).toBe('medium');
     });
 
     it('deve exigir organizationId para evitar vazamento entre organizações', async () => {

@@ -73,7 +73,8 @@ export interface DevilsAdvocateAnalysis {
   organizationId: string;
   currentStage: string;
   currentForecastCategory: string;
-  declaredCloseDate: string;
+  /** `null` = o negócio não tem data de fechamento prevista no CRM (nunca uma data inventada). */
+  declaredCloseDate: string | null;
   analysisDate: string;
   optimismBiasDetected: boolean;
   overallHealthScore: number; // 0 a 100
@@ -83,10 +84,13 @@ export interface DevilsAdvocateAnalysis {
     threatLevel: 'high' | 'medium' | 'low';
     notes: string;
   }>;
+  /** Sinais que não existem no CRM e por isso NÃO foram avaliados. */
+  dataGaps: string[];
+  /** `null` = métrica indisponível (não medida), nunca um valor padrão. */
   stagnationMetrics: {
-    daysInCurrentStage: number;
-    daysSinceLastInteraction: number;
-    stageAverageDays: number;
+    daysInCurrentStage: number | null;
+    daysSinceLastInteraction: number | null;
+    stageAverageDays: number | null;
     isStagnant: boolean;
   };
   forecastRevisionRecommendation: {
