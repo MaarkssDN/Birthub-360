@@ -47,10 +47,13 @@ describe('Authorization Middlewares', () => {
 
       requireTenant(req, res, next);
       expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        error: 'User is not associated with any tenant/organization.',
-      });
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: 'Usuário sem organização vinculada.',
+          code: 'FORBIDDEN',
+        }),
+      );
       expect(next).not.toHaveBeenCalled();
     });
 
@@ -64,10 +67,13 @@ describe('Authorization Middlewares', () => {
       requireTenant(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(403);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        error: 'User is not associated with any tenant/organization.',
-      });
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: 'Usuário sem organização vinculada.',
+          code: 'FORBIDDEN',
+        }),
+      );
       expect(getTenantPrismaMock).not.toHaveBeenCalled();
       expect(next).not.toHaveBeenCalled();
     });
@@ -104,10 +110,13 @@ describe('Authorization Middlewares', () => {
         requireTenant(req, res, next);
 
         expect(res.status).toHaveBeenCalledWith(403);
-        expect(res.json).toHaveBeenCalledWith({
-          success: false,
-          error: 'User is not associated with any tenant/organization.',
-        });
+        expect(res.json).toHaveBeenCalledWith(
+          expect.objectContaining({
+            success: false,
+            error: 'Usuário sem organização vinculada.',
+            code: 'FORBIDDEN',
+          }),
+        );
         expect(getTenantPrismaMock).not.toHaveBeenCalled();
         expect(req.db).toBeUndefined();
         expect(next).not.toHaveBeenCalled();
@@ -147,10 +156,13 @@ describe('Authorization Middlewares', () => {
       requireTenant(req403, res403, next403);
 
       expect(res403.status).toHaveBeenCalledWith(403);
-      expect(res403.json).toHaveBeenCalledWith({
-        success: false,
-        error: 'User is not associated with any tenant/organization.',
-      });
+      expect(res403.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: 'Usuário sem organização vinculada.',
+          code: 'FORBIDDEN',
+        }),
+      );
       expect(next403).not.toHaveBeenCalled();
 
       vi.clearAllMocks();
@@ -167,10 +179,13 @@ describe('Authorization Middlewares', () => {
       requireTenant(req500, res500, next500);
 
       expect(res500.status).toHaveBeenCalledWith(500);
-      expect(res500.json).toHaveBeenCalledWith({
-        success: false,
-        error: 'Internal Server Error.',
-      });
+      expect(res500.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: 'Erro Interno do Servidor',
+          code: 'INTERNAL_ERROR',
+        }),
+      );
       expect(next500).not.toHaveBeenCalled();
     });
 
@@ -185,10 +200,13 @@ describe('Authorization Middlewares', () => {
       requireTenant(req, res, next);
 
       expect(res.status).toHaveBeenCalledWith(500);
-      expect(res.json).toHaveBeenCalledWith({
-        success: false,
-        error: 'Internal Server Error.',
-      });
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: 'Erro Interno do Servidor',
+          code: 'INTERNAL_ERROR',
+        }),
+      );
       expect(JSON.stringify((res.json as ReturnType<typeof vi.fn>).mock.calls)).not.toContain(
         'secreta',
       );

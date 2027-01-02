@@ -67,7 +67,7 @@ describe('errorHandler Middleware', () => {
       status: 400,
       detail: 'Erro de Validação',
       instance: '/api/v1/recurso-teste',
-      details: error.issues,
+      details: [{ path: ['name'], message: 'Nome é obrigatório', code: 'custom' }],
     });
   });
 

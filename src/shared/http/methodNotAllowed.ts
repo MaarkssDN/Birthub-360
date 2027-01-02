@@ -1,5 +1,6 @@
 import type { Application, NextFunction, Request, Response } from 'express';
 import { logger } from '../../lib/logger.js';
+import { sendApiError } from './apiError.js';
 
 /** Métodos que o roteador da API declara/atende. Qualquer outro (QUERY, PROPFIND...) é "não padrão". */
 export const STANDARD_METHODS = [
@@ -110,7 +111,7 @@ export function respondIfMethodNotAllowed(
   if (effective.has('GET')) effective.add('HEAD');
   if (effective.has(req.method)) return false;
   res.setHeader('Allow', toAllowHeader(effective));
-  res.status(405).json({ success: false, error: 'Método não permitido.' });
+  sendApiError(req, res, 405, 'Método não permitido.');
   return true;
 }
 
@@ -125,7 +126,7 @@ export function fullPath(req: Request): string {
 export function apiNotFoundOrMethodNotAllowed(app: Application) {
   return (req: Request, res: Response, _next: NextFunction): void => {
     if (respondIfMethodNotAllowed(req, res, expressAllowedMethods(app, fullPath(req)))) return;
-    res.status(404).json({ success: false, error: 'Not found' });
+    sendApiError(req, res, 404, 'Registro não encontrado.');
   };
 }
 
