@@ -109,4 +109,5 @@ export type ProviderName =
   | 'vllm'
   | 'openrouter'
   | 'cloudflare'
+  | 'gemini'
   | 'embedding';
