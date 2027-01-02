@@ -1,12 +1,14 @@
 // Títulos iris/violet/gold/teal P06 (escopo .p06-surface) — ver p06-titles.css (cascata [data-page-accent])
 import '../../intelligence/components/p06-titles.css';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
+import { ActiveRecordContext } from '../../../contexts/activeRecord.js';
 import { useAuth } from '../../../contexts/AuthContext.js';
 import { SoundFX } from '../../../lib/soundEffects.js';
 import { BitrixMappingSettingsTab } from './BitrixMappingSettingsTab.js';
+import { ContextualAssistantTab, deriveContextualEntityContext } from './ContextualAssistantTab.js';
 import { ConversationsTab } from './ConversationsTab.js';
 
-export type CopilotoIaTab = 'conversas' | 'configuracoes';
+export type CopilotoIaTab = 'assistente' | 'conversas' | 'configuracoes';
 
 interface CopilotoIaPanelProps {
   /** Modo embed (painel global/drawer): sem chrome de página e largura livre. */
@@ -34,6 +36,8 @@ export function CopilotoIaPanel({
   className,
 }: CopilotoIaPanelProps) {
   const { currentUser } = useAuth();
+  const activeRecord = useContext(ActiveRecordContext)?.activeRecord;
+  const entityContext = deriveContextualEntityContext(leadId, activeRecord);
   const canManage = !!currentUser && ['ADMIN', 'GESTOR'].includes(currentUser.role);
   const [internalTab, setInternalTab] = useState<CopilotoIaTab>('conversas');
   const tab = controlledTab ?? internalTab;
@@ -43,6 +47,7 @@ export function CopilotoIaPanel({
   };
 
   const TABS: { id: CopilotoIaTab; label: string; managementOnly?: boolean }[] = [
+    { id: 'assistente', label: 'Assistente contextual' },
     { id: 'conversas', label: 'Conversas' },
     { id: 'configuracoes', label: 'Configurações', managementOnly: true },
   ];
@@ -87,6 +92,7 @@ export function CopilotoIaPanel({
         key={tab}
         className={`${embedded ? 'min-h-0 flex-1 overflow-y-auto' : ''} bh-module-panel-enter`}
       >
+        {tab === 'assistente' && <ContextualAssistantTab entityContext={entityContext} />}
         {tab === 'conversas' && <ConversationsTab leadId={leadId} />}
         {tab === 'configuracoes' && canManage && <BitrixMappingSettingsTab />}
       </div>
