@@ -6,7 +6,8 @@ import {
   Info,
   RefreshCw,
 } from 'lucide-react';
-import React, { useId } from 'react';
+import type React from 'react';
+import { useId } from 'react';
 import { useSessionStore } from '../../store/useSessionStore.js';
 import { colors, getAccessibleBrandForeground, getAccessibleTextOnBrand } from '../tokens.js';
 
