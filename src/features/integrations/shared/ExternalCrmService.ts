@@ -14,6 +14,11 @@ import '../rdstation/RdStationProvider.js';
 import '../monday/MondayProvider.js';
 import '../bitrix/BitrixCrmProvider.js';
 import { generateCrmMappingReport, getConnectorAdapter, toConnectorConnection } from './crmConnectorBridge.js';
+import {
+  buildPlatformProfile,
+  planLeadImport,
+  type InternalLeadStatus,
+} from './crmPlatformProfile.js';
 
 /**
  * Remove padrões de credencial de mensagens de erro de providers externos antes de persistir
@@ -134,6 +139,205 @@ export const ExternalCrmService = {
         config,
       }),
     );
+  },
+
+  /**
+   * Gera o mapeamento, PERSISTE o relatório + perfil da plataforma na
+   * conexão (fieldMapping.crmMapping / fieldMapping.platformProfile,
+   * preservando o de/para de campos existente) e grava o de/para de
+   * etapas em ExternalCrmStageMapping. É a reconfiguração por cliente:
+   * funil, fontes e status internos passam a refletir o CRM conectado.
+   * Sem migration nova (schema existente). Donos: 54 Rita, 42 Lívia,
+   * 11 Pietro (schema, handoff), 13 Nilo (tenant). Retorna null quando a
+   * conexão não existe no tenant ou o provider não tem adapter.
+   */
+  async persistMappingReport(connectionId: string, organizationId: string) {
+    const conn = await prisma.externalCrmConnection.findFirst({
+      where: { id: connectionId, organizationId },
+    });
+    if (!conn || !getConnectorAdapter(conn.provider)) return null;
+    const report = await this.getMappingReport(connectionId, organizationId);
+    if (!report) return null;
+    const profile = buildPlatformProfile(report);
+    const existing =
+      conn.fieldMapping && typeof conn.fieldMapping === 'object' && !Array.isArray(conn.fieldMapping)
+        ? (conn.fieldMapping as Record<string, unknown>)
+        : {};
+    await prisma.$transaction(async (tx) => {
+      await tx.externalCrmConnection.update({
+        where: { id: conn.id },
+        data: {
+          fieldMapping: {
+            ...existing,
+            crmMapping: report,
+            platformProfile: profile,
+          } as never,
+        },
+      });
+      for (const stage of profile.stages) {
+        await tx.externalCrmStageMapping.upsert({
+          where: {
+            connectionId_externalPipelineId_externalStageId: {
+              connectionId: conn.id,
+              externalPipelineId: stage.externalPipelineId,
+              externalStageId: stage.externalStageId,
+            },
+          },
+          update: {
+            externalStageLabel: stage.externalStageLabel,
+            internalStatus: stage.internalStatus,
+          },
+          create: {
+            organizationId,
+            connectionId: conn.id,
+            externalPipelineId: stage.externalPipelineId,
+            externalStageId: stage.externalStageId,
+            externalStageLabel: stage.externalStageLabel,
+            internalStatus: stage.internalStatus,
+          },
+        });
+      }
+    });
+    return { report, profile };
+  },
+
+  /** Perfil persistido da plataforma (null se o CRM ainda não foi mapeado). */
+  async getPersistedPlatformProfile(connectionId: string, organizationId: string) {
+    const conn = await prisma.externalCrmConnection.findFirst({
+      where: { id: connectionId, organizationId },
+      select: { fieldMapping: true },
+    });
+    if (!conn) return null;
+    const fm = conn.fieldMapping as Record<string, unknown> | null;
+    return (fm?.platformProfile as Record<string, unknown> | undefined) ?? null;
+  },
+
+  /**
+   * Importador inbound: busca páginas do provider e GRAVA Lead +
+   * ExternalEntityLink na mesma transação por registro. Idempotência:
+   * vínculo (connectionId, externalType, externalId) é a chave; reimportar
+   * atualiza o mesmo Lead, nunca duplica. Payload idêntico (hash) é
+   * contado como inalterado e não regrava. Donos: 28 Milo, 24 Ivo,
+   * 41 Cadu, 59 Ruy (reconciliação). PII mínima: nome/contato/empresa do
+   * registro importado ficam em Lead.customFields.externalCrm, que é o
+   * dado que o cliente conectou para importar; nada vai para log.
+   */
+  async syncImport(connectionId: string, organizationId: string, maxPages = 10) {
+    const conn = await prisma.externalCrmConnection.findFirst({
+      where: { id: connectionId, organizationId },
+    });
+    if (!conn) return null;
+    const mappings = await prisma.externalCrmStageMapping.findMany({
+      where: { connectionId, organizationId },
+      select: { externalStageLabel: true, internalStatus: true },
+    });
+    const stageStatusByLabel = new Map<string, InternalLeadStatus>(
+      mappings
+        .filter((m) => m.externalStageLabel)
+        .map((m) => [m.externalStageLabel as string, m.internalStatus as InternalLeadStatus]),
+    );
+    let cursor: string | undefined;
+    let created = 0;
+    let updated = 0;
+    let unchanged = 0;
+    let skipped = 0;
+    let fetched = 0;
+    for (let page = 0; page < maxPages; page += 1) {
+      const result = await this.importLeads(connectionId, organizationId, cursor);
+      fetched += result.leads.length;
+      const { planned, skippedNoExternalId } = planLeadImport(result.leads, stageStatusByLabel);
+      skipped += skippedNoExternalId;
+      for (const item of planned) {
+        const link = await prisma.externalEntityLink.findUnique({
+          where: {
+            connectionId_externalType_externalId: {
+              connectionId,
+              externalType: 'deal',
+              externalId: item.lead.externalId,
+            },
+          },
+        });
+        if (link?.lastPayloadHash === item.hash) {
+          unchanged += 1;
+          continue;
+        }
+        const leadData = {
+          organizationId,
+          status: item.internalStatus,
+          title: item.lead.title ?? item.lead.name,
+          source: item.lead.source ?? conn.provider,
+          amount: item.lead.amount,
+          customFields: {
+            externalCrm: {
+              provider: conn.provider,
+              externalId: item.lead.externalId,
+              name: item.lead.name,
+              email: item.lead.email,
+              phone: item.lead.phone,
+              company: item.lead.company,
+              stageLabel: item.lead.stageLabel,
+            },
+          } as never,
+        };
+        await prisma.$transaction(async (tx) => {
+          let leadId: string;
+          if (link) {
+            leadId = link.internalId;
+            await tx.lead.update({ where: { id: leadId }, data: leadData });
+          } else {
+            const lead = await tx.lead.create({ data: leadData });
+            leadId = lead.id;
+          }
+          await tx.externalEntityLink.upsert({
+            where: {
+              connectionId_externalType_externalId: {
+                connectionId,
+                externalType: 'deal',
+                externalId: item.lead.externalId,
+              },
+            },
+            update: {
+              internalId: leadId,
+              entityType: 'lead',
+              lastSyncedAt: new Date(),
+              lastDirection: 'inbound',
+              lastPayloadHash: item.hash,
+            },
+            create: {
+              organizationId,
+              connectionId,
+              entityType: 'lead',
+              internalId: leadId,
+              externalType: 'deal',
+              externalId: item.lead.externalId,
+              lastSyncedAt: new Date(),
+              lastDirection: 'inbound',
+              lastPayloadHash: item.hash,
+            },
+          });
+        });
+        if (link) updated += 1;
+        else created += 1;
+      }
+      cursor = result.nextCursor;
+      if (!cursor) break;
+    }
+    const now = new Date();
+    await prisma.externalCrmConnection.update({
+      where: { id: connectionId },
+      data: { lastSyncAt: now },
+    });
+    await prisma.externalCrmSyncLog.create({
+      data: {
+        organizationId,
+        connectionId,
+        direction: 'inbound',
+        status: 'success',
+        entityType: 'lead',
+        payloadSnapshot: JSON.stringify({ fetched, created, updated, unchanged, skipped }),
+      },
+    });
+    return { fetched, created, updated, unchanged, skipped, importedCount: created + updated };
   },
 
   /**

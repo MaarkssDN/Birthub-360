@@ -182,9 +182,49 @@ externalCrmRoutes.get('/:id/mapping-report', async (req: Request, res: Response)
   }
 });
 
+// POST /api/integrations/external-crm/:id/mapping-report
+// Mapeia, persiste relatório + perfil da plataforma e grava o de/para de
+// etapas (reconfiguração por cliente). Somente leitura no CRM externo.
+externalCrmRoutes.post('/:id/mapping-report', async (req: Request, res: Response) => {
+  const organizationId = (req as AuthenticatedRequest).user?.organizationId;
+  if (!organizationId) return res.status(401).send({ error: 'Unauthorized' });
+  const rawId = req.params.id;
+  const id = Array.isArray(rawId) ? rawId[0] : rawId;
+  if (!id) return res.status(400).send({ error: 'ID obrigatório' });
+  try {
+    const result = await ExternalCrmService.persistMappingReport(id, organizationId);
+    if (!result) {
+      return res.status(404).send({
+        success: false,
+        error: 'Conexão não encontrada ou CRM sem mapeamento disponível.',
+      });
+    }
+    return res.send({ success: true, report: result.report, profile: result.profile });
+  } catch (err: any) {
+    logger.warn({ organizationId, connectionId: id }, 'Falha ao persistir mapeamento do CRM externo');
+    return res.status(502).send({
+      success: false,
+      error: 'Não foi possível mapear o CRM agora. Verifique a conexão e tente novamente.',
+    });
+  }
+});
+
+// GET /api/integrations/external-crm/:id/platform-profile
+// Perfil persistido da plataforma para esta conexão (null se não mapeado).
+externalCrmRoutes.get('/:id/platform-profile', async (req: Request, res: Response) => {
+  const organizationId = (req as AuthenticatedRequest).user?.organizationId;
+  if (!organizationId) return res.status(401).send({ error: 'Unauthorized' });
+  const rawId = req.params.id;
+  const id = Array.isArray(rawId) ? rawId[0] : rawId;
+  if (!id) return res.status(400).send({ error: 'ID obrigatório' });
+  const profile = await ExternalCrmService.getPersistedPlatformProfile(id, organizationId);
+  return res.send({ success: true, profile });
+});
+
 // POST /api/integrations/external-crm/:id/sync
 // Dispara importação / sincronização manual de leads.
 //
+// Importador inbound implementado (Lead + ExternalEntityLink idempotente). Histórico:
 // HONESTIDADE (auditoria 2026-11-15, P1-01): a importação de leads de CRMs externos ainda NÃO
 // está implementada — `ExternalCrmService.importLeads` busca os deals no provider mas não
 // existe persistência (Lead + dedup via ExternalEntityLink + mapeamento de etapa), e a decisão
@@ -208,17 +248,16 @@ externalCrmRoutes.post('/:id/sync', async (req: Request, res: Response) => {
       return res.status(404).send({ success: false, error: 'Conexão não encontrada.' });
     }
 
-    logger.warn(
-      { organizationId, connectionId: id, provider: connection.provider },
-      '[external-crm] Sync de importação solicitado, mas importação de leads não está implementada',
-    );
-
-    return res.status(501).send({
-      success: false,
-      code: 'NOT_IMPLEMENTED',
-      error:
-        'A importação de leads deste CRM ainda não está disponível. A conexão está ativa, mas a ' +
-        'sincronização de entrada (CRM externo → Atlas) será liberada em versão futura.',
+    const result = await ExternalCrmService.syncImport(id, organizationId);
+    if (!result) {
+      return res.status(404).send({ success: false, error: 'Conexão não encontrada.' });
+    }
+    return res.send({
+      success: true,
+      ...result,
+      message:
+        `${result.created} novo(s), ${result.updated} atualizado(s), ` +
+        `${result.unchanged} inalterado(s) de ${result.fetched} registro(s) do CRM.`,
     });
   } catch (err: any) {
     logger.error({ err, organizationId, connectionId: id }, 'Erro ao sincronizar CRM externo');

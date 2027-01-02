@@ -483,7 +483,7 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
     setMappingId(connectionId);
     setMappingReport(null);
     try {
-      const res = await fetch(`/api/integrations/external-crm/${connectionId}/mapping-report`);
+      const res = await fetch(`/api/integrations/external-crm/${connectionId}/mapping-report`, { method: 'POST' });
       const data = await res.json();
       if (!res.ok || !data.success) {
         setMappingReport({ id: connectionId, error: data.error || 'Não foi possível mapear o CRM.' });
