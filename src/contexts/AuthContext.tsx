@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, type ReactNode, useContext, useEffect } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useRef } from 'react';
 import {
   canAccessCommercialIntelligence,
   canAccessCopilotoIa,
@@ -19,6 +19,7 @@ export interface UserSession {
   permissions: string[];
   avatarBg: string;
   mustChangePassword: boolean;
+  organizationId?: string | null;
   /** Avatar do usuário (User.image no schema) — já gravado no backend, opcional. Consumidores
    *  devem sempre ter um fallback (iniciais) para quando for null/undefined. */
   image?: string | null;
@@ -88,6 +89,7 @@ interface SessionUser {
   name?: string | null;
   email: string;
   role?: string;
+  organizationId?: string | null;
   mustChangePassword?: boolean;
   image?: string | null;
 }
@@ -111,27 +113,77 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           permissions,
           avatarBg: 'bg-gradient-to-r from-blue-500 to-indigo-500',
           mustChangePassword: !!sessionUser.mustChangePassword,
+          organizationId: sessionUser.organizationId ?? null,
           image: sessionUser.image ?? null,
         };
       })()
     : null;
 
-  // ID223 (rebase sobre main): a main não tem o escopo tenant do #1329
-  // (setTenantScope/suspendSync), então a guarda é liberada aqui somente
-  // com sessão autenticada resolvida. Pendente ou sem sessão, enqueue/sync
-  // ficam fechados (fail-closed); token monotônico descarta transições
-  // tardias e nenhuma sessão anterior reabre o escopo.
+  // Contrato de sessão (sessionUser.organizationId, campo adicional do
+  // better-auth configurado em src/lib/auth.ts e espelhado do middleware
+  // authenticateToken.ts): estados explícitos para a fila offline.
+  // - 'pending': sessão ainda não confirmada pelo servidor → suspensa;
+  // - 'no-organization': autenticado sem organizationId (ausente/null) →
+  //   suspensa, sem enfileirar sem dono (quarentena permanente) e sem
+  //   sincronizar sob escopo errado; ao ganhar organização, liga o escopo;
+  // - 'signed-out': sem sessão → suspensa;
+  // - 'enabled': organizationId + id confirmados → fila namespacada
+  //   tenant:usuário (sem isso o singleton usaria a fila global e poderia
+  //   reenviar mutações de outra conta sob esta sessão).
+  // A guarda síncrona ID223 só é liberada DEPOIS de setTenantScope concluir:
+  // liberar antes abriria uma janela em que enqueue/sync rodariam no escopo
+  // anterior (ou no global legado) sob a sessão nova. Token monotônico
+  // descarta transições tardias; pendente/sem organização/sem sessão, a
+  // guarda permanece fechada (fail-closed).
+  const sessionState = isPending
+    ? 'pending'
+    : !currentUser
+      ? 'signed-out'
+      : currentUser.organizationId && currentUser.id
+        ? 'enabled'
+        : 'no-organization';
+  const offlineScope =
+    sessionState === 'enabled' && currentUser
+      ? `${currentUser.organizationId}:${currentUser.id}`
+      : null;
   const sessionUserId = sessionUser?.id ?? null;
+  // Logout iniciado para este usuário: o efeito de sessão não pode religar
+  // o escopo/guarda depois do fechamento síncrono do logout, mesmo se o
+  // efeito/import resolver tarde e a sessão ainda constar autenticada.
+  const loggedOutUserRef = useRef<string | null>(null);
   useEffect(() => {
     const guardToken = offlineScopeGuard.invalidate();
-    if (!isPending && sessionUserId) {
-      offlineScopeGuard.release(guardToken, sessionUserId);
+    if (loggedOutUserRef.current && loggedOutUserRef.current !== sessionUserId) {
+      loggedOutUserRef.current = null;
     }
-  }, [isPending, sessionUserId]);
+    let cancelled = false;
+    void import('../features/mobile/offlineSync.service.js')
+      .then(async ({ offlineSyncService }) => {
+        await offlineSyncService.setTenantScope(offlineScope);
+        if (
+          !cancelled &&
+          offlineScope &&
+          sessionUserId &&
+          loggedOutUserRef.current !== sessionUserId
+        ) {
+          offlineScopeGuard.release(guardToken, sessionUserId);
+        }
+      })
+      .catch(() => {
+        // Falha operacional de ligação do escopo não é engolida em silêncio
+        // (sem dados de sessão no log): guarda segue fechada e o próximo
+        // ciclo de sessão tenta de novo.
+        console.error('[Auth] Falha ao ligar escopo offline da sessão.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [offlineScope, sessionState, sessionUserId]);
 
   const logout = async () => {
     // ID223: fecha a guarda offline sincronamente, antes de qualquer await —
     // nenhum enqueue/sync da sessão que sai pode correr durante o logout.
+    loggedOutUserRef.current = sessionUserId;
     offlineScopeGuard.invalidate();
     // OP-005: desregistra o aparelho de push ainda autenticado, para o token
     // não seguir recebendo push da conta anterior em aparelho compartilhado.
@@ -142,6 +194,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await unregisterNativePushDevice();
     } catch {
       // Sem registro de push ou API indisponível — segue o logout normalmente.
+    }
+    // Suspende a sincronização ANTES de encerrar a sessão: nenhum envio sai
+    // sob uma sessão em encerramento e retornos tardios não mutam a fila.
+    try {
+      const { offlineSyncService } = await import('../features/mobile/offlineSync.service.js');
+      offlineSyncService.suspendSync();
+    } catch {
+      // Módulo offline indisponível: segue o logout (expurgo abaixo tenta de novo).
     }
     try {
       await authClient.signOut();
@@ -171,9 +231,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Storage module indisponível — segue o logout normalmente.
       }
       // EXP-03: expurgo da fila offline criptografada (PII/LGPD e isolamento entre
-      // usuários no mesmo dispositivo). `clearQueue()` remove as chaves
-      // `birthhub_offline_sync_queue_v1` e `birthhub_offline_id_mappings_v1` do
-      // storage criptografado (AES-GCM via EncryptedStorageAdapter).
+      // usuários no mesmo dispositivo). Com a guarda invalidada no início do
+      // logout, `clearQueue()` é total e determinístico: remove fila+idMap da
+      // chave global legada e de todos os escopos namespacados
+      // (`birthhub_offline_sync_queue_v1[:org:usuário]` e id_mappings), mesmo
+      // se o efeito de sessão já tiver desligado o escopo antes deste finally.
       // Import dinâmico: mantém o subsistema mobile fora do bundle inicial de auth.
       // Ressalva Agente 24: `clearQueue()` aguarda `service.ready`, que depende de
       // IndexedDB/crypto — se travar, o logout ficaria pendurado SEM redirect.
@@ -190,6 +252,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.warn(
             '[Auth] Expurgo da fila offline excedeu 3s no logout; seguindo para /login.',
           );
+        }
+        // Desliga o escopo após o expurgo: próxima sessão só sincroniza
+        // depois de ligar o próprio escopo (tenant:usuário) confirmado.
+        // Best-effort isolado (com teto próprio): falha ou trava aqui nunca
+        // suprime o aviso do timeout acima nem segura o redirect — a
+        // sincronização já foi suspensa no início do logout.
+        try {
+          await Promise.race([
+            offlineSyncService.setTenantScope(null),
+            new Promise<void>((resolve) => setTimeout(resolve, 1000)),
+          ]);
+        } catch {
+          // Escopo segue suspenso pelo suspendSync; próximo login religa.
         }
       } catch (err) {
         console.error('Erro ao expurgar fila offline no logout:', err);

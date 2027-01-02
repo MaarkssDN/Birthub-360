@@ -107,6 +107,19 @@ propósito por estar fora de "## Exceções ativas"):
 - **Registrado em:** 2026-12-24
 - **Reavaliar até:** 2027-01-31
 
+### `src/features/mobile/offlineSync.service.ts`
+
+- **Limite excepcional:** 1400 linhas
+- **Dono:** Agente 85 — Bóris (offline/RxDB)
+- **Motivo:** o serviço cruzou 1000 linhas (958 → 1342) no PR #1329 ao incorporar escopo
+  tenant:usuário, conflito 409/resolveConflict, persistência serializada e expurgo total
+  multi-escopo sobre a guarda ID223 — correções de isolamento entre contas que não podem
+  esperar uma modularização. Extrair persistência/conflito para módulos próprios
+  (`offlineQueuePersistence`, `offlineConflict`) mantendo a API pública é o caminho, com
+  testes de regressão dedicados fora do escopo deste PR de correção.
+- **Registrado em:** 2027-01-01
+- **Reavaliar até:** 2027-01-31
+
 Removidas em 2026-12-10 (DEM-20261210-HOTSPOTS-MODULARIZACAO, branch
 `agente/modularizacao-hotspots-705`): as exceções de
 `src/features/crm/components/LeadDetailDrawer.tsx` (1057 → 537 linhas),

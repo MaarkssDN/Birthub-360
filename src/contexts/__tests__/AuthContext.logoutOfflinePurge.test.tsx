@@ -12,6 +12,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const clearQueueMock = vi.fn().mockResolvedValue(undefined);
+const suspendSyncMock = vi.fn();
+const setTenantScopeMock = vi.fn().mockResolvedValue(undefined);
 const signOutMock = vi.fn().mockResolvedValue({});
 const scrubMock = vi.fn();
 
@@ -24,6 +26,7 @@ vi.mock('../../lib/auth-client.js', () => ({
           name: 'Usuário Um',
           email: 'um@birthhub360.com',
           role: 'ADMIN',
+          organizationId: 'org_1',
         },
       },
       isPending: false,
@@ -35,6 +38,8 @@ vi.mock('../../lib/auth-client.js', () => ({
 vi.mock('../../features/mobile/offlineSync.service.js', () => ({
   offlineSyncService: {
     clearQueue: (...args: unknown[]) => clearQueueMock(...args),
+    suspendSync: (...args: unknown[]) => suspendSyncMock(...args),
+    setTenantScope: (...args: unknown[]) => setTenantScopeMock(...args),
   },
 }));
 
@@ -61,6 +66,9 @@ beforeEach(() => {
   // teste não podem vazar para o próximo.
   clearQueueMock.mockReset();
   clearQueueMock.mockResolvedValue(undefined);
+  suspendSyncMock.mockReset();
+  setTenantScopeMock.mockReset();
+  setTenantScopeMock.mockResolvedValue(undefined);
   signOutMock.mockReset();
   signOutMock.mockResolvedValue({});
   scrubMock.mockReset();
@@ -106,6 +114,13 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
 
     expect(signOutMock).toHaveBeenCalledTimes(1);
     expect(clearQueueMock).toHaveBeenCalledTimes(1);
+    // Escopo desligado após o expurgo (o mount com organização liga
+    // 'org_1:user_1'; o logout desliga com null). suspendSync fica só no
+    // mock: a primeira
+    // importação dinâmica do logout pode resolver o módulo real antes do
+    // mock, então contar essa chamada seria flaky.
+    expect(setTenantScopeMock).toHaveBeenCalledWith('org_1:user_1');
+    expect(setTenantScopeMock).toHaveBeenCalledWith(null);
     // Expurgo deve ocorrer ANTES do redirect — senão a navegação pode abortar a limpeza.
     expect(eventOrder.indexOf('clearQueue')).toBeLessThan(eventOrder.indexOf('redirect'));
   });
@@ -222,13 +237,19 @@ describe('AuthContext.logout — expurgo da fila offline (EXP-03)', () => {
 });
 
 describe('AuthContext.logout — offlineScopeGuard ID223 (rebase sobre main)', () => {
-  it('sessão autenticada libera a guarda; logout invalida sincronamente e mantém fechada', async () => {
+  it('sessão autenticada com organização libera a guarda após ligar o escopo; logout invalida sincronamente e mantém fechada', async () => {
     render(
       <AuthProvider>
         <LogoutButton />
       </AuthProvider>,
     );
+    // Guarda só libera depois de setTenantScope('org_1:user_1') concluir:
+    // antes disso enqueue/sync seguem fechados (sem janela no escopo global).
+    // owner só é carimbado pela liberação do efeito (beforeEach libera sem
+    // dono): esperar owner prova que o efeito concluiu, sem race com o clique.
+    await waitFor(() => expect(offlineScopeGuard.currentOwner()).toBe('user_1'));
     expect(offlineScopeGuard.isInvalidated()).toBe(false);
+    expect(setTenantScopeMock).toHaveBeenCalledWith('org_1:user_1');
 
     fireEvent.click(screen.getByRole('button', { name: 'sair' }));
     // Fechamento síncrono: já invalidada antes de signOut/purge resolverem.
@@ -247,6 +268,7 @@ describe('AuthContext.logout — offlineScopeGuard ID223 (rebase sobre main)', (
         <LogoutButton />
       </AuthProvider>,
     );
+    await waitFor(() => expect(offlineScopeGuard.currentOwner()).toBe('user_1'));
 
     fireEvent.click(screen.getByRole('button', { name: 'sair' }));
     expect(offlineScopeGuard.isInvalidated()).toBe(true);
