@@ -83,9 +83,7 @@ describe('suppressDuplicatedVoiceEvents', () => {
 
   it('ligação fora da janela não suprime o nativo', () => {
     const farMs = new Date('2026-12-13T12:00:00.000Z').getTime();
-    expect(suppressDuplicatedVoiceEvents([nativeVoiceEvent], [farMs])).toEqual([
-      nativeVoiceEvent,
-    ]);
+    expect(suppressDuplicatedVoiceEvents([nativeVoiceEvent], [farMs])).toEqual([nativeVoiceEvent]);
   });
 
   it('evento com opt-out nunca é suprimido', () => {
@@ -110,9 +108,7 @@ describe('suppressDuplicatedVoiceEvents', () => {
     ];
     expect(suppressDuplicatedVoiceEvents([nativeVoiceEvent, second], calls)).toEqual([]);
     // Uma ligação só suprime um nativo — o outro continua visível.
-    expect(suppressDuplicatedVoiceEvents([nativeVoiceEvent, second], [calls[0]])).toEqual([
-      second,
-    ]);
+    expect(suppressDuplicatedVoiceEvents([nativeVoiceEvent, second], [calls[0]])).toEqual([second]);
   });
 
   it('duas ligações reais próximas casam cada uma com seu nativo (R1 do G4)', () => {

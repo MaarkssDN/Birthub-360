@@ -471,13 +471,21 @@ export class PrismaLeadRepository implements LeadRepository {
         company: true,
         contact: true,
         activities: { orderBy: { date: 'desc' } },
-        timeline: { where: { deletedAt: null }, orderBy: { createdAt: 'desc' }, take: LEAD_TIMELINE_LIMIT + 1 },
+        timeline: {
+          where: { deletedAt: null },
+          orderBy: { createdAt: 'desc' },
+          take: LEAD_TIMELINE_LIMIT + 1,
+        },
         internalNotes: { orderBy: { createdAt: 'desc' } },
       },
     });
     if (!lead) return null;
     const timelineTruncated = lead.timeline.length > LEAD_TIMELINE_LIMIT;
-    return serializeLead({ ...lead, timeline: timelineTruncated ? lead.timeline.slice(0, LEAD_TIMELINE_LIMIT) : lead.timeline, timelineTruncated }) as unknown as Lead;
+    return serializeLead({
+      ...lead,
+      timeline: timelineTruncated ? lead.timeline.slice(0, LEAD_TIMELINE_LIMIT) : lead.timeline,
+      timelineTruncated,
+    }) as unknown as Lead;
   }
 
   async create(organizationId: string, data: Partial<Lead> & { status: string }): Promise<Lead> {

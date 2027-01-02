@@ -491,7 +491,9 @@ export function LeadDetailDrawer({ leadId, onClose, onChanged }: LeadDetailDrawe
                   </p>
                 )}
                 {lead?.timelineTruncated && (
-                  <p className="text-xs text-ink-2">Mostrando os 50 eventos mais recentes da timeline.</p>
+                  <p className="text-xs text-ink-2">
+                    Mostrando os 50 eventos mais recentes da timeline.
+                  </p>
                 )}
                 <Timeline
                   items={timelineItems}
