@@ -1,0 +1,127 @@
+/* ==========================================================================
+   BIRTHUB 360 — TOKENS DE ACENTO POR PAPEL (33 Célia, Squad 30)
+   Frente design 2027-01-02: aposentar o roxo genérico fora da paleta
+   (violet em 142 arquivos, purple em 68 — inventario-telas-360.md) e mapear
+   cada uso para um papel da marca: ciano / rosa / dourado.
+   --------------------------------------------------------------------------
+   COMO USAR (handoff de integração — esta frente só escreve em
+   src/styles/tokens/**, não edita globals.css nem componentes):
+     1. Em src/styles/globals.css, logo após `@import "./motion-v2.css";`:
+          @import "./tokens/brand-accents.css";
+        (depois do Tailwind, mesmo padrão de design-v2.css/motion-v2.css,
+         para o bloco @theme abaixo gerar as utilities.)
+     2. Trocar classes violet-*/purple-* pelo papel, nunca por matiz cru:
+          IA/copiloto/sinal ......... text-accent-ai  bg-accent-ai-soft
+          CTA/link/foco/ativo ....... text-accent-primary  bg-accent-primary-soft
+          premium/destaque/métrica .. text-accent-highlight bg-accent-highlight-soft
+        Mapa completo e trava de CI: README.md nesta pasta.
+   --------------------------------------------------------------------------
+   REGRAS
+   - Papel, não matiz: componente pede --accent-ai, não "rosa". Se o papel
+     mudar de cor um dia, muda aqui e em nenhum componente.
+   - Base (--accent-*) é superfície/decoração/ícone grande. TEXTO usa sempre
+     a variante -text: neon cru sobre fundo claro reprova AA (ciano 1,54:1,
+     rosa 2,99:1, dourado 1,41:1 sobre --bg #f0efe9).
+   - Fontes de marca intocadas: Sora (display) + Inter (interface) +
+     IBM Plex Mono (dados) continuam definidas em globals.css. Este arquivo
+     não declara font-family.
+   - Nenhum token legado é sobrescrito aqui (--iris, --accent-violet,
+     --nav-c-violet etc. seguem como estão até os donos migrarem; sobrescrever
+     em silêncio mudaria telas sem revisão visual).
+   Contraste calculado (WCAG 2.x, luminância relativa):
+     claro  -text sobre #f0efe9 / #ffffff: ciano 53% = 4,97/5,73 ·
+            rosa 72% = 5,24/6,04 · dourado 50% = 5,07/5,85  (AA texto normal)
+     escuro -text (neon) sobre #14141a: ciano 10,36 · rosa 5,33 · dourado 11,25
+     sobre sólido neon, texto --accent-*-on (#0b132b): 10,38 / 5,34 / 11,28
+   ========================================================================== */
+
+:root {
+  /* Marca canônica — mesmos hex de --neon-blue/--neon-pink/--neon-gold do
+     globals.css; var() com fallback para este arquivo funcionar isolado. */
+  --brand-cyan: var(--neon-blue, #00d4ff);
+  --brand-pink: var(--neon-pink, #ff2d9b);
+  --brand-gold: var(--neon-gold, #ffc107);
+
+  /* Papéis (tema claro é o :root neste repo; .dark sobrescreve abaixo) */
+  --accent-primary: var(--brand-cyan);
+  --accent-ai: var(--brand-pink); /* era violet/purple = "cor de IA" */
+  --accent-highlight: var(--brand-gold); /* era purple em premium/destaque */
+
+  /* Texto seguro no claro: mesma fórmula de --brand-text (53% p/ ciano);
+     rosa/dourado calibrados p/ AA sobre --bg e sobre branco. */
+  --accent-primary-text: color-mix(in srgb, var(--brand-cyan) 53%, black);
+  --accent-ai-text: color-mix(in srgb, var(--brand-pink) 72%, black);
+  --accent-highlight-text: color-mix(in srgb, var(--brand-gold) 50%, black);
+
+  /* Fundo tingido (badge/chip/estado selecionado) e borda do mesmo papel */
+  --accent-primary-soft: color-mix(in srgb, var(--brand-cyan) 12%, transparent);
+  --accent-ai-soft: color-mix(in srgb, var(--brand-pink) 12%, transparent);
+  --accent-highlight-soft: color-mix(in srgb, var(--brand-gold) 16%, transparent);
+  --accent-primary-border: color-mix(in srgb, var(--accent-primary-text) 40%, transparent);
+  --accent-ai-border: color-mix(in srgb, var(--accent-ai-text) 40%, transparent);
+  --accent-highlight-border: color-mix(in srgb, var(--accent-highlight-text) 45%, transparent);
+
+  /* Texto sobre sólido neon (botão/chip preenchido): escuro, nunca branco */
+  --accent-primary-on: #0b132b;
+  --accent-ai-on: #0b132b;
+  --accent-highlight-on: #0b132b;
+
+  /* Séries de gráfico sem roxo: escala derivada dos 3 papéis + neutro.
+     Legenda/rótulo não podem depender só da cor (src/styles/AGENTS.md). */
+  --chart-accent-1: var(--accent-primary-text);
+  --chart-accent-2: var(--accent-ai-text);
+  --chart-accent-3: var(--accent-highlight-text);
+  --chart-accent-4: color-mix(in srgb, var(--brand-cyan) 55%, var(--brand-pink));
+  --chart-accent-5: color-mix(in srgb, var(--brand-pink) 55%, var(--brand-gold));
+}
+
+.dark {
+  /* No escuro o neon já passa AA como texto sobre #14141a (ver cabeçalho):
+     -text volta a ser a cor cheia, sem escurecer. */
+  --accent-primary-text: var(--brand-cyan);
+  --accent-ai-text: var(--brand-pink);
+  --accent-highlight-text: var(--brand-gold);
+
+  --accent-primary-soft: color-mix(in srgb, var(--brand-cyan) 14%, transparent);
+  --accent-ai-soft: color-mix(in srgb, var(--brand-pink) 14%, transparent);
+  --accent-highlight-soft: color-mix(in srgb, var(--brand-gold) 16%, transparent);
+  --accent-primary-border: color-mix(in srgb, var(--brand-cyan) 45%, transparent);
+  --accent-ai-border: color-mix(in srgb, var(--brand-pink) 45%, transparent);
+  --accent-highlight-border: color-mix(in srgb, var(--brand-gold) 50%, transparent);
+}
+
+/* ==========================================================================
+   @theme — utilities do Tailwind v4 (mesmo idioma de design-v2.css).
+   Gera text-accent-ai, bg-accent-ai-soft, border-accent-primary etc.
+   Os valores apontam para var(--accent-*), então seguem o tema (.dark).
+   ========================================================================== */
+
+@theme {
+  --color-brand-cyan: var(--brand-cyan);
+  --color-brand-pink: var(--brand-pink);
+  --color-brand-gold: var(--brand-gold);
+
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-primary-text: var(--accent-primary-text);
+  --color-accent-primary-soft: var(--accent-primary-soft);
+  --color-accent-primary-border: var(--accent-primary-border);
+  --color-accent-primary-on: var(--accent-primary-on);
+
+  --color-accent-ai: var(--accent-ai);
+  --color-accent-ai-text: var(--accent-ai-text);
+  --color-accent-ai-soft: var(--accent-ai-soft);
+  --color-accent-ai-border: var(--accent-ai-border);
+  --color-accent-ai-on: var(--accent-ai-on);
+
+  --color-accent-highlight: var(--accent-highlight);
+  --color-accent-highlight-text: var(--accent-highlight-text);
+  --color-accent-highlight-soft: var(--accent-highlight-soft);
+  --color-accent-highlight-border: var(--accent-highlight-border);
+  --color-accent-highlight-on: var(--accent-highlight-on);
+
+  --color-chart-accent-1: var(--chart-accent-1);
+  --color-chart-accent-2: var(--chart-accent-2);
+  --color-chart-accent-3: var(--chart-accent-3);
+  --color-chart-accent-4: var(--chart-accent-4);
+  --color-chart-accent-5: var(--chart-accent-5);
+}
