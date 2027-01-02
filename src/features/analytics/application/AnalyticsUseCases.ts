@@ -59,7 +59,8 @@ function toDistribution(
 
 /** Serializa o relatório de cohort em CSV (mesmo dado de `cohortAnalysis`, nunca recalculado aqui). */
 export function buildCohortCsv(rows: CohortRow[]): string {
-  const header = 'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias,Maduro 30 dias,Maduro 60 dias';
+  const header =
+    'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias,Maduro 30 dias,Maduro 60 dias';
   const lines = rows.map(
     (row) =>
       `${row.month},${row.total},${row.won30d},${row.won60d},${row.mature30 ? 'sim' : 'nao'},${row.mature60 ? 'sim' : 'nao'}`,
