@@ -1,4 +1,7 @@
-import { Readable } from 'node:stream';
+import type { Readable } from 'node:stream';
+import { hasUnclosedQuotes, parseCsvLine } from './csv.core.js';
+
+export { parseCsvLine } from './csv.core.js';
 
 export interface CsvStreamParseOptions {
   /** Delimitador de colunas. Padrão: `,` */
@@ -16,65 +19,6 @@ export interface CsvParsedRow {
   rowNumber: number;
   /** Mapa `{ [header]: valor }` da linha. */
   record: Record<string, string>;
-}
-
-/**
- * Parser de linha CSV compatível com RFC 4180 (suporta campos entre aspas, delimitadores
- * internos e aspas escapadas `""`).
- */
-export function parseCsvLine(line: string, delimiter = ','): string[] {
-  const fields: string[] = [];
-  let current = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-
-    if (inQuotes) {
-      if (ch === '"') {
-        if (i + 1 < line.length && line[i + 1] === '"') {
-          current += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        current += ch;
-      }
-      continue;
-    }
-
-    if (ch === '"' && current.length === 0) {
-      inQuotes = true;
-      continue;
-    }
-
-    if (ch === delimiter) {
-      fields.push(current.trim());
-      current = '';
-      continue;
-    }
-
-    current += ch;
-  }
-
-  fields.push(current.trim());
-  return fields;
-}
-
-function hasUnclosedQuotes(fragment: string): boolean {
-  let inQuotes = false;
-  for (let i = 0; i < fragment.length; i++) {
-    const ch = fragment[i];
-    if (ch === '"') {
-      if (inQuotes && i + 1 < fragment.length && fragment[i + 1] === '"') {
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    }
-  }
-  return inQuotes;
 }
 
 /**
