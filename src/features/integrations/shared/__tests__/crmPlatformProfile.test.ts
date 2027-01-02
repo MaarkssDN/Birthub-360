@@ -74,4 +74,12 @@ describe('planLeadImport', () => {
     expect(payloadHash(lead)).toBe(payloadHash({ ...lead }));
     expect(payloadHash(lead)).not.toBe(payloadHash({ ...lead, name: 'B' }));
   });
+
+  it('hash muda quando o de/para de etapas é corrigido (remapeamento reflete)', () => {
+    const lead = { externalId: '1', name: 'A', stageLabel: 'Etapa do cliente' };
+    const antes = planLeadImport([lead], new Map([['Etapa do cliente', 'Lead_Recebido']]));
+    const depois = planLeadImport([lead], new Map([['Etapa do cliente', 'Proposta_Enviada']]));
+    expect(antes.planned[0].hash).not.toBe(depois.planned[0].hash);
+    expect(payloadHash(lead, 'Lead_Recebido')).not.toBe(payloadHash(lead, 'Proposta_Enviada'));
+  });
 });

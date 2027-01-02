@@ -8,7 +8,7 @@ import express from 'express';
 import { z } from 'zod';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { CrmProviderUnavailableError } from './CrmProvider.js';
-import { ExternalCrmService } from './ExternalCrmService.js';
+import { ExternalCrmService, sanitizeProviderError } from './ExternalCrmService.js';
 import { logger } from '../../../lib/logger.js';
 import type { Request, Response } from 'express';
 
@@ -201,7 +201,10 @@ externalCrmRoutes.post('/:id/mapping-report', async (req: Request, res: Response
     }
     return res.send({ success: true, report: result.report, profile: result.profile });
   } catch (err: any) {
-    logger.warn({ organizationId, connectionId: id }, 'Falha ao persistir mapeamento do CRM externo');
+    logger.warn(
+      { organizationId, connectionId: id },
+      'Falha ao persistir mapeamento do CRM externo',
+    );
     return res.status(502).send({
       success: false,
       error: 'Não foi possível mapear o CRM agora. Verifique a conexão e tente novamente.',
@@ -260,7 +263,11 @@ externalCrmRoutes.post('/:id/sync', async (req: Request, res: Response) => {
         `${result.unchanged} inalterado(s) de ${result.fetched} registro(s) do CRM.`,
     });
   } catch (err: any) {
-    logger.error({ err, organizationId, connectionId: id }, 'Erro ao sincronizar CRM externo');
+    // Sanitizado: o erro cru do provider pode ecoar body/PII/credencial.
+    logger.error(
+      { organizationId, connectionId: id, error: sanitizeProviderError(err) },
+      'Erro ao sincronizar CRM externo',
+    );
     return res.status(500).send({
       success: false,
       error: 'Falha ao sincronizar com CRM externo.',

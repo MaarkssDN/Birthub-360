@@ -26,7 +26,10 @@ export type InternalLeadStatus =
 
 const RULES: Array<{ pattern: RegExp; status: InternalLeadStatus }> = [
   { pattern: /(ganho|ganhou|won|closedwon|sucesso|success)/i, status: 'Negocios_Ganhos' },
-  { pattern: /(perdido|perdeu|lost|closedlost|descartado|junk|spam)/i, status: 'Negocios_Perdidos' },
+  {
+    pattern: /(perdido|perdeu|lost|closedlost|descartado|junk|spam)/i,
+    status: 'Negocios_Perdidos',
+  },
   { pattern: /(desqualific|disqualif)/i, status: 'Lead_Desqualificado' },
   { pattern: /(proposta|proposal|orçamento|orcamento|quote)/i, status: 'Proposta_Enviada' },
   { pattern: /(reuni|meeting|demo|apresenta)/i, status: 'Reuniao_Agendada' },
@@ -97,7 +100,9 @@ export function buildPlatformProfile(report: CrmMappingReport): PlatformProfile 
 }
 
 /** Hash estável (FNV-1a) do payload normalizado, para anti-eco/idempotência. */
-export function payloadHash(lead: NormalizedLead): string {
+/** O status interno resolvido entra no hash: corrigir o de/para de etapas
+ * muda o hash e o próximo sync reflete o remapeamento no Lead. */
+export function payloadHash(lead: NormalizedLead, internalStatus?: InternalLeadStatus): string {
   const canonical = [
     lead.externalId,
     lead.name ?? '',
@@ -108,6 +113,7 @@ export function payloadHash(lead: NormalizedLead): string {
     lead.stageLabel ?? '',
     lead.source ?? '',
     lead.amount ?? '',
+    internalStatus ?? '',
   ].join('|');
   let hash = 0x811c9dc5;
   for (let i = 0; i < canonical.length; i += 1) {
@@ -143,12 +149,11 @@ export function planLeadImport(
     if (byExternalId.has(lead.externalId)) duplicatesInBatch += 1;
     byExternalId.set(lead.externalId, lead);
   }
-  const planned = [...byExternalId.values()].map((lead) => ({
-    lead,
-    internalStatus:
+  const planned = [...byExternalId.values()].map((lead) => {
+    const internalStatus =
       (lead.stageLabel ? stageStatusByLabel.get(lead.stageLabel) : undefined) ??
-      mapStageToLeadStatus(lead.stageLabel ?? ''),
-    hash: payloadHash(lead),
-  }));
+      mapStageToLeadStatus(lead.stageLabel ?? '');
+    return { lead, internalStatus, hash: payloadHash(lead, internalStatus) };
+  });
   return { planned, skippedNoExternalId, duplicatesInBatch };
 }
