@@ -576,7 +576,7 @@ router.post(
       const count = result?.candidates?.length || 0;
 
       const updated = await prisma.savedSearch.update({
-        where: { id },
+        where: { id, organizationId },
         data: {
           lastRunAt: new Date(),
           leadsDiscovered: { increment: count },

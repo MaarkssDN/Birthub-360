@@ -128,6 +128,31 @@ describe('runColdLeadsScan — contexto de RLS por organização', () => {
     expect(searchChunks).toHaveBeenCalledTimes(3);
   });
 
+  it('falha de uma organização não aborta as demais; busca exclui soft-deletados', async () => {
+    enabledOrganizations.mockResolvedValue(['org-1', 'org-2']);
+    leadFindMany
+      .mockRejectedValueOnce(new Error('db fora'))
+      .mockResolvedValueOnce([{ id: 'lead-2', company: null }]);
+
+    const result = await runColdLeadsScan();
+
+    expect(result.organizations).toBe(2);
+    expect(result.scanned).toBe(1);
+    expect(result.failures).toBe(1);
+    expect(leadFindMany.mock.calls[0][0].where).toEqual({
+      organizationId: 'org-1',
+      temperature: 'Frio',
+      deletedAt: null,
+    });
+  });
+
+  it('falha de todas as organizações é falha do job, nunca sucesso', async () => {
+    enabledOrganizations.mockResolvedValue(['org-1']);
+    leadFindMany.mockRejectedValue(new Error('db fora'));
+
+    await expect(runColdLeadsScan()).rejects.toThrow('db fora');
+  });
+
   it('sem organizações habilitadas: não busca lead nenhum', async () => {
     enabledOrganizations.mockResolvedValue([]);
 

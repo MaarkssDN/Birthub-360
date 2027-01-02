@@ -16,7 +16,7 @@ export interface SignatureProviderPort {
 
 export interface SignatureRequestRepositoryPort {
   create(input: SignatureRequestDraft): Promise<{ id: string }>;
-  markSent(id: string, providerRequestId: string): Promise<void>;
+  markSent(id: string, organizationId: string, providerRequestId: string): Promise<void>;
   findById(
     id: string,
     organizationId: string,
@@ -94,7 +94,7 @@ export async function requestDocumentSignature(
   if (!providerRequestId) {
     throw new Error('Provedor de assinatura não devolveu providerRequestId válido.');
   }
-  await ports.repository.markSent(created.id, providerRequestId);
+  await ports.repository.markSent(created.id, draft.organizationId, providerRequestId);
   return { id: created.id, providerRequestId };
 }
 

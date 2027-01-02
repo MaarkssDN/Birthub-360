@@ -73,6 +73,7 @@ export async function runLandingLeadRetentionSweep(): Promise<LandingLeadRetenti
 
     let anonymizedCount = 0;
     let failedOrganizations = 0;
+    const failures: unknown[] = [];
     for (const { id: organizationId } of organizations) {
       try {
         anonymizedCount += await requestContext.run({ tenantId: organizationId }, () =>
@@ -81,6 +82,7 @@ export async function runLandingLeadRetentionSweep(): Promise<LandingLeadRetenti
       } catch (err: any) {
         // Falha em uma organização não aborta as demais.
         failedOrganizations++;
+        failures.push(err);
         logger.error(
           { err, organizationId },
           'Falha no sweep de retenção de leads da landing para a organização',
@@ -92,6 +94,10 @@ export async function runLandingLeadRetentionSweep(): Promise<LandingLeadRetenti
       { anonymizedCount, failedOrganizations },
       'Sweep de retenção de leads da landing concluído',
     );
+    // Todas as organizações falharam = falha do job (retry/DLQ), nunca sucesso com zero.
+    if (failures.length > 0 && failedOrganizations === organizations.length) {
+      throw failures[0];
+    }
     return { anonymizedCount, failedOrganizations };
   } catch (err: any) {
     logger.error({ err }, 'Erro ao executar sweep de retenção de leads da landing');
@@ -111,22 +117,28 @@ async function sweepOrganization(organizationId: string, cutoff: Date): Promise<
       organizationId,
       source: LANDING_LEAD_SOURCE,
       status: 'Lead_Recebido',
+      deletedAt: null,
       updatedAt: { lte: cutoff },
     },
     select: {
       id: true,
       contactId: true,
     },
+    orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
     take: BATCH_SIZE,
   });
 
   let anonymizedCount = 0;
+  const seenContacts = new Set<string>();
   for (const lead of eligibleLeads) {
     if (!lead.contactId) continue;
     const { contactId } = lead;
+    // Vários leads do mesmo titular: anonimizar uma vez, contar uma vez.
+    if (seenContacts.has(contactId)) continue;
+    seenContacts.add(contactId);
 
     const contact = await prisma.contact.findFirst({
-      where: { id: contactId, deletedAt: null },
+      where: { id: contactId, organizationId, deletedAt: null },
       select: { id: true, name: true },
     });
     if (!contact) continue;
@@ -141,7 +153,9 @@ async function sweepOrganization(organizationId: string, cutoff: Date): Promise<
     // anonimização do contato inteiro seria destrutiva demais — pular.
     const activeOtherLead = await prisma.lead.findFirst({
       where: {
+        organizationId,
         contactId,
+        deletedAt: null,
         id: { not: lead.id },
         status: { notIn: NON_ACTIVE_STATUSES },
         updatedAt: { gt: cutoff },

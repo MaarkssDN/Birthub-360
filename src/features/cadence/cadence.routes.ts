@@ -13,6 +13,10 @@ import {
 } from '../../shared/services/optOutCheck.service.js';
 import { recordOptOut } from '../../shared/services/optOutService.js';
 import { checkCadenceStartEligibility } from './application/cadenceEligibility.js';
+import {
+  meetingPreconditionError,
+  requiredMeetingVariables,
+} from './application/meetingPrecondition.js';
 import { resumeCadenceRunGuarded } from './application/resumeCadenceRun.js';
 import { scheduleVerifiedMeeting } from './application/scheduleMeeting.js';
 import { deactivateCadenceSequence } from './application/sequenceService.js';
@@ -538,6 +542,29 @@ router.post(
       );
       if (!eligibility.eligible) {
         throw new AppError(`Não é possível iniciar cadência: ${eligibility.reason}`, 409);
+      }
+
+      // Pré-condição de reunião (47 DANTE — playbooks): sequência que envia
+      // {{meeting_url}}/{{meeting_time}} sem fallback (ex.: playbook padrão
+      // "Passagem de Bastão SDR/Closer") só inicia com reunião futura do lead
+      // nesta organização. Sem a trava, o toque 1 sai prometendo a reunião e
+      // os toques de confirmação morrem no render strict do dispatcher.
+      const requiredMeeting = requiredMeetingVariables(sequence.touches);
+      if (requiredMeeting.length > 0) {
+        const meeting = await prisma.cadenceCalendarEvent.findFirst({
+          where: {
+            organizationId,
+            leadId,
+            status: 'scheduled',
+            scheduledStart: { gte: new Date() },
+          },
+          orderBy: { scheduledStart: 'asc' },
+          select: { meetUrl: true, scheduledStart: true },
+        });
+        const preconditionError = meetingPreconditionError(requiredMeeting, meeting);
+        if (preconditionError) {
+          throw new AppError(preconditionError, 409);
+        }
       }
 
       const run = startCadenceRun({

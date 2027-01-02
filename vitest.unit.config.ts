@@ -1,14 +1,19 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
+import { availableParallelism } from 'node:os';
 import { COVERAGE_DOMAINS, domainThresholdKey } from './scripts/ci/coverage-domains.mjs';
 
 // Permite override local via `VITEST_MAX_WORKERS=8 npm run test:unit` para quem não tem outros
 // worktrees do enxame disputando CPU no momento, sem precisar editar este arquivo toda vez. Vazio,
 // não-numérico ou <= 0 caem no default (2) — o piso pensado para coexistir com outros worktrees
 // continua sendo o comportamento padrão do CI e de quem não passar a variável.
-const parsedMaxWorkers = Number.parseInt(process.env.VITEST_MAX_WORKERS ?? '', 10);
+const rawMaxWorkers = (process.env.VITEST_MAX_WORKERS ?? '').trim();
+const parsedMaxWorkers = /^\d+$/.test(rawMaxWorkers) ? Number.parseInt(rawMaxWorkers, 10) : Number.NaN;
 const hasWorkerOverride = Number.isFinite(parsedMaxWorkers) && parsedMaxWorkers > 0;
-const maxWorkers = hasWorkerOverride ? parsedMaxWorkers : 2;
+// Clamp: override enorme (ex.: 999999) ligava fileParallelism com workers ilimitados e derrubava
+// o host por OOM; o teto acompanha o paralelismo real da máquina, com piso no default (2).
+const maxWorkersCap = Math.max(2, Math.min(16, availableParallelism()));
+const maxWorkers = hasWorkerOverride ? Math.min(parsedMaxWorkers, maxWorkersCap) : 2;
 // Sem override, os arquivos rodam em série: o gate do CI ficava sem memória (OOM) ao carregar
 // vários ambientes jsdom em paralelo no runner padrão. Quem passa VITEST_MAX_WORKERS está
 // declarando que tem CPU/memória sobrando, então aí o paralelismo entre arquivos volta — caso

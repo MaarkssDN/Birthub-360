@@ -92,4 +92,34 @@ describe('AuditService', () => {
     expect(JSON.stringify(details)).not.toContain('chave-real');
     expect(JSON.stringify(details)).not.toContain('tok-123');
   });
+
+  it('persiste correlationId e source (lineage) quando informados', async () => {
+    const spy = vi.spyOn(prisma.auditLog, 'create');
+    await AuditService.log({
+      action: 'EXPORT',
+      entity: 'Lead',
+      actorId: 'user-1',
+      tenantId: 'org-1',
+      correlationId: 'corr-123',
+      source: 'api',
+    });
+    const call = spy.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> };
+    expect(call.data.correlationId).toBe('corr-123');
+    expect(call.data.source).toBe('api');
+  });
+
+  it('capa correlationId em 128 chars e descarta source fora da allowlist', async () => {
+    const spy = vi.spyOn(prisma.auditLog, 'create');
+    await AuditService.log({
+      action: 'UPDATE',
+      entity: 'Lead',
+      tenantId: 'org-1',
+      correlationId: 'x'.repeat(500),
+      // @ts-expect-error source invalido de proposito (runtime guard)
+      source: 'origem-inventada',
+    });
+    const call = spy.mock.calls.at(-1)?.[0] as { data: Record<string, unknown> };
+    expect(String(call.data.correlationId)).toHaveLength(128);
+    expect(call.data.source).toBeUndefined();
+  });
 });

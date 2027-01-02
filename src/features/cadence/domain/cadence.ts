@@ -533,6 +533,16 @@ export function resolvePendingTouchAttempt(
   const attempts = [...run.attempts];
   attempts[attemptIndex] = updatedAttempt;
 
+  // Run já terminal (stop manual/opt-out/resposta/completed/failed): o webhook
+  // tardio registra a verdade da tentativa, mas NUNCA reescreve o desfecho —
+  // sem isto, um run parado manualmente virava `completed` (e avançava de
+  // ordem) quando a confirmação de voz chegava depois do stop, apagando o
+  // motivo real do encerramento. Mesmo espírito do sweeper de expiração,
+  // que nunca reescreve histórico terminal.
+  if (isTerminalStatus(run.status)) {
+    return { ...run, attempts };
+  }
+
   const maxAttempts = touch.maxAttempts ?? 1;
   const attemptsSoFar = attempts.filter(
     (a) => a.touchOrder === touch.order && a.result !== 'skipped',

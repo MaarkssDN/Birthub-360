@@ -127,7 +127,15 @@ export async function regenerateWebhookSecret(
     throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
 
   const webhookSecret = randomBytes(32).toString('hex');
-  await prisma.bitrixConnection.update({ where: { id: connectionId }, data: { webhookSecret } });
+  // Escrita escopada por tenant (id + organizationId), não só a leitura acima: count !== 1
+  // é falha fechada. A cifra em repouso segue na extensão do Prisma (encryptedModelFields,
+  // que intercepta update/updateMany).
+  const updated = await prisma.bitrixConnection.updateMany({
+    where: { id: connectionId, organizationId },
+    data: { webhookSecret },
+  });
+  if (updated.count !== 1)
+    throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
   await AuditService.log({
     action: 'UPDATE',
     entity: 'BitrixConnection',
@@ -154,10 +162,12 @@ export async function setInboundEventsEnabled(
       400,
     );
   }
-  await prisma.bitrixConnection.update({
-    where: { id: connectionId },
+  const updated = await prisma.bitrixConnection.updateMany({
+    where: { id: connectionId, organizationId },
     data: { inboundEventsEnabled: enabled },
   });
+  if (updated.count !== 1)
+    throw new AppError('Conexão Bitrix24 não encontrada para esta organização.', 404);
   await AuditService.log({
     action: 'UPDATE',
     entity: 'BitrixConnection',

@@ -112,7 +112,11 @@ describe('Landing360', () => {
   };
 
   it('deve renderizar a tela inicial com a proposta principal, assinatura e botões de ação', () => {
-    renderWithProviders('/', 'intro');
+    const { container } = renderWithProviders('/', 'intro');
+    const publicLanding = container.querySelector('#birthhub-public');
+    expect(publicLanding).toBeInTheDocument();
+    expect(publicLanding?.querySelector('details.b360-modules-accordion')).toHaveAttribute('open');
+    expect(publicLanding?.querySelectorAll('.b360-module-card-btn')).toHaveLength(11);
 
     expect(
       screen.getByRole('heading', {
@@ -139,7 +143,8 @@ describe('Landing360', () => {
   });
 
   it('deve renderizar a tela de login diretamente quando rota é /login', () => {
-    renderWithProviders('/login', 'login');
+    const { container } = renderWithProviders('/login', 'login');
+    expect(container.querySelector('#birthhub-public')).not.toBeInTheDocument();
 
     expect(screen.getAllByText(/Entrar na Plataforma/i).length).toBeGreaterThan(0);
     expect(screen.getByPlaceholderText(/nome@empresa\.com\.br/i)).toBeInTheDocument();

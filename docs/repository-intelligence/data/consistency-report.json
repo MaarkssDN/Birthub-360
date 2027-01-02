@@ -40,7 +40,7 @@
     "check06_legacyNames": {
       "description": "Existe algum documento referenciando nome antigo?",
       "status": "PASS",
-      "details": "AtlasGR removido de todos os documentos"
+      "details": "marca legada removido de todos os documentos"
     },
     "check07_featureConsistency": {
       "description": "Existe funcionalidade marcada como IMPLEMENTADA em um doc e AUSENTE/PARCIAL em outro?",

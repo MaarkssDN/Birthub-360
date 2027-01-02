@@ -14,10 +14,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('../../../../src/lib/queue/redis.js', () => ({ connection: {} }));
 
-const leadFindMany = vi.fn();
+const organizationFindMany = vi.fn();
+const leadFindFirst = vi.fn();
 vi.mock('../../../../src/lib/prisma.js', () => ({
   prisma: {
-    lead: { findMany: (...args: unknown[]) => leadFindMany(...args) },
+    organization: { findMany: (...args: unknown[]) => organizationFindMany(...args) },
+    lead: { findFirst: (...args: unknown[]) => leadFindFirst(...args) },
   },
 }));
 
@@ -122,15 +124,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   executiveOverviewMock.mockResolvedValue(fakeOverview());
   storeSave.mockResolvedValue(undefined);
+  leadFindFirst.mockResolvedValue({ id: 'lead-1' });
 });
 
 describe('runForecastSnapshotWeeklyJob — descoberta cross-tenant', () => {
   it('processa TODA organização com lead, não só a primeira', async () => {
-    leadFindMany.mockResolvedValue([
-      { organizationId: 'org-a' },
-      { organizationId: 'org-a' }, // duplicata real (leads diferentes, mesma org) — dedupe esperado
-      { organizationId: 'org-b' },
-    ]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-b' }, { id: 'org-a' }]);
 
     const result = await runForecastSnapshotWeeklyJob(NOW);
 
@@ -142,9 +141,15 @@ describe('runForecastSnapshotWeeklyJob — descoberta cross-tenant', () => {
   });
 
   it('a descoberta cross-tenant roda com bypass, e o cálculo por organização roda com o tenant real (nunca bypass)', async () => {
-    leadFindMany.mockImplementation(async () => {
+    organizationFindMany.mockImplementation(async () => {
       expect(requestContext.getStore()?.bypassRls).toBe(true);
-      return [{ organizationId: 'org-a' }];
+      return [{ id: 'org-a' }];
+    });
+    leadFindFirst.mockImplementation(async () => {
+      // Lead nunca sob bypass: existência conferida sob tenant real.
+      expect(requestContext.getStore()?.tenantId).toBe('org-a');
+      expect(requestContext.getStore()?.bypassRls).toBeUndefined();
+      return { id: 'lead-1' };
     });
     executiveOverviewMock.mockImplementation(async (organizationId: string) => {
       expect(requestContext.getStore()?.tenantId).toBe(organizationId);
@@ -161,7 +166,8 @@ describe('runForecastSnapshotWeeklyJob — descoberta cross-tenant', () => {
   });
 
   it('nenhuma organização com lead: reporta o estado real, não um "completed" vazio', async () => {
-    leadFindMany.mockResolvedValue([]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }]);
+    leadFindFirst.mockResolvedValue(null); // só leads soft-deletados / nenhum lead
 
     const result = await runForecastSnapshotWeeklyJob(NOW);
 
@@ -170,7 +176,7 @@ describe('runForecastSnapshotWeeklyJob — descoberta cross-tenant', () => {
   });
 
   it('falha ao calcular/gravar o snapshot de uma organização não derruba o job nem as demais organizações', async () => {
-    leadFindMany.mockResolvedValue([{ organizationId: 'org-a' }, { organizationId: 'org-b' }]);
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }, { id: 'org-b' }]);
     executiveOverviewMock
       .mockRejectedValueOnce(new Error('Postgres indisponível'))
       .mockResolvedValueOnce(fakeOverview());
@@ -186,5 +192,17 @@ describe('runForecastSnapshotWeeklyJob — descoberta cross-tenant', () => {
       ]),
     );
     expect(storeSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha em todas as organizações é falha do job, nunca "completed" sem snapshot', async () => {
+    organizationFindMany.mockResolvedValue([{ id: 'org-a' }]);
+    executiveOverviewMock.mockRejectedValue(new Error('Postgres indisponível'));
+
+    await expect(runForecastSnapshotWeeklyJob(NOW)).rejects.toThrow('Postgres indisponível');
+    // Existência sob tenant exclui leads soft-deletados.
+    expect(leadFindFirst.mock.calls[0][0].where).toEqual({
+      organizationId: 'org-a',
+      deletedAt: null,
+    });
   });
 });

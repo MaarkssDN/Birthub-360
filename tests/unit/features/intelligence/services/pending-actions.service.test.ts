@@ -45,7 +45,7 @@ describe('approvePendingAction', () => {
     const result = await approvePendingAction(prisma, 'org-1', 'pending-1', 'user-42');
 
     expect(update).toHaveBeenCalledWith({
-      where: { id: 'pending-1' },
+      where: { id: 'pending-1', organizationId: 'org-1', approved: false, discardedAt: null },
       data: expect.objectContaining({ approved: true, approvedBy: 'user-42' }),
     });
     expect(result?.execution).toEqual({ sent: true });
@@ -71,7 +71,7 @@ describe('discardPendingAction', () => {
 
     expect(result).toBe(true);
     expect(update).toHaveBeenCalledWith({
-      where: { id: 'pending-2' },
+      where: { id: 'pending-2', organizationId: 'org-1', approved: false, discardedAt: null },
       data: expect.objectContaining({ discardedBy: 'user-7' }),
     });
   });

@@ -51,3 +51,48 @@ describe('clampQueryPage — paginação negativa/inválida não chega ao Prisma
     expect(clampQueryPage(raw)).toBe(expected);
   });
 });
+
+import { clampQueryOffset, MAX_QUERY_OFFSET } from '../../../../src/shared/http/queryLimit';
+
+describe('validação estrita de paginação (2ª frente backend/contratos, fundida ao FIX-LEADS-48)', () => {
+  it.each(['10abc', '1.5', '1e3', '+10', '-10', '0x10', ''])(
+    'limit %j não é inteiro decimal estrito → padrão, sem parse parcial',
+    (raw) => {
+      expect(clampQueryLimit(raw)).toBe(DEFAULT_QUERY_LIMIT);
+      expect(clampQueryPage(raw)).toBe(1);
+      expect(clampQueryOffset(raw)).toBe(0);
+    },
+  );
+
+  it('preserva a limpeza de cópia da main: fullwidth, zero-width e bordas', () => {
+    expect(clampQueryLimit('２５')).toBe(25);
+    expect(clampQueryPage('２')).toBe(2);
+    expect(clampQueryLimit(' 10 ')).toBe(10);
+  });
+
+  it('aceita zeros à esquerda e inteiro number interno seguro', () => {
+    expect(clampQueryLimit('00030')).toBe(30);
+    expect(clampQueryLimit(30)).toBe(30);
+    expect(clampQueryPage(3)).toBe(3);
+  });
+
+  it('rejeita number fracionário/negativo/NaN de chamador interno', () => {
+    expect(clampQueryLimit(1.5)).toBe(DEFAULT_QUERY_LIMIT);
+    expect(clampQueryLimit(-5)).toBe(DEFAULT_QUERY_LIMIT);
+    expect(clampQueryLimit(Number.NaN)).toBe(DEFAULT_QUERY_LIMIT);
+  });
+
+  it('respeita default/teto próprios da rota sem mudar o contrato global', () => {
+    expect(clampQueryLimit(undefined, { defaultLimit: 200, maxLimit: 200 })).toBe(200);
+    expect(clampQueryLimit('99999', { defaultLimit: 200, maxLimit: 200 })).toBe(200);
+    expect(clampQueryLimit('-5', { defaultLimit: 200, maxLimit: 200 })).toBe(200);
+    // defaultLimit posicional histórico segue aceito.
+    expect(clampQueryLimit(undefined, 200)).toBe(200);
+  });
+
+  it('offset: válido preserva, gigante limita ao teto', () => {
+    expect(clampQueryOffset('40')).toBe(40);
+    expect(clampQueryOffset('99999999999999999999')).toBe(MAX_QUERY_OFFSET);
+    expect(clampQueryLimit('99999999999999999999')).toBe(MAX_QUERY_LIMIT);
+  });
+});

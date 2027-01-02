@@ -50,10 +50,12 @@ export const HeroEditorialHeadline: React.FC<HeroEditorialHeadlineProps> = ({
 
       {/* Proposta principal clara */}
       <h1 className="bh-n1-title b360-hero-title" id="bh-n1-hero-title">
-        Veja onde suas vendas travam e o que fazer a seguir.
+        Veja onde suas vendas travam{' '}
+        <span className="bh-n1-title-accent">e o que fazer a seguir.</span>
       </h1>
 
       {/* Subtítulo de apoio ajustado às integrações comprovadas */}
+      <p className="bh-n1-product-line">Sistema operacional de inteligência comercial</p>
       <p className="bh-n1-lead">
         Conecte <strong>Bitrix24</strong>, <strong>WhatsApp</strong> e <strong>telefonia</strong>{' '}
         para acompanhar negociações e priorizar o próximo passo.

@@ -91,10 +91,10 @@ describe('prismaSignatureRequestRepository', () => {
   });
 
   it('markSent: atualiza status para Sent com o providerRequestId', async () => {
-    await prismaSignatureRequestRepository.markSent('request-1', 'provider-request-1');
+    await prismaSignatureRequestRepository.markSent('request-1', 'org-1', 'provider-request-1');
 
     expect(signatureRequestUpdate).toHaveBeenCalledWith({
-      where: { id: 'request-1' },
+      where: { id: 'request-1', organizationId: 'org-1' },
       data: { status: 'Sent', providerRequestId: 'provider-request-1' },
     });
   });
@@ -139,7 +139,7 @@ describe('prismaSignatureRequestRepository', () => {
     });
 
     expect(signatureRequestUpdate).toHaveBeenCalledWith({
-      where: { id: 'request-1' },
+      where: { id: 'request-1', organizationId: 'org-1' },
       data: expect.objectContaining({
         status: 'Signed',
         evidenceRef: 'cert-123',

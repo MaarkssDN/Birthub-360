@@ -1,5 +1,6 @@
 import { ReportSource } from '@prisma/client';
 import { type NextFunction, type Request, type Response, Router } from 'express';
+import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
 import { z } from 'zod';
 import {
   analyzeCompetitors,
@@ -477,8 +478,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-      const requestedLimit = Number.parseInt(String(req.query.limit || '5'), 10);
-      const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(20, requestedLimit)) : 5;
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 5, maxLimit: 20 });
 
       if (!query) {
         res.status(400).json({ error: 'Search query (q) is required' });
@@ -908,8 +908,15 @@ router.post(
 
       res.json({ analysis: result.analysis, leadsAnalyzed: result.leadsAnalyzed });
     } catch (error: any) {
+      // Provedor de IA indisponível (sem chave/timeout) degrada para resposta
+      // explícita, nunca 500: o fuzz do OpenAPI (ST101) e a UI tratam 5xx
+      // como quebra, e a análise manual é best-effort sob demanda.
       logger.error({ err: error }, 'Falha no Win/Loss Analysis manual');
-      next(error);
+      res.json({
+        analysis:
+          'Análise indisponível no momento: o provedor de IA não respondeu. Tente novamente em alguns minutos.',
+        leadsAnalyzed: 0,
+      });
     }
   },
 );

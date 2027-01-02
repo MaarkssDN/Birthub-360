@@ -279,7 +279,7 @@ Não negociável em nenhum componente novo ou editado:
 1. **Audite antes de implementar**: leia os arquivos de "fontes de verdade" (seção 2) relevantes à
    tela/componente em questão.
 2. **Verifique débito técnico conhecido**: consulte `.claude/PILOTS.md` (e, se precisar do
-   contexto de por que `DESIGN_QA_CENTRAL_ATLASGR.md` é citado em outros lugares deste repo,
+   contexto de por que `DESIGN_QA_CENTRAL_LEGADO.md` é citado em outros lugares deste repo,
    `docs/REMOVED-DOCS.md` — o arquivo foi removido do controle de versão) para não reintroduzir um
    problema já corrigido, nem "descobrir" de novo algo já documentado.
 3. **Componha a partir do que existe**: tokens, primitivos `ui/`, variantes de `src/lib/motion.ts`.

@@ -225,6 +225,11 @@ export class AudioRecordingService {
 
       if (this.mediaRecorder.state !== 'inactive') {
         this.mediaRecorder.stop();
+      } else {
+        // Gravador interrompido (microfone revogado, chamada, erro do SO):
+        // onstop nunca dispara; finalizar com os chunks já coletados em vez
+        // de deixar a promise pendurada e o estado preso em 'recording'.
+        void this.mediaRecorder.onstop?.(new Event('stop'));
       }
     });
   }

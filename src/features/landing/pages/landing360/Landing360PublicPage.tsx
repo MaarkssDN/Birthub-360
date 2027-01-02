@@ -107,6 +107,7 @@ export function Landing360PublicPage({
   const prefersReducedMotion = useReducedMotion();
   const [scenarioApplied, setScenarioApplied] = useState(false);
   const [compareMode, setCompareMode] = useState<'after' | 'before'>('after');
+  const [catalogOpen, setCatalogOpen] = useState(true);
   const [moduleCategory, setModuleCategory] = useState<ModuleCategory>('all');
   const [selectedModuleNum, setSelectedModuleNum] = useState<string>(ADAPTIVE_PILLARS[0].num);
   const [integrationFilter, setIntegrationFilter] = useState<IntegrationFilter>('all');
@@ -135,14 +136,9 @@ export function Landing360PublicPage({
     e.currentTarget.style.setProperty('--spot-y', `${y.toFixed(1)}%`);
   };
 
-  const revealProps = prefersReducedMotion
-    ? {}
-    : {
-        initial: { opacity: 0, y: 14 },
-        whileInView: { opacity: 1, y: 0 },
-        viewport: { once: true, amount: 0.15 },
-        transition: { duration: 0.38, ease: [0.16, 1, 0.3, 1] as const },
-      };
+  // Marketing content is available immediately, including anchor jumps and keyboard navigation.
+  // Motion stays in the interactive comparison and simulation, not on every section.
+  const revealProps = { initial: false as const };
 
   return (
     <div id="conteudo-principal" className="b360-shell">
@@ -306,7 +302,6 @@ export function Landing360PublicPage({
       {/* 3. TRÊS GANHOS COMERCIAIS */}
       <motion.section className="b360-section" id="ganhos" {...revealProps}>
         <div className="b360-sectionhead">
-          <div className="b360-eyebrow">TRÊS GANHOS COMERCIAIS</div>
           <h2>Menos tempo caçando contexto, mais foco no que fecha.</h2>
           <p>O Birth Hub 360° reúne histórico, alertas e prioridades no fluxo diário de vendas.</p>
         </div>
@@ -372,10 +367,13 @@ export function Landing360PublicPage({
 
       {/* CATÁLOGO EXPANSÍVEL, FILTRÁVEL E COM PAINEL DE PRÉVIA INTERATIVA (MASTER-DETAIL) */}
       <motion.section id="destaques" className="b360-section" {...revealProps}>
-        <details className="b360-modules-accordion">
+        <details
+          className="b360-modules-accordion"
+          open={catalogOpen}
+          onToggle={(event) => setCatalogOpen(event.currentTarget.open)}
+        >
           <summary className="b360-modules-summary">
             <div>
-              <span className="b360-eyebrow">ARQUITETURA MODULAR</span>
               <h2>Explorar os 11 módulos do Birth Hub 360°</h2>
               <p className="b360-modules-summary-sub">
                 8 pilares comerciais + 3 módulos complementares (ative apenas o que sua operação
@@ -383,7 +381,7 @@ export function Landing360PublicPage({
               </p>
             </div>
             <span className="b360-modules-toggle-pill">
-              <span>Ver catálogo</span>
+              <span>{catalogOpen ? 'Recolher catálogo' : 'Ver catálogo'}</span>
               <ChevronDown className="w-4 h-4 b360-modules-chevron" aria-hidden="true" />
             </span>
           </summary>
@@ -421,7 +419,6 @@ export function Landing360PublicPage({
                     data-pillar={pillar.num}
                     className={`b360-module-card-btn ${isSelected ? 'is-selected' : ''}`}
                     aria-pressed={isSelected}
-                    onMouseEnter={() => setSelectedModuleNum(pillar.num)}
                     onClick={() => {
                       setSelectedModuleNum(pillar.num);
                       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -502,7 +499,6 @@ export function Landing360PublicPage({
       {/* 4. INTEGRAÇÕES E SEGURANÇA (CLEAN + BADGES DE ALTO CONTRASTE + FILTRO) */}
       <motion.section className="b360-section" id="ecossistema" {...revealProps}>
         <div className="b360-sectionhead">
-          <div className="b360-eyebrow">INTEGRAÇÕES E SEGURANÇA</div>
           <h2>Conectado ao seu ecossistema, com transparência de status.</h2>
           <p>
             Diferenciamos claramente conectores disponíveis na plataforma, em homologação e
@@ -619,7 +615,6 @@ export function Landing360PublicPage({
         <div className="b360-lead-card">
           <div className="b360-lead-grid">
             <div>
-              <div className="b360-eyebrow">PEDIDO DE CONTATO</div>
               <h2 className="b360-lead-title mb-3">Solicitar demonstração</h2>
               <p className="b360-lead-subtitle mb-6">
                 Este formulário registra um <strong>pedido de contato</strong> — não é uma reserva

@@ -53,6 +53,16 @@ describe('externalCrmTestLimiter (PR-835 residual)', () => {
     expect(
       isExternalCrmTestRequest({ method: 'POST', path: '/api/integrations/external-crm/abc/sync' } as never),
     ).toBe(false);
+    // Sem :id ou aninhada não é a rota :id/test — não consome a cota (Vinícius 126).
+    expect(
+      isExternalCrmTestRequest({ method: 'POST', path: '/api/integrations/external-crm/test' } as never),
+    ).toBe(false);
+    expect(
+      isExternalCrmTestRequest({ method: 'POST', path: '/api/integrations/external-crm/a/b/test' } as never),
+    ).toBe(false);
+    // req.path real chega relativo ao mount do router.
+    expect(isExternalCrmTestRequest({ method: 'POST', path: '/abc/test' } as never)).toBe(true);
+    expect(isExternalCrmTestRequest({ method: 'POST', path: '/test' } as never)).toBe(false);
   });
 
   it('429 após o limite, sem bloquear outro tenant/usuário nem outras rotas', async () => {

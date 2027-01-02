@@ -1,6 +1,7 @@
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { z } from 'zod';
 import { prisma, withRlsContext } from '../../../lib/prisma.js';
+import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
 import { routeParam } from '../../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
@@ -229,7 +230,7 @@ router.post(
 router.get('/calls', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId } = (req as AuthRequest).user;
-    const take = Math.min(Math.max(Number(req.query.limit) || 25, 1), 100);
+    const take = clampQueryLimit(req.query.limit, { defaultLimit: 25, maxLimit: 100 });
     const cursor = typeof req.query.cursor === 'string' ? req.query.cursor : undefined;
     const leadId = typeof req.query.leadId === 'string' ? req.query.leadId : undefined;
 

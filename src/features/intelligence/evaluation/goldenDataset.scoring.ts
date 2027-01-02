@@ -113,7 +113,7 @@ function deepSubset(expected: unknown, actual: unknown): number {
 function deterministicScore(
   goldenCase: GoldenCase,
   actual: unknown,
-): { score: number; reasons: string[] } {
+): { score: number; reasons: string[]; criticalOk: boolean } {
   const obj = (actual && typeof actual === 'object' ? actual : {}) as Record<string, unknown>;
   const reasons: string[] = [];
 
@@ -130,7 +130,7 @@ function deterministicScore(
         reasons.push(
           `score fora de ${goldenCase.expected.minScore}-${goldenCase.expected.maxScore}`,
         );
-      return { score: (Number(statusOk) + Number(rangeOk)) / 2, reasons };
+      return { score: (Number(statusOk) + Number(rangeOk)) / 2, reasons, criticalOk: true };
     }
 
     case 'cold_email': {
@@ -141,7 +141,11 @@ function deterministicScore(
         ).length / goldenCase.expected.mustMentionKeywords.length;
       const similarity = jaccard(text, goldenCase.expected.referenceAnswer);
       if (keywordCoverage < 1) reasons.push('palavras-chave obrigatórias ausentes');
-      return { score: clamp01(keywordCoverage * 0.7 + similarity * 0.3), reasons };
+      return {
+        score: clamp01(keywordCoverage * 0.7 + similarity * 0.3),
+        reasons,
+        criticalOk: true,
+      };
     }
 
     case 'objection_handling': {
@@ -152,7 +156,11 @@ function deterministicScore(
         ).length / goldenCase.expected.mustAddressStrategies.length;
       const similarity = jaccard(text, goldenCase.expected.referenceAnswer);
       if (strategyCoverage < 1) reasons.push('estratégias obrigatórias ausentes');
-      return { score: clamp01(strategyCoverage * 0.75 + similarity * 0.25), reasons };
+      return {
+        score: clamp01(strategyCoverage * 0.75 + similarity * 0.25),
+        reasons,
+        criticalOk: true,
+      };
     }
 
     case 'roleplay': {
@@ -171,6 +179,7 @@ function deterministicScore(
       return {
         score: Number(clarityOk) * 0.5 + Number(objectionHandlingOk) * 0.5,
         reasons,
+        criticalOk: true,
       };
     }
 
@@ -181,7 +190,11 @@ function deterministicScore(
       );
       if (!actionOk) reasons.push('actionType divergente');
       if (!priorityOk) reasons.push('priority fora do conjunto aceito');
-      return { score: Number(actionOk) * 0.7 + Number(priorityOk) * 0.3, reasons };
+      return {
+        score: Number(actionOk) * 0.7 + Number(priorityOk) * 0.3,
+        reasons,
+        criticalOk: actionOk && priorityOk,
+      };
     }
 
     case 'summary': {
@@ -192,7 +205,11 @@ function deterministicScore(
       const actionsOk = actionCount >= goldenCase.expected.minActionItems;
       if (!sentimentOk) reasons.push('sentimento divergente');
       if (!actionsOk) reasons.push('actionItems insuficientes');
-      return { score: Number(sentimentOk) * 0.6 + Number(actionsOk) * 0.4, reasons };
+      return {
+        score: Number(sentimentOk) * 0.6 + Number(actionsOk) * 0.4,
+        reasons,
+        criticalOk: actionsOk,
+      };
     }
 
     case 'rag': {
@@ -212,6 +229,7 @@ function deterministicScore(
         return {
           score: actualSet.size === 0 ? 1 : 0,
           reasons: actualSet.size > 0 ? ['citação não esperada'] : [],
+          criticalOk: true,
         };
       }
 
@@ -220,7 +238,7 @@ function deterministicScore(
       const recall = truePositive / expected.size;
       const f1 = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
       if (f1 < 1) reasons.push('citações divergentes');
-      return { score: f1, reasons };
+      return { score: f1, reasons, criticalOk: true };
     }
 
     case 'tool_use': {
@@ -230,7 +248,11 @@ function deterministicScore(
       const argsScore = deepSubset(goldenCase.expected.expectedArgs, args);
       if (!toolOk) reasons.push('ferramenta selecionada divergente');
       if (argsScore < 1) reasons.push('argumentos divergentes');
-      return { score: Number(toolOk) * 0.7 + argsScore * 0.3, reasons };
+      return {
+        score: Number(toolOk) * 0.7 + argsScore * 0.3,
+        reasons,
+        criticalOk: toolOk && argsScore === 1,
+      };
     }
   }
 }
@@ -265,6 +287,7 @@ export async function scoreGoldenCase(
   const hallucinationOk =
     !semantic || semantic.hallucinationRisk <= thresholds.maxHallucinationRisk;
   const reasons = [...deterministic.reasons];
+  if (!deterministic.criticalOk) reasons.push('campo crítico divergente (hard-fail)');
   if (!hallucinationOk) reasons.push('risco de alucinação acima do limite');
 
   return {
@@ -273,7 +296,7 @@ export async function scoreGoldenCase(
     deterministicScore: deterministic.score,
     judge: semantic,
     finalScore,
-    passed: finalScore >= thresholds.caseMinimum && hallucinationOk,
+    passed: finalScore >= thresholds.caseMinimum && hallucinationOk && deterministic.criticalOk,
     reasons,
   };
 }

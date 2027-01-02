@@ -59,13 +59,17 @@ describe('PrismaEnrichmentRepository — tenant/id/lead copiados (FIX-PROSPECCAO
       { id: 'co-1', website: 'https://www.example.com.br/contato' },
       { id: 'co-2', website: 'https://notexample.com.br' },
     ]);
-    prismaMock.company.findUnique.mockResolvedValue({ id: 'co-1' });
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'co-1' });
 
     const found = await repo.findCompanyByWebsiteDomain(
       'ｏｒｇ-１\u200b',
       'ｅｘａｍｐｌｅ．ｃｏｍ．ｂｒ\ufeff',
     );
     expect(found).toEqual({ id: 'co-1' });
+    // Leitura final também amarrada ao tenant (findFirst id+organizationId).
+    expect(prismaMock.company.findFirst).toHaveBeenCalledWith({
+      where: { id: 'co-1', organizationId: 'org-1' },
+    });
     expect(prismaMock.company.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -79,7 +83,7 @@ describe('PrismaEnrichmentRepository — tenant/id/lead copiados (FIX-PROSPECCAO
     prismaMock.company.findMany.mockResolvedValue([
       { id: 'co-3', website: 'ｈｔｔｐｓ：／／ｗｗｗ．ｌｅｇａｄｏ．ｃｏｍ．ｂｒ／sobre' },
     ]);
-    prismaMock.company.findUnique.mockResolvedValue({ id: 'co-3' });
+    prismaMock.company.findFirst.mockResolvedValue({ id: 'co-3' });
 
     const legacy = await repo.findCompanyByWebsiteDomain('org-1', 'legado.com.br');
     expect(legacy).toEqual({ id: 'co-3' });

@@ -93,7 +93,7 @@ describe('repositórios Prisma das matrizes — cópia invisível/fullwidth (FIX
       objectionTitle: 'Ｐｒａｚｏ\u200b',
     } as never);
     expect(prismaMock.objectionMatrixItem.update).toHaveBeenCalledWith({
-      where: { id: 'item-1' },
+      where: { id: 'item-1', organizationId: 'org-1' },
       data: {
         brand: 'geral',
         segment: 'Logística',
@@ -104,7 +104,7 @@ describe('repositórios Prisma das matrizes — cópia invisível/fullwidth (FIX
 
     await repo.delete('ｏｒｇ-１\ufeff', 'ｉｔｅｍ-１');
     expect(prismaMock.objectionMatrixItem.delete).toHaveBeenCalledWith({
-      where: { id: 'item-1' },
+      where: { id: 'item-1', organizationId: 'org-1' },
     });
   });
 
@@ -152,7 +152,7 @@ describe('repositórios Prisma das matrizes — cópia invisível/fullwidth (FIX
       segment: 'Ｌｏｇíｓｔｉｃａ\u200b',
     } as never);
     expect(prismaMock.qualificationMatrixItem.update).toHaveBeenCalledWith({
-      where: { id: 'item-1' },
+      where: { id: 'item-1', organizationId: 'org-1' },
       data: {
         framework: 'BANT',
         questionCategory: 'Problema',
