@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { clientLogger } from '../lib/clientLogger.js';
+import { toast } from '../lib/toast.js';
 
 /** Estado/ações da conexão WhatsApp (Baileys) na tela de Integrações — extraído de Integrations.tsx (FRONT-006). */
 export function useWhatsAppIntegration() {
@@ -29,23 +30,39 @@ export function useWhatsAppIntegration() {
   const handleConnect = async () => {
     setLoading(true);
     try {
-      await fetch('/api/whatsapp/connect', { method: 'POST' });
+      const res = await fetch('/api/whatsapp/connect', { method: 'POST' });
+      const data = await res.json().catch(() => null);
+      // fetch não lança em erro HTTP: sem esta checagem, um 403/500 passava em
+      // silêncio e a tela seguia como se o pedido tivesse sido aceito (B-09).
+      if (!res.ok || data?.success === false) {
+        throw new Error(data?.error || 'Não foi possível conectar o WhatsApp.');
+      }
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Failed to connect');
+      toast.error(error?.message || 'Não foi possível conectar o WhatsApp.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   const handleDisconnect = async () => {
     setLoading(true);
     try {
-      await fetch('/api/whatsapp/disconnect', { method: 'POST' });
+      const res = await fetch('/api/whatsapp/disconnect', { method: 'POST' });
+      const data = await res.json().catch(() => null);
+      // Só marca desconectado após confirmação do servidor: antes, um erro HTTP
+      // (fetch não lança) mostrava "Desconectado" com a sessão ainda ativa (B-09).
+      if (!res.ok || data?.success === false) {
+        throw new Error(data?.error || 'Não foi possível desconectar o WhatsApp.');
+      }
       setStatus('disconnected');
       setQrCode(null);
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Failed to disconnect');
+      toast.error(error?.message || 'Não foi possível desconectar o WhatsApp.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return { qrCode, status, loading, handleConnect, handleDisconnect };
