@@ -1,0 +1,46 @@
+/* ==========================================================================
+   EFEITOS / MOTION FUNCIONAL — Agente 35 (Mia), Squad 30
+   Guarda global do toggle "Efeitos" + prefers-reduced-motion.
+
+   Uso: classifique cada movimento com data-motion="state|attention|decorative"
+   (ou .fx-decorative). Sem classificação, esta folha NÃO mexe — apagar
+   animate-pulse global mataria skeleton/loading legítimo. A classificação
+   das telas é codemod dos donos de cada feature (ver README.md).
+
+   Importar uma vez no entrypoint (dono do shell) junto de initEffects().
+   ========================================================================== */
+
+/* Toggle desligado: decorativo e atenção param; estado (loading) continua. */
+[data-effects="off"] [data-motion="decorative"],
+[data-effects="off"] .fx-decorative,
+[data-effects="off"] [data-motion="attention"] {
+  /* biome-ignore lint/complexity/noImportantStyles: guarda global precisa vencer utilitários animate-* */
+  animation: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: idem */
+  transition: none !important;
+}
+
+/* Reduced-motion é teto duro: nada anima, nem estado. O estado final fica
+   visível e estático (skeleton parado, spinner parado + aria-busy). A media
+   query vale mesmo antes do JS rodar; o atributo cobre o estado do store. */
+@media (prefers-reduced-motion: reduce) {
+  [data-motion="state"],
+  [data-motion="attention"],
+  [data-motion="decorative"],
+  .fx-decorative {
+    /* biome-ignore lint/complexity/noImportantStyles: guarda global precisa vencer utilitários animate-* */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: idem */
+    transition: none !important;
+  }
+}
+
+[data-reduced-motion="reduce"] [data-motion="state"],
+[data-reduced-motion="reduce"] [data-motion="attention"],
+[data-reduced-motion="reduce"] [data-motion="decorative"],
+[data-reduced-motion="reduce"] .fx-decorative {
+  /* biome-ignore lint/complexity/noImportantStyles: guarda global precisa vencer utilitários animate-* */
+  animation: none !important;
+  /* biome-ignore lint/complexity/noImportantStyles: idem */
+  transition: none !important;
+}
