@@ -808,6 +808,9 @@ export function Integrations() {
                     />
                   </div>
                 )}
+                <div className="mt-8">
+                  <ExternalCrmPanel providerKey="bitrix" displayName="Bitrix24" authType="api_key" />
+                </div>
               </div>
             </Card>
           )}
