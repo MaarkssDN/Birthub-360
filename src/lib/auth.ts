@@ -35,6 +35,10 @@ import {
   SESSION_UPDATE_AGE_SECONDS,
 } from './auth/auth-policy.js';
 import { logAuthMailerMissing } from './auth/mailer-alert.js';
+import {
+  resolveSessionIdToKeep,
+  sessionRevocationWhere,
+} from './auth/session-revocation.js';
 import { MailerNotConfiguredError, sendEmail } from './email/mailer.js';
 import { logger } from './logger.js';
 import { prisma } from './prisma.js';
@@ -322,9 +326,27 @@ export const auth = betterAuth({
       if (ctx.path === '/change-password') {
         const userId = ctx.context.session?.user?.id ?? ctx.context.newSession?.user?.id;
         if (userId && !isAPIError(ctx.context.returned)) {
-          await runPreTenantIdentity(() =>
-            prisma.user.update({ where: { id: userId }, data: { mustChangePassword: false } }),
+          // C27 (Nera 96): revogar as outras sessões é imposto pelo servidor,
+          // não pelo flag `revokeOtherSessions` do cliente — quem chamava a
+          // API direto sem o flag trocava a senha (inclusive a temporária da
+          // troca obrigatória) e deixava sessões anteriores vivas por até
+          // 7 dias. Poupa só a sessão da troca (ou a nova emitida pela lib);
+          // sem sessão identificável, revoga todas (fail-closed, novo login).
+          // Revogação antes de limpar a flag: se ela falhar, a flag segue
+          // ativa e o usuário continua no gate, podendo repetir a troca.
+          const keepSessionId = resolveSessionIdToKeep(
+            ctx.context.session,
+            ctx.context.newSession,
           );
+          await runPreTenantIdentity(async () => {
+            await prisma.session.deleteMany({
+              where: sessionRevocationWhere(userId, keepSessionId),
+            });
+            await prisma.user.update({
+              where: { id: userId },
+              data: { mustChangePassword: false },
+            });
+          });
         }
         return;
       }

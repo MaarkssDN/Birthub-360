@@ -115,4 +115,43 @@ describe('SEC-006 — revogação de sessão ao trocar senha autenticado', () =>
     // deslogado, só recebe um token novo.
     expect(await getSessionUserId(newSessionCookie)).toBe(signUpResponse.user.id);
   }, 30_000);
+
+  it('C27: changePassword SEM revokeOtherSessions também revoga as outras sessões (servidor impõe) e mantém a chamadora', async () => {
+    // Antes do C27, omitir o flag (chamador direto da API) trocava a senha e
+    // deixava a sessão do outro dispositivo viva até expirar (7 dias).
+    const email = uniqueEmail('c27-session-revocation');
+    const signUpResponse = (await withRlsBypass(() =>
+      auth.api.signUpEmail({
+        body: { email, password: TEST_PASSWORD, name: 'C27 Test User' },
+      }),
+    )) as { user: { id: string; organizationId: string } };
+    createdUserIds.push(signUpResponse.user.id);
+    createdOrgIds.push(signUpResponse.user.organizationId);
+    await withRlsBypass(() =>
+      prisma.user.update({ where: { id: signUpResponse.user.id }, data: { emailVerified: true } }),
+    );
+
+    const { headers: signIn1Headers } = (await withRlsBypass(() =>
+      auth.api.signInEmail({ body: { email, password: TEST_PASSWORD }, returnHeaders: true }),
+    )) as unknown as { headers: Headers };
+    const session1Cookie = cookieFromHeaders(signIn1Headers);
+    const { headers: signIn2Headers } = (await withRlsBypass(() =>
+      auth.api.signInEmail({ body: { email, password: TEST_PASSWORD }, returnHeaders: true }),
+    )) as unknown as { headers: Headers };
+    const session2Cookie = cookieFromHeaders(signIn2Headers);
+    expect(await getSessionUserId(session1Cookie)).toBe(signUpResponse.user.id);
+    expect(await getSessionUserId(session2Cookie)).toBe(signUpResponse.user.id);
+
+    // Troca usando a sessão 1, SEM pedir revogação ao cliente.
+    await withRlsBypass(() =>
+      auth.api.changePassword({
+        headers: new Headers({ cookie: session1Cookie }),
+        body: { currentPassword: TEST_PASSWORD, newPassword: NEW_PASSWORD },
+      }),
+    );
+
+    // Outro dispositivo morre; quem trocou continua logado.
+    expect(await getSessionUserId(session2Cookie)).toBeNull();
+    expect(await getSessionUserId(session1Cookie)).toBe(signUpResponse.user.id);
+  }, 30_000);
 });
