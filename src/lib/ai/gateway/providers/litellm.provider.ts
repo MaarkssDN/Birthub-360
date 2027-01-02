@@ -9,6 +9,7 @@ import { env } from '../../../../config/env.js';
 import { callProvider } from '../circuit-breaker.js';
 import { normalizeApiBaseUrl, requestChatCompletion } from '../http-client.js';
 import type { ChatCompletionResponse } from '../types.js';
+import { requestFlowisePrediction } from './flowise.js';
 import type { ProviderAdapter, ProviderChatParams } from './types.js';
 
 function resolveBaseUrl(): string | undefined {
@@ -27,21 +28,33 @@ export const OPENWEBUI_URL = env.OPENWEBUI_URL;
 export const litellmProvider: ProviderAdapter = {
   name: 'litellm',
   isConfigured(): boolean {
-    return Boolean(resolveBaseUrl());
+    // Flowise é independente do LiteLLM/Ollama: FLOWISE_URL explícita também
+    // habilita este adapter (o default localhost do env não conta — fail-closed).
+    return Boolean(resolveBaseUrl() || process.env.FLOWISE_URL?.trim());
   },
   async chatCompletion(params: ProviderChatParams): Promise<ChatCompletionResponse> {
+    // C38: Flowise fala Prediction API ({question} -> {text}), não Chat
+    // Completions — cliente próprio em ./flowise.ts, sem exigir LiteLLM.
+    if (params.resolvedModel.startsWith('flowise/')) {
+      return callProvider('litellm', () =>
+        requestFlowisePrediction({
+          baseUrl: process.env.FLOWISE_URL,
+          apiKey: env.FLOWISE_SECRET_KEY,
+          resolvedModel: params.resolvedModel,
+          messages: params.messages,
+          timeoutMs: params.timeoutMs,
+          hasTools: Boolean(params.tools && params.tools.length > 0),
+        }),
+      );
+    }
     const baseUrl = resolveBaseUrl();
     if (!baseUrl)
       throw new Error('LiteLLM/Ollama não está configurado (OLLAMA_BASE_URL/LITELLM_URL ausente).');
 
-    // Route to Flowise or OpenWebUI based on model name prefix if needed
     let targetUrl = `${baseUrl}/v1/chat/completions`;
     let targetApiKey = resolveApiKey();
 
-    if (params.resolvedModel.startsWith('flowise/')) {
-      targetUrl = `${FLOWISE_URL}/api/v1/prediction/`;
-      targetApiKey = env.FLOWISE_SECRET_KEY || '';
-    } else if (params.resolvedModel.startsWith('openwebui/')) {
+    if (params.resolvedModel.startsWith('openwebui/')) {
       targetUrl = `${OPENWEBUI_URL}/api/chat/completions`;
       targetApiKey = env.OPENWEBUI_SECRET || '';
     }
