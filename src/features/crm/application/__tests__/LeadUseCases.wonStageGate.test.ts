@@ -157,4 +157,75 @@ describe('LeadUseCases — fechamento pela etapa ganha explícita (FIX-LIVIA42)'
     expect(repository.create).not.toHaveBeenCalled();
     expect(ensureManualDealClosureAllowed).not.toHaveBeenCalled();
   });
+
+  it('createLead status ganho + etapa ganha com ator: nasce aberto sem a etapa, gate e só então grava a etapa', async () => {
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue({
+      isWon: true,
+      leadStatus: 'Negocios_Ganhos',
+      pipeline: { entity: 'Negocio' },
+    });
+    const { useCases, repository } = makeUseCases();
+
+    await useCases.createLead(
+      'org-1',
+      {
+        status: 'Negócios Ganhos',
+        funnel: 'Negocio',
+        pipelineStageId: 'stage-ganho',
+        owner: 'user-1',
+      } as never,
+      { userId: 'user-42', role: 'GESTOR' },
+    );
+
+    expect(repository.create).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ pipelineStageId: null, status: 'Lead Recebido' }),
+    );
+    expect(ensureManualDealClosureAllowed).toHaveBeenCalledWith(
+      { marker: 'prisma-deal-closure-gate' },
+      { organizationId: 'org-1', leadId: 'lead-new', actorUserId: 'user-42' },
+    );
+    expect(repository.update).toHaveBeenCalledWith('org-1', 'lead-new', {
+      pipelineStageId: 'stage-ganho',
+    });
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+    expect(broadcastEvent).toHaveBeenCalledWith({
+      type: 'DEAL_WON',
+      organizationId: 'org-1',
+      payload: { leadId: 'lead-new' },
+    });
+  });
+
+  it('createLead status ganho + etapa ganha com gate rejeitando: residual aberto, sem etapa ganha gravada', async () => {
+    prismaMock.crmPipelineStage.findFirst.mockResolvedValue({
+      isWon: true,
+      leadStatus: 'Negocios_Ganhos',
+      pipeline: { entity: 'Negocio' },
+    });
+    ensureManualDealClosureAllowed.mockRejectedValueOnce(
+      Object.assign(new Error('gate-evidence-failed'), { statusCode: 403 }),
+    );
+    const { useCases, repository } = makeUseCases();
+
+    await expect(
+      useCases.createLead(
+        'org-1',
+        {
+          status: 'Negócios Ganhos',
+          funnel: 'Negocio',
+          pipelineStageId: 'stage-ganho',
+          owner: 'user-1',
+        } as never,
+        { userId: 'user-42', role: 'GESTOR' },
+      ),
+    ).rejects.toMatchObject({ statusCode: 403 });
+
+    expect(repository.create).toHaveBeenCalledWith(
+      'org-1',
+      expect.objectContaining({ pipelineStageId: null, status: 'Lead Recebido' }),
+    );
+    expect(repository.update).not.toHaveBeenCalled();
+    expect(repository.updateStatus).not.toHaveBeenCalled();
+    expect(broadcastEvent).not.toHaveBeenCalled();
+  });
 });

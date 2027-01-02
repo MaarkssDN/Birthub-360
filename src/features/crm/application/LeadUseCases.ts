@@ -263,13 +263,16 @@ export class LeadUseCases extends BaseUseCases<Lead, LeadRepository> {
     // — inclusive actor sintético de IA/automação fechava sem evidência.
     // Pré-check do ator antes de gravar qualquer coisa; o lead nasce aberto e
     // só fecha depois do gate com evidência real (abaixo, pós-criação).
-    const closingViaStage =
-      validated.status !== WON_STATUS_LABEL &&
-      (await isExplicitWonStage(
-        organizationId,
-        validated.pipelineStageId,
-        validated.funnel ?? 'Lead',
-      ));
+    // A etapa ganha é detectada independentemente do status: no payload
+    // combinado (status ganho + etapa ganha) ela também precisa ser anulada
+    // antes do create, senão o repositório fecha o registro na criação
+    // (bornClosed) antes do gate pós-criação — residual ganho sem evidência
+    // se o gate falhar. Pós-gate, a etapa é gravada via repository.update.
+    const closingViaStage = await isExplicitWonStage(
+      organizationId,
+      validated.pipelineStageId,
+      validated.funnel ?? 'Lead',
+    );
     const closingOnCreate = validated.status === WON_STATUS_LABEL || closingViaStage;
     const wonStageId = closingViaStage ? validated.pipelineStageId : undefined;
     // Nasce aberto (sem a etapa ganha); o fechamento só grava pós-gate, abaixo.
