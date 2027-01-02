@@ -30,6 +30,7 @@
  *    candidato a remoção ou adoção futura, decisão do Agente 00.
  */
 
+import { IndexedDbStorageAdapter, isIndexedDbAvailable } from './indexedDbStorage.service.js';
 import { LocalStorageAdapter, type StorageAdapter } from './offlineStorageAdapter.js';
 
 const CIPHERTEXT_PREFIX = 'bh360enc:v1:';
@@ -157,6 +158,12 @@ export interface EncryptedStorageOptions {
   cryptoKey?: CryptoKey;
   /** Adaptador base onde os valores cifrados são gravados. */
   baseStorage?: StorageAdapter;
+  /**
+   * Storage legado (localStorage) de onde valores ainda não migrados são
+   * lidos uma vez, copiados crus para a base e removidos do legado
+   * (migração sem perda localStorage -> IndexedDB, Bóris 85).
+   */
+  legacyStorage?: StorageAdapter;
 }
 
 /**
@@ -167,12 +174,14 @@ export interface EncryptedStorageOptions {
  */
 export class EncryptedStorageAdapter implements StorageAdapter {
   private base: StorageAdapter;
+  private legacy?: StorageAdapter;
   private injectedKey?: CryptoKey;
   private keyPromise: Promise<CryptoKey> | null = null;
   private warnedNoKeyPersistence = false;
 
   constructor(options: EncryptedStorageOptions = {}) {
     this.base = options.baseStorage ?? new LocalStorageAdapter();
+    this.legacy = options.legacyStorage;
     this.injectedKey = options.cryptoKey;
   }
 
@@ -249,22 +258,37 @@ export class EncryptedStorageAdapter implements StorageAdapter {
 
   public async getItem(key: string): Promise<string | null> {
     const raw = await this.base.getItem(key);
-    if (raw === null) return null;
-    return this.decryptString(raw);
+    if (raw !== null) return this.decryptString(raw);
+    if (this.legacy) {
+      const legacyRaw = await this.legacy.getItem(key);
+      if (legacyRaw !== null) {
+        // Migra o valor cru (já cifrado ou legado em claro) e só então
+        // remove do legado: falha na cópia propaga e nada se perde.
+        await this.base.setItem(key, legacyRaw);
+        await this.legacy.removeItem(key);
+        return this.decryptString(legacyRaw);
+      }
+    }
+    return null;
   }
 
   public async setItem(key: string, value: string): Promise<void> {
     const encrypted = await this.encryptString(value);
     await this.base.setItem(key, encrypted);
+    // Sem sombra legada: escrita nova nunca ressuscita valor antigo.
+    await this.legacy?.removeItem(key);
   }
 
   public async removeItem(key: string): Promise<void> {
     await this.base.removeItem(key);
+    await this.legacy?.removeItem(key);
   }
 
   /** Chaves não são cifradas (só valores): delega a enumeração à base. */
   public async listKeys(prefix: string): Promise<string[]> {
-    return (await this.base.listKeys?.(prefix)) ?? [];
+    const keys = new Set(await this.base.listKeys?.(prefix));
+    for (const key of (await this.legacy?.listKeys?.(prefix)) ?? []) keys.add(key);
+    return [...keys];
   }
 }
 
@@ -276,6 +300,14 @@ export class EncryptedStorageAdapter implements StorageAdapter {
  */
 export function createDefaultOfflineStorage(): StorageAdapter {
   if (typeof crypto !== 'undefined' && crypto.subtle) {
+    // Fila cifrada em IndexedDB (quota maior que os ~5 MB do localStorage,
+    // que estoura com áudio base64), migrando o legado sem perda.
+    if (isIndexedDbAvailable()) {
+      return new EncryptedStorageAdapter({
+        baseStorage: new IndexedDbStorageAdapter(),
+        legacyStorage: new LocalStorageAdapter(),
+      });
+    }
     return new EncryptedStorageAdapter();
   }
   console.warn(
