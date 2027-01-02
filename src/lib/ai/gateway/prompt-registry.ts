@@ -109,6 +109,12 @@ export const PROMPT_REGISTRY = {
     version: 1,
     description: 'Análise preditiva de risco de churn de uma conta.',
   },
+  'copiloto-comercial-contextual': {
+    owner: 'src/features/ai-copilot/contextualCopilot.ts',
+    version: 1,
+    description:
+      'Copiloto comercial contextual governado pela matriz de autonomia (leitura automática, rascunho, aprovação humana, bloqueios).',
+  },
   'smart-lead-routing': {
     owner: 'src/features/automations/services/smart-lead-router.service.ts',
     version: 1,

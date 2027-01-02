@@ -1,9 +1,12 @@
 import { Router } from 'express';
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
+import { env } from '../../../config/env.js';
 import {
   COPILOTO_IA_MANAGEMENT_ROLES,
   COPILOTO_IA_ROLES,
 } from '../../../lib/auth/authorization.js';
 import { container } from '../../../shared/di/container.js';
+import type { AuthRequest } from '../../../shared/middlewares/authenticateToken.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import type { CopilotoIaController } from '../presentation/CopilotoIaController.js';
 
@@ -19,12 +22,33 @@ router.use(requireRole([...COPILOTO_IA_ROLES]));
 // mais restritos que o resto do módulo (ADMIN/GESTOR, não CLOSER/SDR).
 const managementRoles = requireRole([...COPILOTO_IA_MANAGEMENT_ROLES]);
 
+// Limitador dedicado só do endpoint que chama o gateway de IA (mesmo desenho
+// SEC-008b/commercial-intelligence: por organização, não por IP). Store em
+// memória nesta fatia — limite por processo; compartilhar via Redis é a
+// evolução registrada para os limitadores (Tália 25), sem mudar a cota aqui.
+const contextualAssistantLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: env.AI_RATE_LIMIT_MAX,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) =>
+    (req as AuthRequest).user?.organizationId || ipKeyGenerator(req.ip || 'unknown'),
+  message: {
+    success: false,
+    error: 'Muitas chamadas de IA para esta organização — tente novamente em alguns minutos.',
+  },
+});
+
 function resolve(): CopilotoIaController {
   return container.resolve<CopilotoIaController>('CopilotoIaController');
 }
 
 router.get('/leads/lookup', (req, res, next) => resolve().lookupLead(req, res, next));
 router.get('/leads/search', (req, res, next) => resolve().searchLeads(req, res, next));
+// Copiloto comercial contextual (Luca 74): chat governado pela matriz Ada.
+router.post('/contextual-assistant', contextualAssistantLimiter, (req, res, next) =>
+  resolve().askContextualAssistant(req, res, next),
+);
 router.post('/conversations', (req, res, next) => resolve().createConversation(req, res, next));
 router.get('/conversations', (req, res, next) => resolve().listConversations(req, res, next));
 router.get('/conversations/:id', (req, res, next) => resolve().getConversation(req, res, next));
