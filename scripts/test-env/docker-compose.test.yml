@@ -34,7 +34,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-prospector_app_pass}
       MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:-prospector_migrator_pass}
     ports:
-      - '${BHT_PG_PORT:?defina via envctl}:${POSTGRES_PORT:-5432}'
+      - '127.0.0.1:${BHT_PG_PORT:?defina via envctl}:${POSTGRES_PORT:-5432}'
     shm_size: '1gb'
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -56,11 +56,11 @@ services:
       retries: 24
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: ${COMPOSE_PROJECT_NAME}_redis
-    command: redis-server --requirepass ${REDIS_PASSWORD:-prospector_redis_pass}
+    command: redis-server --requirepass ${REDIS_PASSWORD:?defina REDIS_PASSWORD efemera via envctl}
     ports:
-      - '${BHT_REDIS_PORT:?defina via envctl}:6379'
+      - '127.0.0.1:${BHT_REDIS_PORT:?defina via envctl}:6379'
     volumes:
       - redisdata:/data
     security_opt:
@@ -68,7 +68,7 @@ services:
     restart: 'no'
     healthcheck:
       test:
-        ['CMD-SHELL', 'redis-cli -a ${REDIS_PASSWORD:-prospector_redis_pass} ping | grep -q PONG']
+        ['CMD-SHELL', 'redis-cli -a ${REDIS_PASSWORD:?defina REDIS_PASSWORD efemera via envctl} ping | grep -q PONG']
       interval: 5s
       timeout: 5s
       retries: 12
