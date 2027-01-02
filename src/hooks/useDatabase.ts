@@ -350,12 +350,9 @@ export function useRealtimeCockpit() {
 
     const connectSSE = async () => {
       try {
-        const token = localStorage.getItem('token');
         const response = await fetch('/api/events', {
           method: 'GET',
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
+          credentials: 'include',
           signal: controller.signal,
         });
 

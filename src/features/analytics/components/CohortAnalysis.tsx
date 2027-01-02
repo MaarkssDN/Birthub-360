@@ -37,10 +37,8 @@ export function CohortAnalysis() {
   // `commercialIntelligence.api.ts` → `downloadExecutiveExport`.
   const downloadCsv = async () => {
     try {
-      const token = localStorage.getItem('token');
       const response = await fetch('/api/analytics/export/csv', {
         credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       if (!response.ok) throw new Error(`Falha ao exportar CSV (status ${response.status})`);
       const blob = await response.blob();

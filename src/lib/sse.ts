@@ -5,18 +5,17 @@ export interface SseEvent {
 
 /**
  * Monta as opções de um `fetch` POST para um endpoint SSE — precisa ser fetch, não `EventSource`
- * (que só faz GET e não manda body de request). Mesmo padrão de auth (`credentials: 'include'` +
- * Bearer do localStorage) já usado em `src/lib/api.ts` e em `SwarmDashboard.tsx`.
+ * (que só faz GET e não manda body de request). Mesmo padrão de auth (`credentials: 'include'`
+ * FIX-AUTH-6-20261216 (Nera 96): auth só pelo cookie de sessão httpOnly; o Bearer
+ * legado de localStorage (que nada gravava) foi removido de todos os leitores.
  */
 export function sseRequestInit(body: unknown, signal?: AbortSignal): RequestInit {
-  const token = localStorage.getItem('token');
   return {
     method: 'POST',
     credentials: 'include',
     signal,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(body),
   };
