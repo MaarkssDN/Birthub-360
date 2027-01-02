@@ -1,5 +1,6 @@
 import { Queue, type QueueOptions } from 'bullmq';
 import { logger } from '../logger.js';
+import { buildDedupJobId } from './jobPolicy.js';
 import { registerQueueForMetrics } from './metrics.js';
 import { connection, queuesEnabled } from './redis.js';
 
@@ -66,6 +67,8 @@ export interface EnqueueCriticalMailInput {
   template: string;
   payload: Record<string, unknown>;
   priority?: number;
+  /** Chave de negócio estável; sem ela, cada enqueue duplica. Segmentos: [A-Za-z0-9._-]. */
+  idempotencyKey?: string;
 }
 
 export interface EnqueueBatchReportInput {
@@ -73,9 +76,23 @@ export interface EnqueueBatchReportInput {
   reportType: string;
   requestedByUserId: string;
   parameters: Record<string, unknown>;
+  /** Chave de negócio estável; sem ela, cada enqueue duplica. Segmentos: [A-Za-z0-9._-]. */
+  idempotencyKey?: string;
+}
+
+const DEDUP_SEGMENT = /^[A-Za-z0-9._-]+$/;
+function assertDedupSegments(organizationId: string, idempotencyKey?: string): void {
+  // ':' é o separador do buildDedupJobId: segmento com ':' colide operações distintas.
+  if (
+    idempotencyKey &&
+    (!DEDUP_SEGMENT.test(organizationId) || !DEDUP_SEGMENT.test(idempotencyKey))
+  ) {
+    throw new Error('idempotencyKey/organizationId fora do charset [A-Za-z0-9._-]');
+  }
 }
 
 export async function enqueueCriticalMail(data: EnqueueCriticalMailInput): Promise<string | null> {
+  assertDedupSegments(data.organizationId, data.idempotencyKey);
   if (!criticalMailQueue) {
     logger.warn(
       { to: data.to, subject: data.subject },
@@ -85,11 +102,15 @@ export async function enqueueCriticalMail(data: EnqueueCriticalMailInput): Promi
   }
   const job = await criticalMailQueue.add('send-critical-mail', data, {
     priority: data.priority ?? 1,
+    ...(data.idempotencyKey
+      ? { jobId: buildDedupJobId('critical-mail', data.organizationId, data.idempotencyKey) }
+      : {}),
   });
   return job.id ?? null;
 }
 
 export async function enqueueBatchReport(data: EnqueueBatchReportInput): Promise<string | null> {
+  assertDedupSegments(data.organizationId, data.idempotencyKey);
   if (!batchReportsQueue) {
     logger.warn(
       { reportType: data.reportType, userId: data.requestedByUserId },
@@ -99,6 +120,9 @@ export async function enqueueBatchReport(data: EnqueueBatchReportInput): Promise
   }
   const job = await batchReportsQueue.add('generate-batch-report', data, {
     priority: 10, // Menor prioridade relativa
+    ...(data.idempotencyKey
+      ? { jobId: buildDedupJobId('batch-reports', data.organizationId, data.idempotencyKey) }
+      : {}),
   });
   return job.id ?? null;
 }
