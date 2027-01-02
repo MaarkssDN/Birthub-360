@@ -22,20 +22,16 @@ import {
   type ThreeCXConnectionSummary,
   type VoiceCadenceRunSummary,
   type VoiceHubConnectionSummary,
+  type VoiceModuleAvailability,
   voiceHubApi,
 } from '../api/voiceHub.api.js';
 import { logger } from '../../../lib/logger.js';
 
-// R-09 (Agente 65 — Lena): o Voice Hub está declarado indisponível — o banner
-// abaixo afirma o 503 MODULE_NOT_READY do gate intencional
-// (src/bootstrap/legacyModuleGate.ts; reabertura com o Agente 12, handoff
-// 17→12). Enquanto durar o bloqueio, a única ação desta tela que disca — o
-// Discador SDR Direto — fica desabilitada: sem isso o usuário clicaria, a API
-// responderia 503 e ele receberia um erro em vez de ver a ação indisponível.
-// Quando o gate reabrir, trocar esta constante por uma checagem real de
-// disponibilidade (ou removê-la). As demais ações seguem habilitadas — ver
-// R09-CORRECAO.md (leitura e opt-out não dependem do gate de voz).
-const VOICE_MODULE_NOT_READY = true;
+// Fatia A (Lena 65): disponibilidade derivada da resposta real do backend
+// (voiceHubApi.getVoiceModuleAvailability sonda /api/voice-hub/*), nunca de
+// constante de build. Discador só habilita com estado 'ready' confirmado;
+// 'not-ready' (503 MODULE_NOT_READY) e 'unknown' mantêm a ação desabilitada
+// com o motivo medido — simulado/presumido nunca é apresentado como real.
 
 export function VoiceHubView() {
   const [connections, setConnections] = useState<VoiceHubConnectionSummary[]>([]);
@@ -46,6 +42,12 @@ export function VoiceHubView() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [failedSources, setFailedSources] = useState<string[]>([]);
+  const [availability, setAvailability] = useState<VoiceModuleAvailability>({
+    state: 'unknown',
+    reason: 'Confirmando a disponibilidade do Voice Hub…',
+  });
+  const voiceUnavailable = availability.state !== 'ready';
 
   // Quick dialer state
   const [leadIdToCall, setLeadIdToCall] = useState('');
@@ -61,13 +63,22 @@ export function VoiceHubView() {
   const loadData = useCallback(async () => {
     // allSettled: uma fonte fora do ar não pode derrubar as demais nem ser
     // apresentada como "sem dados" — falhas viram banner de erro com retry.
-    const [conns, threeCx, coldCall, supps, cadences] = await Promise.allSettled([
+    const [conns, threeCx, coldCall, supps, cadences, avail] = await Promise.allSettled([
       voiceHubApi.getConnections(),
       voiceHubApi.get3CXConnections(),
       voiceHubApi.getColdCallStatus(),
       voiceHubApi.getSuppressions(),
       voiceHubApi.getActiveVoiceCadences(),
+      voiceHubApi.getVoiceModuleAvailability(),
     ]);
+    if (avail.status === 'fulfilled') {
+      setAvailability(avail.value);
+    } else {
+      setAvailability({
+        state: 'unknown',
+        reason: 'Não foi possível confirmar a disponibilidade do Voice Hub.',
+      });
+    }
 
     const failures: string[] = [];
     const apply = <T,>(result: PromiseSettledResult<T>, set: (v: T) => void, label: string) => {
@@ -85,6 +96,7 @@ export function VoiceHubView() {
     apply(supps, setSuppressions, 'lista de supressão');
     apply(cadences, setVoiceCadences, 'cadências de voz');
 
+    setFailedSources(failures);
     setLoadError(
       failures.length > 0
         ? `Não foi possível carregar: ${failures.join(', ')}. Os demais dados seguem atualizados.`
@@ -106,7 +118,8 @@ export function VoiceHubView() {
 
   const handleDial = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!leadIdToCall.trim()) return;
+    // Enter no formulário não pode furar o bloqueio de disponibilidade.
+    if (voiceUnavailable || !leadIdToCall.trim()) return;
 
     setDialing(true);
     SoundFX.play('click');
@@ -131,7 +144,7 @@ export function VoiceHubView() {
 
   const handleAddSuppression = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!suppressPhone.trim()) return;
+    if (!suppressPhone.trim() || savingSuppression) return;
 
     setSavingSuppression(true);
     try {
@@ -155,33 +168,41 @@ export function VoiceHubView() {
   const hasThreeCxConnection = threeCxConns.length > 0;
 
   const totalAttempted =
-    coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalAttempted || 0), 0) ?? 0;
+    coldCallStatus?.recentRuns?.reduce((acc, r) => acc + (r.totalAttempted || 0), 0) ?? 0;
   const totalAnswered =
-    coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalAnswered || 0), 0) ?? 0;
+    coldCallStatus?.recentRuns?.reduce((acc, r) => acc + (r.totalAnswered || 0), 0) ?? 0;
   const totalScheduled =
-    coldCallStatus?.recentRuns.reduce((acc, r) => acc + (r.totalScheduled || 0), 0) ?? 0;
+    coldCallStatus?.recentRuns?.reduce((acc, r) => acc + (r.totalScheduled || 0), 0) ?? 0;
+  // Sem status carregado, métrica é "sem dados" (—), nunca zero presumido.
+  const hasColdCallData = coldCallStatus !== null;
+  const metric = (value: number) => (hasColdCallData ? value : '—');
 
   return (
-    <div className="flex-1 overflow-y-auto bg-slate-950 text-slate-100 p-6 md:p-8 space-y-6">
+    <div
+      className="flex-1 overflow-y-auto bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6 md:p-8 space-y-6"
+      aria-busy={loading || refreshing}
+    >
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800 pb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-iris/20 text-iris border border-iris/30 shadow-inner">
+              <div className="p-2.5 rounded-xl bg-iris/20 text-violet-700 dark:text-iris border border-iris/30 shadow-inner">
                 <Mic className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold tracking-tight text-cyan-300 flex items-center gap-2">
+                <h1 className="text-2xl font-bold tracking-tight text-cyan-700 dark:text-cyan-300 flex items-center gap-2">
                   Voice Hub & Cockpit de Telefonia
                   {/* Estado verificável (Agente 31, jornada P01): o backend de voz
                       responde 503 MODULE_NOT_READY intencional (legacyModuleGate) —
                       o selo anterior ("Capacidade 5") sugeria disponibilidade. */}
-                  <Badge variant="outline" className="border-amber-400/50 text-amber-300 text-xs">
-                    Indisponível — 503
-                  </Badge>
+                  {voiceUnavailable && (
+                    <Badge variant="outline" className="border-amber-400/50 text-amber-800 dark:text-amber-300 text-xs">
+                      {availability.state === 'not-ready' ? 'Indisponível — 503' : 'Disponibilidade não confirmada'}
+                    </Badge>
+                  )}
                 </h1>
-                <p className="text-sm text-slate-400">
+                <p className="text-sm text-slate-600 dark:text-slate-400">
                   Operação e orquestração de chamadas ativas com SDR de Voz, Discador 3CX e
                   desbloqueio automático de cadência.
                 </p>
@@ -195,7 +216,8 @@ export function VoiceHubView() {
               size="sm"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="border-slate-700 hover:bg-slate-800 text-slate-200"
+              aria-label={refreshing ? 'Atualizando dados do Voice Hub' : 'Atualizar dados do Voice Hub'}
+              className="border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200"
             >
               <RefreshCw
                 className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`}
@@ -206,31 +228,41 @@ export function VoiceHubView() {
           </div>
         </div>
 
-        {/* BLOQUEADO — estado verificável (Agente 31, jornada P01): o backend
-            /api/voice-hub/*, /api/outbound/* e /api/dialer-3cx/* respondem 503
-            MODULE_NOT_READY intencional (src/bootstrap/legacyModuleGate.ts) até
-            o Agente 12 reabrir o gate (handoff 17→12). As ações abaixo chamam
-            essa API e falham — nada aqui disca de verdade. A landing anuncia
-            "Em Produção" (divergência D-07, não resolvida aqui). */}
+        {/* Disponibilidade medida (Lena 65, Fatia A): banner só quando o backend
+            não confirma ready — 503 MODULE_NOT_READY ou estado desconhecido. */}
+        {voiceUnavailable && (
         <div
           role="alert"
-          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-950/50 text-amber-200 text-sm animate-fade-in motion-reduce:animate-none"
+          className="flex items-start gap-3 p-4 rounded-lg border border-amber-400/50 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-sm animate-fade-in motion-reduce:animate-none"
         >
           <AlertCircle className="h-5 w-5 shrink-0 mt-0.5" aria-hidden="true" />
           <p>
-            <strong>Voice Hub indisponível.</strong> O backend de telefonia responde{' '}
-            <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional:
-            integração segura por organização ainda não concluída). Discagem, gravação e transcrição
-            estão bloqueadas até a reabertura do gate. O discador abaixo está desabilitado enquanto
-            durar o bloqueio.
+            <strong>Voice Hub indisponível.</strong>{' '}
+            {availability.state === 'not-ready' ? (
+              <>
+                O backend de telefonia responde{' '}
+                <span className="font-mono text-xs">503 MODULE_NOT_READY</span> (gate intencional).{' '}
+                {availability.reason}
+              </>
+            ) : (
+              availability.reason
+            )}{' '}
+            O discador abaixo fica desabilitado até a disponibilidade ser confirmada pelo backend.
           </p>
         </div>
+        )}
+
+        {(loading || refreshing) && (
+          <p role="status" className="sr-only">
+            Carregando dados do Voice Hub…
+          </p>
+        )}
 
         {/* Estado de erro de carregamento — nunca confundir falha de API com "sem dados" */}
         {loadError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-3 p-3 rounded-lg border border-amber-800/60 bg-amber-950/40 text-amber-300 text-xs"
+            className="flex items-center justify-between gap-3 p-3 rounded-lg border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs"
           >
             <span className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -241,7 +273,7 @@ export function VoiceHubView() {
               size="sm"
               onClick={handleRefresh}
               disabled={refreshing}
-              className="border-amber-700/60 text-amber-200 hover:bg-amber-900/40 h-7 text-xs"
+              className="border-amber-400 dark:border-amber-700/60 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 h-7 text-xs"
             >
               Tentar novamente
             </Button>
@@ -253,7 +285,7 @@ export function VoiceHubView() {
           <div
             role="status"
             aria-live="polite"
-            className="flex items-center gap-2 text-xs text-slate-400"
+            className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400"
           >
             <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
             Carregando dados de telefonia…
@@ -262,14 +294,14 @@ export function VoiceHubView() {
 
         {/* Status de Conexões de Telefonia */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="bg-slate-900 border-slate-800 p-5 shadow-sm">
+          <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
-                <div className="flex items-center gap-2 text-white font-semibold">
-                  <PhoneCall className="h-4 w-4 text-emerald-400" />
+                <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold">
+                  <PhoneCall className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                   <span>Birth Voices Hub (SDR IA)</span>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Motor de IA conversacional para cold calls e follow-ups telefônicos.
                 </p>
               </div>
@@ -277,39 +309,41 @@ export function VoiceHubView() {
                 variant={hasVoiceConnection ? 'default' : 'secondary'}
                 className={
                   hasVoiceConnection
-                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
                 }
               >
                 {hasVoiceConnection ? 'Conectado' : 'Aguardando Configuração'}
               </Badge>
             </div>
             {connections.length > 0 ? (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-300 space-y-1">
+              <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Conexão ativa:</span>
-                  <span className="font-mono text-slate-300">{connections[0].label}</span>
+                  <span className="text-slate-600 dark:text-slate-400">Conexão ativa:</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-300">{connections[0].label}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Base URL:</span>
-                  <span className="font-mono text-slate-400">{connections[0].baseUrl}</span>
+                  <span className="text-slate-600 dark:text-slate-400">Base URL:</span>
+                  <span className="font-mono text-slate-600 dark:text-slate-400">{connections[0].baseUrl}</span>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-500 italic">
-                Nenhum webhook registrado em Ajustes &gt; Integrações.
+              <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 italic">
+                {failedSources.includes('conexões Voice Hub')
+                  ? 'Não foi possível carregar as conexões Voice Hub.'
+                  : 'Nenhum webhook registrado em Ajustes > Integrações.'}
               </div>
             )}
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-5 shadow-sm">
+          <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-5 shadow-sm">
             <div className="flex items-start justify-between">
               <div className="space-y-1">
-                <div className="flex items-center gap-2 text-white font-semibold">
-                  <Phone className="h-4 w-4 text-cyan-400" />
+                <div className="flex items-center gap-2 text-slate-900 dark:text-white font-semibold">
+                  <Phone className="h-4 w-4 text-cyan-700 dark:text-cyan-400" />
                   <span>PABX 3CX Call Flow</span>
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Integração de telefonia SIP com ramais de consultores e gravação.
                 </p>
               </div>
@@ -317,26 +351,26 @@ export function VoiceHubView() {
                 variant={hasThreeCxConnection ? 'default' : 'secondary'}
                 className={
                   hasThreeCxConnection
-                    ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                    ? 'bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border-cyan-500/30'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700'
                 }
               >
                 {hasThreeCxConnection ? 'Habilitado' : 'Não Vinculado'}
               </Badge>
             </div>
             {threeCxConns.length > 0 ? (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-300 space-y-1">
+              <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">PABX Host:</span>
-                  <span className="font-mono text-slate-300">{threeCxConns[0].pbxUrl}</span>
+                  <span className="text-slate-600 dark:text-slate-400">PABX Host:</span>
+                  <span className="font-mono text-slate-700 dark:text-slate-300">{threeCxConns[0].pbxUrl}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Ramal Ativo:</span>
-                  <span className="font-mono text-cyan-300">{threeCxConns[0].extension}</span>
+                  <span className="text-slate-600 dark:text-slate-400">Ramal Ativo:</span>
+                  <span className="font-mono text-cyan-700 dark:text-cyan-300">{threeCxConns[0].extension}</span>
                 </div>
               </div>
             ) : (
-              <div className="mt-4 pt-3 border-t border-slate-800 text-xs text-slate-500 italic">
+              <div className="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 italic">
                 Conecte seu ramal 3CX na aba de Integrações.
               </div>
             )}
@@ -345,32 +379,36 @@ export function VoiceHubView() {
 
         {/* Métricas Bento Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Chamadas Tentadas</div>
-            <div className="text-2xl font-bold text-white mt-1">{totalAttempted}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Total de disparos no ciclo</div>
+          <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-4">
+            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Chamadas Tentadas</div>
+            <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{metric(totalAttempted)}</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Total de disparos no ciclo</div>
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Atendidas & Conversadas</div>
-            <div className="text-2xl font-bold text-emerald-400 mt-1">{totalAnswered}</div>
-            <div className="text-[11px] text-slate-500 mt-1">
-              {totalAttempted > 0
-                ? `${Math.round((totalAnswered / totalAttempted) * 100)}% de taxa de contato`
-                : 'Sem chamadas'}
+          <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-4">
+            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Atendidas & Conversadas</div>
+            <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1">{metric(totalAnswered)}</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
+              {!hasColdCallData
+                ? 'Sem dados de cold call'
+                : totalAttempted > 0
+                  ? `${Math.round((totalAnswered / totalAttempted) * 100)}% de taxa de contato`
+                  : 'Sem chamadas'}
             </div>
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Reuniões Agendadas</div>
-            <div className="text-2xl font-bold text-iris mt-1">{totalScheduled}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Convertidas pelo SDR</div>
+          <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-4">
+            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Reuniões Agendadas</div>
+            <div className="text-2xl font-bold text-violet-700 dark:text-iris mt-1">{metric(totalScheduled)}</div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Convertidas pelo SDR</div>
           </Card>
 
-          <Card className="bg-slate-900 border-slate-800 p-4">
-            <div className="text-xs text-slate-400 font-medium">Cadências de Voz Ativas</div>
-            <div className="text-2xl font-bold text-cyan-400 mt-1">{voiceCadences.length}</div>
-            <div className="text-[11px] text-slate-500 mt-1">Toques monitorados</div>
+          <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-4">
+            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Cadências de Voz Ativas</div>
+            <div className="text-2xl font-bold text-cyan-700 dark:text-cyan-400 mt-1">
+              {failedSources.includes('cadências de voz') ? '—' : voiceCadences.length}
+            </div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">Toques monitorados</div>
           </Card>
         </div>
 
@@ -378,14 +416,14 @@ export function VoiceHubView() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Coluna 1 e 2: Quick Dialer */}
           <div className="lg:col-span-2 space-y-4">
-            <Card className="bg-slate-900 border-slate-800 p-6 space-y-4 shadow-sm">
-              <div className="border-b border-slate-800 pb-3 flex items-center justify-between">
+            <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-6 space-y-4 shadow-sm">
+              <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
                 <div>
-                  <h2 className="text-base font-semibold text-cyan-300 flex items-center gap-2">
-                    <PhoneCall className="h-4 w-4 text-emerald-400" />
+                  <h2 className="text-base font-semibold text-cyan-700 dark:text-cyan-300 flex items-center gap-2">
+                    <PhoneCall className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
                     Discador SDR Direto
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                     Selecione ou insira o ID de um lead para acionar o agente de voz com verificação
                     de opt-out e consentimento LGPD.
                   </p>
@@ -395,7 +433,7 @@ export function VoiceHubView() {
               <form onSubmit={handleDial} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div className="md:col-span-2 space-y-1.5">
-                    <label htmlFor="lead-id-input" className="text-xs font-medium text-slate-300">
+                    <label htmlFor="lead-id-input" className="text-xs font-medium text-slate-700 dark:text-slate-300">
                       ID do Lead no CRM
                     </label>
                     <input
@@ -404,19 +442,19 @@ export function VoiceHubView() {
                       value={leadIdToCall}
                       onChange={(e) => setLeadIdToCall(e.target.value)}
                       placeholder="ex.: lead_123456"
-                      disabled={VOICE_MODULE_NOT_READY}
-                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      disabled={voiceUnavailable}
+                      aria-disabled={voiceUnavailable || undefined}
                       aria-describedby={
-                        VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                        voiceUnavailable ? 'dialer-unavailable-reason' : undefined
                       }
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-sm text-slate-900 dark:text-white placeholder-slate-500 dark:placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
                       htmlFor="agent-type-select"
-                      className="text-xs font-medium text-slate-300"
+                      className="text-xs font-medium text-slate-700 dark:text-slate-300"
                     >
                       Roteiro do Agente
                     </label>
@@ -426,12 +464,12 @@ export function VoiceHubView() {
                       onChange={(e) =>
                         setAgentType(e.target.value as 'sdr' | 'nps' | 'reactivation')
                       }
-                      disabled={VOICE_MODULE_NOT_READY}
-                      aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                      disabled={voiceUnavailable}
+                      aria-disabled={voiceUnavailable || undefined}
                       aria-describedby={
-                        VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                        voiceUnavailable ? 'dialer-unavailable-reason' : undefined
                       }
-                      className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-iris disabled:opacity-50"
                     >
                       <option value="sdr">SDR (Qualificação)</option>
                       <option value="nps">NPS / Pós-Venda</option>
@@ -441,81 +479,84 @@ export function VoiceHubView() {
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
-                  <div className="text-xs text-slate-500 flex items-center gap-1.5">
-                    <Shield className="h-3.5 w-3.5 text-slate-400" />
+                  <div className="text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                    <Shield className="h-3.5 w-3.5 text-slate-600 dark:text-slate-400" />
                     Proteção LGPD ativa (checa supressão antes do disparo)
                   </div>
 
                   <Button
                     type="submit"
                     variant="brand"
-                    disabled={VOICE_MODULE_NOT_READY || dialing || !leadIdToCall.trim()}
-                    aria-disabled={VOICE_MODULE_NOT_READY || undefined}
+                    disabled={voiceUnavailable || dialing || !leadIdToCall.trim()}
+                    aria-disabled={voiceUnavailable || undefined}
                     aria-describedby={
-                      VOICE_MODULE_NOT_READY ? 'dialer-unavailable-reason' : undefined
+                      voiceUnavailable ? 'dialer-unavailable-reason' : undefined
                     }
                     title={
-                      VOICE_MODULE_NOT_READY
-                        ? 'Indisponível: Voice Hub bloqueado (503 MODULE_NOT_READY).'
+                      voiceUnavailable
+                        ? 'Indisponível: disponibilidade do Voice Hub não confirmada pelo backend.'
                         : undefined
                     }
-                    className="font-medium bg-iris hover:bg-iris text-white"
+                    className="font-medium bg-violet-700 hover:bg-violet-800 dark:bg-iris dark:hover:bg-iris text-white"
                   >
                     <PhoneCall className="h-4 w-4 mr-2" />
                     {dialing ? 'Disparando...' : 'Iniciar Chamada SDR'}
                   </Button>
                 </div>
 
-                {VOICE_MODULE_NOT_READY && (
-                  <p id="dialer-unavailable-reason" className="text-xs text-amber-300/90 pt-1">
-                    Discagem indisponível enquanto o Voice Hub estiver bloqueado (503
-                    MODULE_NOT_READY) — a reabertura do gate é com o Agente 12.
+                {voiceUnavailable && (
+                  <p id="dialer-unavailable-reason" className="text-xs text-amber-800 dark:text-amber-300/90 pt-1">
+                    Discagem indisponível: {availability.state !== 'ready' ? availability.reason : ''}
                   </p>
                 )}
               </form>
             </Card>
 
             {/* Fila de Cadência com Voz */}
-            <Card className="bg-slate-900 border-slate-800 p-5 space-y-3 shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-sm">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-cyan-400" />
-                  <h3 className="text-sm font-semibold text-cyan-300">
+                  <Layers className="h-4 w-4 text-cyan-700 dark:text-cyan-400" />
+                  <h3 className="text-sm font-semibold text-cyan-700 dark:text-cyan-300">
                     Toques de Voz em Cadências Multicanais
                   </h3>
                 </div>
-                <span className="text-xs text-slate-400 font-mono">
-                  {voiceCadences.length} ativa(s)
+                <span className="text-xs text-slate-600 dark:text-slate-400 font-mono">
+                  {failedSources.includes('cadências de voz')
+                    ? 'sem dados'
+                    : `${voiceCadences.length} ativa(s)`}
                 </span>
               </div>
 
               {voiceCadences.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-500">
-                  Nenhuma cadência ativa com toques de voz no momento.
+                <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+                  {failedSources.includes('cadências de voz')
+                    ? 'Não foi possível carregar as cadências de voz.'
+                    : 'Nenhuma cadência ativa com toques de voz no momento.'}
                 </div>
               ) : (
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
                   {voiceCadences.map((run) => (
                     <div
                       key={run.id}
-                      className="p-3 bg-slate-950/60 rounded-lg border border-slate-800/80 flex items-center justify-between text-xs"
+                      className="p-3 bg-slate-100 dark:bg-slate-950/60 rounded-lg border border-slate-200 dark:border-slate-800/80 flex items-center justify-between text-xs"
                     >
                       <div>
-                        <div className="font-semibold text-white flex items-center gap-2">
+                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                           <span>Lead: {run.leadId}</span>
                           <Badge
                             variant="outline"
-                            className="text-[10px] border-slate-700 text-slate-300"
+                            className="text-[10px] border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300"
                           >
                             Sequência: {run.sequenceId.slice(0, 8)}...
                           </Badge>
                         </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
+                        <div className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                           Toque atual: #{run.currentTouchIndex + 1}
                         </div>
                       </div>
 
-                      <Badge className="bg-cyan-950 text-cyan-300 border-cyan-800 text-[10px]">
+                      <Badge className="bg-cyan-50 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 border-cyan-300 dark:border-cyan-800 text-[10px]">
                         Canal Voz Ativo
                       </Badge>
                     </div>
@@ -527,11 +568,11 @@ export function VoiceHubView() {
 
           {/* Coluna 3: Gestão de Opt-Out e Supressão */}
           <div className="space-y-4">
-            <Card className="bg-slate-900 border-slate-800 p-5 space-y-4 shadow-sm">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+            <Card className="bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div className="flex items-center gap-2">
-                  <ShieldAlert className="h-4 w-4 text-amber-400" />
-                  <h3 className="text-sm font-semibold text-cyan-300">
+                  <ShieldAlert className="h-4 w-4 text-amber-700 dark:text-amber-400" />
+                  <h3 className="text-sm font-semibold text-cyan-700 dark:text-cyan-300">
                     Lista de Supressão (Opt-Out)
                   </h3>
                 </div>
@@ -539,7 +580,7 @@ export function VoiceHubView() {
                   size="sm"
                   variant="outline"
                   onClick={() => setShowAddSuppression(!showAddSuppression)}
-                  className="h-7 text-xs border-slate-700 text-slate-300 hover:bg-slate-800"
+                  className="h-7 text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
                   <Plus className="h-3 w-3 mr-1" />
                   Bloquear
@@ -549,12 +590,12 @@ export function VoiceHubView() {
               {showAddSuppression && (
                 <form
                   onSubmit={handleAddSuppression}
-                  className="p-3 bg-slate-950 rounded-lg border border-slate-800 space-y-3"
+                  className="p-3 bg-white dark:bg-slate-950 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3"
                 >
                   <div className="space-y-1">
                     <label
                       htmlFor="suppress-phone-input"
-                      className="text-[11px] text-slate-400 font-medium"
+                      className="text-[11px] text-slate-600 dark:text-slate-400 font-medium"
                     >
                       Telefone a Bloquear
                     </label>
@@ -564,14 +605,14 @@ export function VoiceHubView() {
                       value={suppressPhone}
                       onChange={(e) => setSuppressPhone(e.target.value)}
                       placeholder="ex.: 11999998888"
-                      className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white"
+                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs text-slate-900 dark:text-white"
                       required
                     />
                   </div>
                   <div className="space-y-1">
                     <label
                       htmlFor="suppress-reason-input"
-                      className="text-[11px] text-slate-400 font-medium"
+                      className="text-[11px] text-slate-600 dark:text-slate-400 font-medium"
                     >
                       Motivo (opcional)
                     </label>
@@ -581,7 +622,7 @@ export function VoiceHubView() {
                       value={suppressReason}
                       onChange={(e) => setSuppressReason(e.target.value)}
                       placeholder="Solicitado via ligação"
-                      className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded text-xs text-white"
+                      className="w-full px-2.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded text-xs text-slate-900 dark:text-white"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
@@ -590,7 +631,7 @@ export function VoiceHubView() {
                       variant="ghost"
                       size="sm"
                       onClick={() => setShowAddSuppression(false)}
-                      className="h-6 text-xs text-slate-400"
+                      className="h-6 text-xs text-slate-600 dark:text-slate-400"
                     >
                       Cancelar
                     </Button>
@@ -599,7 +640,7 @@ export function VoiceHubView() {
                       variant="brand"
                       size="sm"
                       disabled={savingSuppression || !suppressPhone.trim()}
-                      className="h-6 text-xs bg-amber-600 hover:bg-amber-500 text-white"
+                      className="h-6 text-xs bg-amber-700 hover:bg-amber-800 dark:bg-amber-600 dark:hover:bg-amber-500 text-white"
                     >
                       Confirmar
                     </Button>
@@ -608,23 +649,25 @@ export function VoiceHubView() {
               )}
 
               {suppressions.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-500">
-                  Nenhum número na lista de supressão deste tenant.
+                <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-400">
+                  {failedSources.includes('lista de supressão')
+                    ? 'Não foi possível carregar a lista de supressão.'
+                    : 'Nenhum número na lista de supressão deste tenant.'}
                 </div>
               ) : (
                 <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
                   {suppressions.map((sup) => (
                     <div
                       key={sup.id}
-                      className="p-2.5 bg-slate-950/50 rounded-lg border border-slate-800 text-xs flex items-center justify-between"
+                      className="p-2.5 bg-slate-100 dark:bg-slate-950/50 rounded-lg border border-slate-200 dark:border-slate-800 text-xs flex items-center justify-between"
                     >
                       <div>
-                        <div className="font-mono text-slate-200">{sup.phone}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="font-mono text-slate-800 dark:text-slate-200">{sup.phone}</div>
+                        <div className="text-[10px] text-slate-600 dark:text-slate-400">
                           {sup.reason || 'Opt-out manual'} • Fonte: {sup.source}
                         </div>
                       </div>
-                      <PhoneOff className="h-3.5 w-3.5 text-rose-400" />
+                      <PhoneOff className="h-3.5 w-3.5 text-rose-700 dark:text-rose-400" />
                     </div>
                   ))}
                 </div>
