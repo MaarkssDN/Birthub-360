@@ -9,6 +9,7 @@
  *  2. Um `CopilotoInsight` com evidência (`evidenceSegmentIds`) só pode referenciar segmentos que
  *     pertencem à MESMA conversa — nunca aceita um id de outra conversa/tenant por engano.
  */
+import { getRole, getUserId } from '../../../lib/async-context.js';
 import { AppError } from '../../../shared/middlewares/errorHandler.js';
 import type {
   AddTranscriptSegmentInput,
@@ -65,6 +66,33 @@ function assertTransition(from: CopilotoConversationStatus, to: CopilotoConversa
   }
 }
 
+export interface CopilotoActor {
+  userId: string;
+  role: string;
+}
+
+const MANAGER_ROLES = new Set(['ADMIN', 'GESTOR']);
+
+/**
+ * Ownership intra-tenant (AUDIT-COPILOTO-20261215): ADMIN/GESTOR veem o tenant;
+ * SDR/CLOSER só as conversas que criaram. `createdBy` nulo (legado) não é
+ * acessível a operador — fail-closed, sem vazar transcrição alheia.
+ */
+export function canAccessConversation(
+  actor: CopilotoActor | undefined,
+  createdBy: string | null,
+): boolean {
+  if (!actor) return true; // chamadores internos/worker sem ator HTTP
+  if (MANAGER_ROLES.has(actor.role.toUpperCase())) return true;
+  return createdBy !== null && createdBy === actor.userId;
+}
+
+/** Ator HTTP do AsyncLocalStorage; undefined = chamador interno/worker. */
+export function currentCopilotoActor(): CopilotoActor | undefined {
+  const userId = getUserId();
+  return userId ? { userId, role: getRole() ?? '' } : undefined;
+}
+
 export class CopilotoIaUseCases {
   constructor(private repository: CopilotoIaRepository) {}
 
@@ -81,8 +109,9 @@ export class CopilotoIaUseCases {
     input: CreateConversationInput,
     createdBy?: string,
   ): Promise<CopilotoConversationDTO> {
-    if (input.leadId && !(await this.repository.leadExists(organizationId, input.leadId))) {
-      throw new AppError('Lead informado não existe nesta organização.', 404);
+    if (input.leadId) {
+      // Vínculo a lead alheio criaria conversa sobre carteira de outro operador.
+      await this.requireLeadAccess(organizationId, input.leadId);
     }
     if (
       input.companyId &&
@@ -113,7 +142,15 @@ export class CopilotoIaUseCases {
   async lookupLead(organizationId: string, query: string): Promise<LeadLookupResultDTO | null> {
     const trimmed = query.trim();
     if (!trimmed) throw new AppError('Informe um e-mail, link do Bitrix24 ou id de Lead.', 400);
-    return this.repository.findLeadByLookup(organizationId, trimmed);
+    const lead = await this.repository.findLeadByLookup(organizationId, trimmed);
+    if (!lead) return null;
+    // Lookup não confirma lead alheio a SDR/CLOSER (mesma política de ownership).
+    const actor = currentCopilotoActor();
+    if (actor && !MANAGER_ROLES.has(actor.role.toUpperCase())) {
+      const ownership = await this.repository.leadOwnership(organizationId, lead.id, actor.userId);
+      if (ownership !== 'own') return null;
+    }
+    return lead;
   }
 
   /** Busca por nome do Lead/Contato/Company para a extensão Chrome (ver `LeadLookupResultDTO`).
@@ -123,28 +160,55 @@ export class CopilotoIaUseCases {
     if (trimmed.length < 2) {
       throw new AppError('Digite ao menos 2 caracteres para buscar por nome.', 400);
     }
-    return this.repository.searchLeadsByName(organizationId, trimmed, 10);
+    const leads = await this.repository.searchLeadsByName(organizationId, trimmed, 10);
+    const actor = currentCopilotoActor();
+    if (!actor || MANAGER_ROLES.has(actor.role.toUpperCase())) return leads;
+    const owned = await Promise.all(
+      leads.map(async (lead) =>
+        (await this.repository.leadOwnership(organizationId, lead.id, actor.userId)) === 'own'
+          ? lead
+          : null,
+      ),
+    );
+    return owned.filter((lead): lead is LeadLookupResultDTO => lead !== null);
   }
 
   async getConversation(
     organizationId: string,
     id: string,
+    actor?: CopilotoActor,
   ): Promise<CopilotoConversationDetailDTO> {
     const conversation = await this.repository.getConversationById(organizationId, id);
-    if (!conversation) throw new AppError('Conversa não encontrada.', 404);
+    // 404 (não 403) para conversa alheia: não confirma existência a outro operador.
+    if (
+      !conversation ||
+      !canAccessConversation(actor ?? currentCopilotoActor(), conversation.createdBy)
+    ) {
+      throw new AppError('Conversa não encontrada.', 404);
+    }
     return conversation;
   }
 
   async listConversations(
     organizationId: string,
     filter: ConversationFilter,
+    actor?: CopilotoActor,
   ): Promise<CopilotoConversationDTO[]> {
-    return this.repository.listConversations(organizationId, filter);
+    const scoped =
+      actor && !MANAGER_ROLES.has(actor.role.toUpperCase())
+        ? { ...filter, createdBy: actor.userId }
+        : filter;
+    return this.repository.listConversations(organizationId, scoped);
   }
 
   private async requireState(organizationId: string, id: string) {
     const state = await this.repository.getConversationState(organizationId, id);
-    if (!state) throw new AppError('Conversa não encontrada.', 404);
+    // Ownership intra-tenant em toda mutação/leitura por conversa que passa por aqui
+    // (consentimento, captura, áudio, transcrição, insights, sugestões, coaching):
+    // ator HTTP do AsyncLocalStorage; worker interno sem userId mantém o fluxo.
+    if (!state || !canAccessConversation(currentCopilotoActor(), state.createdBy)) {
+      throw new AppError('Conversa não encontrada.', 404);
+    }
     return state;
   }
 
@@ -320,6 +384,12 @@ export class CopilotoIaUseCases {
   private async requireSuggestion(organizationId: string, id: string) {
     const suggestion = await this.repository.getCrmFieldSuggestionById(organizationId, id);
     if (!suggestion) throw new AppError('Sugestão de campo de CRM não encontrada.', 404);
+    // Ownership da conversa-mãe: aprovar/rejeitar sugestão alheia = 404, sem gravar.
+    try {
+      await this.requireState(organizationId, suggestion.conversationId);
+    } catch {
+      throw new AppError('Sugestão de campo de CRM não encontrada.', 404);
+    }
     return suggestion;
   }
 
@@ -361,6 +431,21 @@ export class CopilotoIaUseCases {
     });
   }
 
+  /** SDR/CLOSER só opera snapshot de lead próprio; ADMIN/GESTOR e worker interno, amplo. */
+  private async requireLeadAccess(organizationId: string, leadId: string): Promise<void> {
+    const actor = currentCopilotoActor();
+    if (!actor || MANAGER_ROLES.has(actor.role.toUpperCase())) {
+      if (!(await this.repository.leadExists(organizationId, leadId))) {
+        throw new AppError('Lead informado não existe nesta organização.', 404);
+      }
+      return;
+    }
+    const ownership = await this.repository.leadOwnership(organizationId, leadId, actor.userId);
+    if (ownership !== 'own') {
+      throw new AppError('Lead informado não existe nesta organização.', 404);
+    }
+  }
+
   async recordDealHealthSnapshot(
     organizationId: string,
     input: CreateDealHealthSnapshotInput,
@@ -368,9 +453,7 @@ export class CopilotoIaUseCases {
     if (!Number.isInteger(input.score) || input.score < 0 || input.score > 100) {
       throw new AppError('score precisa ser um inteiro entre 0 e 100.', 400);
     }
-    if (!(await this.repository.leadExists(organizationId, input.leadId))) {
-      throw new AppError('Lead informado não existe nesta organização.', 404);
-    }
+    await this.requireLeadAccess(organizationId, input.leadId);
     return this.repository.createDealHealthSnapshot(organizationId, input);
   }
 
@@ -378,6 +461,7 @@ export class CopilotoIaUseCases {
     organizationId: string,
     leadId: string,
   ): Promise<CopilotoDealHealthSnapshotDTO[]> {
+    await this.requireLeadAccess(organizationId, leadId);
     return this.repository.listDealHealthSnapshots(organizationId, leadId);
   }
 
@@ -403,6 +487,7 @@ export class CopilotoIaUseCases {
     organizationId: string,
     conversationId: string,
   ): Promise<CopilotoCoachingEvaluationDTO | null> {
+    await this.requireState(organizationId, conversationId);
     return this.repository.getCoachingEvaluationByConversation(organizationId, conversationId);
   }
 
@@ -464,6 +549,7 @@ export class CopilotoIaUseCases {
     organizationId: string,
     leadId: string,
   ): Promise<WhatsAppResponseTimeStats> {
+    await this.requireLeadAccess(organizationId, leadId);
     const messages = await this.repository.getWhatsAppMessageTimingsForLead(organizationId, leadId);
     return computeWhatsAppResponseTimeStats(messages);
   }
@@ -474,6 +560,7 @@ export class CopilotoIaUseCases {
    * recomendação prescritiva para o closer/SDR em tempo real.
    */
   async getNextBestAction(organizationId: string, leadId: string): Promise<NextBestActionDTO> {
+    await this.requireLeadAccess(organizationId, leadId);
     const [dealHealth, timings] = await Promise.all([
       this.repository.latestDealHealthSnapshot(organizationId, leadId),
       this.repository.getWhatsAppMessageTimingsForLead(organizationId, leadId),

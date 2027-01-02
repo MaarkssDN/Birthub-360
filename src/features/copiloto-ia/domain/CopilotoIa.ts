@@ -234,6 +234,8 @@ export interface RecordConsentInput {
 }
 
 export interface ConversationFilter {
+  /** Ownership intra-tenant: SDR/CLOSER só listam as próprias conversas. */
+  createdBy?: string;
   status?: CopilotoConversationStatus;
   leadId?: string;
   companyId?: string;
@@ -257,6 +259,8 @@ export interface ConversationStateDTO {
   audioMimeType: string | null;
   /** Onda 5: sem Lead vinculado, não há "oportunidade" pra calcular Deal Health Score sobre. */
   leadId: string | null;
+  /** Dono da conversa — ownership intra-tenant nas mutações (requireState). */
+  createdBy: string | null;
 }
 
 export interface CopilotoIaRepository {
@@ -267,6 +271,12 @@ export interface CopilotoIaRepository {
    * de outro tenant seria aceito silenciosamente.
    */
   leadExists(organizationId: string, id: string): Promise<boolean>;
+  /** Ownership do lead p/ SDR/CLOSER (id ou nome legado Bitrix, cf. requireLeadOwnership). */
+  leadOwnership(
+    organizationId: string,
+    leadId: string,
+    userId: string,
+  ): Promise<'missing' | 'own' | 'other'>;
   companyExists(organizationId: string, id: string): Promise<boolean>;
   contactExists(organizationId: string, id: string): Promise<boolean>;
   /**

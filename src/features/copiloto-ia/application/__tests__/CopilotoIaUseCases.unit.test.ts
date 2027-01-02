@@ -61,6 +61,10 @@ class FakeCopilotoIaRepository implements CopilotoIaRepository {
    * populam este Set com ids que devem ser tratados como inexistentes na organização. */
   missingCrmEntityIds = new Set<string>();
 
+  async leadOwnership(): Promise<'missing' | 'own' | 'other'> {
+    return 'own';
+  }
+
   async leadExists(_organizationId: string, id: string): Promise<boolean> {
     return !this.missingCrmEntityIds.has(id);
   }
@@ -118,6 +122,7 @@ class FakeCopilotoIaRepository implements CopilotoIaRepository {
       audioObjectKey: conversation.audioObjectKey,
       audioMimeType: conversation.audioMimeType,
       leadId: conversation.leadId,
+      createdBy: conversation.createdBy,
     };
   }
 

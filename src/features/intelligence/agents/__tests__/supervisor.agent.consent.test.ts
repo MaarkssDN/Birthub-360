@@ -20,7 +20,7 @@ vi.mock('../../../../lib/logger.js', () => ({
 }));
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { SwarmOrchestrator } = await import('../supervisor.agent');
+const { SwarmOrchestrator, buildSwarmThreadId } = await import('../supervisor.agent');
 const { PiiConsentRequiredError } = await import('../../services/guardrails.service');
 const checkpointerModule = await import('../../../../lib/ai/checkpointer.js');
 
@@ -60,5 +60,20 @@ describe('SwarmOrchestrator — trava de consentimento LGPD', () => {
 
     expect(ensureSpy).not.toHaveBeenCalled();
     expect(onChunk).not.toHaveBeenCalled();
+  });
+});
+
+describe('buildSwarmThreadId — isolamento intra-tenant', () => {
+  it('mesmo sessionId de usuários diferentes do mesmo tenant gera checkpoints diferentes', () => {
+    const a = buildSwarmThreadId('org-1', 'user-a', 'copilot-crm-123');
+    const b = buildSwarmThreadId('org-1', 'user-b', 'copilot-crm-123');
+    expect(a).not.toBe(b);
+    expect(a).toBe('org-1:user-a:copilot-crm-123');
+  });
+
+  it('mesmo usuário e sessionId mantém o checkpoint (continuidade da conversa)', () => {
+    expect(buildSwarmThreadId('org-1', 'user-a', 's1')).toBe(
+      buildSwarmThreadId('org-1', 'user-a', 's1'),
+    );
   });
 });
