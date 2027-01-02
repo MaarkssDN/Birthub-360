@@ -23,8 +23,10 @@ describe('[Squad 80 · Mobile & Multiplataforma] Onda 3 — Navi (80), Ceci (83)
         'omnichannelInbox',
       ]);
 
-      expect(resolveCrm360EndpointPath('leadTimeline', { leadId: 'lead-42' })).toBe(
-        '/api/crm360/leads/lead-42/timeline',
+      // N81: rotas reais — o prefixo /api/crm360 não existe no backend.
+      expect(resolveCrm360EndpointPath('leadTimeline')).toBe('/api/analytics/unified-timeline');
+      expect(resolveCrm360EndpointPath('leadDetail', { leadId: 'lead-42' })).toBe(
+        '/api/leads/lead-42',
       );
 
       const requestSpy = vi.fn().mockResolvedValue({ items: [], nextCursor: null });
@@ -39,9 +41,9 @@ describe('[Squad 80 · Mobile & Multiplataforma] Onda 3 — Navi (80), Ceci (83)
 
       expect(requestSpy).toHaveBeenCalledWith({
         method: 'GET',
-        path: '/api/crm360/leads/lead-42/timeline',
+        path: '/api/analytics/unified-timeline',
         tenantId: 'tenant-m1',
-        query: { cursor: 'evt-20', limit: 20 },
+        query: { search: 'lead-42', limit: 20 },
       });
     });
   });
