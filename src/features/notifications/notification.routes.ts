@@ -151,7 +151,7 @@ router.delete('/push-devices', async (req: Request, res: Response, next: NextFun
   }
 });
 
-/** PATCH /api/notifications/push-devices/:deviceId — opt-out/lock screen do próprio aparelho. */
+/** PATCH /api/notifications/push-devices/:deviceId — preferências do próprio aparelho (enabled, lock screen, quietHours, disabledKinds). */
 router.patch('/push-devices/:deviceId', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const { organizationId, id: userId } = (req as AuthRequest).user;
@@ -164,6 +164,10 @@ router.patch('/push-devices/:deviceId', async (req: Request, res: Response, next
         enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
         showBodyOnLockScreen:
           typeof body.showBodyOnLockScreen === 'boolean' ? body.showBodyOnLockScreen : undefined,
+        // Téo 04 (2027-01-01): cliente envia quietHours/disabledKinds e o
+        // handler descartava em silêncio com 200. Service já valida/aplica.
+        quietHours: parseQuietHours(body.quietHours),
+        disabledKinds: parseDisabledKinds(body.disabledKinds),
       },
     );
     if (!ok) {
