@@ -27,9 +27,7 @@ export function auditAccessMiddleware(entity: string, action?: AuditAction) {
     // Lineage: mesmo correlationId do observabilityMiddleware (x-correlation-id), capturado
     // agora porque o INSERT roda no res.on('finish'), fora da cadeia original.
     const rawCorrelationId = (req as IObservabilityRequest).observability?.correlationId;
-    const correlationId = Array.isArray(rawCorrelationId)
-      ? rawCorrelationId[0]
-      : rawCorrelationId;
+    const correlationId = Array.isArray(rawCorrelationId) ? rawCorrelationId[0] : rawCorrelationId;
 
     // Ao finalizar a requisição, gravamos o log de auditoria. AuditLog tem FORCE ROW LEVEL
     // SECURITY (WITH CHECK exige app.current_tenant_id = tenantId, sem bypass — ver migration

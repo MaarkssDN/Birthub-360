@@ -88,8 +88,7 @@ export const AuditService = {
           correlationId: params.correlationId
             ? String(params.correlationId).slice(0, 128)
             : undefined,
-          source:
-            params.source && AUDIT_SOURCES.has(params.source) ? params.source : undefined,
+          source: params.source && AUDIT_SOURCES.has(params.source) ? params.source : undefined,
           details: details,
         },
       });
