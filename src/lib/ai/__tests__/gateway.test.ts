@@ -185,6 +185,7 @@ describe('AI gateway', () => {
     // remoto, que continua disponível via EMBEDDINGS_PROVIDER=gateway.
     const anterior = process.env.EMBEDDINGS_PROVIDER;
     process.env.EMBEDDINGS_PROVIDER = 'gateway';
+    process.env.LITELLM_EMBEDDING_MODEL = 'modelo-gateway-768';
     try {
       const fakeEmbedding = new Array(768).fill(0.01);
       vi.stubGlobal(
@@ -211,6 +212,7 @@ describe('AI gateway', () => {
     // no INSERT do pgvector.
     const anterior = process.env.EMBEDDINGS_PROVIDER;
     process.env.EMBEDDINGS_PROVIDER = 'gateway';
+    process.env.LITELLM_EMBEDDING_MODEL = 'modelo-gateway-768';
     try {
       const wrongDimensionEmbedding = new Array(1536).fill(0.01);
       vi.stubGlobal(

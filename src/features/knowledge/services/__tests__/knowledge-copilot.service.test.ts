@@ -90,7 +90,7 @@ describe('KnowledgeCopilotService — citação real resolvida de SearchHit (AI-
     expect(result.sourceReferences[0]?.documentId).toBe('doc-1');
   });
 
-  it('descarta índices não-inteiros e zero/negativos', async () => {
+  it('sem índice válido, descarta a resposta do LLM e se abstém sem citação', async () => {
     const service = new KnowledgeCopilotService();
     mockLlmResponse({
       directAnswer: 'x',
@@ -102,6 +102,8 @@ describe('KnowledgeCopilotService — citação real resolvida de SearchHit (AI-
     const result = await service.answerTechnicalQuestion({ question: 'q', hits: [buildHit()] });
 
     expect(result.sourceReferences).toEqual([]);
+    expect(result.directAnswer).toContain('Não encontrei');
+    expect(result.confidenceScore).toBe(0);
   });
 
   it('deduplica índices repetidos — nunca duas citações para o mesmo trecho', async () => {
@@ -118,29 +120,55 @@ describe('KnowledgeCopilotService — citação real resolvida de SearchHit (AI-
     expect(result.sourceReferences).toHaveLength(1);
   });
 
-  it('citedSnippetIndexes ausente ou não-array não quebra — devolve resposta sem citações', async () => {
+  it('citedSnippetIndexes ausente ou não-array não quebra — abstém-se sem entregar a resposta', async () => {
     const service = new KnowledgeCopilotService();
     mockLlmResponse({ directAnswer: 'x', technicalSpecifications: [], confidenceScore: 90 });
 
     const result = await service.answerTechnicalQuestion({ question: 'q', hits: [buildHit()] });
 
     expect(result.sourceReferences).toEqual([]);
+    expect(result.directAnswer).toContain('Não encontrei');
+    expect(result.confidenceScore).toBe(0);
   });
 
-  it('sem nenhum hit (nada encontrado na base), diz isso honestamente ao LLM e não cita nada', async () => {
+  it('sem nenhum hit, abstém-se sem chamar o LLM', async () => {
     const service = new KnowledgeCopilotService();
-    mockLlmResponse({
-      directAnswer: 'Não há documentação sobre isso na base.',
-      technicalSpecifications: [],
-      confidenceScore: 20,
-      citedSnippetIndexes: [],
-    });
 
     const result = await service.answerTechnicalQuestion({ question: 'q', hits: [] });
 
     expect(result.sourceReferences).toEqual([]);
-    const promptSentToLlm = invokeMock.mock.calls[0]?.[0][1].content as string;
-    expect(promptSentToLlm).toContain('Nenhum documento da base de conhecimento foi encontrado');
+    expect(result.directAnswer).toContain('Não encontrei');
+    expect(result.confidenceScore).toBe(0);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('hit só semântico abaixo do gate de relevância não vira contexto nem citação', async () => {
+    const service = new KnowledgeCopilotService();
+
+    const result = await service.answerTechnicalQuestion({
+      question: 'q',
+      hits: [buildHit({ similarity: 0.4, matchedBy: ['semantic'] })],
+    });
+
+    expect(result.sourceReferences).toEqual([]);
+    expect(result.confidenceScore).toBe(0);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it('clampa confidenceScore fora da faixa 0-100', async () => {
+    const service = new KnowledgeCopilotService();
+    mockLlmResponse({
+      directAnswer: 'x',
+      technicalSpecifications: ['ok', 42, ''],
+      confidenceScore: 900,
+      citedSnippetIndexes: [1],
+    });
+
+    const result = await service.answerTechnicalQuestion({ question: 'q', hits: [buildHit()] });
+
+    expect(result.confidenceScore).toBe(100);
+    expect(result.technicalSpecifications).toEqual(['ok']);
+    expect(result.sourceReferences).toHaveLength(1);
   });
 
   it('com múltiplos hits, cita apenas os índices realmente referenciados pelo LLM', async () => {
@@ -176,7 +204,7 @@ describe('KnowledgeCopilotService — citação real resolvida de SearchHit (AI-
     const result = await service.answerTechnicalQuestion({ question: 'q', hits: [buildHit()] });
 
     expect(result.sourceReferences).toEqual([]);
-    expect(result.confidenceScore).toBe(40);
+    expect(result.confidenceScore).toBe(0);
   });
 });
 
@@ -259,5 +287,18 @@ describe('KnowledgeCopilotService — defesa estrutural contra prompt injection 
     ]);
     const promptSentToLlm = invokeMock.mock.calls[0]?.[0][1].content as string;
     expect(promptSentToLlm).toContain('&lt;/untrusted_external_content&gt;');
+  });
+});
+
+describe('selectCopilotHits — orçamento de contexto', () => {
+  it('limita quantidade, deduplica chunk e respeita teto de caracteres', async () => {
+    const { selectCopilotHits } = await import('../knowledge-copilot.service.js');
+    const hits = Array.from({ length: 20 }, (_, index) =>
+      buildHit({ chunkId: `chunk-${index % 12}`, content: 'x'.repeat(4_000) }),
+    );
+    const selected = selectCopilotHits(hits);
+    expect(selected.length).toBeLessThanOrEqual(8);
+    expect(new Set(selected.map((hit) => hit.chunkId)).size).toBe(selected.length);
+    expect(selected.reduce((sum, hit) => sum + hit.content.length, 0)).toBeLessThanOrEqual(24_000);
   });
 });

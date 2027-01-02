@@ -21,6 +21,8 @@ vi.mock('@/features/knowledge/services/reranker.service', () => ({
 vi.mock('@/config/env', () => ({
   env: {
     KNOWLEDGE_RERANK_CANDIDATES: 20,
+    KNOWLEDGE_MIN_SEMANTIC_SIMILARITY: 0.65,
+    KNOWLEDGE_IVFFLAT_PROBES: 10,
   },
 }));
 
@@ -32,6 +34,7 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 
+import { requestContext } from '@/lib/async-context';
 import { withRlsContext } from '@/lib/prisma';
 import { generateEmbedding } from '@/lib/ai/gateway';
 import { hasVectorSupport } from '@/features/knowledge/vector-support';
@@ -40,13 +43,14 @@ import { SearchService } from '@/features/knowledge/search.service';
 describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-007)', () => {
   const searchService = new SearchService();
   const ORG = 'org-tenant-knowledge';
+  const asOrg = <T>(fn: () => Promise<T>) => requestContext.run({ tenantId: ORG }, fn);
 
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
   it('retorna array vazio imediato quando a query é vazia ou só espaços', async () => {
-    const result = await searchService.hybridSearch(ORG, '   ');
+    const result = await asOrg(() => searchService.hybridSearch(ORG, '   '));
     expect(result).toEqual({
       hits: [],
       semanticAvailable: true,
@@ -76,17 +80,32 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
             documentTitle: 'Manual do Usuário',
             content: 'Texto encontrado via ILIKE',
             chunkIndex: 0,
+            documentVersion: 3,
+            contentHash: 'abc123',
+            startOffset: 10,
+            endOffset: 36,
+      documentTruncated: false,
+      originalChunkCount: null,
           },
         ]),
       });
     });
 
-    const result = await searchService.hybridSearch(ORG, 'manual');
+    const result = await asOrg(() => searchService.hybridSearch(ORG, 'manual'));
 
     expect(result.semanticAvailable).toBe(false);
     expect(result.keywordAvailable).toBe(true);
     expect(result.hits).toHaveLength(1);
     expect(result.hits[0].chunkId).toBe('chunk-1');
+    expect(result.hits[0].citation).toEqual({
+      citationId: 'doc-1:v3:0:abc123',
+      documentVersion: 3,
+      contentHash: 'abc123',
+      startOffset: 10,
+      endOffset: 36,
+      documentTruncated: false,
+      originalChunkCount: null,
+    });
   });
 
   it('quando embeddings falham mas textual sucede, mantém keywordAvailable: true e semanticAvailable: false sem derrubar a busca', async () => {
@@ -107,7 +126,7 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
       });
     });
 
-    const result = await searchService.hybridSearch(ORG, 'comercial');
+    const result = await asOrg(() => searchService.hybridSearch(ORG, 'comercial'));
 
     expect(result.semanticAvailable).toBe(false);
     expect(result.keywordAvailable).toBe(true);
@@ -121,6 +140,7 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
 
     (withRlsContext as any).mockImplementation(async (callback: any) => {
       const tx = {
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
         $queryRaw: vi.fn().mockImplementation((strings: TemplateStringsArray) => {
           const sql = strings.join('');
           if (sql.includes('DocumentChunk') && sql.includes('<=>')) {
@@ -143,7 +163,7 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
       return callback(tx);
     });
 
-    const result = await searchService.hybridSearch(ORG, 'sinistro de carga');
+    const result = await asOrg(() => searchService.hybridSearch(ORG, 'sinistro de carga'));
 
     expect(result.semanticAvailable).toBe(true);
     expect(result.keywordAvailable).toBe(false);
@@ -158,8 +178,58 @@ describe('SearchService — Busca Híbrida e Observabilidade de Falhas (DEBT-UX-
     // Textual também falha
     (withRlsContext as any).mockRejectedValue(new Error('PostgreSQL connection refused'));
 
-    await expect(searchService.hybridSearch(ORG, 'termo')).rejects.toThrow(
+    await expect(asOrg(() => searchService.hybridSearch(ORG, 'termo'))).rejects.toThrow(
       'Base de Conhecimento temporariamente indisponível: falha nas buscas semântica e textual.',
     );
+  });
+
+  it('fail-closed sem contexto de tenant: nenhuma query ou embedding é executado', async () => {
+    await expect(searchService.hybridSearch(ORG, 'manual')).rejects.toThrow(
+      'exige contexto de tenant ativo',
+    );
+    expect(withRlsContext).not.toHaveBeenCalled();
+    expect(generateEmbedding).not.toHaveBeenCalled();
+  });
+
+  it('fail-closed com contexto de outro tenant, mesmo com organizationId explícito', async () => {
+    await expect(
+      requestContext.run({ tenantId: 'outra-org' }, () =>
+        searchService.hybridSearch(ORG, 'manual'),
+      ),
+    ).rejects.toThrow('exige contexto de tenant ativo');
+    expect(withRlsContext).not.toHaveBeenCalled();
+    expect(generateEmbedding).not.toHaveBeenCalled();
+  });
+
+  it('gate de relevância descarta hit só semântico abaixo do cosseno mínimo', async () => {
+    (hasVectorSupport as any).mockResolvedValue(true);
+    (generateEmbedding as any).mockResolvedValue([0.1, 0.2, 0.3]);
+    (withRlsContext as any).mockImplementation(async (callback: any) =>
+      callback({
+        $executeRawUnsafe: vi.fn().mockResolvedValue(0),
+        $queryRaw: vi.fn().mockImplementation((strings: TemplateStringsArray) => {
+          const sql = strings.join('');
+          if (sql.includes('<=>')) {
+            return [
+              {
+                chunkId: 'chunk-irrelevante',
+                documentId: 'doc-1',
+                documentTitle: 'Documento distante',
+                content: 'Vizinho mais próximo, mas sem relevância suficiente',
+                chunkIndex: 0,
+                similarity: 0.4,
+              },
+            ];
+          }
+          return [];
+        }),
+      }),
+    );
+
+    const result = await asOrg(() => searchService.hybridSearch(ORG, 'pergunta sem relação'));
+
+    expect(result.semanticAvailable).toBe(true);
+    expect(result.keywordAvailable).toBe(true);
+    expect(result.hits).toEqual([]);
   });
 });

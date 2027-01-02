@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { HumanMessage } from '@langchain/core/messages';
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import mammoth from 'mammoth';
@@ -24,6 +25,15 @@ import { searchService } from './search.service.js';
 
 const router = Router();
 const writeRoles = requireRole(['ADMIN', 'GESTOR', 'CLOSER', 'SDR']);
+
+function idempotencyKeyFrom(req: Request): string | undefined {
+  const raw = req.header('Idempotency-Key')?.trim();
+  return raw && raw.length <= 200 ? raw : undefined;
+}
+
+function ingestionJobId(organizationId: string, key: string): string {
+  return `knowledge-${createHash('sha256').update(`${organizationId}\0${key}`).digest('hex')}`;
+}
 
 /**
  * Teto de tamanho do texto de um documento. O `express.json` já limita o corpo a 10mb; este limite
@@ -201,6 +211,22 @@ router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   }
 });
 
+/** GET /api/knowledge/citations/:citationId — resolve citação auditável do tenant. */
+router.get('/citations/:citationId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId } = (req as AuthRequest).user;
+    const result = await ingestionService.resolveCitation(
+      organizationId,
+      routeParam(req.params.citationId, 'citationId'),
+    );
+    const httpStatus =
+      result.status === 'current' ? 200 : result.status === 'invalid' ? 400 : result.status === 'not_found' ? 404 : 410;
+    res.status(httpStatus).json({ success: result.status === 'current', data: result });
+  } catch (error: any) {
+    next(error);
+  }
+});
+
 /** GET /api/knowledge/:id — documento completo, com o conteúdo. */
 router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -225,16 +251,22 @@ router.post(
     try {
       const { organizationId, id: userId } = (req as AuthRequest).user;
       const { title, content } = req.body as z.infer<typeof ingestTextSchema>;
+      const idempotencyKey = idempotencyKeyFrom(req);
 
       let result;
       if (knowledgeIngestionQueue && knowledgeIngestionQueueEvents) {
-        const job = await knowledgeIngestionQueue.add('ingest-text', {
-          organizationId,
-          title,
-          content,
-          sourceType: 'text',
-          createdBy: userId,
-        });
+        const job = await knowledgeIngestionQueue.add(
+          'ingest-text',
+          {
+            organizationId,
+            title,
+            content,
+            sourceType: 'text',
+            createdBy: userId,
+            idempotencyKey,
+          },
+          idempotencyKey ? { jobId: ingestionJobId(organizationId, idempotencyKey) } : undefined,
+        );
         result = await job.waitUntilFinished(knowledgeIngestionQueueEvents);
       } else {
         result = await ingestionService.ingestText({
@@ -243,6 +275,7 @@ router.post(
           content,
           sourceType: 'text',
           createdBy: userId,
+          idempotencyKey,
         });
       }
 
@@ -286,16 +319,22 @@ router.post(
         return;
       }
 
+      const idempotencyKey = idempotencyKeyFrom(req);
       let result;
       if (knowledgeIngestionQueue && knowledgeIngestionQueueEvents) {
-        const job = await knowledgeIngestionQueue.add('ingest-file', {
-          organizationId,
-          title: title?.trim() || stripExtension(fileName),
-          content,
-          sourceType: 'file',
-          sourceName: fileName,
-          createdBy: userId,
-        });
+        const job = await knowledgeIngestionQueue.add(
+          'ingest-file',
+          {
+            organizationId,
+            title: title?.trim() || stripExtension(fileName),
+            content,
+            sourceType: 'file',
+            sourceName: fileName,
+            createdBy: userId,
+            idempotencyKey,
+          },
+          idempotencyKey ? { jobId: ingestionJobId(organizationId, idempotencyKey) } : undefined,
+        );
         result = await job.waitUntilFinished(knowledgeIngestionQueueEvents);
       } else {
         result = await ingestionService.ingestText({
@@ -305,6 +344,7 @@ router.post(
           sourceType: 'file',
           sourceName: fileName,
           createdBy: userId,
+          idempotencyKey,
         });
       }
 
@@ -336,6 +376,7 @@ const updateSchema = z
   .object({
     title: z.string().trim().min(1).max(200).optional(),
     content: z.string().trim().min(1).max(MAX_CONTENT_CHARS).optional(),
+    expectedVersion: z.number().int().positive().optional(),
   })
   .refine((v) => v.title !== undefined || v.content !== undefined, {
     message: 'Informe ao menos título ou conteúdo.',
@@ -364,6 +405,18 @@ router.put(
     }
   },
 );
+
+/** POST /api/knowledge/repair-stale — repara em lote documentos stale/partial do tenant. */
+router.post('/repair-stale', writeRoles, async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { organizationId } = (req as AuthRequest).user;
+    const limit = Number((req.body as { limit?: unknown } | undefined)?.limit ?? 20);
+    const result = await ingestionService.repairStaleDocuments(organizationId, limit);
+    res.json({ success: true, data: result });
+  } catch (error: any) {
+    next(error);
+  }
+});
 
 /** POST /api/knowledge/:id/reembed — regera vetores que faltaram na ingestão. */
 router.post('/:id/reembed', writeRoles, async (req: Request, res: Response, next: NextFunction) => {

@@ -1,25 +1,25 @@
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { logger } from '../logger.js';
+import {
+  EMBEDDING_DIMENSIONS,
+  getEmbeddingIdentity,
+  type EmbeddingIdentity,
+} from './embedding-identity.js';
 
 /**
- * Embeddings gerados localmente, sem chave de API e sem chamada de rede.
- *
- * Por que local: as duas rotas externas do projeto falharam em produção de desenvolvimento — o
- * proxy LiteLLM fora do ar e a GEMINI_API_KEY com a Generative Language API bloqueada por
- * restrição do projeto Google. Rodar o modelo aqui elimina essa classe de falha e, num CRM, tem o
- * ganho de que o conteúdo dos documentos nunca sai da infraestrutura.
- *
- * Modelo: multilingual-e5-base — 768 dimensões, exatamente o que a coluna `vector(768)` espera,
- * então trocar de provedor não exigiu migration.
+ * Embeddings locais/TEI. O conteúdo não sai da infraestrutura no caminho local; no TEI, vai
+ * apenas ao serviço configurado pelo operador. Modelo/provedor fazem parte da identidade do
+ * espaço vetorial (embedding-identity.ts): falha de TEI NÃO cai silenciosamente para outro
+ * modelo, porque isso misturaria vetores incompatíveis sob a mesma proveniência.
  */
-
-/** O e5 foi treinado com estes prefixos; sem eles a qualidade da recuperação cai bastante. */
 export type EmbeddingKind = 'query' | 'passage';
+export { EMBEDDING_DIMENSIONS };
 
-const MODEL_ID = process.env.LOCAL_EMBEDDING_MODEL || 'Xenova/multilingual-e5-base';
-
-/** Dimensão esperada. Serve de guarda: se o modelo mudar e não bater, falha alto em vez de gravar lixo. */
-export const EMBEDDING_DIMENSIONS = 768;
+const MAX_EMBEDDING_INPUT_CHARS = 100_000;
+const EMBEDDING_CACHE_MAX_SIZE = 500;
+const EMBEDDING_CACHE_TTL_MS = 15 * 60 * 1000;
+const TEI_TIMEOUT_MS = 15_000;
 
 type FeatureExtractor = (
   text: string,
@@ -27,109 +27,164 @@ type FeatureExtractor = (
 ) => Promise<{ data: Float32Array | number[] }>;
 
 let carregando: Promise<FeatureExtractor> | null = null;
+let carregandoModel: string | null = null;
 
-/**
- * Carrega o modelo uma única vez por processo.
- *
- * A primeira chamada baixa ~400 MB e leva dezenas de segundos; as seguintes usam o cache em disco
- * e sobem em poucos segundos. Por isso o carregamento é preguiçoso — subir o servidor não deve
- * esperar por um modelo que talvez ninguém use naquela execução.
- */
-function obterExtrator(): Promise<FeatureExtractor> {
-  if (carregando) return carregando;
+function obterExtrator(model: string): Promise<FeatureExtractor> {
+  if (carregando && carregandoModel === model) return carregando;
 
+  carregandoModel = model;
   carregando = (async () => {
     const t0 = Date.now();
     const { pipeline, env } = await import('@xenova/transformers');
-
-    // Sem isso o Transformers.js procura o modelo em disco antes de buscar no Hub e polui o log.
     env.allowLocalModels = false;
-    // Cache fora de node_modules: um `npm ci` não deve forçar novo download de 400 MB.
     env.cacheDir =
       process.env.LOCAL_EMBEDDING_CACHE || path.resolve(process.cwd(), '.cache/models');
 
     logger.info(
-      { model: MODEL_ID },
+      { model },
       'Carregando modelo de embeddings local (primeira vez baixa ~400 MB)',
     );
-    const extrator = (await pipeline(
-      'feature-extraction',
-      MODEL_ID,
-    )) as unknown as FeatureExtractor;
-    logger.info({ model: MODEL_ID, ms: Date.now() - t0 }, 'Modelo de embeddings local pronto');
+    const revision = process.env.LOCAL_EMBEDDING_REVISION?.trim();
+    const extrator = (await pipeline('feature-extraction', model, {
+      ...(revision ? { revision } : {}),
+    })) as unknown as FeatureExtractor;
+    logger.info({ model, ms: Date.now() - t0 }, 'Modelo de embeddings local pronto');
     return extrator;
   })();
 
-  // Falha no carregamento não pode envenenar o cache: sem isto, um erro transitório de rede
-  // deixaria a promise rejeitada memorizada e nenhuma tentativa futura funcionaria.
   carregando.catch(() => {
-    carregando = null;
+    if (carregandoModel === model) {
+      carregando = null;
+      carregandoModel = null;
+    }
   });
 
   return carregando;
 }
 
-const EMBEDDING_CACHE_MAX_SIZE = 500;
-const embeddingCache = new Map<string, number[]>();
+interface CacheEntry {
+  vector: number[];
+  expiresAt: number;
+}
+
+// Chave é hash (nunca texto bruto de documento), com TTL e LRU real: hit renova recência,
+// cópia defensiva em toda leitura/escrita.
+const embeddingCache = new Map<string, CacheEntry>();
+
+function cacheKey(identity: EmbeddingIdentity, kind: EmbeddingKind, text: string): string {
+  return createHash('sha256')
+    .update(`${identity.provider}\0${identity.model}\0${identity.version}\0${kind}\0${text}`)
+    .digest('hex');
+}
+
+function cacheGet(key: string): number[] | null {
+  const entry = embeddingCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    embeddingCache.delete(key);
+    return null;
+  }
+  embeddingCache.delete(key);
+  embeddingCache.set(key, entry);
+  return [...entry.vector];
+}
+
+function cacheSet(key: string, vector: number[]): void {
+  embeddingCache.delete(key);
+  while (embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
+    const oldestKey = embeddingCache.keys().next().value;
+    if (!oldestKey) break;
+    embeddingCache.delete(oldestKey);
+  }
+  embeddingCache.set(key, {
+    vector: [...vector],
+    expiresAt: Date.now() + EMBEDDING_CACHE_TTL_MS,
+  });
+}
+
+function validateVector(vector: unknown, source: string): number[] {
+  if (
+    !Array.isArray(vector) ||
+    vector.length !== EMBEDDING_DIMENSIONS ||
+    !vector.every(Number.isFinite)
+  ) {
+    throw new Error(
+      `${source} devolveu embedding inválido: esperado ${EMBEDDING_DIMENSIONS} dimensões finitas.`,
+    );
+  }
+  return [...vector];
+}
+
+async function embedViaTei(
+  identity: EmbeddingIdentity,
+  text: string,
+  kind: EmbeddingKind,
+): Promise<number[]> {
+  const baseUrl = process.env.TEI_BASE_URL?.trim().replace(/\/+$/, '');
+  if (!baseUrl) throw new Error('TEI_BASE_URL não configurada para o provedor TEI.');
+  const apiKey = process.env.TEI_API_KEY?.trim();
+  const response = await fetch(`${baseUrl}/embed`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    },
+    body: JSON.stringify({ inputs: `${kind}: ${text}` }),
+    signal: AbortSignal.timeout(TEI_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw new Error(`TEI falhou ao gerar embedding (HTTP ${response.status}).`);
+  }
+  const data = (await response.json()) as unknown;
+  const vector = Array.isArray(data) ? data[0] : undefined;
+  return validateVector(vector, `TEI (${identity.model})`);
+}
 
 /** Gera o vetor de um texto. `kind` define o prefixo exigido pelo e5. */
 export async function embedLocal(text: string, kind: EmbeddingKind = 'passage'): Promise<number[]> {
   const normalizado = text.trim();
   if (!normalizado) throw new Error('O texto do embedding não pode ser vazio.');
-
-  const cacheKey = `${kind}:${normalizado}`;
-  const cached = embeddingCache.get(cacheKey);
-  if (cached) {
-    return [...cached];
+  if (normalizado.length > MAX_EMBEDDING_INPUT_CHARS) {
+    throw new Error(`O texto do embedding excede ${MAX_EMBEDDING_INPUT_CHARS} caracteres.`);
   }
 
-  // Suporte ao TEI (Text Embeddings Inference - open-source engine de altíssima performance)
-  if (process.env.TEI_BASE_URL) {
-    try {
-      const teiUrl = process.env.TEI_BASE_URL.replace(/\/+$/, '');
-      const res = await fetch(`${teiUrl}/embed`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inputs: `${kind}: ${normalizado}` }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as number[][];
-        if (data?.[0] && data[0].length === EMBEDDING_DIMENSIONS) {
-          embeddingCache.set(cacheKey, data[0]);
-          return data[0];
-        }
-      }
-    } catch {
-      // Fallback transparente para o pipeline transformers local
-    }
+  const identity = getEmbeddingIdentity();
+  if (identity.provider === 'gateway') {
+    throw new Error('embedLocal chamado com EMBEDDINGS_PROVIDER=gateway.');
   }
 
-  const extrator = await obterExtrator();
-  const saida = await extrator(`${kind}: ${normalizado}`, { pooling: 'mean', normalize: true });
-  const vetor = Array.from(saida.data as ArrayLike<number>);
+  const key = cacheKey(identity, kind, normalizado);
+  const cached = cacheGet(key);
+  if (cached) return cached;
 
-  if (vetor.length !== EMBEDDING_DIMENSIONS) {
-    throw new Error(
-      `O modelo ${MODEL_ID} devolveu ${vetor.length} dimensões, mas a coluna espera ${EMBEDDING_DIMENSIONS}.`,
+  let vetor: number[];
+  if (identity.provider === 'tei') {
+    vetor = await embedViaTei(identity, normalizado, kind);
+  } else {
+    const extrator = await obterExtrator(identity.model);
+    const saida = await extrator(`${kind}: ${normalizado}`, {
+      pooling: 'mean',
+      normalize: true,
+    });
+    vetor = validateVector(
+      Array.from(saida.data as ArrayLike<number>),
+      `Modelo local ${identity.model}`,
     );
   }
-  if (!vetor.every(Number.isFinite)) {
-    throw new Error('O modelo devolveu um embedding com valores inválidos.');
-  }
 
-  if (embeddingCache.size >= EMBEDDING_CACHE_MAX_SIZE) {
-    const oldestKey = embeddingCache.keys().next().value;
-    if (oldestKey) embeddingCache.delete(oldestKey);
-  }
-  embeddingCache.set(cacheKey, vetor);
-
-  return vetor;
+  cacheSet(key, vetor);
+  return [...vetor];
 }
 
 /** Usado nos testes para reiniciar o estado do carregamento. */
 export function resetLocalEmbeddings(): void {
   carregando = null;
+  carregandoModel = null;
   embeddingCache.clear();
 }
 
-export const LOCAL_EMBEDDING_MODEL_ID = MODEL_ID;
+export const LOCAL_EMBEDDING_MODEL_ID = getEmbeddingIdentity({
+  ...process.env,
+  EMBEDDINGS_PROVIDER: 'local',
+  TEI_BASE_URL: undefined,
+}).model;
