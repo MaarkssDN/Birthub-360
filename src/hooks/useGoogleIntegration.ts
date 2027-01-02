@@ -34,9 +34,13 @@ export function useGoogleIntegration() {
           const eventsData = await eventsRes.json();
           if (eventsData.success) setUpcomingEvents(eventsData.data);
         }
+      } else {
+        // Erro HTTP/!success não pode virar "desconectado" silencioso (B-09).
+        toast.error(data.error || 'Não foi possível carregar o status do Google.');
       }
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Failed to fetch Google status');
+      toast.error('Não foi possível carregar o status do Google.');
     }
   }, []);
 
@@ -82,15 +86,23 @@ export function useGoogleIntegration() {
   const handleGoogleDisconnect = async () => {
     setGoogleLoading(true);
     try {
-      await fetch('/api/google/disconnect', { method: 'POST' });
+      const res = await fetch('/api/google/disconnect', { method: 'POST' });
+      const data = await res.json().catch(() => null);
+      // Só limpa o estado após confirmação: erro HTTP não lança no fetch e antes
+      // a tela mostrava desconectado com os tokens ainda válidos (B-09).
+      if (!res.ok || data?.success === false) {
+        throw new Error(data?.error || 'Não foi possível desconectar o Google.');
+      }
       setGoogleConnected(false);
       setGoogleEmail(null);
       setUpcomingEvents([]);
       setHasCalendarWriteScope(false);
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Failed to disconnect Google');
+      toast.error(error?.message || 'Não foi possível desconectar o Google.');
+    } finally {
+      setGoogleLoading(false);
     }
-    setGoogleLoading(false);
   };
 
   return {

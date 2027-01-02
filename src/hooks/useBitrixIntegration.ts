@@ -36,9 +36,13 @@ export function useBitrixIntegration() {
         setSelectedBitrixConnectionId((prev) =>
           prev && connections.some((c) => c.id === prev) ? prev : (connections[0]?.id ?? null),
         );
+      } else {
+        // Lista vazia por erro não pode parecer "nenhuma conexão" (B-09).
+        toast.error(data.error || 'Não foi possível carregar as conexões do Bitrix24.');
       }
     } catch (error: any) {
       clientLogger.error({ err: error }, 'Failed to fetch Bitrix24 connections');
+      toast.error('Não foi possível carregar as conexões do Bitrix24.');
     }
   }, []);
 
