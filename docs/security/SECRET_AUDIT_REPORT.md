@@ -17,3 +17,24 @@
 ## 3. Gitleaks e CI Scanning
 - O gate `Central Birth Hub 360 / secret scan` encontra-se com status **PASS** (100% verde) nas execuções de CI.
 - As regras de detecção de segredos estão ativas em `.gitleaks.toml`.
+
+
+## Atualizacao 2027-01-02 (Safira 98, card 9 specs segredos)
+
+Somente presenca/validade por booleano; nenhum valor reproduzido.
+
+- Card 1 mergeado: PR #1431, merge 4082c563 — placeholders
+  OLLAMA_API_KEY/TYPESENSE_API_KEY normalizados para vazio e 5 nomes
+  duplicados removidos do .env.example (220 nomes unicos).
+- Card 2 mergeado: PR #1443, merge 44e068d7 — 19 nomes segredo-like
+  do inventario catalogados no .env.example com valor vazio.
+- Secret scan, Semgrep e trivy verdes nos heads finais dos dois
+  veiculos; scanner intacto, sem waiver novo.
+- Specs vigentes: SECRET_ROTATION_POLICY.md, ROTACAO_SEGREDOS.md,
+  INVENTARIO_FONTES_SEGREDO.md, SECRETS_MANAGER_MIGRATION.md,
+  INFISICAL_SECRET_ZERO_SPEC.md.
+- Pendente G7 Marcelo: ativacao Infisical, migracao de segredo real,
+  rotacao secret-zero, BYOK producao. Custodia: Marcelo + Safira 98.
+- Cards restantes: 3 SONAR_HOST_URL, 4 custodia secret-zero,
+  5 backup/restore sintetico, 6 projetos/identidade maquina,
+  7 BYOK desenho, 8 rotacao dual-key sintetica, 10 gate inventario CI.
