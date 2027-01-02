@@ -53,6 +53,7 @@ export interface PushRegistrationDeps {
 }
 
 const TOKEN_STORAGE_KEY = 'birthhub360:push-device-token';
+const REGISTRATION_TIMEOUT_MS = 15_000;
 
 function nativePlatform(raw: string): PushPlatform | null {
   return raw === 'android' || raw === 'ios' ? raw : null;
@@ -81,34 +82,43 @@ export async function initPushRegistration(
     return { status: 'permission_denied', platform };
   }
 
+  // Listeners instalados ANTES de register() e aguardados: com `void`, um
+  // evento rapido da bridge nativa pode disparar antes do listener existir
+  // e o outcome nunca resolve. Timeout fecha o caso sem evento (sem FCM).
+  let settle!: (status: PushRegistrationStatus) => void;
   const outcome = new Promise<PushRegistrationStatus>((resolve) => {
-    void deps.plugin.addListener('registration', (token) => {
-      const previousToken = deps.storage.getItem(TOKEN_STORAGE_KEY) ?? undefined;
-      void deps.api
-        .register({
-          platform,
-          token: token.value,
-          ...(previousToken && previousToken !== token.value ? { previousToken } : {}),
-        })
-        .then(() => {
-          deps.storage.setItem(TOKEN_STORAGE_KEY, token.value);
-          resolve('registered');
-        })
-        .catch(() => resolve('registration_error'));
-    });
-    void deps.plugin.addListener('registrationError', () => resolve('registration_error'));
+    settle = resolve;
   });
-
-  await deps.plugin.addListener('pushNotificationActionPerformed', (action) => {
-    deps.navigate(pushActionRoute(action.notification.data));
-  });
-
+  const timer = setTimeout(() => settle('registration_error'), REGISTRATION_TIMEOUT_MS);
   try {
+    await Promise.all([
+      deps.plugin.addListener('registration', (token) => {
+        const previousToken = deps.storage.getItem(TOKEN_STORAGE_KEY) ?? undefined;
+        void deps.api
+          .register({
+            platform,
+            token: token.value,
+            ...(previousToken && previousToken !== token.value ? { previousToken } : {}),
+          })
+          .then(() => {
+            deps.storage.setItem(TOKEN_STORAGE_KEY, token.value);
+            settle('registered');
+          })
+          .catch(() => settle('registration_error'));
+      }),
+      deps.plugin.addListener('registrationError', () => settle('registration_error')),
+      deps.plugin.addListener('pushNotificationActionPerformed', (action) => {
+        deps.navigate(pushActionRoute(action.notification.data));
+      }),
+    ]);
     await deps.plugin.register();
   } catch {
+    clearTimeout(timer);
     return { status: 'registration_error', platform };
   }
-  return { status: await outcome, platform };
+  const status = await outcome;
+  clearTimeout(timer);
+  return { status, platform };
 }
 
 /** Desregistra o aparelho desta conta (logout em aparelho compartilhado). */
@@ -130,7 +140,14 @@ export async function unregisterPushDevice(
  * Entrada real: carrega o plugin nativo sob demanda (fora do bundle web) e
  * navega pela rota interna validada. Chamador: sessão autenticada no app.
  */
-export async function initNativePushRegistration(): Promise<PushRegistrationResult> {
+let nativeInitInFlight: Promise<PushRegistrationResult> | null = null;
+
+export function initNativePushRegistration(): Promise<PushRegistrationResult> {
+  nativeInitInFlight ??= initNativePushRegistrationOnce();
+  return nativeInitInFlight;
+}
+
+async function initNativePushRegistrationOnce(): Promise<PushRegistrationResult> {
   const [{ Capacitor }, { PushNotifications }] = await Promise.all([
     import('@capacitor/core'),
     import('@capacitor/push-notifications'),
