@@ -43,6 +43,28 @@ const BITRIX_MIN_INTERVAL_MS =
     : 500;
 
 const lastRequestAtByWebhook = new Map<string, number>();
+
+// A webhookUrl contém o token do portal: nunca é chave de mapa/cache em memória (dump de
+// heap/log vazaria a credencial). Chave = hash não-criptográfico cyrb53 duplo da URL (só
+// identidade de pacing/circuit em memória, não é armazenamento de senha — CodeQL barra
+// hash rápido de credencial); mesmo pacing/circuit por conexão.
+function webhookKey(webhookUrl: string): string {
+  const cyrb53 = (seed: number): number => {
+    let h1 = 0xdeadbeef ^ seed;
+    let h2 = 0x41c6ce57 ^ seed;
+    // Teto constante: URL gigante não vira loop sem bound (CodeQL loop-bound).
+    const limit = Math.min(webhookUrl.length, 4096);
+    for (let i = 0; i < limit; i++) {
+      const ch = webhookUrl.charCodeAt(i);
+      h1 = Math.imul(h1 ^ ch, 2654435761);
+      h2 = Math.imul(h2 ^ ch, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+  };
+  return `${cyrb53(0).toString(36)}.${cyrb53(1).toString(36)}`;
+}
 const paceQueueByWebhook = new Map<string, Promise<void>>();
 
 /**
@@ -54,16 +76,17 @@ const paceQueueByWebhook = new Map<string, Promise<void>>();
  */
 function paceBitrixRequest(webhookUrl: string, signal?: AbortSignal): Promise<void> {
   if (BITRIX_MIN_INTERVAL_MS <= 0) return Promise.resolve();
-  const queued = (paceQueueByWebhook.get(webhookUrl) ?? Promise.resolve()).then(async () => {
-    const elapsed = Date.now() - (lastRequestAtByWebhook.get(webhookUrl) ?? 0);
+  const key = webhookKey(webhookUrl);
+  const queued = (paceQueueByWebhook.get(key) ?? Promise.resolve()).then(async () => {
+    const elapsed = Date.now() - (lastRequestAtByWebhook.get(key) ?? 0);
     const waitMs = BITRIX_MIN_INTERVAL_MS - elapsed;
     if (waitMs > 0) await sleepUnlessAborted(waitMs, signal);
-    lastRequestAtByWebhook.set(webhookUrl, Date.now());
+    lastRequestAtByWebhook.set(key, Date.now());
   });
   // `.catch` na cópia guardada na fila: uma rejeição inesperada do pacing não pode travar a fila
   // para sempre — a promise devolvida ao chamador (`queued`) ainda propaga o erro normalmente.
   paceQueueByWebhook.set(
-    webhookUrl,
+    key,
     queued.catch(() => {}),
   );
   return queued;
@@ -446,16 +469,17 @@ export function __resetBitrixCircuitBreakerForTests(): void {
 }
 
 function isCircuitOpen(webhookUrl: string): boolean {
-  const state = circuitState.get(webhookUrl);
+  const state = circuitState.get(webhookKey(webhookUrl));
   return !!state && Date.now() < state.openUntil;
 }
 
 function recordCircuitSuccess(webhookUrl: string): void {
-  circuitState.delete(webhookUrl);
+  circuitState.delete(webhookKey(webhookUrl));
 }
 
 function recordCircuitFailure(webhookUrl: string): void {
-  const state = circuitState.get(webhookUrl) ?? { consecutiveFailures: 0, openUntil: 0 };
+  const key = webhookKey(webhookUrl);
+  const state = circuitState.get(key) ?? { consecutiveFailures: 0, openUntil: 0 };
   state.consecutiveFailures += 1;
   if (state.consecutiveFailures >= CIRCUIT_FAILURE_THRESHOLD) {
     state.openUntil = Date.now() + CIRCUIT_COOLDOWN_MS;
@@ -468,7 +492,7 @@ function recordCircuitFailure(webhookUrl: string): void {
       '[bitrix] Circuit breaker ABERTO — falhas consecutivas sustentadas nesta conexão; chamadas seguintes falharão rápido até o cooldown expirar',
     );
   }
-  circuitState.set(webhookUrl, state);
+  circuitState.set(key, state);
 }
 
 /** Erro do circuit breaker aberto — mesmo formato (AppError) que uma falha real do Bitrix24, para não quebrar o contrato de quem chama `callBitrix`. */
@@ -595,17 +619,18 @@ export async function callBitrix<T>(
   );
 }
 
-let statusLabelCache: { webhookUrl: string; labels: Map<string, string> } | null = null;
+let statusLabelCache: { webhookKey: string; labels: Map<string, string> } | null = null;
 
 /** ID → nome de exibição de cada etapa (inclui as etapas customizadas do cliente, ex: "Novo Lead (Distribuidoras)"). */
 export async function getStatusLabels(webhookUrl: string): Promise<Map<string, string>> {
-  if (statusLabelCache?.webhookUrl === webhookUrl) return statusLabelCache.labels;
+  const key = webhookKey(webhookUrl);
+  if (statusLabelCache?.webhookKey === key) return statusLabelCache.labels;
   const data = await callBitrix<{ result: Array<{ STATUS_ID: string; NAME: string }> }>(
     webhookUrl,
     'crm.status.list',
     { filter: { ENTITY_ID: 'STATUS' } },
   );
   const labels = new Map(data.result.map((s) => [s.STATUS_ID, s.NAME]));
-  statusLabelCache = { webhookUrl, labels };
+  statusLabelCache = { webhookKey: key, labels };
   return labels;
 }
