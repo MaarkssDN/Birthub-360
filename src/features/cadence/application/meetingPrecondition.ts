@@ -25,8 +25,7 @@ export interface ScheduledMeetingSnapshot {
   scheduledStart?: Date | string | null;
 }
 
-const MEETING_VARIABLE_PATTERN =
-  /\{\{\s*(meeting_url|meeting_time)\s*(\|[^}]*)?\}\}/g;
+const MEETING_VARIABLE_PATTERN = /\{\{\s*(meeting_url|meeting_time)\s*(\|[^}]*)?\}\}/g;
 
 /**
  * Variáveis de reunião exigidas pelos toques, sem fallback `| default:`.
