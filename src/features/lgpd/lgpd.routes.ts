@@ -1,5 +1,8 @@
 import { type NextFunction, type Request, type Response, Router } from 'express';
 import { AuditService } from '../../lib/audit/audit.service.js';
+import { prisma } from '../../lib/prisma.js';
+import { requestContext } from '../../lib/async-context.js';
+import { suggestPrivacySlug, validatePrivacySlug } from './privacySlug.js';
 import { clampQueryLimit } from '../../shared/http/queryLimit.js';
 import { routeParam } from '../../shared/http/routeParams.js';
 import type { AuthRequest } from '../../shared/middlewares/authenticateToken.js';
@@ -7,6 +10,14 @@ import { requireRole } from '../../shared/middlewares/requireRole.js';
 import { lgpdService } from './lgpd.service.js';
 
 export const lgpdRouter = Router();
+
+// Bypass escopado só no lookup de colisão de slug (B2 Pietro): a policy de
+// Organization só enxerga a própria linha; select mínimo, sem revelar a dona.
+async function findOrganizationIdByPrivacySlug(slug: string): Promise<{ id: string } | null> {
+  return requestContext.run({ bypassRls: true }, () =>
+    prisma.organization.findUnique({ where: { privacySlug: slug }, select: { id: true } }),
+  );
+}
 
 // Exclusão / Anonimização de Titular (LGPD Art. 18) — irreversível, por isso exige um papel
 // mínimo (ADMIN/GESTOR), mesmo padrão de src/features/commercial-intelligence/routes/
@@ -209,3 +220,131 @@ lgpdRouter.post(
     })().catch(next);
   },
 );
+
+// Dossiê do próprio operador autenticado (DSR Fatia 1): sessão já prova a
+// identidade; devolve só os dados de conta do próprio usuário, escopados à
+// org da sessão. Id de outro usuário/org nunca é aceito do cliente.
+lgpdRouter.get('/me', (req: Request, res: Response, next: NextFunction): void => {
+  (async () => {
+    const { organizationId, id: actorId } = (req as AuthRequest).user;
+    const me = await prisma.user.findFirst({
+      where: { id: actorId, organizationId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        emailVerified: true,
+        createdAt: true,
+        updatedAt: true,
+        organization: { select: { id: true, name: true, privacySlug: true } },
+      },
+    });
+    if (!me) {
+      res.status(404).json({ success: false, error: 'not_found' });
+      return;
+    }
+    await AuditService.log({
+      action: 'READ',
+      entity: 'LGPD_OPERATOR_SELF',
+      entityId: actorId,
+      actorId,
+      tenantId: organizationId,
+      ipAddress: req.ip,
+    });
+    res.json({ success: true, data: me });
+  })().catch(next);
+});
+
+// ADMIN define o slug público de privacidade da própria org (Fatia 1).
+// Imutável após o primeiro pedido DSR da org; colisão com outra org = 409.
+lgpdRouter.patch('/privacy-slug', requireRole(['ADMIN']), (req: Request, res: Response, next: NextFunction): void => {
+  (async () => {
+    const { organizationId, id: actorId } = (req as AuthRequest).user;
+    const validated = validatePrivacySlug((req.body as { slug?: unknown })?.slug);
+    if (!validated.ok) {
+      res.status(400).json({ success: false, error: 'invalid_slug', reason: validated.reason });
+      return;
+    }
+    const existingRequests = await prisma.dataSubjectRequest.count({ where: { organizationId } });
+    if (existingRequests > 0) {
+      res.status(409).json({ success: false, error: 'slug_immutable_after_first_request' });
+      return;
+    }
+    const taken = await findOrganizationIdByPrivacySlug(validated.slug);
+    if (taken && taken.id !== organizationId) {
+      res.status(409).json({ success: false, error: 'slug_taken' });
+      return;
+    }
+    let org;
+    try {
+      org = await prisma.organization.update({
+        where: { id: organizationId },
+        data: { privacySlug: validated.slug },
+        select: { id: true, privacySlug: true },
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === 'P2002') {
+        res.status(409).json({ success: false, error: 'slug_taken' });
+        return;
+      }
+      throw error;
+    }
+    await AuditService.log({
+      action: 'UPDATE',
+      entity: 'LGPD_PRIVACY_SLUG',
+      entityId: organizationId,
+      actorId,
+      tenantId: organizationId,
+      ipAddress: req.ip,
+      afterState: { privacySlug: org.privacySlug },
+    });
+    res.json({ success: true, data: org });
+  })().catch(next);
+});
+
+// Leitura do slug da própria org para ADMIN/GESTOR, com flag de imutabilidade.
+lgpdRouter.get('/privacy-slug', requireRole(['ADMIN', 'GESTOR']), (req: Request, res: Response, next: NextFunction): void => {
+  (async () => {
+    const { organizationId } = (req as AuthRequest).user;
+    const org = await prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { id: true, privacySlug: true },
+    });
+    if (!org) {
+      res.status(404).json({ success: false, error: 'not_found' });
+      return;
+    }
+    const requests = await prisma.dataSubjectRequest.count({ where: { organizationId } });
+    res.json({ success: true, data: { ...org, immutable: requests > 0 } });
+  })().catch(next);
+});
+
+// Checagem de disponibilidade do slug para ADMIN, sem revelar a org dona.
+lgpdRouter.post('/privacy-slug/check', requireRole(['ADMIN']), (req: Request, res: Response, next: NextFunction): void => {
+  (async () => {
+    const { organizationId } = (req as AuthRequest).user;
+    const validated = validatePrivacySlug((req.body as { slug?: unknown })?.slug);
+    if (!validated.ok) {
+      res.json({ success: true, data: { available: false, reason: validated.reason } });
+      return;
+    }
+    const taken = await findOrganizationIdByPrivacySlug(validated.slug);
+    res.json({
+      success: true,
+      data: { slug: validated.slug, available: !taken || taken.id === organizationId },
+    });
+  })().catch(next);
+});
+
+// Sugestão de slug a partir do nome da própria org, para ADMIN.
+lgpdRouter.get('/privacy-slug/suggest', requireRole(['ADMIN']), (req: Request, res: Response, next: NextFunction): void => {
+  (async () => {
+    const { organizationId } = (req as AuthRequest).user;
+    const org = await prisma.organization.findUnique({
+      where: { id: organizationId },
+      select: { name: true, privacySlug: true },
+    });
+    res.json({ success: true, data: { suggestion: org ? suggestPrivacySlug(org.name) : null, current: org?.privacySlug ?? null } });
+  })().catch(next);
+});
