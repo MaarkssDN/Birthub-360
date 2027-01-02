@@ -120,7 +120,7 @@ export class AudioRecordingService {
    * Inicia a gravação de áudio da reunião.
    */
   public async startRecording(options?: AudioRecordingOptions): Promise<void> {
-    if (this.state === 'recording') {
+    if (this.state === 'recording' || this.state === 'paused') {
       return;
     }
 
@@ -257,7 +257,7 @@ export class AudioRecordingService {
     if (this.state === 'paused') {
       return this.pausedTime - this.startTime - this.totalPausedDuration;
     }
-    if (this.state === 'recording') {
+    if (this.state === 'recording' || this.state === 'paused') {
       return Date.now() - this.startTime - this.totalPausedDuration;
     }
     return 0;
