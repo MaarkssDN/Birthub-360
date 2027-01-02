@@ -60,7 +60,7 @@ export async function analyzeOrgWinLoss(
     include: {
       whatsAppMessages: {
         select: { body: true, direction: true },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { receivedAt: 'desc' },
         take: 20,
       },
       timeline: {

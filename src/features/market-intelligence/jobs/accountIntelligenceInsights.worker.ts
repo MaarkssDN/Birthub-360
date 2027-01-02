@@ -356,7 +356,9 @@ export async function scanAndGenerateAccountInsights(
             cutoff: new Date(now.getTime() - 7 * 24 * 3600000),
           },
         ];
-        const companies: EconomicGroupCompanyInputExtended[] = [];
+        const companies: Array<
+          EconomicGroupCompanyInputExtended & { lookalikeScore: number | null }
+        > = [];
         for (const tier of tiers) {
           if (companies.length >= takeLimit) break;
           const tierCompanies = await prisma.company.findMany({
