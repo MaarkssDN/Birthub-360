@@ -14,6 +14,21 @@ const clients = new Set<{ id: string; orgId: string; res: Response }>();
  */
 const MAX_SSE_BUFFERED_BYTES = 1024 * 1024; // 1 MiB
 
+/**
+ * Dedup + replay (68 PACO, auditoria SSE 2027-01-01): antes o frame era só `data:`,
+ * sem `id:`, sem buffer e sem dedup — emissão repetida duplicava o toast e evento
+ * emitido durante queda/reconexão se perdia (Last-Event-ID ignorado).
+ * Agora: id monotônico por org no frame, buffer circular curto por org para replay
+ * via Last-Event-ID e dedup de emissão repetida em janela curta.
+ */
+const REPLAY_BUFFER_MAX = 100;
+const REPLAY_TTL_MS = 5 * 60 * 1000;
+const DEDUP_WINDOW_MS = 60 * 1000;
+
+const seqByOrg = new Map<string, number>();
+const replayByOrg = new Map<string, Array<{ id: number; frame: string; at: number }>>();
+const dedupSeen = new Map<string, number>();
+
 type AppNotification =
   | {
       type: 'voice-qualified';
@@ -29,8 +44,33 @@ type AppNotification =
       fit?: { score: number; temperature: string };
     };
 
+function dedupKey(payload: AppNotification): string {
+  const entityId = payload.type === 'voice-qualified' ? payload.leadId : payload.companyId;
+  return `${payload.type}|${payload.organizationId}|${entityId}|${payload.message}`;
+}
+
 function deliverLocally(payload: AppNotification) {
-  const frame = `data: ${JSON.stringify(payload)}\n\n`;
+  const now = Date.now();
+
+  const key = dedupKey(payload);
+  const seenAt = dedupSeen.get(key);
+  if (seenAt !== undefined && now - seenAt < DEDUP_WINDOW_MS) return;
+  dedupSeen.set(key, now);
+  for (const [k, at] of dedupSeen) {
+    if (now - at >= DEDUP_WINDOW_MS) dedupSeen.delete(k);
+  }
+
+  const id = (seqByOrg.get(payload.organizationId) ?? 0) + 1;
+  seqByOrg.set(payload.organizationId, id);
+  const frame = `id: ${id}\ndata: ${JSON.stringify(payload)}\n\n`;
+
+  const buffer = replayByOrg.get(payload.organizationId) ?? [];
+  buffer.push({ id, frame, at: now });
+  while (buffer.length > REPLAY_BUFFER_MAX || (buffer[0] && now - buffer[0].at > REPLAY_TTL_MS)) {
+    buffer.shift();
+  }
+  replayByOrg.set(payload.organizationId, buffer);
+
   for (const client of clients) {
     if (client.orgId !== payload.organizationId) continue;
     if (client.res.writableLength > MAX_SSE_BUFFERED_BYTES) {
@@ -87,6 +127,20 @@ export const sseService = {
     const clientId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const client = { id: clientId, orgId: organizationId, res };
     clients.add(client);
+
+    res.write('retry: 3000\n\n');
+
+    // Replay do delta perdido na desconexão: só frames da própria org com id
+    // maior que o Last-Event-ID enviado pelo EventSource na reconexão.
+    const lastEventId = Number(req.headers?.['last-event-id']);
+    if (Number.isFinite(lastEventId) && lastEventId > 0) {
+      const now = Date.now();
+      for (const entry of replayByOrg.get(organizationId) ?? []) {
+        if (entry.id > lastEventId && now - entry.at <= REPLAY_TTL_MS) {
+          res.write(entry.frame);
+        }
+      }
+    }
 
     // Heartbeat `: ping` a cada 25s: impede que proxies/load balancers deem a
     // conexão ociosa e a derrubem (timeout típico de 30–60s). O cleanup do timer
@@ -178,6 +232,9 @@ export const sseService = {
       }
     }
     clients.clear();
+    seqByOrg.clear();
+    replayByOrg.clear();
+    dedupSeen.clear();
 
     if (subscriber) {
       try {
