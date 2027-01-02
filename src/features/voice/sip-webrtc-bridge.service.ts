@@ -64,6 +64,13 @@ export class SipWebRtcBridgeService {
       throw new AppError('Dados de chamada SIP/3CX incompletos para handshake.', 400);
     }
 
+    // Sessão ativa não pode ser sobrescrita: re-handshake com o mesmo
+    // sessionId orfanaria a chamada anterior (audioBridge/transcrição/
+    // comandos perdidos) e permitiria troca de tenant na mesma sessão.
+    if (this.activeSessions.has(sessionId)) {
+      throw new AppError(`Sessão de voz ${sessionId} já ativa no bridge.`, 409);
+    }
+
     const roomName = webrtcInfo?.roomName || `livekit-room-${sipInfo.callId}`;
     const participantId = webrtcInfo?.participantId || `sip-agent-${sipInfo.extension}`;
     const token = webrtcInfo?.token || `livekit-jwt-${randomUUID().slice(0, 12)}`;
