@@ -1,6 +1,82 @@
+# C19 — Dependabot além da raiz (67 Teca, revisão 94 Tess / G4 09 Silas).
+# Antes: só npm da raiz. Ficavam sem atualização automática os manifestos
+# reais landing/package.json e agente-codigo-local/package.json, as actions
+# pinadas por SHA nos workflows e as imagens base dos Dockerfile (raiz e
+# docker/postgres/).
+# Anti-inundação (fila de PRs já saturada, ver C01/C20): limite baixo de PRs
+# abertos por ecossistema e agrupamento de minor/patch num PR só; major
+# continua individual para revisão humana.
 version: 2
 updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/landing"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      # Dependência local file:.. para a raiz; não é pacote de registry.
+      - dependency-name: "react-example"
+    groups:
+      landing-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "npm"
+    directory: "/agente-codigo-local"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    ignore:
+      - dependency-name: "react-example"
+    groups:
+      agente-local-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(docker)"
+
+  - package-ecosystem: "docker"
+    directory: "/docker/postgres"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(docker)"
