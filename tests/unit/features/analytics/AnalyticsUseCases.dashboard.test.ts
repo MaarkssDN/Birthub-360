@@ -222,7 +222,14 @@ describe('AnalyticsUseCases.cohortAnalysis — nunca fabricado', () => {
     const cohorts = await useCases.cohortAnalysis(ORG, 3, NOW);
     const july = cohorts.find((c) => c.month === '2026-07');
 
-    expect(july).toEqual({ month: '2026-07', total: 3, won30d: 1, won60d: 2 });
+    expect(july).toEqual({
+      month: '2026-07',
+      total: 3,
+      won30d: 1,
+      won60d: 2,
+      mature30: false,
+      mature60: false,
+    });
   });
 
   it('mês sem nenhum lead criado é omitido — nunca aparece como 0 fabricado', async () => {
@@ -271,19 +278,76 @@ describe('AnalyticsUseCases.cohortAnalysis — nunca fabricado', () => {
     expect(sepMonthly).toEqual({ month: '2026-09', created: 1, won: 1, lost: 0 });
 
     const cohorts = await useCases.cohortAnalysis(ORG, 2, borderInstant);
-    expect(cohorts).toEqual([{ month: '2026-09', total: 1, won30d: 1, won60d: 1 }]);
+    expect(cohorts).toEqual([
+      { month: '2026-09', total: 1, won30d: 1, won60d: 1, mature30: false, mature60: false },
+    ]);
+  });
+});
+
+describe('AnalyticsUseCases.cohortAnalysis — defeito Malu 49 (2027-01-01)', () => {
+  it('closedAt anterior a createdAt não conta como ganho em 30/60 dias', async () => {
+    const rows: CohortLeadRow[] = [
+      {
+        createdAt: new Date('2026-07-10T03:00:00Z'),
+        closedAt: new Date('2026-07-01T03:00:00Z'),
+        status: 'Negocios_Ganhos',
+      },
+      {
+        createdAt: new Date('2026-07-10T03:00:00Z'),
+        closedAt: new Date('2026-07-25T03:00:00Z'),
+        status: 'Negocios_Ganhos',
+      },
+    ];
+    const repo = buildFakeRepository({ findLeadsForCohort: vi.fn().mockResolvedValue(rows) });
+    const cohorts = await new AnalyticsUseCases(repo).cohortAnalysis(
+      ORG,
+      3,
+      new Date('2026-08-15T12:00:00Z'),
+    );
+    expect(cohorts.find((c) => c.month === '2026-07')).toMatchObject({
+      total: 2,
+      won30d: 1,
+      won60d: 1,
+    });
+  });
+
+  it('marca maturidade só após fim do mês + janela (coorte antiga madura, recente não)', async () => {
+    const rows: CohortLeadRow[] = [
+      { createdAt: new Date('2026-05-31T03:00:00Z'), closedAt: null, status: 'Novo' },
+      { createdAt: new Date('2026-08-01T03:00:00Z'), closedAt: null, status: 'Novo' },
+    ];
+    const repo = buildFakeRepository({ findLeadsForCohort: vi.fn().mockResolvedValue(rows) });
+    const cohorts = await new AnalyticsUseCases(repo).cohortAnalysis(
+      ORG,
+      4,
+      new Date('2026-08-15T12:00:00Z'),
+    );
+    expect(cohorts.find((c) => c.month === '2026-05')).toMatchObject({
+      mature30: true,
+      mature60: true,
+    });
+    expect(cohorts.find((c) => c.month === '2026-08')).toMatchObject({
+      mature30: false,
+      mature60: false,
+    });
   });
 });
 
 describe('buildCohortCsv', () => {
   it('serializa as linhas já calculadas, sem recalcular nada', () => {
-    const csv = buildCohortCsv([{ month: '2026-07', total: 3, won30d: 1, won60d: 2 }]);
+    const csv = buildCohortCsv([
+      { month: '2026-07', total: 3, won30d: 1, won60d: 2, mature30: true, mature60: false },
+    ]);
 
-    expect(csv).toBe('Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias\n2026-07,3,1,2');
+    expect(csv).toBe(
+      'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias,Maduro 30 dias,Maduro 60 dias\n2026-07,3,1,2,sim,nao',
+    );
   });
 
   it('sem nenhuma linha, devolve só o cabeçalho', () => {
-    expect(buildCohortCsv([])).toBe('Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias');
+    expect(buildCohortCsv([])).toBe(
+      'Mes,Total de Leads,Ganhos em 30 dias,Ganhos em 60 dias,Maduro 30 dias,Maduro 60 dias',
+    );
   });
 });
 

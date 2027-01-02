@@ -105,6 +105,9 @@ export interface CohortRow {
   total: number;
   won30d: number;
   won60d: number;
+  /** false = coorte ainda sem 30/60 dias completos desde o fim do mês; % não comparável. */
+  mature30: boolean;
+  mature60: boolean;
 }
 
 export interface FunnelStageData {

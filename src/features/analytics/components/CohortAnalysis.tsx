@@ -8,6 +8,8 @@ interface CohortRow {
   total: number;
   won30d: number;
   won60d: number;
+  mature30?: boolean;
+  mature60?: boolean;
 }
 
 export function CohortAnalysis() {
@@ -99,7 +101,12 @@ export function CohortAnalysis() {
               <tbody className="text-slate-300">
                 {cohortData.map((row) => (
                   <tr key={row.month} className="border-t border-white/5 hover:bg-white/5">
-                    <td className="px-4 py-3">{row.month}</td>
+                    <td className="px-4 py-3">
+                      {row.month}
+                      {row.mature60 === false ? (
+                        <span className="ml-2 text-xs text-amber-300">em maturação</span>
+                      ) : null}
+                    </td>
                     <td className="px-4 py-3">{row.total}</td>
                     <td className="px-4 py-3">
                       {row.won30d} ({row.total > 0 ? Math.round((row.won30d / row.total) * 100) : 0}
