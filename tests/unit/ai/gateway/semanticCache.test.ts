@@ -496,3 +496,22 @@ describe('SemanticCacheService — Redis & Multi-Tenant Isolation', () => {
     });
   });
 });
+
+
+describe('SemanticCacheService — namespace/TTL fail-closed', () => {
+  it('organizationId com separador/glob é rejeitado em chave e invalidação', async () => {
+    const cache = new SemanticCacheService();
+    expect(() =>
+      cache.generateKey({ organizationId: 'a:b', promptText: 'oi' } as never),
+    ).toThrow(/organizationId inválido/);
+    await expect(cache.invalidateTenant('*')).rejects.toThrow(/organizationId inválido/);
+    await expect(cache.invalidateTenant('org:*')).rejects.toThrow(/organizationId inválido/);
+  });
+
+  it('ttlSeconds inválido é rejeitado; fracionário vira inteiro', () => {
+    const cache = new SemanticCacheService();
+    expect(() => cache.resolveTtlSeconds({ ttlSeconds: Number.NaN })).toThrow(/ttlSeconds/);
+    expect(() => cache.resolveTtlSeconds({ ttlSeconds: -1 })).toThrow(/ttlSeconds/);
+    expect(cache.resolveTtlSeconds({ ttlSeconds: 90.9 })).toBe(90);
+  });
+});

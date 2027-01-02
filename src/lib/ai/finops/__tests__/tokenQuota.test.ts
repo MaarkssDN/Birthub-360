@@ -22,6 +22,7 @@ vi.mock('../../../logger.js', () => ({
 
 // Redis mock: simula indisponibilidade para testar resiliência e fallback em memória
 vi.mock('../../../queue/redis.js', () => ({
+  redisConfigured: true,
   cacheConnection: {
     get: vi.fn().mockRejectedValue(new Error('Redis mock indisponível')),
     set: vi.fn().mockRejectedValue(new Error('Redis mock indisponível')),
@@ -431,9 +432,10 @@ describe('TokenQuotaService — Governança e FinOps de Tokens de IA (Onda 15)',
         vi.useRealTimers();
       }
 
-      const exists = vi.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(1);
-      const incrby = vi.fn().mockResolvedValue(16);
-      Object.assign(cacheConnection, { exists, incrby });
+      // Incremento atômico via Lua: só incrementa se a chave existir
+      // (exists+incrby separados recriariam a chave sem TTL na corrida).
+      const evalMock = vi.fn().mockResolvedValueOnce(0).mockResolvedValueOnce(16);
+      Object.assign(cacheConnection, { eval: evalMock });
       try {
         await tokenQuotaService.recordUsage({
           organizationId: 'org-redis',
@@ -447,13 +449,24 @@ describe('TokenQuotaService — Governança e FinOps de Tokens de IA (Onda 15)',
           tokens: 16,
           tier: 'pro',
         });
-        expect(incrby).toHaveBeenCalledTimes(1);
-        expect(incrby).toHaveBeenCalledWith(expect.stringContaining('org-redis'), 16);
+        expect(evalMock).toHaveBeenCalledTimes(2);
+        expect(evalMock).toHaveBeenCalledWith(
+          expect.stringContaining("redis.call('incrby'"),
+          1,
+          expect.stringContaining('org-redis'),
+          '16',
+        );
       } finally {
-        (cacheConnection as { exists?: unknown }).exists = undefined;
-        (cacheConnection as { incrby?: unknown }).incrby = undefined;
+        (cacheConnection as { eval?: unknown }).eval = undefined;
       }
     });
+  });
+
+  it('uso cacheado corrompido (NaN) é expulso e recalculado, não desliga a quota', async () => {
+    vi.mocked(cacheConnection.get).mockResolvedValueOnce('abc');
+    aggregateMock.mockResolvedValue({ _sum: { tokens: 123 } });
+    await expect(tokenQuotaService.getMonthlyTokenUsage('org-nan')).resolves.toBe(123);
+    expect(cacheConnection.del).toHaveBeenCalledWith(expect.stringContaining('org-nan'));
   });
 
   describe('generateFinOpsExecutiveReport — Relatório Executivo e Langfuse', () => {
