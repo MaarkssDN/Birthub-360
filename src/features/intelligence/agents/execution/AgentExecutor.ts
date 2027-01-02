@@ -51,6 +51,51 @@ export interface AgentExecutionContext {
   modelName?: string;
   temperature?: number;
   toolsModelName?: string;
+  /** Prazo máximo da execução (ms). Sem valor, sem deadline imposto pelo executor. */
+  timeoutMs?: number;
+  /** Teto de passos do loop ReAct (clamp 1..50, padrão 25 — mesmo do supervisor). */
+  maxReactSteps?: number;
+}
+
+export const DEFAULT_REACT_RECURSION_LIMIT = 25;
+export const MAX_REACT_RECURSION_LIMIT = 50;
+
+function resolveRecursionLimit(maxReactSteps?: number): number {
+  if (!maxReactSteps || !Number.isFinite(maxReactSteps)) return DEFAULT_REACT_RECURSION_LIMIT;
+  return Math.min(MAX_REACT_RECURSION_LIMIT, Math.max(1, Math.floor(maxReactSteps)));
+}
+
+/**
+ * Executa com deadline opcional: aborta via AbortSignal (cancelamento real no
+ * provider/grafo) e garante retorno mesmo se o downstream ignorar o sinal.
+ */
+async function invokeWithDeadline<T>(
+  context: AgentExecutionContext,
+  run: (signal: AbortSignal | undefined) => Promise<T>,
+): Promise<T> {
+  const timeoutMs = context.timeoutMs;
+  if (!timeoutMs || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    return run(undefined);
+  }
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      run(controller.signal),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(
+            new Error(
+              `Agente ${context.agentType} excedeu o prazo de ${timeoutMs}ms e foi abortado.`,
+            ),
+          );
+        }, timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export interface AgentExecutionConfig {
@@ -95,8 +140,27 @@ async function applySecurityGates(context: AgentExecutionContext): Promise<void>
   }
 
   // Gate 2: Budget - orçamento mensal de IA (global + por organização)
+  // A checagem por organização lê o tenant do requestContext: sem propagar o
+  // organizationId da execução, jobs/callers sem contexto ambiente pulavam o teto
+  // por organização. Divergência entre tenant autenticado e o organizationId do
+  // chamador é tenancy violation (fail-closed), nunca troca silenciosa de tenant.
   try {
-    await assertAiBudgetNotExceeded();
+    const activeTenantId = requestContext.getStore()?.tenantId;
+    if (organizationId && activeTenantId && activeTenantId !== organizationId) {
+      throw new Error(
+        `Tenancy violation: organizationId da execução (${organizationId}) diverge do tenant autenticado (${activeTenantId}).`,
+      );
+    }
+    if (organizationId && activeTenantId !== organizationId) {
+      await requestContext.run(
+        { ...(requestContext.getStore() ?? {}), tenantId: organizationId },
+        async () => {
+          await assertAiBudgetNotExceeded();
+        },
+      );
+    } else {
+      await assertAiBudgetNotExceeded();
+    }
   } catch (error: any) {
     const message = (error as Error).message;
     logger.warn(
@@ -194,18 +258,28 @@ export class ReactLoopGovernanceCallbackHandler extends BaseCallbackHandler {
     const effectiveOrgId = this.resolveOrganizationId();
 
     const enforceIterationGates = async (): Promise<void> => {
-      if (effectiveOrgId) {
-        await tokenQuotaService.enforceTokenQuota({
-          organizationId: effectiveOrgId,
-          requestedModel: this.options.toolsModelName,
-          estimatedTokens: estimatedPromptTokens,
-        });
+      // Fail-closed: sem tenant resolvido não há quota nem teto por organização
+      // aplicáveis — a iteração não roda sem atribuição de custo.
+      if (!effectiveOrgId) {
+        throw new Error(
+          `Tenancy violation: loop ReAct do agente ${this.options.agentType} sem organizationId resolvido; quota/orçamento por organização não aplicáveis.`,
+        );
       }
+      await tokenQuotaService.enforceTokenQuota({
+        organizationId: effectiveOrgId,
+        requestedModel: this.options.toolsModelName,
+        estimatedTokens: estimatedPromptTokens,
+      });
       await assertAiBudgetNotExceeded();
     };
 
     try {
       const activeTenantId = requestContext.getStore()?.tenantId;
+      if (effectiveOrgId && activeTenantId && activeTenantId !== effectiveOrgId) {
+        throw new Error(
+          `Tenancy violation: organizationId do loop ReAct (${effectiveOrgId}) diverge do tenant autenticado (${activeTenantId}).`,
+        );
+      }
       if (effectiveOrgId && activeTenantId !== effectiveOrgId) {
         await requestContext.run(
           { ...(requestContext.getStore() ?? {}), tenantId: effectiveOrgId },
@@ -238,8 +312,22 @@ export class ReactLoopGovernanceCallbackHandler extends BaseCallbackHandler {
     }
   }
 
+  override async handleLLMError(_error: unknown, runId?: string): Promise<void> {
+    // Sem esta limpeza, cada run que falha vaza uma entrada em runStartState e o
+    // lastRunState contamina a atribuição de tokens/latência do próximo handleLLMEnd.
+    if (runId) {
+      const state = this.runStartState.get(runId);
+      this.runStartState.delete(runId);
+      if (state && this.lastRunState === state) {
+        this.lastRunState = null;
+      }
+    }
+  }
+
   override async handleLLMEnd(output: LLMResult, runId?: string): Promise<void> {
-    const startState = (runId ? this.runStartState.get(runId) : undefined) ?? this.lastRunState;
+    // Com runId, só o estado daquele run vale: cair no lastRunState atribuiria
+    // tokens/latência de outra iteração (concorrente ou já encerrada) a esta.
+    const startState = runId ? this.runStartState.get(runId) : (this.lastRunState ?? undefined);
     if (runId) {
       this.runStartState.delete(runId);
     }
@@ -334,14 +422,28 @@ export class ReactLoopGovernanceCallbackHandler extends BaseCallbackHandler {
           ? (tokenQuotaService as any).recordTokenUsage.bind(tokenQuotaService)
           : null;
 
-    if (totalTokens > 0 && recordQuotaUsage) {
+    if (totalTokens > 0 && recordQuotaUsage && effectiveOrgId) {
       await Promise.resolve(
         recordQuotaUsage({
           organizationId: effectiveOrgId,
           model: resolvedModel,
           tokens: totalTokens,
         }),
-      ).catch(() => {});
+      ).catch((err: unknown) => {
+        // Contabilização de quota perdida em silêncio subestima o consumo do tenant
+        // e afrouxa o teto na prática: registra para reconciliação, sem derrubar o loop.
+        logger.warn(
+          {
+            err,
+            sessionId: this.options.sessionId,
+            agentType: this.options.agentType,
+            organizationId: effectiveOrgId,
+            model: resolvedModel,
+            tokens: totalTokens,
+          },
+          'Falha ao contabilizar uso de tokens na quota da organização.',
+        );
+      });
     }
 
     const persistUsageLog = async (): Promise<void> => {
@@ -363,6 +465,27 @@ export class ReactLoopGovernanceCallbackHandler extends BaseCallbackHandler {
     } else {
       await persistUsageLog();
     }
+  }
+}
+
+/**
+ * Persiste a memória da execução sem descartar o resultado: a chamada de IA já
+ * foi feita (e paga); falha ao gravar memória é registrada, mas o output volta
+ * ao chamador em vez de virar erro de execução.
+ */
+async function persistAgentMemoryBestEffort(params: {
+  sessionId: string;
+  agentType: string;
+  organizationId?: string | null;
+  messages: SerializedMessage[];
+}): Promise<void> {
+  try {
+    await saveAgentMemory({ ...params, status: 'Completed' });
+  } catch (err) {
+    logger.warn(
+      { err, sessionId: params.sessionId, agentType: params.agentType },
+      'Falha ao persistir memória do agente; resultado da execução preservado.',
+    );
   }
 }
 
@@ -417,11 +540,18 @@ export class AgentExecutor {
         .addEdge('process', '__end__');
 
       const compiled = graph.compile({ checkpointer });
-      const graphConfig = { configurable: { thread_id: sessionId } };
+      // Namespace do tenant no thread_id: sessionId igual em organizações distintas
+      // não pode compartilhar estado do checkpointer (mesmo padrão do supervisor).
+      // organizationId é garantido aqui pelo gate LGPD fail-closed.
+      const graphConfig = {
+        configurable: { thread_id: `${context.organizationId}:${sessionId}` },
+      };
 
-      const finalState = await compiled.invoke(
-        { messages: [new HumanMessage(buildHumanMessage(inputData))] },
-        graphConfig,
+      const finalState = await invokeWithDeadline(context, (signal) =>
+        compiled.invoke(
+          { messages: [new HumanMessage(buildHumanMessage(inputData))] },
+          { ...graphConfig, signal },
+        ),
       );
 
       const messages = finalState.messages as BaseMessage[];
@@ -434,13 +564,11 @@ export class AgentExecutor {
         }),
       );
 
-      // Persistir memória
-      await saveAgentMemory({
+      await persistAgentMemoryBestEffort({
         sessionId,
         agentType,
         organizationId: context.organizationId,
         messages: serializedMessages,
-        status: 'Completed',
       });
 
       return {
@@ -489,16 +617,22 @@ export class AgentExecutor {
         toolsModelName,
       });
 
-      const result = await agent.invoke(
-        {
-          messages: [
-            new SystemMessage(buildSystemPrompt(learnedStyle)),
-            new HumanMessage(buildHumanMessage(inputData)),
-          ],
-        },
-        {
-          callbacks: [governanceCallback],
-        },
+      const result = await invokeWithDeadline(context, (signal) =>
+        agent.invoke(
+          {
+            messages: [
+              new SystemMessage(buildSystemPrompt(learnedStyle)),
+              new HumanMessage(buildHumanMessage(inputData)),
+            ],
+          },
+          {
+            callbacks: [governanceCallback],
+            // Teto explícito de passos: loop ReAct sem limite declarado depende do
+            // default da lib e pode queimar quota até o budget mensal barrar.
+            recursionLimit: resolveRecursionLimit(context.maxReactSteps),
+            signal,
+          },
+        ),
       );
 
       const messages = result.messages as BaseMessage[];
@@ -511,13 +645,11 @@ export class AgentExecutor {
         }),
       );
 
-      // Persistir memória
-      await saveAgentMemory({
+      await persistAgentMemoryBestEffort({
         sessionId,
         agentType,
         organizationId: context.organizationId,
         messages: serializedMessages,
-        status: 'Completed',
       });
 
       return {
