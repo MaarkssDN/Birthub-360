@@ -93,6 +93,47 @@ export function betterAuthAllowedMethods(subPath: string): Set<string> {
   return out;
 }
 
+interface SignInGuardResponse {
+  statusCode: number;
+  headersSent: boolean;
+  writeHead: (...args: never[]) => unknown;
+  end: (...args: never[]) => unknown;
+  removeHeader: (name: string) => void;
+  setHeader: (name: string, value: string) => void;
+}
+
+/** ST101: 500 interno do sign-in vira 401 genérico. Exportado para teste unitário. */
+export function guardSignIn500(path: string, res: SignInGuardResponse): boolean {
+  // ST101: erro interno do Better Auth no sign-in (ex.: lookup de credencial
+  // pré-tenant) não pode sair como 500 vazio — vira 401 genérico documentado,
+  // anti-enumeração, sem ecoar detalhe interno. Só nesta rota.
+  if (path.endsWith('/sign-in/email')) {
+    const originalWriteHead = res.writeHead.bind(res) as (...args: unknown[]) => typeof res;
+    const originalEnd = res.end.bind(res) as (...args: unknown[]) => typeof res;
+    let rewritten = false;
+    res.writeHead = ((statusCode: number, ...rest: unknown[]) => {
+      if (statusCode >= 500) {
+        rewritten = true;
+        res.removeHeader('Content-Length');
+        return originalWriteHead(401, { 'Content-Type': 'application/json' });
+      }
+      return originalWriteHead(statusCode, ...rest);
+    }) as typeof res.writeHead;
+    res.end = ((...args: unknown[]) => {
+      if (rewritten || res.statusCode >= 500) {
+        if (!res.headersSent) {
+          res.statusCode = 401;
+          res.setHeader('Content-Type', 'application/json');
+        }
+        logger.warn('sign-in: erro interno convertido em 401 genérico (ST101)');
+        return originalEnd(JSON.stringify({ success: false, error: 'Invalid email or password' }));
+      }
+      return originalEnd(...args);
+    }) as typeof res.end;
+  }
+  return path.endsWith('/sign-in/email');
+}
+
 export function mountAuthHandler(app: Express): void {
   // DEM-20261211-012 (c): produção sem SMTP_HOST sai como `error` no boot (alerta), porque reset
   // de senha e verificação de e-mail falham em silêncio para o usuário (resposta neutra).
@@ -202,6 +243,7 @@ export function mountAuthHandler(app: Express): void {
         return originalWriteHead(...args);
       }) as typeof res.writeHead;
     }
+    guardSignIn500(req.path, res as never);
     requestContext.run({ bypassRls: true }, async () => {
       try {
         await authHandler(req, res);
@@ -218,7 +260,17 @@ export function mountAuthHandler(app: Express): void {
           'MOUNT_AUTH_HANDLER_CAUGHT_ERROR',
         );
         if (!res.headersSent) {
-          res.status(500).json({ error: 'Erro interno no servidor' });
+          const status =
+            (err as { statusCode?: number; status?: number })?.statusCode ??
+            (err as { status?: number })?.status;
+          if (status && status >= 400 && status < 500) {
+            res.status(status).json({
+              success: false,
+              error: err instanceof Error ? err.message : 'Requisição inválida',
+            });
+          } else {
+            res.status(500).json({ success: false, error: 'Erro interno no servidor' });
+          }
         }
       }
     });

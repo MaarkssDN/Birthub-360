@@ -7,6 +7,7 @@ import { Router } from 'express';
 import express from 'express';
 import { z } from 'zod';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
+import { CrmProviderUnavailableError } from './CrmProvider.js';
 import { ExternalCrmService } from './ExternalCrmService.js';
 import { logger } from '../../../lib/logger.js';
 import type { Request, Response } from 'express';
@@ -128,6 +129,20 @@ externalCrmRoutes.post('/:id/test', async (req: Request, res: Response) => {
       message: 'Conexão validada com sucesso!',
     });
   } catch (err: any) {
+    if (err instanceof CrmProviderUnavailableError) {
+      // Rede/transporte/429/5xx do provider: não é credencial inválida.
+      // Log sem o erro cru (body do provider pode ecoar PII/segredo).
+      logger.warn(
+        { organizationId, connectionId: id, provider: err.providerKey, status: err.status },
+        'Provider de CRM externo indisponível ao testar conexão',
+      );
+      return res.status(502).send({
+        success: false,
+        valid: false,
+        code: err.code,
+        error: 'CRM externo indisponível no momento. Tente novamente em instantes.',
+      });
+    }
     logger.error(
       { err, organizationId, connectionId: id },
       'Erro ao testar conexão de CRM externo',

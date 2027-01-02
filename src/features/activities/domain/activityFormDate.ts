@@ -86,7 +86,11 @@ export function isActivityOverdue(
 export function formatReminderLabel(minutesUntilDue: number): string {
   const abs = Math.abs(Math.round(minutesUntilDue));
   const amount =
-    abs < 60 ? `${abs} min` : abs < 1440 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} d`;
+    abs < 60
+      ? `${abs} min`
+      : abs < 1440
+        ? `${Math.round(abs / 60)} h`
+        : `${Math.round(abs / 1440)} d`;
   if (minutesUntilDue < 0) return `vencida há ${amount}`;
   if (minutesUntilDue === 0) return 'vencendo agora';
   return `em ${amount}`;

@@ -58,7 +58,11 @@ describe('ActivityService', () => {
     expect(prisma.activity.findMany).toHaveBeenCalledWith({
       where: { organizationId: 'test-org-id', deletedAt: null },
       include: { lead: { include: { company: true, contact: true } } },
-      orderBy: { date: 'asc' },
+      orderBy: [
+        { date: 'asc' },
+        { time: { sort: 'asc', nulls: 'last' } },
+        { id: 'asc' },
+      ],
       skip: 0,
       take: 50,
     });

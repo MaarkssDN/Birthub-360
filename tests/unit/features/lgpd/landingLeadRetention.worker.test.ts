@@ -189,6 +189,24 @@ describe('landingLeadRetention.worker', () => {
     });
   });
 
+  it('falha de todas as organizações é falha do job; titular duplicado anonimiza uma vez', async () => {
+    mockLeadFindMany.mockResolvedValue([
+      { id: 'l-1', contactId: 'c-1' },
+      { id: 'l-2', contactId: 'c-1' },
+    ]);
+    mockContactFindFirst.mockResolvedValue({ id: 'c-1', name: 'Titular' });
+    mockLeadFindFirst.mockResolvedValue(null);
+    mockEraseDataSubject.mockResolvedValue({});
+
+    const res = await runLandingLeadRetentionSweep();
+    expect(res).toEqual({ anonymizedCount: 1, failedOrganizations: 0 });
+    expect(mockEraseDataSubject).toHaveBeenCalledTimes(1);
+    expect(mockLeadFindMany.mock.calls[0][0].where.deletedAt).toBeNull();
+
+    mockLeadFindMany.mockRejectedValue(new Error('db fora'));
+    await expect(runLandingLeadRetentionSweep()).rejects.toThrow('db fora');
+  });
+
   it('propaga erro quando a descoberta de organizações falha e registra dead-letter no worker', async () => {
     mockOrgFindMany.mockRejectedValueOnce(new Error('db down'));
     await expect(runLandingLeadRetentionSweep()).rejects.toThrow('db down');

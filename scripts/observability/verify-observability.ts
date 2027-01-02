@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleLiveness, handleReadiness, handleVersion } from '../../src/bootstrap/healthchecks.js';
@@ -29,8 +30,19 @@ export async function runObservabilityAudit(): Promise<ObservabilityAuditResult>
   app.use(httpMetricsMiddleware);
   app.use(observabilityMiddleware);
 
+  // CodeQL (Missing rate limiting): /health/ready sonda o banco (SELECT 1 em
+  // handleReadiness), então a rota deste app de auditoria precisa do limiter
+  // visível na própria rota, como em src/bootstrap/frontend.ts/bullBoard.ts.
+  // Limite generoso: auditoria local via supertest, sem tráfego de produção.
+  const readinessLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 600,
+    standardHeaders: true,
+    legacyHeaders: false,
+  });
+
   app.get('/health/live', handleLiveness);
-  app.get('/health/ready', handleReadiness);
+  app.get('/health/ready', readinessLimiter, handleReadiness);
   app.get('/health/version', handleVersion);
   app.get('/api/test-route', (_req, res) => {
     res.status(200).json({ success: true });

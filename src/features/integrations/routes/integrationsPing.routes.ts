@@ -10,7 +10,11 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { requireRole } from '../../../shared/middlewares/requireRole.js';
 import { normalizeWebhookUrl, testWebhook } from '../bitrix/service/client.js';
-import { type CrmConnectionConfig, getCrmProvider } from '../shared/CrmProvider.js';
+import {
+  type CrmConnectionConfig,
+  CrmProviderUnavailableError,
+  getCrmProvider,
+} from '../shared/CrmProvider.js';
 
 // Certifica o registro dos providers de CRM externo
 import '../hubspot/HubspotProvider.js';
@@ -90,6 +94,18 @@ async function handlePing(idOrProvider: string, req: Request, res: Response): Pr
         message: `Conexão com ${provider.displayName} validada com sucesso!`,
       });
     } catch (err: any) {
+      if (err instanceof CrmProviderUnavailableError) {
+        logger.warn(
+          { identifier, provider: err.providerKey, status: err.status },
+          'Provider de CRM externo indisponível na validação de credenciais',
+        );
+        return res.status(502).json({
+          success: false,
+          valid: false,
+          code: err.code,
+          error: 'CRM externo indisponível no momento. Tente novamente em instantes.',
+        });
+      }
       logger.warn({ err, identifier }, 'Erro na validação de credenciais do CRM externo');
       return res.status(400).json({
         success: false,
@@ -211,6 +227,18 @@ async function handlePing(idOrProvider: string, req: Request, res: Response): Pr
       });
     }
   } catch (err: any) {
+    if (err instanceof CrmProviderUnavailableError) {
+      logger.warn(
+        { provider: err.providerKey, status: err.status },
+        'Provider de CRM externo indisponível ao testar conexão persistida',
+      );
+      return res.status(502).json({
+        success: false,
+        valid: false,
+        code: err.code,
+        error: 'CRM externo indisponível no momento. Tente novamente em instantes.',
+      });
+    }
     logger.warn({ err, idOrProvider }, 'Erro ao testar conexão persistida');
   }
 

@@ -9,7 +9,16 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type DeepMockProxy, mockDeep, mockReset } from 'vitest-mock-extended';
 
-vi.mock('../../../src/lib/prisma.js', () => ({ prisma: mockDeep<PrismaClient>() }));
+vi.mock('../../../src/lib/prisma.js', () => {
+  const prisma = mockDeep<PrismaClient>();
+  return {
+    prisma,
+    // Contrato fiel: runInTransaction executa o callback com o tx (aqui o próprio
+    // mock, observável nas asserções) — integrationSettings.repository usa
+    // advisory lock transacional desde o veículo #1134.
+    runInTransaction: async (fn: (tx: PrismaClient) => Promise<unknown>) => fn(prisma),
+  };
+});
 vi.mock('../../../src/features/integrations/bitrix/service/settings.js', () => ({
   getBitrixSettings: vi.fn().mockResolvedValue({ webhookUrl: null }),
 }));

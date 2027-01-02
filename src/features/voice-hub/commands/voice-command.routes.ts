@@ -57,7 +57,14 @@ export function createVoiceCommandHandlers(adapter: Adapter) {
       session: (req as Request & { user?: unknown }).user,
       commandId,
     });
-    res.status(statusCode(result)).json(result);
+    const code = statusCode(result);
+    res
+      .status(code)
+      .json(
+        code >= 400
+          ? { success: false, error: result.reason ?? 'Comando inválido', ...result }
+          : result,
+      );
   }
 
   async function handleConfirmation(req: Request, res: Response): Promise<void> {
@@ -67,6 +74,8 @@ export function createVoiceCommandHandlers(adapter: Adapter) {
       (body.decision !== 'confirm' && body.decision !== 'cancel')
     ) {
       res.status(400).json({
+        success: false,
+        error: 'Informe confirmationId e decision',
         status: 'invalid_confirmation',
         reason: "Informe confirmationId e decision ('confirm' | 'cancel').",
       });
@@ -77,7 +86,14 @@ export function createVoiceCommandHandlers(adapter: Adapter) {
       decision: body.decision,
       session: (req as Request & { user?: unknown }).user,
     });
-    res.status(statusCode(result)).json(result);
+    const code = statusCode(result);
+    res
+      .status(code)
+      .json(
+        code >= 400
+          ? { success: false, error: result.reason ?? 'Comando inválido', ...result }
+          : result,
+      );
   }
 
   return { handleCommand, handleConfirmation };

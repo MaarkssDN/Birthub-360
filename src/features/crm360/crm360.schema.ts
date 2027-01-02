@@ -19,16 +19,20 @@ function copyText(max: number) {
 function optionalCopyText(max: number) {
   return z
     .union([z.string(), z.null()])
-    .transform((value) => (value === null ? null : cleanCopyText(value) || undefined))
-    .pipe(z.union([z.string().max(max), z.undefined(), z.null()]))
+    .transform((value) =>
+      value === null ? null : value === '' ? '' : cleanCopyText(value) || null,
+    )
+    .pipe(z.union([z.string().max(max), z.null()]))
     .optional();
 }
 
 function optionalCopyId(max: number) {
-  // Presente mas vazio/só-invisível rejeita (min(1) original); ausente/null segue.
+  // Presente vazio/só-invisível é ausente (null); ausente/null segue.
   return z
     .union([z.string(), z.null()])
-    .transform((value) => (value === null ? null : cleanCopyText(value)))
+    .transform((value) =>
+      value === null ? null : value === '' ? '' : cleanCopyText(value) || null,
+    )
     .pipe(z.union([z.string().min(1).max(max), z.null()]))
     .optional();
 }
@@ -66,12 +70,25 @@ function copyEnum<T extends readonly [string, ...string[]]>(values: T) {
   return z.string().transform(cleanCopyText).pipe(z.enum(values));
 }
 
+function copyEnumOrDefault<T extends readonly [string, ...string[]]>(
+  values: T,
+  fallback: T[number],
+) {
+  return z
+    .string()
+    .transform(cleanCopyText)
+    .pipe(z.enum(values).or(z.literal('').transform(() => fallback)));
+}
+
 const copyCurrency = z
   .string()
   .transform((value) => cleanCopyText(value).toUpperCase())
   .pipe(z.string().length(3));
 
-const copyDatetime = z.string().transform(cleanCopyText).pipe(z.string().datetime());
+const copyDatetime = z.preprocess(
+  (value) => (typeof value === 'string' && cleanCopyText(value) === '' ? null : value),
+  z.string().transform(cleanCopyText).pipe(z.string().datetime()).nullable(),
+);
 
 const optionalText = optionalCopyText(5000);
 
@@ -122,32 +139,26 @@ export const commercialLineItemSchema = z.object({
   productId: optionalCopyText(128),
   name: copyText(180),
   sku: optionalCopyText(80),
-  quantity: copyNumber().pipe(z.number().positive()),
-  unitPrice: copyNumber().pipe(z.number().min(0)),
+  quantity: copyNumber().pipe(z.number().positive().max(1e6)),
+  unitPrice: copyNumber().pipe(z.number().min(0).max(1e9)),
   discountPercent: percentage.default(0),
   taxPercent: percentage.default(0),
-  total: copyNumber().pipe(z.number().min(0)).optional(),
+  total: copyNumber().pipe(z.number().min(0).max(1e15)).optional(),
 });
 
 export const crmDocumentSchema = z.object({
   number: copyText(80).optional(),
   type: copyEnum(['Orcamento', 'Proposta', 'Fatura', 'Contrato']),
-  status: copyEnum([
+  status: copyEnumOrDefault(
+    ['Rascunho', 'Enviado', 'Visualizado', 'Aceito', 'Recusado', 'Vencido', 'Pago', 'Cancelado'],
     'Rascunho',
-    'Enviado',
-    'Visualizado',
-    'Aceito',
-    'Recusado',
-    'Vencido',
-    'Pago',
-    'Cancelado',
-  ]).default('Rascunho'),
+  ).default('Rascunho'),
   title: copyText(180),
   currency: copyCurrency.default('BRL'),
   issueDate: copyDatetime.optional(),
   validUntil: copyDatetime.optional().nullable(),
   dueDate: copyDatetime.optional().nullable(),
-  discount: copyNumber().pipe(z.number().min(0)).default(0),
+  discount: copyNumber().pipe(z.number().min(0).max(1e15)).default(0),
   lineItems: z.array(commercialLineItemSchema).min(1),
   notes: optionalText,
   terms: optionalText,
@@ -232,7 +243,7 @@ export const crmDocumentUpdateSchema = z.object({
   currency: copyCurrency.default('BRL'),
   validUntil: copyDatetime.optional().nullable(),
   dueDate: copyDatetime.optional().nullable(),
-  discount: copyNumber().pipe(z.number().min(0)).default(0),
+  discount: copyNumber().pipe(z.number().min(0).max(1e15)).default(0),
   lineItems: z.array(commercialLineItemSchema).min(1),
   notes: optionalText,
   terms: optionalText,

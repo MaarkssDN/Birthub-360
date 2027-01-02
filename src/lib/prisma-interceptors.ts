@@ -273,13 +273,23 @@ export function injectTenantIntoWriteArgs(
           organizationId: tenantId,
         }));
       } else {
-        a.data = { ...(a.data as Record<string, unknown>), organizationId: tenantId };
+        const dataObj = a.data as Record<string, unknown>;
+        if ('organization' in dataObj && dataObj.organization !== undefined) {
+          a.data = { ...dataObj, organization: { connect: { id: tenantId } } };
+        } else {
+          a.data = { ...dataObj, organizationId: tenantId };
+        }
       }
     }
   }
   if (operation === 'upsert') {
     if (a.create) {
-      a.create = { ...(a.create as Record<string, unknown>), organizationId: tenantId };
+      const createObj = a.create as Record<string, unknown>;
+      if ('organization' in createObj && createObj.organization !== undefined) {
+        a.create = { ...createObj, organization: { connect: { id: tenantId } } };
+      } else {
+        a.create = { ...createObj, organizationId: tenantId };
+      }
     }
     // Evita que o usuário mude o organizationId no update de um upsert
     if (a.update && typeof a.update === 'object' && 'organizationId' in a.update) {
