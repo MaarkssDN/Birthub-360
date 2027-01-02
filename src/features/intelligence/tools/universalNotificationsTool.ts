@@ -177,7 +177,7 @@ export const universalNotificationsTool = new DynamicStructuredTool({
             dispatchPlan = {
               state: plan.state,
               dedupKey: plan.dedupKey,
-              deepLink: plan.payload.data.deepLink,
+              deepLink: plan.deepLink,
               ttlSeconds: plan.ttlSeconds,
               badge: plan.payload.badge,
             };

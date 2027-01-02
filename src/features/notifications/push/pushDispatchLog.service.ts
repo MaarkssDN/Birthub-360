@@ -48,7 +48,7 @@ export async function recordDispatchPlan(input: {
         state: plan.state,
         deviceCount: plan.deviceCount,
         deferredDeviceCount: plan.deferredDeviceCount,
-        deepLink: plan.payload.data.deepLink,
+        deepLink: plan.deepLink,
       },
     });
     return { id: String(created.id), duplicate: false };
