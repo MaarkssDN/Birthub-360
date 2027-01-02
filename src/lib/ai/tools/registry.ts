@@ -16,6 +16,7 @@ import {
   type ToolExecutionContext,
   ToolExecutionEngine,
   ToolPermissionError,
+  ToolRegistrationConflictError,
   ToolTimeoutError,
   toolEngine,
 } from '../../voice-runtime/ToolEngine.js';
@@ -26,6 +27,7 @@ export {
   type ToolExecutionContext,
   ToolExecutionEngine,
   ToolPermissionError,
+  ToolRegistrationConflictError,
   ToolTimeoutError,
 };
 export { toolEngine };

@@ -1,3 +1,4 @@
+import { assertSafeOutboundUrl } from '../security/ssrfGuard.js';
 import { isPrivateOrReservedHost } from '../voice-hub/validators/index.js';
 import { logger } from '../logger.js';
 
@@ -27,6 +28,9 @@ export const MAX_TOOL_TIMEOUT_MS = 6000;
 export const DEFAULT_TOOL_RETRY_LIMIT = 0;
 export const MAX_TOOL_RETRY_LIMIT = 1;
 const MAX_RESPONSE_BODY_CHARS = 4000;
+const MAX_REDIRECTS = 3;
+const IDEMPOTENT_METHODS = new Set(['GET', 'PUT', 'DELETE']);
+const SENSITIVE_HEADERS = new Set(['authorization', 'cookie', 'x-api-key']);
 
 export interface HttpToolRequest {
   method: string;
@@ -78,6 +82,34 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+async function readBodyCapped(response: Response): Promise<string> {
+  if (!response.body) {
+    const text = await response.text().catch(() => '');
+    return text.slice(0, MAX_RESPONSE_BODY_CHARS);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let out = '';
+  try {
+    while (out.length < MAX_RESPONSE_BODY_CHARS) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      out += decoder.decode(value, { stream: true });
+    }
+  } catch {
+    // Corpo parcial é suficiente para o caminho recuperável do chamador.
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return out.slice(0, MAX_RESPONSE_BODY_CHARS);
+}
+
+function stripSensitiveHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([name]) => !SENSITIVE_HEADERS.has(name.toLowerCase())),
+  );
+}
+
 /**
  * Executes one Studio `tool` node's HTTP call. Never throws — every failure mode (blocked URL,
  * unsupported method, timeout, network error, non-2xx response) resolves to `{ ok: false, error }`
@@ -109,37 +141,84 @@ export async function executeHttpTool(request: HttpToolRequest): Promise<HttpToo
     return { ok: false, error: 'blocked_url' };
   }
 
+  // Validação com DNS (não só host literal): hostname público que resolve para
+  // IP privado/reservado é recusado antes de qualquer fetch.
+  try {
+    await assertSafeOutboundUrl(parsedUrl.toString());
+  } catch {
+    logger.warn(
+      { host: parsedUrl.hostname },
+      'Workflow tool node refused: target resolves to a non-public address',
+    );
+    return { ok: false, error: 'blocked_url' };
+  }
+
   const timeoutMs = clamp(request.timeoutMs ?? DEFAULT_TOOL_TIMEOUT_MS, 1000, MAX_TOOL_TIMEOUT_MS);
   const retryLimit = clamp(request.retryLimit ?? DEFAULT_TOOL_RETRY_LIMIT, 0, MAX_TOOL_RETRY_LIMIT);
-
-  const init: RequestInit = {
-    method,
-    headers: { 'Content-Type': 'application/json', ...(request.headers ?? {}) },
-  };
-  if (method !== 'GET' && method !== 'DELETE' && request.bodyPayload !== undefined) {
-    init.body =
-      typeof request.bodyPayload === 'string'
-        ? request.bodyPayload
-        : JSON.stringify(request.bodyPayload);
-  }
+  const idempotent = IDEMPOTENT_METHODS.has(method);
 
   let lastError: HttpToolFailureReason = 'network_error';
   for (let attempt = 0; attempt <= retryLimit; attempt += 1) {
+    // Retry só para método idempotente: repetir POST/PATCH pode duplicar efeito
+    // externo (criar pedido, disparar cobrança) sem o tenant saber.
+    if (attempt > 0 && !idempotent) break;
     try {
-      const response = await fetch(parsedUrl.toString(), {
-        ...init,
-        signal: AbortSignal.timeout(timeoutMs),
-      });
-      const text = await response.text().catch(() => '');
-      const body =
-        text.length > MAX_RESPONSE_BODY_CHARS ? text.slice(0, MAX_RESPONSE_BODY_CHARS) : text;
-
-      if (!response.ok) {
-        lastError = `http_${response.status}`;
+      let url = parsedUrl;
+      let currentMethod = method;
+      let headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        ...(request.headers ?? {}),
+      };
+      let body: string | undefined;
+      if (method !== 'GET' && method !== 'DELETE' && request.bodyPayload !== undefined) {
+        body =
+          typeof request.bodyPayload === 'string'
+            ? request.bodyPayload
+            : JSON.stringify(request.bodyPayload);
+      }
+      const signal = AbortSignal.timeout(timeoutMs);
+      let response: Response | undefined;
+      for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+        response = await fetch(url.toString(), {
+          method: currentMethod,
+          headers,
+          body: currentMethod === 'GET' || currentMethod === 'DELETE' ? undefined : body,
+          redirect: 'manual',
+          signal,
+        });
+        const location = response.headers.get('location');
+        if (![301, 302, 303, 307, 308].includes(response.status) || !location) break;
+        if (hop === MAX_REDIRECTS) break;
+        const next = new URL(location, url);
+        // Cada salto é revalidado (literal + DNS): redirect não é atalho para SSRF.
+        try {
+          await assertSafeOutboundUrl(next.toString());
+        } catch {
+          return { ok: false, error: 'blocked_url' };
+        }
+        if (next.origin !== url.origin) headers = stripSensitiveHeaders(headers);
+        if (
+          response.status === 303 ||
+          ((response.status === 301 || response.status === 302) && currentMethod === 'POST')
+        ) {
+          currentMethod = 'GET';
+          body = undefined;
+        }
+        url = next;
+        response = undefined;
+      }
+      if (!response) {
+        lastError = 'network_error';
         continue;
       }
-
-      return { ok: true, status: response.status, body };
+      const responseBody = await readBodyCapped(response);
+      if (!response.ok) {
+        lastError = `http_${response.status}`;
+        // 4xx (exceto 429) é erro do pedido: repetir não muda o resultado.
+        if (response.status !== 429 && response.status < 500) break;
+        continue;
+      }
+      return { ok: true, status: response.status, body: responseBody };
     } catch (error: unknown) {
       lastError =
         error instanceof Error && error.name === 'TimeoutError' ? 'timeout' : 'network_error';

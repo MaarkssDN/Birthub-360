@@ -7,11 +7,18 @@ import {
   MAX_TOOL_TIMEOUT_MS,
 } from './HttpToolExecutor.js';
 
+const lookupMock = vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]);
+vi.mock('node:dns/promises', () => ({
+  default: { lookup: (...args: unknown[]) => lookupMock(...(args as [])) },
+}));
+
 const originalFetch = global.fetch;
 const originalEnv = process.env.NODE_ENV;
 
 beforeEach(() => {
   process.env.NODE_ENV = 'production';
+  lookupMock.mockReset();
+  lookupMock.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
 });
 
 afterEach(() => {
@@ -186,5 +193,98 @@ describe('executeHttpTool', () => {
   it('exposes sane, bounded defaults', () => {
     expect(DEFAULT_TOOL_TIMEOUT_MS).toBeGreaterThan(0);
     expect(DEFAULT_TOOL_TIMEOUT_MS).toBeLessThanOrEqual(MAX_TOOL_TIMEOUT_MS);
+  });
+
+  it('refuses a public hostname that resolves to a private IP (DNS SSRF)', async () => {
+    lookupMock.mockResolvedValue([{ address: '10.0.0.5', family: 4 }]);
+    const fetchMock = vi.fn();
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const result = await executeHttpTool({
+      method: 'GET',
+      endpoint: 'https://api.example.com/data',
+    });
+    expect(result).toEqual({ ok: false, error: 'blocked_url' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not follow a redirect into private space', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://169.254.169.254/latest' },
+        }),
+      );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const result = await executeHttpTool({
+      method: 'GET',
+      endpoint: 'https://api.example.com/data',
+    });
+    expect(result).toEqual({ ok: false, error: 'blocked_url' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).redirect).toBe('manual');
+  });
+
+  it('strips sensitive headers on cross-origin redirect', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 307,
+          headers: { location: 'https://other.example.net/hook' },
+        }),
+      )
+      .mockResolvedValueOnce(new Response('ok', { status: 200 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const result = await executeHttpTool({
+      method: 'POST',
+      endpoint: 'https://api.example.com/data',
+      headers: { Authorization: 'Bearer x', 'X-Custom': 'keep' },
+      bodyPayload: { a: 1 },
+    });
+    expect(result.ok).toBe(true);
+    const secondHeaders = (fetchMock.mock.calls[1][1] as RequestInit).headers as Record<
+      string,
+      string
+    >;
+    expect(secondHeaders.Authorization).toBeUndefined();
+    expect(secondHeaders['X-Custom']).toBe('keep');
+  });
+
+  it('never retries a non-idempotent POST, even on 5xx/network failure', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('err', { status: 503 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const result = await executeHttpTool({
+      method: 'POST',
+      endpoint: 'https://api.example.com/data',
+      bodyPayload: { a: 1 },
+      retryLimit: 1,
+    });
+    expect(result).toEqual({ ok: false, error: 'http_503' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not retry a 4xx response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('bad', { status: 400 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const result = await executeHttpTool({
+      method: 'GET',
+      endpoint: 'https://api.example.com/data',
+      retryLimit: 1,
+    });
+    expect(result).toEqual({ ok: false, error: 'http_400' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('caps the response body while streaming', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('x'.repeat(20000), { status: 200 }));
+    global.fetch = fetchMock as unknown as typeof fetch;
+    const result = await executeHttpTool({
+      method: 'GET',
+      endpoint: 'https://api.example.com/data',
+    });
+    expect(result.ok).toBe(true);
+    expect(result.body).toHaveLength(4000);
   });
 });

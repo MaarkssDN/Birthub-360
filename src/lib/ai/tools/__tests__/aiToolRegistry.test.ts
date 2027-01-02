@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   type ToolDefinition,
   type ToolExecutionContext,
+  ToolExecutionEngine,
   toolEngine,
 } from '../../../voice-runtime/ToolEngine.js';
 import {
@@ -51,7 +52,7 @@ describe('AiToolRegistry — schema, disponibilidade e autorização por ferrame
   let registry: AiToolRegistry;
 
   beforeEach(() => {
-    registry = new AiToolRegistry();
+    registry = new AiToolRegistry(new ToolExecutionEngine());
   });
 
   it('executa tool registrada com argsSchema válido', async () => {
@@ -161,7 +162,7 @@ describe('AiToolRegistry — schema, disponibilidade e autorização por ferrame
 
 describe('AiToolRegistry.listToolsForModel — só anuncia o que é executável', () => {
   it('filtra por allowedTools, requiredPermission e isAvailable', async () => {
-    const registry = new AiToolRegistry();
+    const registry = new AiToolRegistry(new ToolExecutionEngine());
     registry.register({ name: 'ok', description: 'ok', parameters: {}, execute: async () => 1 });
     registry.register({
       name: 'otherTenant',
@@ -192,7 +193,7 @@ describe('AiToolRegistry.listToolsForModel — só anuncia o que é executável'
   });
 
   it('não anuncia tool fora do allowedTools nem sem permissão exigida', async () => {
-    const registry = new AiToolRegistry();
+    const registry = new AiToolRegistry(new ToolExecutionEngine());
     registry.register({ name: 'ok', description: 'ok', parameters: {}, execute: async () => 1 });
     registry.register({
       name: 'otherTenant',
@@ -220,6 +221,20 @@ describe('AiToolRegistry.listToolsForModel — só anuncia o que é executável'
     });
     const listed2 = await registry.listToolsForModel(ctx2);
     expect(listed2.map((t) => t.name)).toEqual(['ok', 'adminOnly']);
+  });
+
+  it('re-registro conflitante não remove argsSchema/isAvailable em silêncio', () => {
+    const registry = new AiToolRegistry(new ToolExecutionEngine());
+    const tool = {
+      ...makeTool('adaMetaTool'),
+      argsSchema: z.object({ leadId: z.string() }),
+      isAvailable: async () => true,
+    };
+    registry.register(tool);
+    expect(() => registry.register(tool)).not.toThrow();
+    expect(() => registry.register({ ...tool, argsSchema: undefined })).toThrow(/já registrada/);
+    expect(() => registry.register({ ...tool, isAvailable: undefined })).toThrow(/já registrada/);
+    expect(registry.getDefinition('adaMetaTool')?.argsSchema).toBe(tool.argsSchema);
   });
 
   it('registerAiTool registra no singleton compartilhado', async () => {

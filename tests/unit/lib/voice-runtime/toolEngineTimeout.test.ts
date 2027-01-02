@@ -88,7 +88,10 @@ describe('ToolEngine Runtime Timeout & B-08 Compliance', () => {
     });
     expect(withPerm.map((t) => t.name)).toEqual(['publicTool', 'adminTool']);
 
-    const allCatalog = engine.getAvailableTools();
-    expect(allCatalog.map((t) => t.name)).toEqual(['publicTool', 'adminTool']);
+    // Fail-closed: sem contexto, nenhuma tool é anunciada (catálogo não vaza).
+    const allCatalog = engine.getAvailableTools(
+      undefined as unknown as { allowedTools: string[] },
+    );
+    expect(allCatalog).toEqual([]);
   });
 });

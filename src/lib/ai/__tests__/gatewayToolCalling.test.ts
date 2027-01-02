@@ -1,5 +1,6 @@
 import { HumanMessage } from '@langchain/core/messages';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 vi.mock('../../prisma.js', () => ({
   prisma: {
@@ -18,11 +19,36 @@ vi.mock('../../logger.js', () => ({
   },
 }));
 
+import { requestContext } from '../../async-context.js';
 import { toolEngine } from '../../voice-runtime/ToolEngine.js';
 import * as budgetModule from '../budget.js';
 import { __resetLatencyCacheForTests } from '../gateway/dynamic-routing.js';
 import { __resetCircuitBreakerForTests, getAiModel } from '../gateway.js';
+import { registerAiTool } from '../tools/executor.js';
 import { toolRegistry } from '../tools/registry.js';
+
+function toolCallResponse(name: string, args: string, id = 'call_1'): Response {
+  return jsonResponse({
+    model: 'litellm/local',
+    choices: [
+      {
+        message: {
+          content: null,
+          tool_calls: [{ id, type: 'function', function: { name, arguments: args } }],
+        },
+      },
+    ],
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+  });
+}
+
+function finalResponse(content: string): Response {
+  return jsonResponse({
+    model: 'litellm/local',
+    choices: [{ message: { content } }],
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+  });
+}
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -234,5 +260,115 @@ describe('B-08 — Gateway tool calling ponta a ponta com registry unificado', (
       /not enabled for tenant/,
     );
     expect(adminSpy).not.toHaveBeenCalled();
+  });
+
+  it('aplica argsSchema no gateway: args inválidos não executam e voltam como erro recuperável', async () => {
+    const executeSpy = vi.fn(async () => ({ ok: true }));
+    registerAiTool({
+      name: 'ada41_validated_tool',
+      description: 'Tool com schema zod.',
+      parameters: { type: 'object', properties: { leadId: { type: 'string' } } },
+      argsSchema: z.object({ leadId: z.string().min(1) }),
+      execute: executeSpy,
+    });
+    const payloads: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockImplementationOnce(async (_url, init) => {
+          payloads.push(JSON.parse(String(init?.body)));
+          return toolCallResponse('ada41_validated_tool', JSON.stringify({ leadId: 42 }));
+        })
+        .mockImplementationOnce(async (_url, init) => {
+          payloads.push(JSON.parse(String(init?.body)));
+          return finalResponse('Não consegui validar os argumentos.');
+        }),
+    );
+    const model = getAiModel('local-llama3-fast', 0, 'ada41:schema', {
+      toolContext: {
+        tenantId: 'tenant-ada41',
+        allowedTools: ['ada41_validated_tool'],
+        grantedPermissions: [],
+      },
+    });
+    const result = await model.invoke([new HumanMessage('Use a tool')]);
+    expect(executeSpy).not.toHaveBeenCalled();
+    const toolMsg = (payloads[1].messages as Array<Record<string, unknown>>).find(
+      (m) => m.role === 'tool',
+    );
+    expect(String(toolMsg?.content)).toContain('error');
+    expect(result.content).toBe('Não consegui validar os argumentos.');
+  });
+
+  it('não anuncia nem executa tool indisponível (isAvailable fail-closed)', async () => {
+    const executeSpy = vi.fn(async () => ({ ok: true }));
+    registerAiTool({
+      name: 'ada41_unavailable_tool',
+      description: 'Backend fora do ar.',
+      parameters: { type: 'object', properties: {} },
+      isAvailable: async () => false,
+      execute: executeSpy,
+    });
+    const payloads: Array<Record<string, unknown>> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn<typeof fetch>()
+        .mockImplementationOnce(async (_url, init) => {
+          payloads.push(JSON.parse(String(init?.body)));
+          return toolCallResponse('ada41_unavailable_tool', '{}');
+        })
+        .mockImplementationOnce(async (_url, init) => {
+          payloads.push(JSON.parse(String(init?.body)));
+          return finalResponse('Tool indisponível no momento.');
+        }),
+    );
+    const model = getAiModel('local-llama3-fast', 0, 'ada41:unavailable', {
+      toolContext: {
+        tenantId: 'tenant-ada41',
+        allowedTools: ['ada41_unavailable_tool'],
+        grantedPermissions: [],
+      },
+    });
+    const result = await model.invoke([new HumanMessage('Use a tool')]);
+    expect(payloads[0].tools).toBeUndefined();
+    expect(executeSpy).not.toHaveBeenCalled();
+    expect(result.content).toBe('Tool indisponível no momento.');
+  });
+
+  it('rejeita toolContext com tenant divergente do contexto autenticado', async () => {
+    const fetchMock = vi.fn(async () => finalResponse('não deveria chamar'));
+    vi.stubGlobal('fetch', fetchMock);
+    const model = getAiModel('local-llama3-fast', 0, 'ada41:tenant', {
+      toolContext: { tenantId: 'tenant-b', allowedTools: [], grantedPermissions: [] },
+    });
+    await expect(
+      requestContext.run({ tenantId: 'tenant-a' }, () => model.invoke([new HumanMessage('oi')])),
+    ).rejects.toThrow(/diverge do tenant autenticado/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('impõe teto duro de rodadas de tool calling mesmo com maxToolRounds abusivo', async () => {
+    toolRegistry.registerTool({
+      name: 'ada41_loop_tool',
+      description: 'Tool de loop.',
+      parameters: { type: 'object', properties: {} },
+      execute: vi.fn(async () => ({ ok: true })),
+    });
+    const fetchMock = vi.fn(async () => toolCallResponse('ada41_loop_tool', '{}'));
+    vi.stubGlobal('fetch', fetchMock);
+    const model = getAiModel('local-llama3-fast', 0, 'ada41:loop', {
+      maxToolRounds: 100,
+      toolContext: {
+        tenantId: 'tenant-ada41',
+        allowedTools: ['ada41_loop_tool'],
+        grantedPermissions: [],
+      },
+    });
+    await expect(model.invoke([new HumanMessage('loop')])).rejects.toThrow(
+      /Limite de rodadas de tool calling \(10\)/,
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(10);
   });
 });
