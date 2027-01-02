@@ -10,6 +10,7 @@ import { callProvider } from '../circuit-breaker.js';
 import { normalizeApiBaseUrl, requestChatCompletion } from '../http-client.js';
 import type { ChatCompletionResponse } from '../types.js';
 import { requestFlowisePrediction } from './flowise.js';
+import { requestOpenWebUiChatCompletion } from './openwebui.js';
 import type { ProviderAdapter, ProviderChatParams } from './types.js';
 
 function resolveBaseUrl(): string | undefined {
@@ -28,9 +29,12 @@ export const OPENWEBUI_URL = env.OPENWEBUI_URL;
 export const litellmProvider: ProviderAdapter = {
   name: 'litellm',
   isConfigured(): boolean {
-    // Flowise é independente do LiteLLM/Ollama: FLOWISE_URL explícita também
-    // habilita este adapter (o default localhost do env não conta — fail-closed).
-    return Boolean(resolveBaseUrl() || process.env.FLOWISE_URL?.trim());
+    // Flowise e OpenWebUI são independentes do LiteLLM/Ollama: FLOWISE_URL ou
+    // OPENWEBUI_URL explícita também habilita este adapter (o default
+    // localhost do env não conta — fail-closed).
+    return Boolean(
+      resolveBaseUrl() || process.env.FLOWISE_URL?.trim() || process.env.OPENWEBUI_URL?.trim(),
+    );
   },
   async chatCompletion(params: ProviderChatParams): Promise<ChatCompletionResponse> {
     // C38: Flowise fala Prediction API ({question} -> {text}), não Chat
@@ -47,17 +51,30 @@ export const litellmProvider: ProviderAdapter = {
         }),
       );
     }
+    // C38 (continuação): OpenWebUI é independente do LiteLLM — cliente
+    // próprio em ./openwebui.ts (modelId puro, URL explícita, sem placeholder).
+    if (params.resolvedModel.startsWith('openwebui/')) {
+      return callProvider('litellm', () =>
+        requestOpenWebUiChatCompletion({
+          baseUrl: process.env.OPENWEBUI_URL,
+          apiKey: env.OPENWEBUI_SECRET,
+          resolvedModel: params.resolvedModel,
+          messages: params.messages,
+          temperature: params.temperature,
+          timeoutMs: params.timeoutMs,
+          maxTokens: params.maxTokens,
+          jsonMode: params.jsonMode,
+          tools: params.tools,
+          toolChoice: params.toolChoice,
+        }),
+      );
+    }
     const baseUrl = resolveBaseUrl();
     if (!baseUrl)
       throw new Error('LiteLLM/Ollama não está configurado (OLLAMA_BASE_URL/LITELLM_URL ausente).');
 
-    let targetUrl = `${baseUrl}/v1/chat/completions`;
-    let targetApiKey = resolveApiKey();
-
-    if (params.resolvedModel.startsWith('openwebui/')) {
-      targetUrl = `${OPENWEBUI_URL}/api/chat/completions`;
-      targetApiKey = env.OPENWEBUI_SECRET || '';
-    }
+    const targetUrl = `${baseUrl}/v1/chat/completions`;
+    const targetApiKey = resolveApiKey();
 
     return callProvider('litellm', () =>
       requestChatCompletion(
