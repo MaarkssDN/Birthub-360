@@ -2,8 +2,7 @@ import { motion } from 'framer-motion';
 // Títulos teal P02 (escopo .p02-surface) — ver p02-titles.css (cascata [data-page-accent])
 import '../../../styles/page-accents/p02-titles.css';
 import { Bookmark, Camera, Database, Landmark, Wrench } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { GamificationWidget } from '../../../components/ui/GamificationWidget.js';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { BRAND } from '../../../config/brand.js';
 import { api } from '../../../lib/api.js';
@@ -29,6 +28,16 @@ import { ProspectingToolsHub } from './prospecting-hub/ProspectingToolsHub.js';
 import { SavedSearchesModal } from './SavedSearchesModal.js';
 
 export { DecisionMakerSearch } from './prospecting-hub/DecisionMakerSearch.js';
+
+// C57 (handoff 38 Nara → 33 Célia): o widget era import estático de ui/** e
+// arrastava o orb 3D (three.js, ~250 KB ao renderizar) para a rota de
+// prospecção mesmo sem perfil de gamificação. Lazy tira o widget — e, via
+// LazyGamified3DOrb, o three.js — do caminho bloqueante desta tela.
+const GamificationWidget = lazy(() =>
+  import('../../../components/ui/GamificationWidget.js').then((m) => ({
+    default: m.GamificationWidget,
+  })),
+);
 
 // Antes dividido entre dois playbooks nomeados por empresa (Birth Hub 360) — unificado
 // num único playbook geral (pedido explícito do usuário), sem descartar nenhuma opção. Hoisted
@@ -712,7 +721,18 @@ export function ProspectingHub() {
             icon={<Landmark className="h-5 w-5" />}
             accent="gold"
           />
-          <GamificationWidget />
+          <Suspense
+            fallback={
+              <div
+                aria-busy="true"
+                className="rounded-card-lg border border-dashed border-line bg-surface-elevated/60 p-5 text-center text-xs text-ink-2"
+              >
+                Carregando gamificação…
+              </div>
+            }
+          >
+            <GamificationWidget />
+          </Suspense>
         </motion.div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">

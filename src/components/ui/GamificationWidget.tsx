@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Check, ChevronRight, Sparkles, Trophy, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type { SellerScore } from '../../features/gamification/domain/Gamification.js';
@@ -6,7 +6,7 @@ import { BADGE_DEFINITIONS } from '../../features/gamification/domain/Gamificati
 import { SoundFX } from '../../lib/soundEffects.js';
 import { cn } from '../../lib/utils.js';
 import { Button } from './Button.js';
-import { Gamified3DOrb } from './Gamified3DOrb.js';
+import { LazyGamified3DOrb } from './LazyGamified3DOrb.js';
 import {
   FlameStreakIcon,
   Gem3DIcon,
@@ -32,6 +32,7 @@ export function GamificationWidget({
   const [activeTab, setActiveTab] = useState<'missions' | 'achievements'>('missions');
   const [showPanel, setShowPanel] = useState(false);
   const [soundActive, setSoundActive] = useState(() => SoundFX.isEnabled());
+  const reduceMotion = Boolean(useReducedMotion());
 
   // Sem perfil real de gamificação não há XP/nível/missões a exibir —
   // estado vazio honesto em vez de números fabricados.
@@ -141,12 +142,10 @@ export function GamificationWidget({
         {/* Lado Esquerdo: 3D Orb + Nível + Metas */}
         <div className="flex items-center gap-4">
           {show3DCore && (
-            <div className="relative shrink-0">
-              <Gamified3DOrb size={76} interactive={false} className="cursor-default" />
-              <span className="absolute -bottom-1 -right-1 rounded-full bg-surface-2 border border-brand/40 px-1.5 py-0.5 text-[9px] font-extrabold text-brand shadow">
-                3D
-              </span>
-            </div>
+            // Lazy: three.js fora do caminho bloqueante; fallback estático
+            // honesto (sem selo 3D) em reduced-motion/falha — ver
+            // LazyGamified3DOrb. Sem perfil (acima) nem o wrapper monta.
+            <LazyGamified3DOrb size={76} interactive={false} className="cursor-default" />
           )}
 
           <div>
@@ -225,13 +224,13 @@ export function GamificationWidget({
       <div className="relative z-10 mt-4">
         <div className="relative h-2.5 w-full overflow-hidden rounded-full border border-line/80 bg-surface-2/80 p-0.5">
           <motion.div
-            initial={{ width: 0 }}
+            initial={{ width: reduceMotion ? `${progressPercent}%` : 0 }}
             animate={{ width: `${progressPercent}%` }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: reduceMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="relative h-full rounded-full bg-gradient-to-r from-brand via-brand-2 to-white shadow-glow-brand-strong"
           >
             {/* Feixe de luz correndo sobre o progresso */}
-            <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.7),transparent)] animate-pulse" />
+            <span className="absolute inset-0 bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.7),transparent)] animate-pulse motion-reduce:animate-none" />
           </motion.div>
         </div>
       </div>
@@ -240,10 +239,10 @@ export function GamificationWidget({
       <AnimatePresence>
         {showPanel && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
+            initial={reduceMotion ? false : { opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+            exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+            transition={{ duration: reduceMotion ? 0 : 0.35, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 mt-4 overflow-hidden border-t border-line/70 pt-4"
           >
             {/* Tabs de Seleção */}
