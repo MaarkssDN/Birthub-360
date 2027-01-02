@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homologação Web Push — Birth Hub 360 (spike sintético)</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  body { max-width: 52rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+  section { border: 1px solid #8886; border-radius: .75rem; padding: 1rem; margin: 1rem 0; }
+  button, input, select, textarea { font: inherit; margin: .25rem 0; }
+  button { padding: .5rem 1rem; border-radius: .5rem; cursor: pointer; }
+  textarea { width: 100%; min-height: 5rem; }
+  .posterior { opacity: .75; }
+  .aviso { border-left: .35rem solid #d97706; padding-left: .75rem; }
+  :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<h1>Homologação Web Push — opção A, progressiva</h1>
+<p>Spike sintético, R$ 0, sem dado de cliente. <strong>S1 Chrome Desktop</strong> e
+<strong>S2 Chrome Android</strong> agora; <strong>S3 Safari macOS</strong> e
+<strong>S4 iOS</strong> depois (iOS é relevante, só não é desta rodada).
+Aprovação é <strong>independente por plataforma</strong>: aprovar uma não aprova outra.
+Os demais canais (in-app/SSE, e-mail, WhatsApp) não mudam nesta homologação.</p>
+
+<section aria-labelledby="flag">
+  <h2 id="flag">1. Feature flag e consentimento</h2>
+  <label><input type="checkbox" id="flagPush"> Ligar a flag de homologação
+  <code>notifications.webPush</code> neste aparelho (nasce desligada)</label>
+  <p id="estadoSuporte" role="status"></p>
+  <label for="vapidPublica">Chave pública VAPID de teste (fornecida pelo Paco/00 na hora do teste):</label>
+  <input id="vapidPublica" type="text" autocomplete="off" style="width:100%">
+  <p>
+    <button id="btnAssinar" type="button">Consentir e assinar neste aparelho</button>
+    <button id="btnTesteLocal" type="button">Mostrar notificação local de teste</button>
+    <button id="btnDesassinar" type="button">Desassinar</button>
+  </p>
+  <p class="aviso">A assinatura gerada é uma URL-capability: envie só ao Paco/00 pelo
+  canal combinado, nunca publique. Ela identifica este aparelho de teste, sem dado de cliente.</p>
+  <label for="assinatura">Assinatura (copiar e devolver ao Paco/00 para ele enviar o push de teste):</label>
+  <textarea id="assinatura" readonly></textarea>
+  <p id="estadoAssinatura" role="status"></p>
+</section>
+
+<section aria-labelledby="s1">
+  <h2 id="s1">2. S1 — Chrome Desktop (imediato)</h2>
+  <ol>
+    <li>Abra esta página em <code>http://localhost</code> (instruções em HOMOLOGACAO.md).</li>
+    <li>Ligue a flag, cole a chave pública de teste e clique em consentir/assinar; aceite a permissão.</li>
+    <li>Copie a assinatura e devolva ao Paco/00; ele envia o push sintético.</li>
+    <li>Feche a aba (e depois o Chrome) e confirme o toque com a aplicação fechada; clique e confira o destino.</li>
+    <li>Registre resultado e latência abaixo.</li>
+  </ol>
+</section>
+
+<section aria-labelledby="s2">
+  <h2 id="s2">3. S2 — Chrome Android (imediato)</h2>
+  <ol>
+    <li>Push exige contexto seguro: use o encaminhamento de porta USB do Chrome
+    (<code>chrome://inspect</code> → Port forwarding → localhost) ou um endereço HTTPS
+    autorizado. Endereço <code>http://192.168...</code> da rede local <strong>não</strong> assina.</li>
+    <li>Mesmos passos do S1 no aparelho; depois feche o Chrome, bloqueie a tela e confirme o toque.</li>
+    <li>Registre resultado e latência abaixo.</li>
+  </ol>
+</section>
+
+<section class="posterior" aria-labelledby="s34">
+  <h2 id="s34">4. S3 Safari macOS e S4 iOS — posteriores</h2>
+  <p>Não executar nesta rodada. S4 exige PWA instalada na Tela de Início (iOS 16.4+).
+  Os campos abaixo ficam como “não executado” até a rodada deles.</p>
+</section>
+
+<section aria-labelledby="registro">
+  <h2 id="registro">5. Registro de resultados (por plataforma)</h2>
+  <div id="plataformas"></div>
+  <h3>Demais canais preservados</h3>
+  <label><input type="checkbox" id="canalInApp"> In-app/SSE continuou funcionando</label><br>
+  <label><input type="checkbox" id="canalOutros"> E-mail/WhatsApp sem mudança percebida</label>
+  <p>
+    <button id="btnExportar" type="button">Exportar registro (JSON)</button>
+    <button id="btnLimpar" type="button">Limpar registro deste aparelho</button>
+  </p>
+  <label for="exportacao">Registro exportado (devolver ao Paco/00):</label>
+  <textarea id="exportacao" readonly></textarea>
+</section>
+
+<script>
+const PLATAFORMAS = {
+  S1: 'Chrome Desktop (imediata)', S2: 'Chrome Android (imediata)',
+  S3: 'Safari macOS (posterior)', S4: 'iOS PWA instalada (posterior)',
+};
+const CHAVE = 'homologacao-webpush-v1';
+const $ = (id) => document.getElementById(id);
+let registro = JSON.parse(localStorage.getItem(CHAVE) || 'null') || Object.fromEntries(
+  Object.keys(PLATAFORMAS).map((p) => [p, { resultado: p === 'S3' || p === 'S4' ? 'nao-executado' : 'pendente', aprovacao: 'pendente', latenciaMs: null, observacoes: '', registradoEm: null }]),
+);
+function salvar() { localStorage.setItem(CHAVE, JSON.stringify(registro)); }
+function render() {
+  $('plataformas').innerHTML = Object.entries(PLATAFORMAS).map(([p, rotulo]) => `
+    <fieldset><legend>${p} — ${rotulo}</legend>
+      <label>Resultado
+        <select data-p="${p}" data-campo="resultado">
+          ${['pendente','passou','falhou','nao-executado'].map((v) => `<option ${registro[p].resultado === v ? 'selected' : ''}>${v}</option>`).join('')}
+        </select></label>
+      <label>Latência envio→toque (ms)
+        <input type="number" min="0" data-p="${p}" data-campo="latenciaMs" value="${registro[p].latenciaMs ?? ''}"></label>
+      <label>Observações
+        <input type="text" data-p="${p}" data-campo="observacoes" value="${registro[p].observacoes.replaceAll('"', '&quot;')}"></label>
+      <label>Aprovação desta plataforma
+        <select data-p="${p}" data-campo="aprovacao">
+          ${['pendente','aprovada','reprovada'].map((v) => `<option ${registro[p].aprovacao === v ? 'selected' : ''} ${v === 'aprovada' && registro[p].resultado !== 'passou' ? 'disabled' : ''}>${v}</option>`).join('')}
+        </select></label>
+    </fieldset>`).join('');
+  document.querySelectorAll('[data-p]').forEach((el) => el.addEventListener('change', () => {
+    const p = el.dataset.p, campo = el.dataset.campo;
+    registro[p][campo] = campo === 'latenciaMs' ? (el.value === '' ? null : Number(el.value)) : el.value;
+    if (campo === 'resultado' && el.value !== 'passou' && registro[p].aprovacao === 'aprovada') registro[p].aprovacao = 'pendente';
+    registro[p].registradoEm = new Date().toISOString();
+    salvar(); render();
+  }));
+}
+render();
+
+const suportado = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+$('estadoSuporte').textContent = suportado
+  ? `Suporte detectado. Permissão atual: ${Notification.permission}. Contexto seguro: ${window.isSecureContext ? 'sim' : 'NÃO — push não assina aqui'}.`
+  : 'PushManager não disponível neste navegador/contexto (no iOS, exige PWA instalada na Tela de Início).';
+
+function b64urlParaBytes(texto) {
+  const pad = '='.repeat((4 - (texto.length % 4)) % 4);
+  const base64 = (texto + pad).replaceAll('-', '+').replaceAll('_', '/');
+  return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+}
+async function registrarSW() {
+  return navigator.serviceWorker.register('./homologacao-sw.js');
+}
+$('btnAssinar').addEventListener('click', async () => {
+  try {
+    if (!$('flagPush').checked) throw new Error('Ligue a flag de homologação primeiro.');
+    if (!suportado) throw new Error('Sem suporte a push neste contexto.');
+    const chave = $('vapidPublica').value.trim();
+    if (!chave) throw new Error('Cole a chave pública VAPID de teste.');
+    const permissao = await Notification.requestPermission();
+    if (permissao !== 'granted') throw new Error(`Permissão não concedida (${permissao}). Registre como falhou/negado.`);
+    const reg = await registrarSW();
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlParaBytes(chave) });
+    $('assinatura').value = JSON.stringify(sub.toJSON());
+    $('estadoAssinatura').textContent = 'Assinado. Copie a assinatura e devolva ao Paco/00; depois feche a aba/aplicação para o teste de entrega.';
+  } catch (e) { $('estadoAssinatura').textContent = `Não assinou: ${e.message}`; }
+});
+$('btnTesteLocal').addEventListener('click', async () => {
+  try {
+    const reg = await registrarSW();
+    await reg.showNotification('Birth Hub 360', { body: 'Notificação local de teste (não é push do servidor).' });
+  } catch (e) { $('estadoAssinatura').textContent = `Teste local falhou: ${e.message}`; }
+});
+$('btnDesassinar').addEventListener('click', async () => {
+  const reg = await navigator.serviceWorker.getRegistration('./homologacao-sw.js');
+  const sub = reg && (await reg.pushManager.getSubscription());
+  if (sub) await sub.unsubscribe();
+  $('assinatura').value = '';
+  $('estadoAssinatura').textContent = 'Desassinado neste aparelho.';
+});
+$('btnExportar').addEventListener('click', () => {
+  $('exportacao').value = JSON.stringify({
+    registro,
+    canaisPreservados: { inAppSse: $('canalInApp').checked, emailWhatsapp: $('canalOutros').checked },
+    exportadoEm: new Date().toISOString(),
+  }, null, 2);
+});
+$('btnLimpar').addEventListener('click', () => { localStorage.removeItem(CHAVE); location.reload(); });
+</script>
+</body>
+</html>
