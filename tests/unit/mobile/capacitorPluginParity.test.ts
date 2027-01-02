@@ -27,6 +27,7 @@ describe('paridade de plugins Capacitor Android × iOS', () => {
     );
     expect(plugins.sort()).toEqual([
       '@capacitor/filesystem',
+      '@capacitor/push-notifications',
       '@capacitor/share',
       '@capacitor/splash-screen',
       '@capacitor/status-bar',
@@ -61,11 +62,11 @@ describe('permissões nativas declaradas', () => {
       'android.permission.CAMERA',
       'android.permission.INTERNET',
       'android.permission.MODIFY_AUDIO_SETTINGS',
+      'android.permission.POST_NOTIFICATIONS',
       'android.permission.RECORD_AUDIO',
     ]);
     // Sem localização/push declarados sem uso: se entrarem, entram com código.
     expect(permissions).not.toContain('android.permission.ACCESS_FINE_LOCATION');
-    expect(permissions).not.toContain('android.permission.POST_NOTIFICATIONS');
     expect(manifest).toContain('android:allowBackup="false"');
     expect(manifest).not.toMatch(/<application[^>]*usesCleartextTraffic="true"/);
   });
