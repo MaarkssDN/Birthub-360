@@ -2,7 +2,7 @@
  * Cobre a agregação de consumo de IA — a segunda ressalva: a tela só mostraria dados depois que
  * houvesse chamadas gravadas com a coluna de tenant, então nada disso tinha sido exercitado.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { UsageUseCases } from '@/features/billing/application/UsageUseCases';
 import type {
   UsageRepository,
@@ -32,8 +32,16 @@ let repo: UsageRepository;
 let useCases: UsageUseCases;
 
 beforeEach(() => {
+  // PF005: relógio fixo — o resumo depende de "hoje"/mês corrente; sem pin, o teste
+  // fica refém da data de execução (virada de dia/mês) e não do comportamento.
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-15T15:00:00.000Z'));
   repo = buildFakeRepository();
   useCases = new UsageUseCases(repo);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('UsageUseCases.summary', () => {
@@ -124,6 +132,7 @@ describe('UsageUseCases.summary', () => {
     const r = await useCases.summary(ORG, 30);
 
     expect(r).not.toHaveProperty('unattributedCalls');
+    expect(JSON.stringify(r)).not.toContain('unattributed');
     expect(countUnattributed).not.toHaveBeenCalled();
   });
 
