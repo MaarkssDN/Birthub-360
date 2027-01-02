@@ -103,6 +103,18 @@ describe('injectTenantIntoWriteArgs', () => {
     expect((args2 as { data: Record<string, unknown> }).data.organizationId).toBeUndefined();
   });
 
+  // FIX-RLS-TENANT-4-20261215 (Nilo 13): operações *AndReturn escapavam do injetor.
+  it('injeta organizationId em createManyAndReturn e remove em updateManyAndReturn', () => {
+    const args = { data: [{ name: 'A' }, { name: 'B', organizationId: 'org-outro' }] };
+    injectTenantIntoWriteArgs(args, 'Lead', 'createManyAndReturn', TENANT);
+    const data = (args as { data: Array<{ organizationId: string }> }).data;
+    expect(data.map((d) => d.organizationId)).toEqual([TENANT, TENANT]);
+
+    const args2 = { where: {}, data: { name: 'Y', organizationId: 'org-atacante' } };
+    injectTenantIntoWriteArgs(args2, 'Lead', 'updateManyAndReturn', TENANT);
+    expect('organizationId' in (args2 as { data: Record<string, unknown> }).data).toBe(false);
+  });
+
   it('não toca em operações de leitura', () => {
     const args = { where: { name: 'Acme' } };
     injectTenantIntoWriteArgs(args, 'Company', 'findMany', TENANT);

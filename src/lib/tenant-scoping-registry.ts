@@ -76,3 +76,21 @@ export const TENANT_INJECTED_MODELS = [
   // mesmo padrão de PublicLeadConsent; a RLS `tenant_isolation` é a garantia real.
   'DataSubjectRequest',
 ];
+
+/**
+ * FIX-RLS-10 (Nilo 13, lote 50): models com coluna `tenantId` (convenção alternativa
+ * a `organizationId` — AuditLog e DocumentEmbedding). Junto com
+ * MODELS_WITH_ORGANIZATION_ID formam o conjunto tenant-bearing para o guard
+ * fail-closed da extensão global: operação em model tenant-bearing sem tenant no
+ * contexto e sem bypass resolvido NÃO roda no client base dependendo do
+ * default-deny silencioso da RLS — lança TenantContextMissingError.
+ */
+export const MODELS_WITH_TENANT_ID = new Set(
+  Prisma.dmmf.datamodel.models
+    .filter((m) => m.fields.some((f) => f.name === 'tenantId'))
+    .map((m) => m.name),
+);
+
+export function isTenantBearingModel(model: string): boolean {
+  return MODELS_WITH_ORGANIZATION_ID.has(model) || MODELS_WITH_TENANT_ID.has(model);
+}

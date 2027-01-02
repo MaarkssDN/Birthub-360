@@ -21,7 +21,9 @@ vi.mock('../fallback.util.js', () => ({
 }));
 
 const { requestContext } = await import('../../../../lib/async-context.js');
-const { SwarmOrchestrator, supervisorNode } = await import('../supervisor.agent.js');
+const { SwarmOrchestrator, supervisorNode, requireSwarmThreadId } = await import(
+  '../supervisor.agent.js'
+);
 const { PiiConsentRequiredError } = await import('../../services/guardrails.service.js');
 
 describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
@@ -47,7 +49,7 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     });
   });
 
-  it('cai no tenant da requisição e, sem nenhum, no org_default', async () => {
+  it('usa o tenant da requisição e, sem nenhum, falha fechado (sem org_default)', async () => {
     await requestContext.run({ tenantId: 'org-ctx' }, () =>
       orchestrator.executeCommercialV3Specialist('sdr', 'Qualifique.'),
     );
@@ -56,10 +58,21 @@ describe('SwarmOrchestrator.executeCommercialV3Specialist', () => {
     );
 
     dispatchMission.mockClear();
-    await orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' });
-    expect(dispatchMission).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org_default', mission: 'Feche.' }),
-    );
+    await expect(
+      orchestrator.executeCommercialV3Specialist('closer', 'Feche.', { organizationId: '' }),
+    ).rejects.toThrow(/tenant é obrigatório/);
+    expect(dispatchMission).not.toHaveBeenCalled();
+  });
+
+  it('rejeita organizationId divergente do tenant do contexto', async () => {
+    await expect(
+      requestContext.run({ tenantId: 'org-ctx' }, () =>
+        orchestrator.executeCommercialV3Specialist('icp', 'Monte o ICP.', {
+          organizationId: 'org-outro',
+        }),
+      ),
+    ).rejects.toThrow(/divergente/);
+    expect(dispatchMission).not.toHaveBeenCalled();
   });
 
   it('bloqueia o despacho sem base legal LGPD', async () => {
@@ -105,5 +118,18 @@ describe('supervisorNode — sub-swarm da missão', () => {
 
     const ops = await supervisorNode(state({ mission: 'criar tarefa no crm' }) as never);
     expect(ops.subSwarm).toBe('operations');
+  });
+});
+
+describe('requireSwarmThreadId — lote 44 (Nilo 13)', () => {
+  it('sem tenant lança em vez de cair em unknown-tenant', () => {
+    expect(() => requireSwarmThreadId('sess-1')).toThrow(/tenant é obrigatório/);
+  });
+
+  it('prefixa o tenant do contexto', () => {
+    const threadId = requestContext.run({ tenantId: 'org-a' }, () =>
+      requireSwarmThreadId('sess-1'),
+    );
+    expect(threadId).toBe('org-a:sess-1');
   });
 });

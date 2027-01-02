@@ -94,6 +94,18 @@ const workflow = new StateGraph(SwarmState)
 // AI-002 (onda 32): checkpointer real (Postgres, compartilhado — src/lib/ai/checkpointer.ts).
 const swarmApp = workflow.compile({ checkpointer });
 
+// Lote 44 (Nilo 13): thread_id do checkpointer compartilhado exige tenant real —
+// sem contexto NÃO cai em 'unknown-tenant' (namespace compartilhado entre chamadores
+// sem dono). Hoje o gate de consentimento PII já barra antes do invoke, mas a chave
+// não pode depender disso.
+export function requireSwarmThreadId(sessionId: string): string {
+  const tenantId = getTenantId();
+  if (!tenantId) {
+    throw new Error('Contexto da organização ausente: tenant é obrigatório.');
+  }
+  return `${tenantId}:${sessionId}`;
+}
+
 export class SwarmOrchestrator {
   async executeMission(mission: string, sessionId?: string, leadId?: string) {
     const sid = sessionId || `swarm-mission-${Date.now()}`;
@@ -102,7 +114,7 @@ export class SwarmOrchestrator {
     // (coincidentemente ou não) mandassem o mesmo sessionId reaproveitariam o checkpoint uma
     // da outra, já que o checkpointer deste grafo é compartilhado por todo o processo.
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: requireSwarmThreadId(sid) },
       recursionLimit: 25,
     };
 
@@ -130,7 +142,7 @@ export class SwarmOrchestrator {
   ) {
     const sid = sessionId || `swarm-mission-${Date.now()}`;
     const config = {
-      configurable: { thread_id: `${getTenantId() ?? 'unknown-tenant'}:${sid}` },
+      configurable: { thread_id: requireSwarmThreadId(sid) },
       recursionLimit: 25,
     };
 
@@ -179,7 +191,19 @@ export class SwarmOrchestrator {
     const { commercialAgentV3Orchestrator } = await import(
       '../commercial-v3/services/commercialAgentV3Orchestrator.service.js'
     );
-    const orgId = options?.organizationId || getTenantId() || 'org_default';
+    // FIX-RLS lote 37 (Nilo 13): fail-closed — sem tenant do contexto nem explícito,
+    // NÃO despacha (antes caía em 'org_default', tenant fictício compartilhado).
+    // Divergência contexto × explícito também rejeita: o contexto da requisição vence
+    // e um organizationId divergente indica caller/argumento contaminado.
+    const contextTenantId = getTenantId();
+    const explicitOrgId = options?.organizationId?.trim() || undefined;
+    if (contextTenantId && explicitOrgId && explicitOrgId !== contextTenantId) {
+      throw new Error('Contexto da organização inválido: organizationId divergente do tenant.');
+    }
+    const orgId = contextTenantId || explicitOrgId;
+    if (!orgId) {
+      throw new Error('Contexto da organização ausente: tenant é obrigatório.');
+    }
     assertPiiExternalConsent(orgId);
 
     return commercialAgentV3Orchestrator.dispatchMission({

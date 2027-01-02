@@ -100,6 +100,32 @@ export function analyzeRlsState(sql: string): Map<string, TableRlsState> {
 
 const isTrue = (expr: string | null): boolean => expr !== null && /^\(?\s*true\s*\)?$/i.test(expr);
 
+/**
+ * Violações de uma tabela GLOBAL (sem organizationId/tenantId) no estado final.
+ * Leitura aberta de catálogo (FOR SELECT USING (true)) é aceitável; escrita aberta não:
+ * qualquer sessão de tenant poderia alterar catálogo/planos/grants de todos os tenants.
+ * Escrita global exige cláusula restritiva (ex.: app.bypass_rls = 'on', seed/admin).
+ */
+export function globalTableViolations(state: TableRlsState | undefined): string[] {
+  if (!state) return [];
+  const out: string[] = [];
+  for (const p of state.policies.values()) {
+    const writes = p.command === 'ALL' || p.command === 'INSERT' || p.command === 'UPDATE' || p.command === 'DELETE';
+    if (!writes) continue;
+    // Violação é escrita SEM nenhum contexto: USING (true) libera a linha-alvo para
+    // qualquer sessão (inclusive sem tenant), e INSERT só tem WITH CHECK.
+    // WITH CHECK (true) com USING restritivo (ex.: exige app.current_tenant_id setado,
+    // AiEngineSetting/FeatureFlag) é o padrão app-context documentado: a autorização
+    // admin é da camada de rota, e a policy bloqueia acesso direto sem contexto da app.
+    if (isTrue(p.using) || (p.command === 'INSERT' && isTrue(p.withCheck))) {
+      out.push(
+        `policy "${p.name}" (FOR ${p.command}) permite ESCRITA global aberta (true) em tabela sem tenant`,
+      );
+    }
+  }
+  return out;
+}
+
 /** Violações de uma tabela TENANT-BEARING no estado final das migrations. */
 export function tenantTableViolations(state: TableRlsState | undefined): string[] {
   if (!state) return ['sem ENABLE ROW LEVEL SECURITY'];

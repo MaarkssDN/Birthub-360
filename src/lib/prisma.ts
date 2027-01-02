@@ -4,7 +4,11 @@ import { Prisma, PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 import client from 'prom-client';
 import { env } from '../config/env.js';
-import { requestContext } from './async-context.js';
+import {
+  TenantContextMissingError,
+  requestContext,
+  requireTenantId,
+} from './async-context.js';
 import { type AuditAction, AuditService } from './audit/audit.service.js';
 import {
   decryptSensitiveResult,
@@ -24,7 +28,10 @@ import {
 } from './prisma-interceptors.js';
 import { queuesEnabled } from './queue/redis.js';
 import { searchQueue } from './queue/search.queue.js';
-import { TENANT_INJECTED_MODELS } from './tenant-scoping-registry.js';
+import {
+  TENANT_INJECTED_MODELS,
+  isTenantBearingModel,
+} from './tenant-scoping-registry.js';
 import {
   assertModelOperationAllowed,
   guardGlobalClientEscapes,
@@ -268,7 +275,18 @@ const extendedPrisma = basePrisma.$extends({
             }
             return await build(active.tx as unknown as PrismaClient);
           }
-          if (!tenantId && !bypassRls) return await build(basePrisma);
+          if (!tenantId && !bypassRls) {
+            // FIX-RLS-10 (Nilo 13): model tenant-bearing sem tenant e sem bypass
+            // NÃO roda no client base sem GUC dependendo do default-deny silencioso
+            // (vazio mascarando caller sem contexto). Models globais (catálogos,
+            // auth) seguem no caminho sem contexto.
+            if (isTenantBearingModel(model as string)) {
+              throw new TenantContextMissingError(
+                `Tenant context missing: operação ${model}.${operation} exige tenant ou bypass explícito`,
+              );
+            }
+            return await build(basePrisma);
+          }
           // Sem try/catch de propósito: um `catch { return await prismaPromise }` aqui existia antes
           // e mascarava o erro real de qualquer falha (ex.: violação de unique constraint) reexecutando
           // a MESMA query fora da transação, sem nenhum app.current_tenant_id/bypass_rls setado —
@@ -551,14 +569,20 @@ export async function withRlsContext<T>(
       outboxUnitOfWorkActive: false,
     });
   }
-  const store = requestContext.getStore();
-  const tenantId = store?.tenantId ?? '';
-  const bypassRls = Boolean((store as Record<string, unknown>)?.bypassRls);
+  // Fail-closed (Nilo 13, 16/12): SQL cru sem tenant NÃO abre transação com
+  // app.current_tenant_id='' — lança antes, igual a runInTransaction. Callers
+  // reais (knowledge, whatsapp lookup, outbox runAsTenant/UoW) já rodam com tenant.
+  const tenantId = requireTenantId();
+  // FIX-RLS-TENANT-20261215 (Nilo 13): SQL cru NUNCA herda bypassRls do contexto.
+  // Diferente das operações de model (allowlist por model em resolveBypassRls), aqui não há
+  // model para restringir o raio: um contexto de bootstrap/auth com bypassRls vazado para
+  // qualquer $queryRaw leria/escreveria todas as tabelas com cláusula app.bypass_rls.
+  // Nenhum chamador atual de withRlsContext seta bypassRls (verificado em src/); leitura
+  // cross-tenant legítima deve usar operação de model allowlisted ou API explícita futura.
   return basePrisma.$transaction(
     async (tx) => {
       await tx.$executeRawUnsafe(
-        `SELECT set_config('app.bypass_rls', $1, TRUE), set_config('app.current_tenant_id', $2, TRUE);`,
-        bypassRls ? 'on' : 'off',
+        `SELECT set_config('app.bypass_rls', 'off', TRUE), set_config('app.current_tenant_id', $1, TRUE);`,
         tenantId,
       );
       return fn(tx);
