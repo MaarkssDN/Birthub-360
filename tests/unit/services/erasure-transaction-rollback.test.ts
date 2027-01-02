@@ -19,6 +19,7 @@ const {
   voiceCallLogUpdateManyMock,
   agentMemoryUpdateManyMock,
   auditLogCreateMock,
+  genericUpdateManyMock,
   transactionMock,
 } = vi.hoisted(() => {
   const deleteObjectMock = vi.fn();
@@ -39,6 +40,7 @@ const {
   const voiceCallLogUpdateManyMock = vi.fn();
   const agentMemoryUpdateManyMock = vi.fn();
   const auditLogCreateMock = vi.fn();
+  const genericUpdateManyMock = vi.fn(async () => ({ count: 0 }));
 
   const mockTx = {
     contact: {
@@ -47,7 +49,11 @@ const {
     },
     lead: {
       findMany: (...args: unknown[]) => leadFindManyMock(...args),
+      updateMany: (...args: unknown[]) => genericUpdateManyMock(...args),
     },
+    emailMessage: { updateMany: (...args: unknown[]) => genericUpdateManyMock(...args) },
+    note: { updateMany: (...args: unknown[]) => genericUpdateManyMock(...args) },
+    multichannelCadenceEnrollment: { updateMany: (...args: unknown[]) => genericUpdateManyMock(...args) },
     optOutRecord: {
       create: (...args: unknown[]) => optOutCreateMock(...args),
     },
@@ -108,6 +114,7 @@ const {
     voiceCallLogUpdateManyMock,
     agentMemoryUpdateManyMock,
     auditLogCreateMock,
+    genericUpdateManyMock,
     transactionMock,
   };
 });
@@ -128,7 +135,10 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     $transaction: (cb: any) => transactionMock(cb),
     contact: { findFirst: contactFindFirstMock, update: contactUpdateMock },
-    lead: { findMany: leadFindManyMock },
+    lead: { findMany: leadFindManyMock, updateMany: genericUpdateManyMock },
+    emailMessage: { updateMany: genericUpdateManyMock },
+    note: { updateMany: genericUpdateManyMock },
+    multichannelCadenceEnrollment: { updateMany: genericUpdateManyMock },
     optOutRecord: { create: optOutCreateMock },
     whatsAppMessage: { updateMany: whatsAppUpdateManyMock },
     copilotoConversation: {
@@ -181,6 +191,7 @@ beforeEach(() => {
   voiceCallLogUpdateManyMock.mockResolvedValue({ count: 2 });
   agentMemoryUpdateManyMock.mockResolvedValue({ count: 1 });
   auditLogCreateMock.mockResolvedValue({ id: 'audit-log-100' });
+  genericUpdateManyMock.mockResolvedValue({ count: 0 });
 });
 
 describe('LGPD Data Subject Erasure — Transactional Rollback & Immutability (B-13 / DIV-AGENTE-21-001)', () => {
