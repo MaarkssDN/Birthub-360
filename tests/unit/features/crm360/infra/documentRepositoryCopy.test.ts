@@ -16,6 +16,7 @@ const txLeadFindFirst = vi.fn();
 const txCompanyFindFirst = vi.fn();
 const txContactFindFirst = vi.fn();
 const txDocCreate = vi.fn();
+const txDocFindFirst = vi.fn();
 const txDocUpdate = vi.fn();
 const txVersionCreate = vi.fn();
 const txVersionFindMany = vi.fn();
@@ -27,6 +28,7 @@ const tx = {
   contact: { findFirst: (...args: unknown[]) => txContactFindFirst(...args) },
   crmCommercialDocument: {
     create: (...args: unknown[]) => txDocCreate(...args),
+    findFirst: (...args: unknown[]) => txDocFindFirst(...args),
     update: (...args: unknown[]) => txDocUpdate(...args),
   },
   crmCommercialDocumentVersion: {
@@ -129,13 +131,14 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
       expect.objectContaining({ where: { organizationId: ORG, leadId: 'lead-1' } }),
     );
 
-    docFindFirst.mockResolvedValue({
+    txQueryRaw.mockResolvedValue([{ id: DOC_ID }]);
+    txDocFindFirst.mockResolvedValue({
       sentAt: null,
       status: 'Rascunho',
       leadId: 'lead-1',
       type: 'Proposta',
     });
-    docUpdate.mockResolvedValue(fullDocRow({ status: 'Enviado' }));
+    txDocUpdate.mockResolvedValue(fullDocRow({ status: 'Enviado' }));
     const result = await repo.updateDocumentStatus(
       'ｏｒｇ-１',
       'ｄｏｃ-１\u200b',
@@ -143,10 +146,10 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
       'ｕｓｅｒ-４２',
     );
     expect(result.status).toBe('Enviado');
-    expect(docFindFirst).toHaveBeenCalledWith(
+    expect(txDocFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG } }),
     );
-    expect(docUpdate).toHaveBeenCalledWith(
+    expect(txDocUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: DOC_ID, organizationId: ORG },
         data: expect.objectContaining({ status: 'Enviado' }),
@@ -340,7 +343,8 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     expect(await repo.recordDocumentView(INVISIBLE)).toBeNull();
     expect(docFindUnique).not.toHaveBeenCalled();
 
-    docFindFirst.mockResolvedValue({
+    txQueryRaw.mockResolvedValue([{ id: DOC_ID }]);
+    txDocFindFirst.mockResolvedValue({
       sentAt: null,
       status: 'Aceito',
       leadId: 'lead-1',
@@ -350,6 +354,55 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
       /usuário autenticado/,
     );
     expect(ensureDealClosureAllowedMock).not.toHaveBeenCalled();
+    expect(txDocUpdate).not.toHaveBeenCalled();
+  });
+
+  it('C76: Pago com lead grava evento e status na mesma transação (lock + gate + update no tx)', async () => {
+    txQueryRaw.mockResolvedValue([{ id: DOC_ID }]);
+    txDocFindFirst.mockResolvedValue({
+      sentAt: null,
+      status: 'Aceito',
+      leadId: 'lead-1',
+      type: 'Proposta',
+    });
+    txDocUpdate.mockResolvedValue(fullDocRow({ status: 'Pago' }));
+
+    const result = await repo.updateDocumentStatus(ORG, DOC_ID, 'Pago', 'user-42');
+
+    expect(result.status).toBe('Pago');
+    expect(txQueryRaw).toHaveBeenCalledTimes(1);
+    expect(ensureDealClosureAllowedMock).toHaveBeenCalledTimes(1);
+    expect(ensureDealClosureAllowedMock).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        organizationId: ORG,
+        leadId: 'lead-1',
+        type: 'payment_confirmed',
+        evidenceRef: DOC_ID,
+        triggeredBy: 'user-42',
+      }),
+    );
+    expect(txDocUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: 'Pago' }) }),
+    );
+    // Nada fora da transação: o caminho Pago não usa o client global.
+    expect(docFindFirst).not.toHaveBeenCalled();
     expect(docUpdate).not.toHaveBeenCalled();
+  });
+
+  it('C76: duplo clique já em Pago é no-op do gate (sem segundo DealClosureEvent)', async () => {
+    txQueryRaw.mockResolvedValue([{ id: DOC_ID }]);
+    txDocFindFirst.mockResolvedValue({
+      sentAt: null,
+      status: 'Pago',
+      leadId: 'lead-1',
+      type: 'Proposta',
+    });
+    txDocUpdate.mockResolvedValue(fullDocRow({ status: 'Pago' }));
+
+    const result = await repo.updateDocumentStatus(ORG, DOC_ID, 'Pago', 'user-42');
+
+    expect(result.status).toBe('Pago');
+    expect(ensureDealClosureAllowedMock).not.toHaveBeenCalled();
   });
 });
