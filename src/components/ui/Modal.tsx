@@ -103,7 +103,7 @@ export const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }
             type="button"
             onClick={onClose}
             aria-label="Fechar diálogo"
-            className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full text-ink-2 motion-safe:transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+            className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-ink-2 motion-safe:transition-colors hover:bg-surface-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
           >
             <span aria-hidden="true">✕</span>
           </button>

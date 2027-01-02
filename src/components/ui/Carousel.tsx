@@ -133,7 +133,7 @@ export function Carousel({
             onClick={scrollPrev}
             disabled={!canPrev && !loop}
             aria-label="Slide anterior"
-            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
+            className="absolute left-2 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -143,7 +143,7 @@ export function Carousel({
             onClick={scrollNext}
             disabled={!canNext && !loop}
             aria-label="Próximo slide"
-            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
+            className="absolute right-2 top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface/80 shadow-card backdrop-blur-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface
               disabled:opacity-0 disabled:pointer-events-none hover:border-brand/40 hover:text-brand"
           >
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
