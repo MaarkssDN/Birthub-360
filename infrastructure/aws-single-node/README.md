@@ -28,7 +28,7 @@ com um token só de leitura (`read:packages`).
 ```bash
 git clone https://github.com/MaarkssDN/Birthub-360.git
 cd Birthub-360/infrastructure/aws-single-node
-./gerar-env.sh
+bash gerar-env.sh
 nano .env          # APP_IMAGE = tag sha-... aprovada (nunca latest) e, se houver, SMTP
 docker compose up -d
 docker compose ps
