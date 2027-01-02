@@ -1,5 +1,6 @@
 import { ReportSource } from '@prisma/client';
 import { type NextFunction, type Request, type Response, Router } from 'express';
+import { clampQueryLimit } from '../../../shared/http/queryLimit.js';
 import { z } from 'zod';
 import {
   analyzeCompetitors,
@@ -477,8 +478,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-      const requestedLimit = Number.parseInt(String(req.query.limit || '5'), 10);
-      const limit = Number.isFinite(requestedLimit) ? Math.max(1, Math.min(20, requestedLimit)) : 5;
+      const limit = clampQueryLimit(req.query.limit, { defaultLimit: 5, maxLimit: 20 });
 
       if (!query) {
         res.status(400).json({ error: 'Search query (q) is required' });
