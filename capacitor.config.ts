@@ -47,16 +47,46 @@ if (process.env.CI && process.env.NODE_ENV === 'production' && !process.env.CAPA
   );
 }
 
-const PRODUCTION_URL = process.env.CAPACITOR_SERVER_URL || DEFAULT_APP_URL;
-const IS_LOCAL_TEST_URL = PRODUCTION_URL.startsWith('http://');
+const RAW_SERVER_URL = process.env.CAPACITOR_SERVER_URL;
+if (!RAW_SERVER_URL) {
+  throw new Error('CAPACITOR_SERVER_URL é obrigatória para builds mobile (fail-closed).');
+}
+let parsedServerUrl: URL;
+try {
+  parsedServerUrl = new URL(RAW_SERVER_URL);
+} catch {
+  throw new Error('CAPACITOR_SERVER_URL inválida.');
+}
+if (parsedServerUrl.username || parsedServerUrl.password) {
+  throw new Error('CAPACITOR_SERVER_URL não pode conter credenciais embutidas.');
+}
+if (parsedServerUrl.pathname !== '/' || parsedServerUrl.search || parsedServerUrl.hash) {
+  throw new Error('CAPACITOR_SERVER_URL deve ser só a origem, sem path/query.');
+}
+const isPrivateLanHost = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|localhost$)/.test(
+  parsedServerUrl.hostname,
+);
+const IS_LOCAL_TEST_URL = parsedServerUrl.protocol === 'http:';
+if (IS_LOCAL_TEST_URL && (!isPrivateLanHost || process.env.CAPACITOR_LOCAL_DEBUG !== '1')) {
+  throw new Error('CAPACITOR_SERVER_URL http recusada fora de LAN com CAPACITOR_LOCAL_DEBUG=1.');
+}
+if (!IS_LOCAL_TEST_URL && parsedServerUrl.protocol !== 'https:') {
+  throw new Error('CAPACITOR_SERVER_URL recusada: protocolo não suportado.');
+}
+const PRODUCTION_URL = parsedServerUrl.href;
 
 const config: CapacitorConfig = {
   appId: 'br.com.birthhub360.prospector',
   appName: 'Birth Hub 360',
   webDir: 'dist',
+  android: { allowMixedContent: false, webContentsDebuggingEnabled: false, appendUserAgent: 'BirthHub360App' },
+  ios: { appendUserAgent: 'BirthHub360App' },
   server: {
     url: PRODUCTION_URL,
     cleartext: IS_LOCAL_TEST_URL,
+    allowNavigation: [parsedServerUrl.hostname],
+    errorPath: 'offline.html',
+    androidScheme: 'https',
     // Esquema custom de deep link (ver android/app/src/main/AndroidManifest.xml e
     // ios/App/App/Info.plist) — precisa estar em allowNavigation só se o link apontar pra um host
     // diferente do PRODUCTION_URL; como o deep link é resolvido nativamente (MainActivity.java /

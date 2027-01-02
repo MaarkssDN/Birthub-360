@@ -55,6 +55,8 @@
 	     handoff por divergirem dessa regra. -->
 	<key>NSCameraUsageDescription</key>
 	<string>O Birth Hub 360 usa a câmera para capturar documentos e imagens em OCR de prospecção, com pré-visualização ao vivo antes da captura.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Reconhecimento de fala para ditado por voz no Birth Hub 360.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>O Birth Hub 360 usa o microfone para gravar reuniões de campo com consentimento prévio dos participantes (LGPD), com sincronização posterior dos áudios.</string>
 	<key>LSRequiresIPhoneOS</key>
