@@ -203,6 +203,57 @@ groups:
             silenciosamente"). Ver runbook → "Sync Bitrix falhando".
           contract_metric_source: 'src/features/integrations/bitrix/service/metrics.ts (real desde Onda 5)'
 
+      # C62/B-11: 1 regra falhando a cada tick (15min) gera 1/15min e nunca atinge
+      # o limiar de 5/15min acima — falha repetida da mesma série alerta em 1h.
+      - alert: BitrixSyncRepeatedFailure
+        expr: increase(bitrix_sync_failures_total[1h]) >= 3
+        for: 0m
+        labels:
+          severity: p1
+        annotations:
+          summary: 'Falha repetida de sincronização Bitrix (3+ em 1h)'
+          description: >-
+            Mesma série falhando em ticks consecutivos. Ver lastError da regra e
+            runbook "Sync Bitrix falhando".
+          contract_metric_source: 'bitrix_sync_failures_total (real)'
+
+      # C62/B-11: varredura parcial recorrente não é sucesso silencioso.
+      - alert: BitrixSyncPartialRecurring
+        expr: increase(bitrix_sync_partial_total[24h]) >= 4
+        for: 0m
+        labels:
+          severity: p2
+        annotations:
+          summary: 'Varredura de sync Bitrix parcial recorrente (teto de páginas)'
+          description: >-
+            Regra não esgota o portal há vários ciclos; registros além do teto
+            ficam pendentes. Revisar regra/paginação.
+          contract_metric_source: 'bitrix_sync_partial_total (metrics.ts, C62)'
+
+      # C63/B-12: extração parcial/falha já tinha contador, mas nenhuma regra o
+      # consumia — parcial virava só status na tela, sem alerta agregado.
+      - alert: BitrixExtractionPartial
+        expr: increase(bitrix_extraction_partial_total[24h]) >= 1
+        for: 0m
+        labels:
+          severity: p2
+        annotations:
+          summary: 'Extração Bitrix concluída PARCIAL nas últimas 24h'
+          description: >-
+            Carga parcial marcada completed_partial; não tratar como definitiva.
+            Retomar com filtro mais estreito ou nova extração.
+          contract_metric_source: 'bitrix_extraction_partial_total (real)'
+
+      - alert: BitrixExtractionFailures
+        expr: increase(bitrix_extraction_failures_total[1h]) >= 3
+        for: 0m
+        labels:
+          severity: p1
+        annotations:
+          summary: '3+ falhas de extração Bitrix em 1h'
+          description: 'Ver BitrixExtractionRun failed e runbook de extrações.'
+          contract_metric_source: 'bitrix_extraction_failures_total (real)'
+
   - name: birthhub-360.http-5xx.ativos-hoje
     rules:
       # RESOLVIDO (2026-08-21): http_server_duration_milliseconds_* agora é produzida por

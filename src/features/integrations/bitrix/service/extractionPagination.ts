@@ -78,6 +78,10 @@ export async function extractEntityPages(
   pagesExhausted: boolean;
   cancelled: boolean;
   nextStart: number | null;
+  /** Total informado pela origem (data.total), quando presente — prova de completude B-12. */
+  expectedTotal: number | null;
+  /** Página vazia ainda com cursor next: truncamento, nunca esgotamento. */
+  emptyPageWithNext: boolean;
 }> {
   const method = EXTRACTION_ENTITY_SPECS[entity].listMethod;
   const rows: Record<string, unknown>[] = [];
@@ -88,6 +92,8 @@ export async function extractEntityPages(
   let pagesExhausted = false;
   let cancelled = false;
   let nextStart: number | null = start;
+  let expectedTotal: number | null = null;
+  let emptyPageWithNext = false;
 
   while (pagesScanned < maxPages) {
     // Cancelamento cooperativo (TAREFA-SANEAMENTO-046): abort entre páginas encerra sem nova
@@ -163,6 +169,7 @@ export async function extractEntityPages(
       );
     }
 
+    if (typeof data.total === 'number' && Number.isFinite(data.total)) expectedTotal = data.total;
     totalRows += data.result.length;
     if (onRows) {
       await onRows(data.result);
@@ -177,7 +184,13 @@ export async function extractEntityPages(
     cancelled = await onPage(totalRows, nextStart);
     if (cancelled) break;
 
-    if (data.next == null || data.result.length === 0) {
+    // B-12: página vazia COM next é truncamento retomável, não esgotamento —
+    // antes virava pagesExhausted=true e a extração terminava 'completed'.
+    if (data.result.length === 0 && data.next != null) {
+      emptyPageWithNext = true;
+      break;
+    }
+    if (data.next == null) {
       pagesExhausted = true;
       nextStart = null;
       break;
@@ -185,5 +198,5 @@ export async function extractEntityPages(
     start = data.next;
   }
 
-  return { rows, totalRows, pagesScanned, pagesExhausted, cancelled, nextStart };
+  return { rows, totalRows, pagesScanned, pagesExhausted, cancelled, nextStart, expectedTotal, emptyPageWithNext };
 }
