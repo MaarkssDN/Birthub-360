@@ -45,7 +45,12 @@ function makeUseCases(overrides: Record<string, unknown> = {}) {
   const repository = {
     findById: vi
       .fn()
-      .mockResolvedValue({ id: 'lead-1', bitrixLeadId: null, status: 'Proposta Enviada', funnel: 'Negocio' }),
+      .mockResolvedValue({
+        id: 'lead-1',
+        bitrixLeadId: null,
+        status: 'Proposta Enviada',
+        funnel: 'Negocio',
+      }),
     create: vi.fn().mockResolvedValue({ id: 'lead-new', bitrixLeadId: null, owner: 'user-1' }),
     update: vi.fn().mockResolvedValue({ id: 'lead-1', bitrixLeadId: null }),
     updateStatus: vi.fn().mockResolvedValue({ id: 'lead-new', bitrixLeadId: null }),
@@ -83,12 +88,7 @@ describe('LeadUseCases — fechamento pela etapa ganha explícita (FIX-LIVIA42)'
     });
     const { useCases, repository } = makeUseCases();
 
-    await useCases.updateLead(
-      'org-1',
-      'lead-1',
-      { pipelineStageId: 'stage-ganho' },
-      'user-42',
-    );
+    await useCases.updateLead('org-1', 'lead-1', { pipelineStageId: 'stage-ganho' }, 'user-42');
 
     expect(ensureManualDealClosureAllowed).toHaveBeenCalledWith(
       { marker: 'prisma-deal-closure-gate' },
