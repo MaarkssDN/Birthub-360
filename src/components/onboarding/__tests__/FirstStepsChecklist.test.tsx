@@ -92,6 +92,26 @@ describe('FirstStepsChecklist', () => {
     ).toBe('true');
   });
 
+  it('B2-09: desmarcar após concluir tudo reseta a celebração', () => {
+    renderChecklist();
+    for (const btn of screen.getAllByRole('button', { name: 'Marcar como concluído' })) {
+      fireEvent.click(btn);
+    }
+    expect(screen.getByText('5 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/Tudo pronto/);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Concluído' })[0]);
+    expect(screen.getByText('4 de 5 concluídos')).toBeInTheDocument();
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tudo pronto/)).not.toBeInTheDocument();
+    // Checklist continua visível (não some como se estivesse tudo concluído).
+    expect(screen.getByText('Primeiros passos')).toBeInTheDocument();
+
+    // Remarcar celebra de novo.
+    fireEvent.click(screen.getByRole('button', { name: 'Marcar como concluído' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/Tudo pronto/);
+  });
+
   it('recupera estado salvo do localStorage, ignora JSON inválido e oculta quando tudo concluído', () => {
     window.localStorage.setItem(
       '@birthhub360:first-steps:anonymous:unknown:completed',
