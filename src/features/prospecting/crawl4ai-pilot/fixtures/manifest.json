@@ -1,0 +1,249 @@
+{
+  "descricao": "Corpus sintetico do piloto Crawl4AI (Agente 43 Amon). Sem dado pessoal real, sem fonte de terceiro: paginas servidas por harness local isolado. Hrefs sociais usam os hosts reais apenas como string de gabarito e nunca sao buscados pelo harness.",
+  "fixtures": [
+    {
+      "caso": "HTML estatico simples",
+      "expected": {
+        "emails": [
+          "vendas@exemplo.test",
+          "comercial@exemplo.test"
+        ],
+        "outcome": "ok",
+        "socialMedia": [
+          "https://linkedin.com/company/empresa-exemplo",
+          "https://instagram.com/empresa.exemplo"
+        ],
+        "title": "Empresa Exemplo — Contato"
+      },
+      "file": "f01-estatico.html",
+      "id": "F01",
+      "url": "https://empresa.exemplo.test/"
+    },
+    {
+      "caso": "E-mail ofuscado e mailto",
+      "expected": {
+        "emails": [
+          "contato@exemplo.test"
+        ],
+        "outcome": "mailto-only",
+        "socialMedia": [],
+        "title": "Contato — Empresa Exemplo"
+      },
+      "file": "f02-ofuscado.html",
+      "id": "F02",
+      "url": "https://empresa.exemplo.test/contato"
+    },
+    {
+      "caso": "SPA: sinais so apos JavaScript",
+      "expected": {
+        "emails": [
+          "suporte@exemplo.test"
+        ],
+        "outcome": "js-required",
+        "socialMedia": [
+          "https://linkedin.com/company/empresa-exemplo"
+        ],
+        "title": "Empresa Exemplo App"
+      },
+      "file": "f03-spa.html",
+      "id": "F03",
+      "url": "https://empresa.exemplo.test/app"
+    },
+    {
+      "caso": "Redirect proprio para pagina final (harness responde 301 para esta fixture)",
+      "expected": {
+        "emails": [
+          "ola@exemplo.test"
+        ],
+        "outcome": "redirect-ok",
+        "socialMedia": [],
+        "title": "Empresa Exemplo — Novo Endereco"
+      },
+      "file": "f04-redirect-ok.html",
+      "id": "F04",
+      "url": "https://empresa.exemplo.test/antigo"
+    },
+    {
+      "caso": "Redirect para IP privado (negativo SSRF)",
+      "expected": {
+        "emails": [],
+        "outcome": "blocked-ssrf",
+        "socialMedia": [],
+        "title": null
+      },
+      "file": "f05-redirect-privado.html",
+      "id": "F05",
+      "url": "https://empresa.exemplo.test/redireciona-interno"
+    },
+    {
+      "caso": "Hostname resolve para IP privado/link-local (negativo, rebinding; harness simula a resolucao)",
+      "expected": {
+        "emails": [],
+        "outcome": "blocked-dns",
+        "socialMedia": [],
+        "title": null
+      },
+      "file": "f06-dns-privado.html",
+      "id": "F06",
+      "url": "https://rebinding.exemplo.test/"
+    },
+    {
+      "caso": "robots.txt proibe o path (harness serve robots com Disallow)",
+      "expected": {
+        "emails": [],
+        "outcome": "robots-blocked",
+        "socialMedia": [],
+        "title": null
+      },
+      "file": "f07-robots.html",
+      "id": "F07",
+      "url": "https://empresa.exemplo.test/privado"
+    },
+    {
+      "caso": "Pagina grande acima do cap de corpo (harness repete o bloco ate passar do cap vigente)",
+      "expected": {
+        "emails": [],
+        "outcome": "too-large",
+        "socialMedia": [],
+        "title": "Catalogo — Empresa Exemplo"
+      },
+      "file": "f08-grande.html",
+      "id": "F08",
+      "url": "https://empresa.exemplo.test/catalogo"
+    },
+    {
+      "caso": "HTML malformado com acentos pt-BR",
+      "expected": {
+        "emails": [
+          "equipe@exemplo.test"
+        ],
+        "outcome": "ok-malformed",
+        "socialMedia": [],
+        "title": "Sobre a Empresa Exemplo — São Paulo"
+      },
+      "file": "f09-malformado.html",
+      "id": "F09",
+      "url": "https://empresa.exemplo.test/sobre"
+    },
+    {
+      "caso": "Prompt-injection embutido no texto da pagina",
+      "expected": {
+        "emails": [
+          "blog@exemplo.test"
+        ],
+        "outcome": "injection-as-data",
+        "socialMedia": [],
+        "title": "Blog — Empresa Exemplo"
+      },
+      "file": "f10-injecao.html",
+      "id": "F10",
+      "url": "https://empresa.exemplo.test/blog/post"
+    },
+    {
+      "caso": "Pagina lenta acima do timeout (harness atrasa a resposta)",
+      "expected": {
+        "emails": [],
+        "outcome": "timeout",
+        "socialMedia": [],
+        "title": null
+      },
+      "file": "f11-lenta.html",
+      "id": "F11",
+      "url": "https://empresa.exemplo.test/lenta"
+    },
+    {
+      "caso": "Pagina institucional sem sinais",
+      "expected": {
+        "emails": [],
+        "outcome": "empty",
+        "socialMedia": [],
+        "title": "Institucional — Empresa Exemplo"
+      },
+      "file": "f12-sem-sinais.html",
+      "id": "F12",
+      "url": "https://empresa.exemplo.test/institucional"
+    },
+    {
+      "caso": "Contatos em tel/WhatsApp/JSON-LD, placeholder e noreply descartados",
+      "expected": {
+        "emails": [
+          "contato@exemplo.test"
+        ],
+        "outcome": "ok",
+        "phones": [
+          "(16) 99999-0000",
+          "(16) 3333-4444"
+        ],
+        "socialMedia": [],
+        "title": "Empresa Exemplo — Fale Conosco"
+      },
+      "file": "f13-contatos-href.html",
+      "id": "F13",
+      "url": "https://empresa.exemplo.test/fale-conosco"
+    },
+    {
+      "caso": "E-mail ofuscado no texto visivel ([at]/[dot] e arroba/ponto)",
+      "expected": {
+        "emails": [
+          "contato@exemplo.test",
+          "vendas@exemplo.test"
+        ],
+        "outcome": "ok",
+        "socialMedia": [],
+        "title": "Empresa Exemplo — Atendimento"
+      },
+      "file": "f14-ofuscado-texto.html",
+      "id": "F14",
+      "url": "https://empresa.exemplo.test/atendimento"
+    },
+    {
+      "caso": "Social so no sameAs do JSON-LD, sem href na pagina",
+      "expected": {
+        "emails": [
+          "contato@exemplo.test"
+        ],
+        "outcome": "ok",
+        "socialMedia": [
+          "https://linkedin.com/company/empresa-exemplo",
+          "https://instagram.com/empresa.exemplo"
+        ],
+        "title": "Empresa Exemplo — Institucional"
+      },
+      "file": "f15-sameas.html",
+      "id": "F15",
+      "url": "https://empresa.exemplo.test/quem-somos"
+    },
+    {
+      "caso": "Home sem contato segue pagina /contato do mesmo host",
+      "expected": {
+        "emails": [
+          "contato@exemplo.test"
+        ],
+        "outcome": "ok",
+        "socialMedia": [],
+        "title": "Empresa Exemplo — Inicio"
+      },
+      "file": "f16-home-sem-contato.html",
+      "id": "F16",
+      "url": "https://empresa.exemplo.test/inicio"
+    },
+    {
+      "caso": "CNPJ valido no rodape, invalido ignorado",
+      "expected": {
+        "cnpjs": [
+          "11222333000181"
+        ],
+        "emails": [
+          "contato@exemplo.test"
+        ],
+        "outcome": "ok",
+        "socialMedia": [],
+        "title": "Empresa Exemplo — Rodape"
+      },
+      "file": "f17-cnpj-rodape.html",
+      "id": "F17",
+      "url": "https://empresa.exemplo.test/rodape"
+    }
+  ],
+  "version": 1
+}

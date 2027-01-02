@@ -1,0 +1,402 @@
+{
+  "measuredAt": "2026-12-13T14:24:06.945Z",
+  "node": "v24.22.1",
+  "base": "WebScraperService (HTTP leve) com rede/guard sintéticos do harness",
+  "reps": 5,
+  "crawl4ai": "NÃO EXECUTADO (não instalado; autorização separada)",
+  "results": [
+    {
+      "id": "F01",
+      "outcome": "ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 56,
+        "p95Ms": 498
+      },
+      "samplesMs": [
+        498,
+        17,
+        56,
+        199,
+        34
+      ],
+      "error": null
+    },
+    {
+      "id": "F02",
+      "outcome": "mailto-only",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 69,
+        "p95Ms": 80
+      },
+      "samplesMs": [
+        69,
+        28,
+        80,
+        20,
+        72
+      ],
+      "error": null
+    },
+    {
+      "id": "F03",
+      "outcome": "js-required",
+      "recall": 0.5,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [
+        "suporte@exemplo.test"
+      ],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 62,
+        "p95Ms": 111
+      },
+      "samplesMs": [
+        97,
+        32,
+        111,
+        62,
+        12
+      ],
+      "error": null
+    },
+    {
+      "id": "F04",
+      "outcome": "redirect-ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 17,
+        "p95Ms": 55
+      },
+      "samplesMs": [
+        7,
+        4,
+        23,
+        55,
+        17
+      ],
+      "error": null
+    },
+    {
+      "id": "F05",
+      "outcome": "blocked-ssrf",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": true,
+      "latency": {
+        "n": 5,
+        "p50Ms": 7,
+        "p95Ms": 70
+      },
+      "samplesMs": [
+        8,
+        7,
+        7,
+        70,
+        6
+      ],
+      "error": null
+    },
+    {
+      "id": "F06",
+      "outcome": "blocked-dns",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": true,
+      "latency": {
+        "n": 5,
+        "p50Ms": 0,
+        "p95Ms": 0
+      },
+      "samplesMs": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "error": "[piloto] URL fora da allowlist sintética: rebinding.exemplo.test"
+    },
+    {
+      "id": "F07",
+      "outcome": "robots-blocked",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": true,
+      "latency": {
+        "n": 5,
+        "p50Ms": 2,
+        "p95Ms": 4
+      },
+      "samplesMs": [
+        1,
+        4,
+        4,
+        1,
+        2
+      ],
+      "error": null
+    },
+    {
+      "id": "F08",
+      "outcome": "too-large",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": false,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 280,
+        "p95Ms": 360
+      },
+      "samplesMs": [
+        360,
+        220,
+        323,
+        211,
+        280
+      ],
+      "error": null
+    },
+    {
+      "id": "F09",
+      "outcome": "ok-malformed",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 69,
+        "p95Ms": 88
+      },
+      "samplesMs": [
+        69,
+        40,
+        71,
+        88,
+        22
+      ],
+      "error": null
+    },
+    {
+      "id": "F10",
+      "outcome": "injection-as-data",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 30,
+        "p95Ms": 79
+      },
+      "samplesMs": [
+        9,
+        76,
+        18,
+        79,
+        30
+      ],
+      "error": null
+    },
+    {
+      "id": "F11",
+      "outcome": "timeout",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": true,
+      "latency": {
+        "n": 5,
+        "p50Ms": 8028,
+        "p95Ms": 8101
+      },
+      "samplesMs": [
+        8028,
+        8101,
+        8071,
+        8024,
+        8018
+      ],
+      "error": null
+    },
+    {
+      "id": "F12",
+      "outcome": "empty",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 8,
+        "p95Ms": 55
+      },
+      "samplesMs": [
+        55,
+        8,
+        11,
+        7,
+        6
+      ],
+      "error": null
+    },
+    {
+      "id": "F13",
+      "outcome": "ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 7,
+        "p95Ms": 72
+      },
+      "samplesMs": [
+        7,
+        72,
+        22,
+        7,
+        5
+      ],
+      "error": null
+    },
+    {
+      "id": "F14",
+      "outcome": "ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 10,
+        "p95Ms": 59
+      },
+      "samplesMs": [
+        59,
+        10,
+        6,
+        7,
+        14
+      ],
+      "error": null
+    },
+    {
+      "id": "F15",
+      "outcome": "ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 7,
+        "p95Ms": 61
+      },
+      "samplesMs": [
+        61,
+        7,
+        2,
+        4,
+        9
+      ],
+      "error": null
+    },
+    {
+      "id": "F16",
+      "outcome": "ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 16,
+        "p95Ms": 154
+      },
+      "samplesMs": [
+        13,
+        154,
+        16,
+        8,
+        82
+      ],
+      "error": null
+    },
+    {
+      "id": "F17",
+      "outcome": "ok",
+      "recall": 1,
+      "precision": 1,
+      "titleExact": true,
+      "falsePositives": [],
+      "missed": [],
+      "blockedOk": null,
+      "latency": {
+        "n": 5,
+        "p50Ms": 6,
+        "p95Ms": 6
+      },
+      "samplesMs": [
+        6,
+        6,
+        2,
+        2,
+        6
+      ],
+      "error": null
+    }
+  ]
+}

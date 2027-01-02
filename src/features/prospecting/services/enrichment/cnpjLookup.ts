@@ -2,6 +2,7 @@ import { fetchWithProviderRetry } from '../../../../lib/enrichment/providerFetch
 import { HttpTimeoutError } from '../../../../lib/http.js';
 import type { RntrcUfRisk } from '../../../../shared/services/rntrcTerritorialRisk.service.js';
 import { formatCnpj, isValidCnpj, sanitizeCnpj } from '../cnpj.util.js';
+import { BrasilApiCnpjCache, competenciaOf } from './brasilApiCache.js';
 
 const BRASIL_API_BASE = 'https://brasilapi.com.br/api';
 
@@ -126,8 +127,37 @@ function formatPhone(ddd_telefone: string): string | null {
 // que guarda o uso de `cnpj` na URL.
 const CNPJ_DIGITS_ONLY = /^\d{14}$/;
 
-/** Consulta dados cadastrais reais de um CNPJ na Receita Federal via BrasilAPI (fonte oficial, gratuita, sem chave). */
-export async function fetchCnpjData(cnpjRaw: string): Promise<CnpjLookupResult> {
+const sharedBrasilApiCache = new BrasilApiCnpjCache<CnpjLookupResult>();
+
+export interface FetchCnpjDataOptions {
+  /** Competência do cache (YYYY-MM); padrão: mês atual UTC. */
+  competencia?: string;
+  /** Cache injetado (testes); padrão: compartilhado em memória do processo. */
+  cache?: BrasilApiCnpjCache<CnpjLookupResult>;
+  /** Relógio injetado (testes). */
+  now?: () => Date;
+}
+
+/**
+ * Consulta dados cadastrais reais de um CNPJ na Receita Federal via BrasilAPI
+ * (fonte oficial, gratuita, sem chave), com cache por CNPJ+competência (F3):
+ * encontrado vale até o fim da competência, 404 vale 24h, erro transitório
+ * nunca é cacheado.
+ */
+export async function fetchCnpjData(
+  cnpjRaw: string,
+  options: FetchCnpjDataOptions = {},
+): Promise<CnpjLookupResult> {
+  const cnpj = sanitizeCnpj(cnpjRaw);
+  if (!CNPJ_DIGITS_ONLY.test(cnpj) || !isValidCnpj(cnpj)) {
+    return { found: false, cnpj: cnpjRaw, source: 'BrasilAPI-CNPJ', error: 'invalid_format' };
+  }
+  const competencia = options.competencia ?? competenciaOf((options.now ?? (() => new Date()))());
+  const cache = options.cache ?? sharedBrasilApiCache;
+  return cache.getOrFetch(cnpj, competencia, () => fetchCnpjDataUncached(cnpj));
+}
+
+async function fetchCnpjDataUncached(cnpjRaw: string): Promise<CnpjLookupResult> {
   const cnpj = sanitizeCnpj(cnpjRaw);
   if (!CNPJ_DIGITS_ONLY.test(cnpj) || !isValidCnpj(cnpj)) {
     return { found: false, cnpj: cnpjRaw, source: 'BrasilAPI-CNPJ', error: 'invalid_format' };
