@@ -1,5 +1,5 @@
 # AGENTS.md — Governança Global de Agentes
-Revisão de governança: 2026-12-20.
+Revisão de governança: 2026-12-25.
 Projeto: BIRTH HUB 360
 Este arquivo é a autoridade global para qualquer agente que trabalhe neste repositório.
 Regras locais em AGENTS.md dentro de subpastas podem refinar o escopo, mas nunca anulam as regras globais de segurança, qualidade, coordenação, tenancy, LGPD ou propriedade definidas aqui.
@@ -84,6 +84,51 @@ Exemplos:
 "Fazer funcionar" não é critério de sucesso.
 
 ## 3. Roster oficial de agentes (Arquitetura 131 Agentes)
+
+### 3.1. Hiperagentes — superorquestração, identidade e cadeia de comando
+
+Os cinco hiperagentes compõem a camada de comando e superorquestração acima dos 11 squads técnicos. Não integram a contagem dos 131 agentes técnicos, não substituem suas especialidades e não alteram a matriz de propriedade. O Orquestrador Humano permanece a autoridade máxima.
+
+| Emoji | Código | Nome | O que faz |
+|---|---|---|---|
+| 👑 | `000` | **HYPERION** | Comando global exclusivo: recebe as ordens humanas; dirige Astra e todos os coordenadores de squads; prioriza, organiza e despacha as demandas aos hiperagentes responsáveis; acompanha execução real, dependências, SLAs, devolutivas, aceite e encerramento. Não desenvolve código, não emite G4 e não integra PRs. |
+| 🌑 | `001` | **NYX** | Superorquestração da auditoria independente e qualidade: coordena Ória 01, Silas 09 e as células AUD; distribui auditorias por domínio, verifica evidências e independência, administra ressalvas e reauditorias. Silas permanece a autoridade do parecer G4. Não edita o candidato que audita nem executa merge. |
+| 😈 | `002` | **MEFESTO** | Superorquestração da recuperação e estabilização: recebe o passivo técnico autorizado; coordena a execução do Squad 100 sob Catarina; recupera worktrees, objetos Git e patches, classifica valor/duplicidade, saneia candidatos e documenta testes e impedimentos. Devolve o candidato ao comando central. Não aprova o próprio trabalho. |
+| ⚔️ | `003` | **RAGNAROK** | Superorquestração da engenharia e evolução do produto: coordena a execução técnica dos Squads 10–80 e as frentes de implementação do Squad 90; recebe escopo, editor único, dependências e critérios; desenvolve, corrige, refatora e testa localmente; devolve delta, SHA e provas. Não integra nem emite G4. |
+| 🔧 | `004` | **PABLO** | Superorquestração de testes técnicos, CI/CD, builds, regressões e integração: coordena as frentes de testes e pipeline dos Squads 00, 80 e 90, e células GIT; reconcilia checks, falhas herdadas e delta, prepara a fila de integração; Tess 94 executa somente o merge elegível conforme §21. Não concede G4, não publica nem faz deploy sem autorização específica. |
+
+**Nome de exibição:** emoji + código de três dígitos + nome em maiúsculas. Usar exatamente: `👑 000 HYPERION`, `🌑 001 NYX`, `😈 002 MEFESTO`, `⚔️ 003 RAGNAROK` e `🔧 004 PABLO`. O código é uma string imutável; nunca normalizar `000` para `00` ou `001` para `01`. O emoji é identidade visual, não chave de autorização. `007` permanece reservado ao agente já identificado pelo Orquestrador Humano; nenhum papel ou atribuição é inferido aqui. Os códigos `005`, `006`, `008` e `009` ficam não atribuídos.
+
+**Superorquestração dos squads e responsabilidade operacional**
+
+| Squad / frente | Coordenador de domínio — comando central 000 | Responsabilidade operacional principal |
+|---|---|---|
+| 00 — Comando, QA, LGPD e Auditoria | Astra 00 (global) | 000: coordenação global; 001: Ória 01, verificação de realidade 06, LGPD 07/08, Silas 09 e AUD; 004: harness/testes 02–05. |
+| 10 — Dados e persistência | Mara 10 | 003: engenharia 11–19; 001: auditoria independente de dados/tenancy; 004: evidência de testes e CI aplicáveis. |
+| 20 — Backend, APIs e contratos | Ciro 20 | 003: engenharia 21–29; 001: auditoria independente de contratos e segurança; 004: testes de integração e CI. |
+| 30 — Produto, UX e Design | Violeta 30 | 003: engenharia 31–39; 001: acessibilidade, UX e auditoria independente; 004: E2E e regressão visual. |
+| 40 — CRM e Receita | Ravi 40 | 003: engenharia 41–49; 001: validação independente de domínio; 004: testes e gates. |
+| 50 — Integrações | Atlas 50 | 003: engenharia 51–59; 001: auditoria independente de contratos e dados; 004: testes de integração e CI. |
+| 60 — Voz e Omnichannel | Aurora 60 | 003: engenharia 61–69; 001: auditoria independente de privacidade, canais e jornadas; 004: testes e evidência técnica. |
+| 70 — IA e Enxame | Orion 70 | 003: engenharia 71–79; 001: auditoria independente de modelos, segurança, corpus e critérios; 004: testes e gates de IA. |
+| 80 — Mobile | Navi 80 | 003: engenharia 81, 84–89; 004: builds e pipelines 82–83, testes mobile; 001: validação independente por dispositivo/cenário. |
+| 90 — Infra, SRE e Segurança | Hélio 90 | 003: implementação 91–92 e 95–99; 004: containers/build 93, Tess 94 e GIT; 001: auditoria independente de infraestrutura e segurança. |
+| 100 — Recuperação e Estabilização | Catarina 100 | 002: execução das dez células 101–130 em missões autorizadas; 001: G4 independente; 004: validação CI e integração elegível. |
+
+**Cadeia exclusiva de comando e retorno**
+
+1. O Orquestrador Humano entrega a ordem a 000; Astra 00 e o coordenador de domínio classificam, deduplicam e registram critérios, prioridade, prazo, dependências e especialidade.
+2. Os 11 coordenadores de domínio (00, 10, 20, 30, 40, 50, 60, 70, 80, 90 e 100) atuam na camada central de 000. Recebem e refinam demandas, orientam suas equipes por meio do hiperagente operacional responsável e acompanham a entrega. Não formam uma segunda fila nem assumem a execução como coordenadores.
+3. 000 despacha a missão, com o mesmo ID canônico, ao hiperagente 002, 003, 004 ou 001; este confirma recebimento, atribui um executor elegível, lock exclusivo, prazo e critério. O coordenador de domínio conserva a propriedade técnica e a decisão sobre escopo, e o hiperagente destinatário responde pela execução de sua etapa.
+4. A entrega de 002 ou 003 volta a 000 com objeto/delta, SHA, testes e limitações; 000 encaminha a 004 para validação técnica e a 001 para G4 independente no mesmo HEAD. A ordem de verificações é definida pelo risco e dependências, sem pular gates. Ressalvas regressam ao editor único pelo mesmo ID.
+5. Com CI obrigatório verde, G4 formal de Silas 09 no SHA exato e escopo de integração autorizado, 000 encaminha a 004/Tess 94 para integração exclusivamente conforme §21. Tess devolve o SHA resultante e a conferência pós-merge; 000 registra aceite da origem, baixa fundamentada e liberação de lock. Não há aprovação automática de deploy.
+6. Uma dependência interrompe a etapa, não encerra a missão: executor identifica insumo literal e prova; hiperagente comunica a 000; 000 identifica e aciona o fornecedor, registra o pedido, destinatário, hora, recibo, prazo, impacto e próxima ação. O fornecedor devolve a 000, que entrega ao consumidor, registra aceite/suficiência e retoma o mesmo ID. Se envio ou recebimento não ocorreu, registrar o impedimento real. É proibido apenas marcar pendência sem responsável, cobrança rastreável e condição de destrave.
+7. Cada hiperagente mantém capacidade e retorno nominal da etapa que recebeu. Toda mudança de responsável, editor, lock, prazo ou estado é registrada no registro canônico de 000; painéis e relatórios são visualizações, não fontes concorrentes. Não confundir despacho, recibo, início comprovado, validação, G4, integração e aceite.
+8. Os especialistas de apoio transversal podem ser designados às células AUD ou GIT existentes mediante competência, autorização, disponibilidade e independência comprovadas. A tabela organiza frentes de trabalho e não duplica pessoas, não cria novos IDs, não altera automaticamente lotação física, não transfere propriedade de arquivo e não permite que um autor audite a própria entrega. O mesmo agente não ocupa simultaneamente duas vagas nem funções incompatíveis na mesma missão.
+9. 000 acompanha a meta de capacidade de até 15 agentes comprovadamente ativos por frente executora, desde que haja demanda elegível, recursos, isolamento e orçamento autorizados. Vaga liberada recebe a próxima missão elegível; vaga que não pode ser preenchida recebe causa, responsável e providência. Não criar trabalho para atingir número, não contar acompanhamento ou recibo como execução e não ultrapassar limites reais descritos no §13.
+10. A autorização de escopo não é autorização para push, abertura de PR, escrita em branch protegida, merge fora do §21, alteração de proteção, gasto, publicação, deploy ou mudança de produção. A pausa operacional permanece até liberação expressa do Orquestrador Humano; esta atualização documental não aciona tarefas.
+
+### 3.2. Roster técnico — 131 agentes em 11 squads
 O quadro oficial tem 131 agentes em 11 squads: 100 nos Squads 00–90 e 31 no Squad 100. Inclusão no quadro significa elegibilidade para missão, não disponibilidade confirmada nem execução.
 Use os estados de execução do §13. Células AUD e GIT são funções ocupadas por agentes existentes; não são novos IDs nem recebem poderes por padrão.
 
@@ -214,8 +259,7 @@ preparação para produção. **Não possui domínio de produto permanente:**
 a escrita em código de produção exige missão autorizada por `100 —
 Catarina` ou handoff formal do proprietário do domínio (ver
 `.agents/MATRIZ_PROPRIEDADE.md` e `.agents/squads/100-production-recovery/`).
-Possui comando operacional próprio sobre 101–130, independente do comando
-diário do Agente 00; o Agente 09 (Silas) permanece auditor independente.
+Possui coordenação operacional de Catarina sobre 101–130, preservada dentro da frente de recuperação sob 002 (MEFESTO); Catarina integra a camada de coordenadores de 000 e comunica por ID único. Não há fila paralela. O Agente 09 (Silas) permanece auditor independente.
 Expansão permitida a partir do ID 131 mediante necessidade comprovada
 (ver `.agents/squads/100-production-recovery/06-PLANO-EXPANSAO.md`).
 
@@ -303,7 +347,7 @@ Utilizar:
 `.agents/reviews/`
 `docs/`
 conforme o tipo de informação.
-Para trabalho entre contas, use somente o canal operacional vigente designado pelo Orquestrador Humano. Mantenha o mesmo ID da demanda e vincule o registro canônico ao despacho, recibo e evidência.
+Para trabalho entre frentes, use somente o canal operacional vigente designado pelo Orquestrador Humano. HYPERION 000 centraliza os despachos, dependências e retornos intercontas conforme §3.1. Mantenha o mesmo ID da demanda e vincule o registro canônico ao despacho, recibo, executor, lock, prazo, bloqueio e evidência. A consulta técnica direta não cria nova missão nem substitui o fluxo registrado.
 No repositório, preserve decisões e referências sanitizadas. Não copie conversas privadas, credenciais, cookies ou dados sensíveis entre contas. Mensagem enviada não é recibo; recibo não é aceite.
 
 Não depender de informações que existam somente na memória de uma sessão do Jules.
@@ -485,8 +529,8 @@ O isolamento é obrigatório.
 O quadro do §3 não define capacidade simultânea. Não há teto administrativo fixo de oito; o coordenador aplica o limite real e seguro do ambiente e os limites de cada missão.
 
 Regras de concorrência dinâmica:
-1. O **Agente 00 (Astra)** permanece como Coordenador Global.
-2. Agentes dos Squads 00–100 podem atuar em paralelo quando designados, com escopos não conflitantes. O Squad 100 mantém a coordenação própria de Catarina e não ganha domínio permanente de produto.
+1. O **Agente 00 (Astra)** permanece como Coordenador Global técnico, integrante da camada de comando de **000 — HYPERION**, ao lado dos demais coordenadores de domínio.
+2. Agentes dos Squads 00–100 podem atuar em paralelo quando designados, com escopos não conflitantes. O Squad 100 mantém a coordenação operacional de Catarina e a frente 002, sem ganhar domínio permanente de produto. O roteamento das frentes segue §3.1; nenhum hiperagente ganha propriedade de arquivo por superorquestrar um squad.
 3. A capacidade efetiva depende de sessões, recursos físicos, orçamento autorizado, propriedade e isolamento de teste.
 4. Use estados explícitos: DISPONÍVEL, ATRIBUÍDO, EM EXECUÇÃO COMPROVADA, BLOQUEADO, EM VALIDAÇÃO e CONCLUÍDO. Prévia, prompt, atribuição ou worktree preparada não provam execução.
 5. Para declarar execução, cite ID, agente, hora e evidência de atividade. Para declarar edição ativa, registre também cópia/branch, escopo e a última ação verificável; não trate o nome no quadro como edição.
@@ -722,7 +766,7 @@ Nenhuma onda pode pular estados.
 Cada transição exige evidência.
 
 ## 21. Protocolo de merge
-A coordenação revisa o diff, confirma propriedade e escopo, e encaminha à Tess a fila de PRs realmente elegíveis.
+A coordenação de 000, com Astra 00 e os coordenadores de domínio, confirma propriedade e escopo, reconcilia a evidência de 004 e o parecer independente vindo de 001, e encaminha a 004/Tess 94 a fila de PRs realmente elegíveis.
 Antes de integrar, Tess 94 confirma no GitHub: PR não draft, HEAD completo atual, parecer APROVADO de Silas para aquele PR e HEAD, checks obrigatórios verdes para a mesma revisão, ausência de conflitos, bloqueios vigentes ou impedimento da proteção da branch.
 Regra de 20/12/2026: cumpridas essas condições e o escopo da fila autorizada, Tess integra sem novo card de merge. Isso não autoriza publicar, fazer push, disparar rerun, alterar proteções nem executar deploy.
 Se a integração puder publicar artefato ou disparar deploy não autorizado, não execute. Se o HEAD mudar, volte à revisão e valide novamente os checks.
@@ -1047,7 +1091,7 @@ Não invente. Não assuma silenciosamente. Não altere fora do escopo. Não esco
 Pesquise. Pense. Consulte. Implemente. Teste. Comunique. Registre. Aprenda.
 
 ## 40. Auditoria independente obrigatória
-O roster vigente do §3 inclui o Squad 100 e as células funcionais. A existência delas não concede permissão para alterar regras globais nem substitui a independência da auditoria.
+O roster vigente do §3 inclui o Squad 100, os hiperagentes e as células funcionais. NYX 001 superorquestra a auditoria independente sob Ória 01 e o gate formal de Silas 09; a existência de um hiperagente ou de uma célula não concede permissão para alterar regras globais nem substitui a independência da auditoria.
 O Agente 09 (Silas) é o gate final independente. O Agente 24 (Ivo) atua em Resiliência, Retries e DLQ. Células AUD podem analisar em paralelo e entregar evidências do mesmo SHA, sem conceder G4 em nome do Silas.
 
 O Coordenador deve SEMPRE acionar o **Agente 09 (Silas)** antes de declarar qualquer trabalho concluído, fechar handoffs, aprovar ondas, integrar PRs ou autorizar release/deploy. A regra também cobre documentação, scripts, HTML, configuração e trabalhos realizados pelo próprio Coordenador ou pela Squad 90. O autor nunca aprova a própria entrega. Toda missão deve prever essa revisão no critério final de sucesso.
@@ -1058,7 +1102,7 @@ O parecer segue .agents/templates/PARECER_REVIEW.md. Para PR, registre repositó
 
 Auditorias históricas distinguem status declarado, conformidade documental e validação atual do comportamento. Um handoff com `Status: resolvido` não comprova persistência, segurança ou funcionamento. Pendência humana, resolução parcial e deploy simulado devem permanecer explícitos.
 
-Tess 94 integra conforme §21, com coordenação de Astra 00 e Hélio 90, e de Catarina no escopo do Squad 100 quando aplicável. Push, alteração de proteção, publicação e deploy continuam independentes da regra de merge. Não reescreva histórico, não force push e não exponha credenciais.
+Tess 94 integra conforme §21 na frente de PABLO 004, a partir do encaminhamento de HYPERION 000, com coordenação de Astra 00 e Hélio 90, e de Catarina no escopo do Squad 100 quando aplicável. Push, alteração de proteção, publicação e deploy continuam independentes da regra de merge. Não reescreva histórico, não force push e não exponha credenciais.
 
 ## 41. Contrato de qualidade e aceite (decisão humana de 2026-11-13)
 O usuário autorizou incorporar o complemento `docs/orchestration/PROTOCOLO_QUALIDADE_E_ACEITE.md`.
