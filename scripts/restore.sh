@@ -1,12 +1,12 @@
 #!/bin/bash
-set -e
+set -euo pipefail
 
 # Carrega variáveis do .env se existir
 if [ -f .env ]; then
   export $(cat .env | grep -v '#' | awk '/=/ {print $1}')
 fi
 
-if [ -z "$1" ]; then
+if [ -z "${1:-}" ]; then
   echo "Usage: $0 <backup_file.sql> [target_database]"
   exit 1
 fi
@@ -17,6 +17,26 @@ TARGET_DB="${2:-${POSTGRES_DB:-prospectordb}}"
 if [ ! -f "$BACKUP_FILE" ]; then
     echo "Error: Backup file not found: $BACKUP_FILE"
     exit 1
+fi
+
+# Fail-closed 1: checksum. Sidecar presente tem que conferir; ausente so
+# com opt-in explicito RESTORE_ALLOW_NO_CHECKSUM=1 (backup legado).
+if [ -f "$BACKUP_FILE.sha256" ]; then
+  if ! (cd "$(dirname "$BACKUP_FILE")" && sha256sum -c "$(basename "$BACKUP_FILE").sha256" >/dev/null); then
+    echo "Error: checksum nao confere para $BACKUP_FILE (sidecar $BACKUP_FILE.sha256). Restore abortado."
+    exit 1
+  fi
+  echo "Checksum conferido: $BACKUP_FILE.sha256"
+elif [ "${RESTORE_ALLOW_NO_CHECKSUM:-0}" != "1" ]; then
+  echo "Error: sidecar $BACKUP_FILE.sha256 ausente. Gere o checksum ou defina RESTORE_ALLOW_NO_CHECKSUM=1 para backup legado."
+  exit 1
+fi
+
+# Fail-closed 2: alvo explicito. Sem argumento de banco, exige
+# RESTORE_CONFIRM_TARGET igual ao alvo resolvido (sem default silencioso).
+if [ -z "${2:-}" ] && [ "${RESTORE_CONFIRM_TARGET:-}" != "$TARGET_DB" ]; then
+  echo "Error: banco alvo nao confirmado. Passe o alvo como 2o argumento ou defina RESTORE_CONFIRM_TARGET=$TARGET_DB."
+  exit 1
 fi
 
 echo "Restoring from $BACKUP_FILE into $TARGET_DB..."

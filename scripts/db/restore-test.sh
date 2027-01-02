@@ -83,10 +83,25 @@ else
 fi
 echo "[restore-test] Artefato: $BACKUP_FILE"
 
+# --- 1b. Checksum sidecar (antes de qualquer pre-requisito) ------------------
+# Sidecar presente e divergente = drill falhou (artefato adulterado/corrompido).
+# Ausente = registra checksum_verified=false no JSON, sem sucesso falso.
+CHECKSUM_VERIFIED=false
+if [[ -f "$BACKUP_FILE.sha256" ]]; then
+  if (cd "$(dirname "$BACKUP_FILE")" && sha256sum -c "$(basename "$BACKUP_FILE").sha256" >/dev/null 2>&1); then
+    CHECKSUM_VERIFIED=true
+    echo "[restore-test] Checksum conferido: $BACKUP_FILE.sha256"
+  else
+    fail "checksum" "sidecar $BACKUP_FILE.sha256 nao confere com o artefato."
+  fi
+else
+  echo "[restore-test] AVISO: sidecar $BACKUP_FILE.sha256 ausente; integridade nao provada por checksum." >&2
+fi
+
 # --- 2. Pré-requisitos -------------------------------------------------------
 command -v psql >/dev/null 2>&1 || not_executable "psql não encontrado no PATH."
 ADMIN_URL="${DRILL_ADMIN_DATABASE_URL:-${DATABASE_URL:-}}"
-[[ -n "$ADMIN_URL" ]] || not_executable "DRILL_ADMIN_DATABASE_URL (ou DATABASE_URL) não definida — necessário para criar/dropar o banco de drill."
+[[ -n "${ADMIN_URL:-}" ]] || not_executable "DRILL_ADMIN_DATABASE_URL (ou DATABASE_URL) não definida — necessário para criar/dropar o banco de drill."
 
 case "$BACKUP_FILE" in
   *.enc) ENCRYPTED=1 ;;
@@ -165,7 +180,7 @@ SHA256=$(sha256sum "$BACKUP_FILE" | awk '{print $1}')
 EXTRA=""
 [[ -n "$MIGRATIONS" ]] && EXTRA=",\n  \"prisma_migrations_applied\": $MIGRATIONS"
 write_result "passed" "complete" "" \
-  "  \"sha256\": \"$SHA256\",\n  \"restore_seconds\": $RESTORE_SECONDS,\n  \"tables_in_public\": $TABLES$EXTRA"
+  "  \"sha256\": \"$SHA256\",\n  \"checksum_verified\": $CHECKSUM_VERIFIED,\n  \"restore_seconds\": $RESTORE_SECONDS,\n  \"tables_in_public\": $TABLES$EXTRA"
 
 echo "[restore-test] DRILL PASSOU: $TABLES tabelas restauradas em ${RESTORE_SECONDS}s."
 echo "[restore-test] Evidência: $RESULT_PATH"

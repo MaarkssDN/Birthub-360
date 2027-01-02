@@ -39,9 +39,19 @@ if ! grep -qi "PostgreSQL database dump" "$FILENAME"; then
   exit 1
 fi
 
-echo "Backup completed successfully at $FILENAME ($(wc -c < "$FILENAME") bytes)."
+# Sidecar de checksum persistido (formato sha256sum -c): o restore confere
+# antes de aplicar; sem sidecar, restore.sh falha fechado.
+if command -v sha256sum >/dev/null 2>&1; then
+  (cd "$BACKUP_DIR" && sha256sum "$(basename "$FILENAME")" > "$(basename "$FILENAME").sha256")
+  (cd "$BACKUP_DIR" && sha256sum -c "$(basename "$FILENAME").sha256" >/dev/null)
+else
+  echo "Erro: sha256sum nao encontrado; backup sem checksum nao e declarado sucesso."
+  exit 1
+fi
+
+echo "Backup completed successfully at $FILENAME ($(wc -c < "$FILENAME") bytes, sidecar $FILENAME.sha256)."
 
 # Política de retenção >= 14 dias (configurável via BACKUP_RETENTION_DAYS)
 echo "Aplicando política de retenção (>= $BACKUP_RETENTION_DAYS dias)..."
-find "$BACKUP_DIR" -name "*.sql" -type f -mtime "+$BACKUP_RETENTION_DAYS" -delete 2>/dev/null || true
+find "$BACKUP_DIR" \( -name "*.sql" -o -name "*.sql.sha256" \) -type f -mtime "+$BACKUP_RETENTION_DAYS" -delete 2>/dev/null || true
 echo "Retenção concluída."
