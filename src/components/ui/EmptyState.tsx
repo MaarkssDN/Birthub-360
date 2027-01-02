@@ -16,6 +16,10 @@ export function EmptyState({ title, description, actionLabel, onAction, icon }: 
 
   return (
     <motion.div
+      // Convergência com o canônico src/components/feedback/EmptyState:
+      // ausência de dados é informativa (role=status, não alert).
+      role="status"
+      aria-live="polite"
       initial={reduceMotion ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ duration: 0.2, ease: 'easeOut' }}
