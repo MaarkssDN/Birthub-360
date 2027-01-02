@@ -252,7 +252,7 @@ services:
     command: ['run', '/tests/k6-api.js']
     volumes: ['./tests/load/k6-api.js:/tests/k6-api.js:ro']
     environment:
-      BASE_URL: http://host.docker.internal:3000
+      BASE_URL: http://host.docker.internal:3024
     extra_hosts: ['host.docker.internal:host-gateway']
 
   # Onda 42 (dossie CPI DEC-20 opcao A): mesma ideia do servico `k6` acima, mas contra rotas
@@ -266,7 +266,7 @@ services:
     command: ['run', '/tests/k6-crm-authenticated.js']
     volumes: ['./tests/load/k6-crm-authenticated.js:/tests/k6-crm-authenticated.js:ro']
     environment:
-      BASE_URL: http://host.docker.internal:3000
+      BASE_URL: http://host.docker.internal:3024
     extra_hosts: ['host.docker.internal:host-gateway']
 
   # Cenario de carga para rotas de ANALYTICS e COMMERCIAL INTELLIGENCE (Handoff P04/P05).
@@ -277,7 +277,7 @@ services:
     command: ['run', '/tests/k6-analytics-commercial-intelligence.js']
     volumes: ['./tests/load/k6-analytics-commercial-intelligence.js:/tests/k6-analytics-commercial-intelligence.js:ro']
     environment:
-      BASE_URL: http://host.docker.internal:3000
+      BASE_URL: http://host.docker.internal:3024
     extra_hosts: ['host.docker.internal:host-gateway']
 
   zap:
@@ -287,7 +287,7 @@ services:
       [
         'zap-api-scan.py',
         '-t',
-        'http://host.docker.internal:3000/api-docs/openapi.yaml',
+        'http://host.docker.internal:3024/api-docs/openapi.yaml',
         '-f',
         'openapi',
         '-r',
