@@ -13,7 +13,12 @@ import { assertAiBudgetNotExceeded } from '../budget.js';
 import { tokenQuotaService } from '../finops/tokenQuota.service.js';
 import { detectPII, detectToxicity } from '../guardrails/index.js';
 import { recordAiUsageCost } from '../metrics.js';
-import { toolRegistry } from '../tools/registry.js';
+import {
+  aiToolRegistry,
+  ToolInputValidationError,
+  ToolUnavailableError,
+} from '../tools/executor.js';
+import { ToolPermissionError, ToolTimeoutError } from '../tools/registry.js';
 import {
   type DynamicRoutingOptions,
   recordLatency,
@@ -230,12 +235,59 @@ async function callWithDynamicRouting(
   );
 }
 
+/** Argumentos de tool_call ilegíveis: JSON inválido ou JSON que não é objeto. */
+class ToolArgumentsParseError extends Error {
+  constructor() {
+    super('Tool arguments must be a JSON object');
+    this.name = 'ToolArgumentsParseError';
+  }
+}
+
 function parseToolArguments(rawArgs: string): Record<string, unknown> {
   if (!rawArgs?.trim()) return {};
-  const parsed = JSON.parse(rawArgs);
-  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
-    : {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawArgs);
+  } catch {
+    // Nunca degradar para `{}` silencioso: a tool rodaria com argumentos que o
+    // modelo não pediu. Vira erro de tool_call devolvido ao modelo.
+    throw new ToolArgumentsParseError();
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new ToolArgumentsParseError();
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/**
+ * Erro de um tool_call como conteúdo da mensagem `role:'tool'`: código estável
+ * + mensagem segura para o modelo se corrigir na rodada seguinte. Mensagem
+ * crua de erro desconhecido NÃO é repassada (pode carregar payload/segredo da
+ * tool); a falha continua registrada na observabilidade do engine.
+ */
+function toolCallErrorContent(toolName: string, error: unknown): string {
+  let code = 'tool_execution_failed';
+  let message = `Tool '${toolName}' failed to execute.`;
+  if (error instanceof ToolArgumentsParseError) {
+    code = 'invalid_arguments_json';
+    message = `Arguments for tool '${toolName}' must be a JSON object.`;
+  } else if (error instanceof ToolInputValidationError) {
+    code = 'invalid_arguments';
+    message = error.message;
+  } else if (error instanceof ToolUnavailableError) {
+    code = 'tool_unavailable';
+    message = `Tool '${toolName}' is currently unavailable.`;
+  } else if (error instanceof ToolPermissionError) {
+    code = 'tool_not_authorized';
+    message = `Tool '${toolName}' is not authorized for this session.`;
+  } else if (error instanceof ToolTimeoutError) {
+    code = 'tool_timeout';
+    message = `Tool '${toolName}' timed out.`;
+  } else if (error instanceof Error && /^Tool .+ not found$/.test(error.message)) {
+    code = 'tool_not_found';
+    message = `Tool '${toolName}' does not exist.`;
+  }
+  return JSON.stringify({ error: { code, tool: toolName, message } });
 }
 
 /**
@@ -284,8 +336,12 @@ export const getAiModel = (
       }
 
       const toolContext = options?.toolContext;
+      // Catálogo pela camada de IA (Ada 72/B-08): só anuncia tool que este
+      // tenant pode executar AGORA — allowlist + permissão + backend
+      // disponível (`isAvailable`). Anunciar pelo engine direto vazava tool
+      // indisponível para a LLM.
       const tools: ChatCompletionToolDefinition[] | undefined = toolContext
-        ? toolRegistry.getAvailableTools(toolContext).map((tool) => ({
+        ? (await aiToolRegistry.listToolsForModel(toolContext)).map((tool) => ({
             type: 'function',
             function: {
               name: tool.name,
@@ -304,54 +360,98 @@ export const getAiModel = (
       let totalCompletionTokens = 0;
       let totalTokens = 0;
 
-      for (let round = 1; round <= maxToolRounds; round++) {
-        const step = await callWithDynamicRouting(
-          effectiveModel,
-          conversationMessages,
-          temperature,
-          agentContext,
-          tenantTier,
-          tools && tools.length > 0 ? tools : undefined,
+      // R2 (G4 Silas): custo de TODAS as rodadas de tool calling entra no
+      // teto de IA — orçamento reverificado antes de cada rodada extra e
+      // usage acumulado registrado mesmo se uma rodada posterior falhar
+      // (sem gasto invisível).
+      const recordAccumulatedUsage = () => {
+        if (!totalTokens) return;
+        recordAiUsageCost(
+          providerUsed,
+          requestContext.getStore()?.tenantId ?? tenantId,
+          estimateCostUsd(response?.model || effectiveModel, {
+            totalTokens,
+            promptTokens: totalPromptTokens,
+            completionTokens: totalCompletionTokens,
+          }),
         );
-        response = step.response;
-        providerUsed = step.providerUsed;
+        tokenQuotaService
+          .recordUsage({
+            organizationId: requestContext.getStore()?.tenantId ?? tenantId,
+            model: response?.model || effectiveModel,
+            tokens: totalTokens,
+          })
+          .catch(() => {});
+      };
 
-        totalPromptTokens += response.usage?.prompt_tokens ?? 0;
-        totalCompletionTokens += response.usage?.completion_tokens ?? 0;
-        totalTokens += response.usage?.total_tokens ?? 0;
-
-        const choiceMessage = response.choices?.[0]?.message;
-        const toolCalls = choiceMessage?.tool_calls;
-
-        if (!toolCalls || toolCalls.length === 0 || !toolContext) {
-          break;
-        }
-
-        if (round >= maxToolRounds) {
-          throw new Error(`Limite de rodadas de tool calling (${maxToolRounds}) excedido.`);
-        }
-
-        conversationMessages.push({
-          role: 'assistant',
-          content: choiceMessage?.content ?? null,
-          tool_calls: toolCalls,
-        });
-
-        for (const toolCall of toolCalls) {
-          const parsedArgs = parseToolArguments(toolCall.function.arguments);
-          const result = await toolRegistry.executeTool(
-            sessionId,
-            toolCall.function.name,
-            parsedArgs,
-            toolContext,
+      try {
+        for (let round = 1; round <= maxToolRounds; round++) {
+          if (round > 1) {
+            await assertAiBudgetNotExceeded();
+          }
+          const step = await callWithDynamicRouting(
+            effectiveModel,
+            conversationMessages,
+            temperature,
+            agentContext,
+            tenantTier,
+            tools && tools.length > 0 ? tools : undefined,
           );
+          response = step.response;
+          providerUsed = step.providerUsed;
+
+          totalPromptTokens += response.usage?.prompt_tokens ?? 0;
+          totalCompletionTokens += response.usage?.completion_tokens ?? 0;
+          totalTokens += response.usage?.total_tokens ?? 0;
+
+          const choiceMessage = response.choices?.[0]?.message;
+          const toolCalls = choiceMessage?.tool_calls;
+
+          if (!toolCalls || toolCalls.length === 0 || !toolContext) {
+            break;
+          }
+
+          if (round >= maxToolRounds) {
+            throw new Error(`Limite de rodadas de tool calling (${maxToolRounds}) excedido.`);
+          }
+
           conversationMessages.push({
-            role: 'tool',
-            tool_call_id: toolCall.id,
-            name: toolCall.function.name,
-            content: typeof result === 'string' ? result : JSON.stringify(result),
+            role: 'assistant',
+            content: choiceMessage?.content ?? null,
+            tool_calls: toolCalls,
           });
+
+          for (const toolCall of toolCalls) {
+            // Execução pela camada de IA: disponibilidade (B-08) → argsSchema
+            // zod → engine (revalida allowlist/permissão, timeout 15s). Erro de
+            // UM tool_call não derruba o invoke nem as demais tools da rodada:
+            // volta ao modelo como mensagem `role:'tool'` com erro tipado, e a
+            // execução continua fail-closed (tool negada/indisponível/inválida
+            // nunca roda). Rodadas seguem limitadas por maxToolRounds.
+            let content: string;
+            try {
+              const parsedArgs = parseToolArguments(toolCall.function.arguments);
+              const result = await aiToolRegistry.execute(
+                sessionId,
+                toolCall.function.name,
+                parsedArgs,
+                toolContext,
+              );
+              content = typeof result === 'string' ? result : JSON.stringify(result);
+            } catch (error) {
+              content = toolCallErrorContent(toolCall.function.name, error);
+            }
+            conversationMessages.push({
+              role: 'tool',
+              tool_call_id: toolCall.id,
+              name: toolCall.function.name,
+              content,
+            });
+          }
         }
+      } catch (error) {
+        recordAccumulatedUsage();
+        throw error;
       }
 
       const usage = {
@@ -360,6 +460,8 @@ export const getAiModel = (
         total_tokens: totalTokens,
       };
       const content = response.choices?.[0]?.message?.content?.trim() ?? '';
+
+      recordAccumulatedUsage();
 
       // Guardrails: verificar PII e toxicidade antes de retornar
       const piiCheck = detectPII(content);
@@ -400,30 +502,6 @@ export const getAiModel = (
         throw new Error(
           `Resposta bloqueada por conter linguagem tóxica: ${toxicityCheck.matches.join(', ')}`,
         );
-      }
-
-      // Métrica de custo (ai_usage_cost_usd_total): registrada aqui, não em logAiUsage(), porque
-      // aqui já temos o provedor real que atendeu a chamada (providerUsed) — logAiUsage() só
-      // recebe model/usage, sem saber se veio de Groq/OpenAI/LiteLLM. Dispara sempre que a
-      // chamada teve sucesso, independentemente de o chamador decidir persistir o AILog.
-      recordAiUsageCost(
-        providerUsed,
-        requestContext.getStore()?.tenantId,
-        estimateCostUsd(response.model || effectiveModel, {
-          totalTokens: usage?.total_tokens ?? 0,
-          promptTokens: usage?.prompt_tokens ?? 0,
-          completionTokens: usage?.completion_tokens ?? 0,
-        }),
-      );
-
-      if (usage?.total_tokens) {
-        tokenQuotaService
-          .recordUsage({
-            organizationId: requestContext.getStore()?.tenantId,
-            model: response.model || effectiveModel,
-            tokens: usage.total_tokens,
-          })
-          .catch(() => {});
       }
 
       traceAiGeneration({
