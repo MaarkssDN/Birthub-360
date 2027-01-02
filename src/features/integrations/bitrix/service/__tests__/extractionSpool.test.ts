@@ -240,3 +240,30 @@ describe('extractionSpool — geração de arquivos finais em streaming', () => 
     await expect(fs.stat(spoolDir)).rejects.toThrow();
   });
 });
+
+describe('extractionSpool — truncateSpoolExcess (retomada sem duplicar)', () => {
+  it('trunca linhas além do cursor persistido e mantém as anteriores', async () => {
+    const { openEntitySpoolWriter, truncateSpoolExcess, inspectEntitySpool, iterateSpoolRows } =
+      await import('../extractionSpool.js');
+    const spool = await openEntitySpoolWriter(ORG, RUN, 'company');
+    await spool.append([{ ID: '1' }, { ID: '2' }, { ID: '3' }]);
+    const { spoolPath } = await spool.close();
+
+    const info = await inspectEntitySpool(ORG, RUN, 'company');
+    const rowCount = await truncateSpoolExcess(ORG, RUN, 'company', info, 2);
+    expect(rowCount).toBe(2);
+    const ids: string[] = [];
+    for await (const row of iterateSpoolRows(spoolPath)) ids.push(String(row.ID));
+    expect(ids).toEqual(['1', '2']);
+  });
+
+  it('sem excesso não altera o spool', async () => {
+    const { truncateSpoolExcess } = await import('../extractionSpool.js');
+    await expect(
+      truncateSpoolExcess(ORG, RUN, 'company', { exists: true, rowCount: 2 }, 2),
+    ).resolves.toBe(2);
+    await expect(
+      truncateSpoolExcess(ORG, RUN, 'company', { exists: false, rowCount: 0 }, 0),
+    ).resolves.toBe(0);
+  });
+});

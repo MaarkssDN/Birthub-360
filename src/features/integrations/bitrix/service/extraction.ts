@@ -14,6 +14,7 @@ import {
   applyCheckpoint,
   type ExtractionEntityProgress,
   findEntityCheckpoint,
+  validateExtractionFilters,
   type StoredExtractionFilters,
 } from './extractionCheckpoint.js';
 import {
@@ -23,6 +24,7 @@ import {
   isExtractionEntity,
 } from './extractionEntities.js';
 import {
+  deleteExtractionGeneratedFiles,
   deleteExtractionRunFiles,
   type ExtractionFileFormat,
   readExtractionFile,
@@ -48,6 +50,7 @@ import {
 } from './extractionRunState.js';
 import {
   inspectEntitySpool,
+  truncateSpoolExcess,
   openEntitySpoolWriter,
   type SpooledDatasetMeta,
 } from './extractionSpool.js';
@@ -305,6 +308,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
         entity,
         filters.period,
         runId,
+        filters,
       );
       effectiveRange = applyCheckpoint(periodRange, checkpoint, runNow);
       if (checkpoint) {
@@ -336,6 +340,7 @@ export async function executeExtractionRun(organizationId: string, runId: string
     let spoolUnsafe = false;
     if (mayResumeCursor) {
       const spoolInfo = await inspectEntitySpool(organizationId, runId, entity);
+      spoolInfo.rowCount = await truncateSpoolExcess(organizationId, runId, entity, spoolInfo, entry.processed);
       if (spoolInfo.exists && spoolInfo.rowCount === entry.processed) {
         resumeStart = entry.nextStart as number;
         resumeRows = entry.processed;
@@ -630,6 +635,7 @@ export async function createExtractionRun(
     }
   }
 
+  validateExtractionFilters(input.filters);
   const period = input.filters?.period;
   if (!EXTRACTION_PERIODS.includes(period as BitrixExtractionPeriod)) {
     throw new AppError(`Período inválido. Válidos: ${EXTRACTION_PERIODS.join(', ')}.`, 400);
@@ -819,9 +825,8 @@ export async function retryExtractionRun(organizationId: string, runId: string) 
   // Valida que a conexão ainda existe e pertence à organização
   await getConnectionWebhookUrl(organizationId, run.connectionId);
 
-  // Remove arquivos gerados anteriormente (se houver) para evitar inconsistência
   try {
-    await deleteExtractionRunFiles(organizationId, runId);
+    await deleteExtractionGeneratedFiles(organizationId, runId);
   } catch (err) {
     logger.warn(
       { err, runId, organizationId },
