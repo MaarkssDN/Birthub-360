@@ -71,7 +71,7 @@ A plataforma adota **Clean Architecture Modular** orientada a Domínio (DDD) com
 
 ```bash
 # 1. Clonar o repositório
-git clone https://github.com/Marks-Mah/Birthub-360.git
+git clone https://github.com/MaarkssDN/Birthub-360.git
 cd Birthub-360
 
 # 2. Instalar dependências
@@ -130,7 +130,7 @@ npm run lint
 
 ## 🛡️ 5. Governança, Segurança e Dívida Técnica
 
-- **Plano de Remediação de Tech Debt**: Monitorado ativamente através de [`TECH_DEBT_REMEDIATION_PLAN.md`](TECH_DEBT_REMEDIATION_PLAN.md) com meta de `Health Index >= 98`.
+- **Plano de Remediação de Tech Debt**: meta de `Health Index >= 98`, acompanhada pelos gates de hotspots (`scripts/architecture/check-hotspots.ts`) e pelas exceções registradas em `docs/architecture/HOTSPOT_EXCEPTIONS.md`.
 - **Blindagem de Migrações**: Políticas estritas de migração não-destrutiva (`Expand -> Migrate -> Contract`), proibindo `DROP` sem plano de contingência e rollback.
 - **Segurança Aplicada**: Análise de segredos com Gitleaks (`.gitleaks.toml`), auditoria de vulnerabilidades com Trivy (`.github/workflows/security-trivy.yml`) e varredura estática CodeQL.
 
