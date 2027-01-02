@@ -85,6 +85,42 @@ export async function inspectEntitySpool(
   return { exists: true, rowCount, spoolPath: filePath };
 }
 
+/** Trunca o spool para as primeiras `keepRows` linhas válidas (streaming via arquivo temp). */
+export async function truncateEntitySpool(
+  organizationId: string,
+  runId: string,
+  entity: string,
+  keepRows: number,
+): Promise<void> {
+  const filePath = spoolFilePath(organizationId, runId, entity);
+  const tmpPath = `${filePath}.truncate-tmp`;
+  const out = await fs.open(tmpPath, 'w');
+  try {
+    let kept = 0;
+    for await (const row of iterateSpoolRows(filePath)) {
+      if (kept >= keepRows) break;
+      await out.appendFile(`${JSON.stringify(row)}\n`);
+      kept++;
+    }
+  } finally {
+    await out.close();
+  }
+  await fs.rename(tmpPath, filePath);
+}
+
+/** Trunca linhas além do cursor persistido; devolve o rowCount resultante. */
+export async function truncateSpoolExcess(
+  organizationId: string,
+  runId: string,
+  entity: string,
+  spoolInfo: { exists: boolean; rowCount: number },
+  processed: number,
+): Promise<number> {
+  if (!spoolInfo.exists || spoolInfo.rowCount <= processed) return spoolInfo.rowCount;
+  await truncateEntitySpool(organizationId, runId, entity, processed);
+  return processed;
+}
+
 export async function openEntitySpoolWriter(
   organizationId: string,
   runId: string,

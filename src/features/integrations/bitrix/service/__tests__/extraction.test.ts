@@ -55,6 +55,7 @@ const filesMock = {
   writeExtractionFile: vi.fn(),
   readExtractionFile: vi.fn(),
   deleteExtractionRunFiles: vi.fn().mockResolvedValue(undefined),
+  deleteExtractionGeneratedFiles: vi.fn().mockResolvedValue(undefined),
   toCsv: vi.fn(() => 'csv-content'),
   toJson: vi.fn(() => 'json-content'),
   buildXlsxWorkbook: vi.fn(async () => Buffer.from('xlsx-content')),
@@ -101,6 +102,15 @@ const spoolMock = {
     spoolPath: `/tmp/spool/${entity}.jsonl`,
   })),
   iterateSpoolRows: vi.fn(),
+  truncateSpoolExcess: vi.fn(
+    async (
+      _org: string,
+      _run: string,
+      _entity: string,
+      spoolInfo: { exists: boolean; rowCount: number },
+      processed: number,
+    ) => (spoolInfo.exists && spoolInfo.rowCount > processed ? processed : spoolInfo.rowCount),
+  ),
 };
 vi.mock('../extractionSpool.js', () => spoolMock);
 
@@ -915,7 +925,7 @@ describe('retryExtractionRun — retentativa manual/operador', () => {
     const result = await retryExtractionRun('org-1', 'run-1');
 
     expect(result.status).toBe('queued');
-    expect(filesMock.deleteExtractionRunFiles).toHaveBeenCalledWith('org-1', 'run-1');
+    expect(filesMock.deleteExtractionGeneratedFiles).toHaveBeenCalledWith('org-1', 'run-1');
     expect(prismaMock.bitrixExtractionRun.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {

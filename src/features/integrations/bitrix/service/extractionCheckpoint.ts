@@ -1,3 +1,4 @@
+import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { logger } from '../../../../lib/logger.js';
 import { prisma } from '../../../../lib/prisma.js';
 import { type BitrixExtractionEntity, EXTRACTION_ENTITY_SPECS } from './extractionEntities.js';
@@ -85,6 +86,7 @@ export async function findEntityCheckpoint(
   entity: BitrixExtractionEntity,
   period: BitrixExtractionPeriod,
   excludeRunId: string,
+  currentFilters?: Partial<StoredExtractionFilters>,
 ): Promise<Date | null> {
   if (period === 'custom') return null;
   if (!EXTRACTION_ENTITY_SPECS[entity].dateField) return null; // ex.: user — sem campo de data, sem cursor possível
@@ -118,6 +120,12 @@ export async function findEntityCheckpoint(
   for (const candidate of candidates) {
     const candidateFilters = candidate.filters as Partial<StoredExtractionFilters> | null;
     if (!candidateFilters || candidateFilters.period !== period) continue;
+    // FIX-BATCH-11: checkpoint só vale para a MESMA assinatura de filtros. Run anterior com
+    // search/categoria/etapa/responsável não pode fazer a próxima (sem esses filtros) pular
+    // registros anteriores ao cursor — nem o inverso.
+    const signature = (f: Partial<StoredExtractionFilters>) =>
+      [f.search ?? '', f.categoryId ?? '', f.stageId ?? '', f.assignedById ?? ''].join('|');
+    if (signature(candidateFilters) !== signature(currentFilters ?? {})) continue;
 
     const progress = (candidate.progress as { entities?: ExtractionEntityProgress[] } | null)
       ?.entities;
@@ -147,4 +155,28 @@ export function applyCheckpoint(
   const to = base?.to ?? anchorTo;
   const from = base && base.from.getTime() > checkpoint.getTime() ? base.from : checkpoint;
   return { from, to };
+}
+
+/**
+ * FIX-BATCH-10: filtros iam crus ao Bitrix — id não numérico, stage malformado ou busca
+ * gigante só falhavam/pesavam na execução em segundo plano. Validação síncrona (400).
+ */
+export function validateExtractionFilters(
+  filters: Partial<StoredExtractionFilters> | undefined,
+): void {
+  const { categoryId, stageId, assignedById, search } = filters ?? {};
+  for (const [name, value] of [
+    ['categoryId', categoryId],
+    ['assignedById', assignedById],
+  ] as const) {
+    if (value !== undefined && !/^\d+$/.test(String(value))) {
+      throw new AppError(`Filtro ${name} inválido: informe um id numérico.`, 400);
+    }
+  }
+  if (stageId !== undefined && !/^[A-Za-z0-9_:-]{1,64}$/.test(String(stageId))) {
+    throw new AppError('Filtro stageId inválido.', 400);
+  }
+  if (search !== undefined && (typeof search !== 'string' || search.length > 200)) {
+    throw new AppError('Filtro search inválido (máximo 200 caracteres).', 400);
+  }
 }
