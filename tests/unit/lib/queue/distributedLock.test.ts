@@ -73,13 +73,37 @@ describe('acquireDistributedLock', () => {
     );
   });
 
-  it('release não executa compare-delete quando outra execução já é dona', async () => {
+  it('release delega a decisão de posse ao compare-and-delete atômico (sem GET prévio)', async () => {
     cacheSet.mockResolvedValue('OK');
     const lock = await acquireDistributedLock('k:lock', 60);
-    cacheGet.mockResolvedValue('outro-run-id');
+    // Lua devolve 0 quando outra execução já é dona: nada é apagado.
+    cacheEval.mockResolvedValue(0);
 
     await lock.release();
-    expect(cacheEval).not.toHaveBeenCalled();
+    expect(cacheGet).not.toHaveBeenCalled();
+    expect(cacheEval).toHaveBeenCalledWith(
+      expect.stringContaining("redis.call('get', KEYS[1])"),
+      1,
+      'k:lock',
+      lock.runId,
+    );
+  });
+
+  it('rejeita chave vazia e TTL inválido mesmo sem Redis configurado (sem falso sucesso)', async () => {
+    redisConfiguredValue = false;
+    await expect(acquireDistributedLock('', 60)).rejects.toThrow(/chave da trava/);
+    await expect(acquireDistributedLock('   ', 60)).rejects.toThrow(/chave da trava/);
+    await expect(acquireDistributedLock('k:lock', 0)).rejects.toThrow(/ttlSeconds/);
+    await expect(acquireDistributedLock('k:lock', -5)).rejects.toThrow(/ttlSeconds/);
+    await expect(acquireDistributedLock('k:lock', 1.5)).rejects.toThrow(/ttlSeconds/);
+    expect(cacheSet).not.toHaveBeenCalled();
+  });
+
+  it('renew com TTL inválido devolve false (perda de posse), nunca true', async () => {
+    redisConfiguredValue = false;
+    const lock = await acquireDistributedLock('k:lock', 60);
+    await expect(lock.renew(0)).resolves.toBe(false);
+    await expect(lock.renew(Number.NaN)).resolves.toBe(false);
   });
 
   it('release é no-op sem Redis configurado', async () => {

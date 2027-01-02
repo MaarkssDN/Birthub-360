@@ -28,6 +28,26 @@ describe('Agente 17 (Remo) - TenantCacheService Multi-Tenancy Isolation', () => 
     );
   });
 
+  it('deve rejeitar tenantId com separador ou metacaractere de glob (colisão/escape de namespace)', () => {
+    // 'a' + 'b:c' colidiria com 'a:b' + 'c'; '*' casaria todos os tenants na invalidação.
+    for (const bad of ['a:b', '*', 'org-*', 'org?', 'org[1]', 'org\\x', 'org x']) {
+      expect(() => TenantCacheService.buildTenantKey(bad, 'leads')).toThrow(/namespace de cache/);
+    }
+    expect(TenantCacheService.buildTenantKey('org-123', 'crm:leads:list')).toBe(
+      'tenant:org-123:crm:leads:list',
+    );
+  });
+
+  it('deve rejeitar ttlSeconds inválido sem degradar para sem expiração', async () => {
+    const service = new TenantCacheService();
+    await expect(service.set('org-abc', 'k', { v: 1 }, { ttlSeconds: -1 })).rejects.toThrow(
+      /ttlSeconds/,
+    );
+    await expect(
+      service.set('org-abc', 'k', { v: 1 }, { ttlSeconds: Number.NaN }),
+    ).rejects.toThrow(/ttlSeconds/);
+  });
+
   it('deve realizar get, set e del preservando isolamento de tenant', async () => {
     const service = new TenantCacheService();
     // Sem redis configurado em ambiente de teste unitário puro, deve degradar graciosamente sem estourar exceção

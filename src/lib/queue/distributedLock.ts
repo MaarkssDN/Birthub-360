@@ -32,18 +32,30 @@ export interface DistributedLock {
  * - com Redis configurado: qualquer erro ao confirmar a trava é fail-closed. Sem lock confirmado,
  *   a ação duplicável NÃO executa.
  */
+function assertValidLockArgs(key: string, ttlSeconds: number): void {
+  // Chave/TTL inválidos são erro de programação. Sem esta guarda, o caminho
+  // sem Redis configurado devolvia acquired=true para qualquer entrada
+  // (falso sucesso) e o caminho com Redis dependia do erro do servidor.
+  if (!key || typeof key !== 'string' || key.trim().length === 0) {
+    throw new Error('[DistributedLock] chave da trava é obrigatória e não pode ser vazia.');
+  }
+  if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0) {
+    throw new Error('[DistributedLock] ttlSeconds deve ser inteiro positivo.');
+  }
+}
+
 export async function acquireDistributedLock(
   key: string,
   ttlSeconds: number,
 ): Promise<DistributedLock> {
+  assertValidLockArgs(key, ttlSeconds);
   const runId = randomUUID();
 
   const release = async (): Promise<void> => {
     if (!redisConfigured) return;
     try {
-      const current = await cacheConnection.get(key);
-      if (current !== runId) return;
-      // Compare-and-delete atômico: não apaga uma trava que mudou de dono entre GET e DEL.
+      // Compare-and-delete atômico direto: o GET prévio era redundante e abria
+      // janela entre leitura e deleção; o Lua já só apaga se ainda formos donos.
       await cacheConnection.eval(
         "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
         1,
@@ -57,13 +69,15 @@ export async function acquireDistributedLock(
 
   // Sem Redis configurado, assumimos instância única — a trava é sempre "nossa", então renovar
   // também é sempre um no-op bem-sucedido (não há TTL real a estender).
-  const renewSingleInstance = async (): Promise<boolean> => true;
+  const renewSingleInstance = async (ttlSeconds: number): Promise<boolean> =>
+    Number.isInteger(ttlSeconds) && ttlSeconds > 0;
 
   if (!redisConfigured) {
     return { runId, acquired: true, reason: 'redis-disabled', renew: renewSingleInstance, release };
   }
 
   const renew = async (ttlSeconds: number): Promise<boolean> => {
+    if (!Number.isInteger(ttlSeconds) || ttlSeconds <= 0) return false;
     try {
       // Compare-and-expire atômico: só estende o TTL se `runId` ainda for o valor gravado na
       // chave. Se outra execução já sobrescreveu a chave (nossa trava expirou e outra réplica
