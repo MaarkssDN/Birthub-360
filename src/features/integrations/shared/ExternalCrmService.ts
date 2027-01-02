@@ -12,6 +12,8 @@ import '../hubspot/HubspotProvider.js';
 import '../pipedrive/PipedriveProvider.js';
 import '../rdstation/RdStationProvider.js';
 import '../monday/MondayProvider.js';
+import '../bitrix/BitrixCrmProvider.js';
+import { generateCrmMappingReport, getConnectorAdapter, toConnectorConnection } from './crmConnectorBridge.js';
 
 /**
  * Remove padrões de credencial de mensagens de erro de providers externos antes de persistir
@@ -109,6 +111,29 @@ export const ExternalCrmService = {
     const config: CrmConnectionConfig = JSON.parse(conn.config); // Decrypted by Prisma extension
 
     return provider.validateConnection(config);
+  },
+
+  /**
+   * Mapeia o CRM conectado (etapas + amostra) e gera o relatório geral
+   * inicial via adapter de packages/crm-connector. Somente leitura; a
+   * credencial descriptografada nunca sai do servidor. Retorna null quando
+   * a conexão não existe no tenant ou o provider não tem adapter.
+   */
+  async getMappingReport(connectionId: string, organizationId: string) {
+    const conn = await prisma.externalCrmConnection.findFirst({
+      where: { id: connectionId, organizationId },
+    });
+    if (!conn || !getConnectorAdapter(conn.provider)) return null;
+    const config: CrmConnectionConfig = JSON.parse(conn.config);
+    return generateCrmMappingReport(
+      toConnectorConnection({
+        id: conn.id,
+        organizationId,
+        provider: conn.provider,
+        label: conn.label,
+        config,
+      }),
+    );
   },
 
   /**

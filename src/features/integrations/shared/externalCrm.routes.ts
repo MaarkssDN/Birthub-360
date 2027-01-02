@@ -154,6 +154,34 @@ externalCrmRoutes.post('/:id/test', async (req: Request, res: Response) => {
   }
 });
 
+// GET /api/integrations/external-crm/:id/mapping-report
+// Mapeia o CRM conectado e devolve o relatório geral inicial (funil por
+// etapa, ganhos/perdas, fontes). Somente leitura; sem PII nem credenciais.
+externalCrmRoutes.get('/:id/mapping-report', async (req: Request, res: Response) => {
+  const organizationId = (req as AuthenticatedRequest).user?.organizationId;
+  if (!organizationId) return res.status(401).send({ error: 'Unauthorized' });
+  const rawId = req.params.id;
+  const id = Array.isArray(rawId) ? rawId[0] : rawId;
+  if (!id) return res.status(400).send({ error: 'ID obrigatório' });
+  try {
+    const report = await ExternalCrmService.getMappingReport(id, organizationId);
+    if (!report) {
+      return res.status(404).send({
+        success: false,
+        error: 'Conexão não encontrada ou CRM sem mapeamento disponível.',
+      });
+    }
+    return res.send({ success: true, report });
+  } catch (err: any) {
+    // Sem err.message: o body do CRM pode ecoar PII/credencial.
+    logger.warn({ organizationId, connectionId: id }, 'Falha ao gerar mapeamento do CRM externo');
+    return res.status(502).send({
+      success: false,
+      error: 'Não foi possível mapear o CRM agora. Verifique a conexão e tente novamente.',
+    });
+  }
+});
+
 // POST /api/integrations/external-crm/:id/sync
 // Dispara importação / sincronização manual de leads.
 //

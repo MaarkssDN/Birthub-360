@@ -49,7 +49,7 @@ export interface CrmConnection {
 }
 
 export interface ExternalCrmPanelProps {
-  providerKey: 'hubspot' | 'pipedrive' | 'rdstation' | 'monday';
+  providerKey: 'hubspot' | 'pipedrive' | 'rdstation' | 'monday' | 'bitrix';
   displayName: string;
   authType: 'oauth2' | 'api_key';
   iconSrc?: string;
@@ -57,6 +57,26 @@ export interface ExternalCrmPanelProps {
 }
 
 const PROVIDER_METAS: Record<string, ProviderMeta> = {
+  bitrix: {
+    emoji: '🔷',
+    tagline: 'Bitrix24 CRM',
+    description:
+      'Conector de CRM: selecione o Bitrix24, informe a URL do webhook de entrada e gere o mapeamento do funil com relatório inicial.',
+    tokenLabel: 'URL do webhook de entrada',
+    tokenPlaceholder: 'https://suaempresa.bitrix24.com.br/rest/1/xxxxxx/',
+    tokenHelp:
+      'Gere em Bitrix24 → Aplicativos → Webhooks → Webhook de entrada, com permissões de CRM (crm). A URL é a credencial: fica criptografada e nunca é exibida.',
+    capabilities: [
+      { label: 'Leitura de Leads e Negócios', type: 'read' },
+      { label: 'Mapeamento do Funil e Relatório', type: 'sync' },
+      { label: 'Envio de Negócios Qualificados', type: 'write' },
+    ],
+    truthText:
+      'A conexão usa a API REST do Bitrix24 via webhook. O mapeamento é somente leitura e o relatório mostra contagens por etapa, sem dados pessoais.',
+    badgeBg: 'bg-sky-50 dark:bg-sky-500/10',
+    badgeText: 'text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/20',
+    accentColor: '#00AEEF',
+  },
   hubspot: {
     emoji: '🟠',
     tagline: 'HubSpot CRM Hub & Sales',
@@ -204,6 +224,17 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
     message: string;
   } | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [mappingId, setMappingId] = useState<string | null>(null);
+  const [mappingReport, setMappingReport] = useState<{
+    id: string;
+    report?: {
+      sampleSize: number;
+      totalReported: number | null;
+      stages: Array<{ stageId: string; stageLabel: string; recordCount: number; outcome: string }>;
+      totals: { open: number; won: number; lost: number; winRate: number | null };
+    };
+    error?: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fetchConnections = useCallback(
@@ -446,6 +477,29 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
     }
   };
 
+  // Mapeamento do CRM + relatório geral inicial (somente leitura)
+  const handleMappingReport = async (connectionId: string) => {
+    SoundFX.play('click');
+    setMappingId(connectionId);
+    setMappingReport(null);
+    try {
+      const res = await fetch(`/api/integrations/external-crm/${connectionId}/mapping-report`);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setMappingReport({ id: connectionId, error: data.error || 'Não foi possível mapear o CRM.' });
+        SoundFX.play('error');
+      } else {
+        setMappingReport({ id: connectionId, report: data.report });
+        SoundFX.play('success');
+      }
+    } catch {
+      setMappingReport({ id: connectionId, error: 'Erro de comunicação ao mapear o CRM.' });
+      SoundFX.play('error');
+    } finally {
+      setMappingId(null);
+    }
+  };
+
   // Delete connection
   const handleDeleteConnection = async (connectionId: string, label: string) => {
     if (
@@ -621,6 +675,8 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
                 const isTesting = testingId === conn.id;
                 const isSyncing = syncingId === conn.id;
                 const isDeleting = deletingId === conn.id;
+                const isMapping = mappingId === conn.id;
+                const thisMapping = mappingReport?.id === conn.id ? mappingReport : null;
                 const thisTestResult = testResult?.id === conn.id ? testResult : null;
                 const thisSyncResult = syncResult?.id === conn.id ? syncResult : null;
 
@@ -676,6 +732,21 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
 
                         <button
                           type="button"
+                          onClick={() => handleMappingReport(conn.id)}
+                          disabled={isTesting || isSyncing || isDeleting || isMapping || !canManage}
+                          title="Mapeia etapas do funil e gera o relatório geral inicial (somente leitura)"
+                          className="px-3 py-1.5 text-xs font-bold rounded-lg border border-line bg-surface-2 text-ink hover:bg-surface-3 transition-colors disabled:opacity-50 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                        >
+                          {isMapping ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin text-brand" />
+                          ) : (
+                            <Layers className="w-3.5 h-3.5 text-brand" />
+                          )}
+                          {isMapping ? 'Mapeando...' : 'Mapear CRM'}
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleSyncLeads(conn.id)}
                           disabled={isTesting || isSyncing || isDeleting || !canManage}
                           title={
@@ -725,6 +796,44 @@ export function ExternalCrmPanel({ providerKey, displayName, authType }: Externa
                           <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
                         )}
                         <span>{thisTestResult.message}</span>
+                      </div>
+                    )}
+
+                    {/* Relatório de mapeamento do CRM */}
+                    {thisMapping?.error && (
+                      <div className="p-2.5 rounded-lg text-xs flex items-center gap-2 border bg-red-50 dark:bg-red-500/10 text-red-800 dark:text-red-200 border-red-200 dark:border-red-500/20">
+                        <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+                        <span>{thisMapping.error}</span>
+                      </div>
+                    )}
+                    {thisMapping?.report && (
+                      <div className="p-3 rounded-lg text-xs border border-line bg-surface-2 space-y-2">
+                        <p className="font-bold text-ink">
+                          Relatório inicial do funil — amostra de {thisMapping.report.sampleSize}{' '}
+                          registro(s)
+                          {thisMapping.report.totalReported != null &&
+                            ` de ${thisMapping.report.totalReported} no CRM`}
+                        </p>
+                        <p className="text-ink-2">
+                          Abertos: {thisMapping.report.totals.open} · Ganhos:{' '}
+                          {thisMapping.report.totals.won} · Perdidos:{' '}
+                          {thisMapping.report.totals.lost}
+                          {thisMapping.report.totals.winRate != null &&
+                            ` · Taxa de ganho: ${Math.round(thisMapping.report.totals.winRate * 100)}%`}
+                        </p>
+                        <ul className="space-y-1">
+                          {thisMapping.report.stages.map((stage) => (
+                            <li key={stage.stageId} className="flex justify-between gap-2">
+                              <span className="text-ink-2">{stage.stageLabel}</span>
+                              <span className="font-mono font-bold text-ink">
+                                {stage.recordCount}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        <p className="text-ink-2">
+                          Contagens da amostra; ganhos/perdas inferidos do nome da etapa.
+                        </p>
                       </div>
                     )}
 

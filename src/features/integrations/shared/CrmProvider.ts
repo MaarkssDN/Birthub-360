@@ -34,6 +34,8 @@ export interface CrmConnectionConfig {
   domain?: string;
   // Monday.com board ID or similar provider-specific context
   boardId?: string;
+  // Bitrix24: URL do webhook de entrada (credencial; criptografada em repouso)
+  webhookUrl?: string;
   pipelineId?: string;
 }
 
