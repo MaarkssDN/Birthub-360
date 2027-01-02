@@ -1,6 +1,11 @@
 import 'dotenv/config';
 import { prisma } from '../src/lib/prisma.js';
 import { assertSeedNotProduction } from './lib/prodGuard.js';
+import {
+  DEMO_SYNTHETIC_MARKER,
+  assertDemoOrgIsolated,
+  demoLabel,
+} from './lib/demoMarker.js';
 
 // A conta de demonstração (video.demo@birthhub360.com.br) é criada pela própria tela de cadastro do
 // produto (Better Auth gera o hash de senha correto e o hook em src/lib/auth.ts já cria a
@@ -22,6 +27,21 @@ async function main() {
         );
       }
       const org = { id: user.organizationId };
+
+      // B-06 anti-mistura: este seed popula uma organização já existente.
+      // Se ela também abriga outros usuários ou empresas sem marcador demo,
+      // não é tenant de demonstração isolado — recusa (fail-closed), salvo
+      // confirmação explícita do ID exato da organização.
+      const [otherUserCount, nonDemoCompanyCount] = await Promise.all([
+        tx.user.count({ where: { organizationId: org.id, id: { not: user.id } } }),
+        tx.company.count({
+          where: {
+            organizationId: org.id,
+            NOT: { legalName: { startsWith: DEMO_SYNTHETIC_MARKER } },
+          },
+        }),
+      ]);
+      assertDemoOrgIsolated({ organizationId: org.id, otherUserCount, nonDemoCompanyCount });
 
       // B-06: reset DESLIGADO por padrão. Só com opt-in explícito
       // SEED_VIDEO_DEMO_RESET=true, e mesmo assim escopado SOMENTE a registros
@@ -137,7 +157,7 @@ async function main() {
       for (let i = 0; i < companies.length; i++) {
         const contact = await tx.contact.create({
           data: {
-            name: `Contato Demonstração ${i + 1}`,
+            name: demoLabel(`Contato Demonstração ${i + 1}`),
             role: contactRoles[i % contactRoles.length],
             status: 'Ativo',
             companyId: companies[i].id,
@@ -197,7 +217,7 @@ async function main() {
             funnel: 'Lead',
             temperature: stage.temperature,
             score: stage.score,
-            title: stage.title,
+            title: demoLabel(stage.title),
             owner: user.name,
             source: 'Demonstração',
             channel: 'Prospecção Ativa',
