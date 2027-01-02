@@ -27,6 +27,9 @@ const tx = {
   contact: { findFirst: (...args: unknown[]) => txContactFindFirst(...args) },
   crmCommercialDocument: {
     create: (...args: unknown[]) => txDocCreate(...args),
+    // C76: updateDocumentStatus lê/grava dentro do runInTransaction (tx), não mais no
+    // client global — findFirst do tx delega para o mesmo mock de leitura.
+    findFirst: (...args: unknown[]) => docFindFirst(...args),
     update: (...args: unknown[]) => txDocUpdate(...args),
   },
   crmCommercialDocumentVersion: {
@@ -135,7 +138,8 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
       leadId: 'lead-1',
       type: 'Proposta',
     });
-    docUpdate.mockResolvedValue(fullDocRow({ status: 'Enviado' }));
+    txQueryRaw.mockResolvedValue([{ id: DOC_ID }]);
+    txDocUpdate.mockResolvedValue(fullDocRow({ status: 'Enviado' }));
     const result = await repo.updateDocumentStatus(
       'ｏｒｇ-１',
       'ｄｏｃ-１\u200b',
@@ -146,7 +150,7 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     expect(docFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: DOC_ID, organizationId: ORG } }),
     );
-    expect(docUpdate).toHaveBeenCalledWith(
+    expect(txDocUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: DOC_ID, organizationId: ORG },
         data: expect.objectContaining({ status: 'Enviado' }),
@@ -340,6 +344,7 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     expect(await repo.recordDocumentView(INVISIBLE)).toBeNull();
     expect(docFindUnique).not.toHaveBeenCalled();
 
+    txQueryRaw.mockResolvedValue([{ id: DOC_ID }]);
     docFindFirst.mockResolvedValue({
       sentAt: null,
       status: 'Aceito',
@@ -351,5 +356,6 @@ describe('PrismaCrmDocumentRepository — FIX-CRM-RECEITA-26 artefato de cópia'
     );
     expect(ensureDealClosureAllowedMock).not.toHaveBeenCalled();
     expect(docUpdate).not.toHaveBeenCalled();
+    expect(txDocUpdate).not.toHaveBeenCalled();
   });
 });
