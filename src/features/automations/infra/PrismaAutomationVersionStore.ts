@@ -51,7 +51,10 @@ function toRecord(row: {
     actionConfig: row.actionConfig,
     editedByUserId: row.editedByUserId,
     editedByEmail: row.editedByEmail,
-    changeReason: row.changeReason === 'delete' ? 'delete' : 'update',
+    changeReason:
+      row.changeReason === 'delete' || row.changeReason === 'create'
+        ? row.changeReason
+        : 'update',
     createdAt: row.createdAt,
   };
 }

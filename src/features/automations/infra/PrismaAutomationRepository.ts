@@ -55,7 +55,8 @@ export class PrismaAutomationRepository implements AutomationRepository {
         organizationId,
         // biome-ignore lint/style/noNonNullAssertion: validado por automationSchema.parse, ver comentário acima
         name: data.name!,
-        enabled: data.enabled ?? true,
+        // Governança G2: regra nasce desligada; ativar é ato explícito posterior.
+        enabled: data.enabled ?? false,
         // biome-ignore lint/style/noNonNullAssertion: validado por automationSchema.parse, ver comentário acima
         trigger: toPrismaAutomationTrigger(data.trigger!) as never,
         conditions: (data.conditions ?? undefined) as Prisma.InputJsonValue | undefined,

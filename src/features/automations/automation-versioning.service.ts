@@ -57,10 +57,10 @@ export interface AutomationVersionTimeline {
 
 export const automationVersioningService = {
   /**
-   * Registra o estado ANTERIOR de uma automação como uma versão histórica, no momento em que ele
-   * está prestes a deixar de ser o estado atual (edição ou remoção). Nunca lança: histórico é
-   * auxiliar de auditoria, não pode derrubar a edição/remoção real que o motivou — mesmo
-   * raciocínio de `recordHistorySafely` em `automation.engine.ts`.
+   * Registra um estado da automação como versão histórica (criação, estado anterior à edição
+   * ou estado final antes da remoção). FAIL-CLOSED: se a gravação falhar, lança e a operação
+   * chamadora aborta — editar/remover sem trilha de auditoria é pior do que falhar a operação
+   * e deixar o usuário tentar de novo (governança G3).
    */
   async recordPriorState(
     organizationId: string,
@@ -80,9 +80,10 @@ export const automationVersioningService = {
       });
     } catch (err: any) {
       logger.error(
-        { err, automationId, organizationId },
-        'Falha ao registrar versão anterior da automação.',
+        { err, automationId, organizationId, changeReason },
+        'Falha ao registrar versão da automação; operação abortada (fail-closed).',
       );
+      throw err;
     }
   },
 

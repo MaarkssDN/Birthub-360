@@ -59,6 +59,8 @@ export const automationSchema = z.object({
     .optional(),
   action: z.enum(AUTOMATION_ACTIONS),
   actionConfig: z.record(z.string(), z.unknown()).default({}),
+  /** Confirmação explícita de ativação (governança G2) — só vale no update que liga a regra. */
+  confirmActivation: z.boolean().optional(),
 });
 
 export type AutomationInput = z.infer<typeof automationSchema>;
@@ -73,16 +75,40 @@ export class AutomationUseCases extends BaseUseCases<Automation, AutomationRepos
     return data;
   }
 
-  async createAutomation(organizationId: string, input: AutomationInput) {
+  /**
+   * Regra nasce DESLIGADA (governança G2), mesmo se o cliente pedir `enabled: true`:
+   * ação externa não entra em uso no ato da criação — ativar é ato explícito posterior
+   * (toggle de ADMIN/GESTOR, idealmente após dry-run). O estado inicial vira versão
+   * histórica `create` com o ator; se a trilha falhar, a regra recém-criada é removida
+   * (compensação) e o erro sobe — nunca fica regra sem origem auditável.
+   */
+  async createAutomation(
+    organizationId: string,
+    input: AutomationInput,
+    actor?: AutomationVersionActor,
+  ) {
     const validated = automationSchema.parse(input);
-    return this.create(organizationId, validated);
+    const created = await this.create(organizationId, { ...validated, enabled: false });
+    try {
+      await automationVersioningService.recordPriorState(
+        organizationId,
+        created.id,
+        created,
+        actor ?? { userId: null, email: null },
+        'create',
+      );
+    } catch (err) {
+      await this.delete(organizationId, created.id).catch(() => undefined);
+      throw err;
+    }
+    return created;
   }
 
   /** Atualização parcial restrita ao tenant — mesmo contrato do AutomationService original: null
    *  quando o id não pertence a esta organização (a rota devolve 404). `actor` (quem está
    *  editando) alimenta o histórico de versões (Onda 42) — o estado ANTERIOR à edição vira uma
-   *  versão histórica antes de ser sobrescrito. Nunca bloqueia a edição se o registro de versão
-   *  falhar (ver `automationVersioningService.recordPriorState`). */
+   *  versão histórica antes de ser sobrescrito. Se o registro de versão falhar, a edição
+   *  aborta (fail-closed, governança G3). */
   async updateAutomation(
     organizationId: string,
     id: string,
@@ -91,6 +117,18 @@ export class AutomationUseCases extends BaseUseCases<Automation, AutomationRepos
   ) {
     const existing = await this.repository.findById?.(organizationId, id);
     if (!existing) return null;
+    const { confirmActivation, ...patch } = input;
+    // Gate de ativação (governança G2): ligar regra desligada exige confirmação
+    // explícita E dry-run executado no servidor sobre o estado que vai vigorar;
+    // sem confirmação ou com dry-run falhando, nada é gravado.
+    if (!existing.enabled && patch.enabled === true) {
+      if (confirmActivation !== true) {
+        throw new Error(
+          'Ativação exige confirmação explícita (confirmActivation) após revisar o dry-run',
+        );
+      }
+      await dryRunAutomation(organizationId, { ...existing, ...patch, enabled: true });
+    }
     await automationVersioningService.recordPriorState(
       organizationId,
       id,
@@ -98,7 +136,7 @@ export class AutomationUseCases extends BaseUseCases<Automation, AutomationRepos
       actor ?? { userId: null, email: null },
       'update',
     );
-    return this.update(organizationId, id, input);
+    return this.update(organizationId, id, patch);
   }
 
   /** Remoção restrita ao tenant — mesmo contrato do AutomationService original: false quando o id

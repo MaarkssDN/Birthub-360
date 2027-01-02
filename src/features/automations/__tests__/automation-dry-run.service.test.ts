@@ -94,6 +94,7 @@ vi.mock('../automation-history.service.js', () => ({
 vi.mock('../automation-idempotency.service.js', () => ({
   buildTriggerIdempotencyKey: () => 'dry-run-test-key',
   claimAutomationTrigger: vi.fn().mockResolvedValue('claimed'),
+  releaseAutomationTrigger: vi.fn().mockResolvedValue(undefined),
 }));
 
 function buildLeadRow(overrides: Record<string, unknown> = {}) {

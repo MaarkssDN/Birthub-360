@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   set: vi.fn<
     (key: string, value: string, ex: string, ttl: number, nx: string) => Promise<'OK' | null>
   >(),
+  del: vi.fn<(key: string) => Promise<number>>(),
   loggerWarn: vi.fn(),
 }));
 
@@ -19,6 +20,7 @@ vi.mock('../../../lib/queue/redis.js', () => ({
   },
   cacheConnection: {
     set: mocks.set,
+    del: mocks.del,
   },
 }));
 
@@ -29,6 +31,7 @@ vi.mock('../../../lib/logger.js', () => ({
 import {
   buildTriggerIdempotencyKey,
   claimAutomationTrigger,
+  releaseAutomationTrigger,
   TRIGGER_IDEMPOTENCY_TTL_SECONDS,
 } from '../automation-idempotency.service.js';
 
@@ -112,5 +115,30 @@ describe('claimAutomationTrigger', () => {
     mocks.set.mockResolvedValue('OK');
     await claimAutomationTrigger('chave-1', 60);
     expect(mocks.set).toHaveBeenCalledWith('automation:trigger:chave-1', '1', 'EX', 60, 'NX');
+  });
+});
+
+describe('releaseAutomationTrigger', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.redisConfigured = true;
+    mocks.del.mockResolvedValue(1);
+  });
+
+  it('apaga o claim para replay legítimo após falha final', async () => {
+    await releaseAutomationTrigger('chave-1');
+    expect(mocks.del).toHaveBeenCalledWith('automation:trigger:chave-1');
+  });
+
+  it('sem Redis configurado, não chama o Redis e não lança', async () => {
+    mocks.redisConfigured = false;
+    await expect(releaseAutomationTrigger('chave-1')).resolves.toBeUndefined();
+    expect(mocks.del).not.toHaveBeenCalled();
+  });
+
+  it('erro do Redis não lança (claim expira pelo TTL)', async () => {
+    mocks.del.mockRejectedValue(new Error('ECONNREFUSED'));
+    await expect(releaseAutomationTrigger('chave-1')).resolves.toBeUndefined();
+    expect(mocks.loggerWarn).toHaveBeenCalledTimes(1);
   });
 });

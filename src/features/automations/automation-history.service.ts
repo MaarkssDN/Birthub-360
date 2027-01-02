@@ -1,7 +1,11 @@
 import { prisma } from '../../lib/prisma.js';
 import { sanitizeAuditPayload } from '../../lib/security/auditSanitizer.js';
 
-export type AutomationExecutionStatus = 'success' | 'failed';
+export type AutomationExecutionStatus =
+  | 'success'
+  | 'failed'
+  | 'skipped_duplicate'
+  | 'blocked_cycle';
 
 export interface AutomationExecutionHistoryInput {
   automationId: string;
@@ -18,6 +22,8 @@ export interface AutomationExecutionHistoryInput {
   finishedAt: Date;
   retryCount?: number;
   error?: unknown;
+  /** Motivo estruturado de não-execução (duplicado/ciclo), sem depender só do log. */
+  reason?: string;
   /**
    * Snapshot sanitizado do `AutomationEvent.data` que disparou esta execução (status/owner/campos
    * derivados como `daysSinceLastInteraction` para regras de estagnação — ver
@@ -76,6 +82,7 @@ export const automationHistoryService = {
       eventData: input.eventData !== undefined ? sanitizeValue(input.eventData) : undefined,
       status: input.status,
       retryCount: input.retryCount ?? 0,
+      reason: input.reason ?? null,
       error: sanitizeAutomationError(input.error),
       startedAt: input.startedAt.toISOString(),
       finishedAt: input.finishedAt.toISOString(),
