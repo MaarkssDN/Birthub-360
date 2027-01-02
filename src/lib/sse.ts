@@ -9,14 +9,12 @@ export interface SseEvent {
  * Bearer do localStorage) já usado em `src/lib/api.ts` e em `SwarmDashboard.tsx`.
  */
 export function sseRequestInit(body: unknown, signal?: AbortSignal): RequestInit {
-  const token = localStorage.getItem('token');
   return {
     method: 'POST',
     credentials: 'include',
     signal,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(body),
   };

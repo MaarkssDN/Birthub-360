@@ -25,11 +25,7 @@ export async function apiFetch<T>(endpoint: string, options?: ApiRequestOptions)
         'Content-Type': 'application/json',
       };
 
-  // Check if there is an auth token in localStorage (if used)
-  const token = localStorage.getItem('token');
-  if (token) {
-    (defaultHeaders as Record<string, string>).Authorization = `Bearer ${token}`;
-  }
+  // Sessão é cookie httpOnly (credentials include); token em localStorage removido (XSS)
 
   const controller = new AbortController();
   const timeoutMs = options?.timeoutMs ?? Number(import.meta.env.VITE_API_TIMEOUT_MS || 15_000);
@@ -97,10 +93,8 @@ export async function apiFetch<T>(endpoint: string, options?: ApiRequestOptions)
  * `credentials: 'include'` + Blob + link `<a download>` temporário.
  */
 export async function downloadFile(url: string, fallbackFilename: string): Promise<void> {
-  const token = localStorage.getItem('token');
   const response = await fetch(url, {
     credentials: 'include',
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
   });
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
