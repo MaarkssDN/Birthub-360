@@ -91,6 +91,19 @@ describe('AudioRecordingService (Gravação Nativa / Web Mobile)', () => {
     expect(service.getState()).toBe('recording');
   });
 
+
+  it('não inicia nova gravação durante pausa (sem vazar stream/recorder)', async () => {
+    await service.startRecording();
+    service.pauseRecording();
+    expect(service.getState()).toBe('paused');
+    const callsBefore = (navigator.mediaDevices.getUserMedia as any).mock.calls.length;
+
+    await service.startRecording();
+
+    expect((navigator.mediaDevices.getUserMedia as any).mock.calls.length).toBe(callsBefore);
+    expect(service.getState()).toBe('paused');
+  });
+
   it('finaliza gravação e retorna resultado estruturado', async () => {
     await service.startRecording();
 
