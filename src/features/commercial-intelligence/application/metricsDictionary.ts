@@ -38,7 +38,7 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     source: 'Lead + CrmPipelineStage',
     period: 'Mensal',
     inclusionRules:
-      'Usa closedAt (setado só na transição para ganho/perdido), nunca updatedAt — evita contar um fechamento antigo tocado por outra atualização como "fechado este mês".',
+      'Usa closedAt (setado só na transição para ganho/perdido), nunca updatedAt — evita contar um fechamento antigo tocado por outra atualização como "fechado este mês". Lead.amount = MRR mensal novo (R$/mês); valor total de contrato (TCV) e renovação não entram como novo.',
     exclusionRules: 'Negócios abertos, perdidos ou fechados fora do período não entram.',
   },
   {
@@ -59,7 +59,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     formula: `SOMA(Lead.amount) dos negócios com probabilidade final do Forecast Ponderado Explicável ≥ ${FORECAST_RULES.COMMIT_THRESHOLD}%.`,
     source: 'Forecast Ponderado Explicável (application/forecastEngine.ts)',
     period: 'Mensal',
-    inclusionRules: 'Valor bruto (não ponderado) — já passou do limiar de alta confiança.',
+    inclusionRules:
+      'Valor bruto (não ponderado) — já passou do limiar de alta confiança. Lead.amount = MRR mensal novo (R$/mês); valor total de contrato (TCV) e renovação não entram como novo.',
     exclusionRules: 'Negócios fechados não entram (já estão em "Fechado").',
   },
   {
@@ -69,7 +70,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     formula: `SOMA(Lead.amount) dos negócios com probabilidade final entre ${FORECAST_RULES.BEST_CASE_THRESHOLD}% e ${FORECAST_RULES.COMMIT_THRESHOLD - 1}%.`,
     source: 'Forecast Ponderado Explicável',
     period: 'Mensal',
-    inclusionRules: 'Valor bruto (não ponderado).',
+    inclusionRules:
+      'Valor bruto (não ponderado). Lead.amount = MRR mensal novo (R$/mês); valor total de contrato (TCV) e renovação não entram como novo.',
     exclusionRules: 'Negócios fechados não entram.',
   },
   {
@@ -82,7 +84,7 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     source: 'Derivado do Forecast Ponderado Explicável',
     period: 'Mensal',
     inclusionRules:
-      'Negócios "Upside" (probabilidade < 10%) ficam FORA do Forecast — aparecem separadamente como upside informativo.',
+      'Negócios "Upside" (probabilidade < 10%) ficam FORA do Forecast — aparecem separadamente como upside informativo. Lead.amount = MRR mensal novo (R$/mês); valor total de contrato (TCV) e renovação não entram como novo.',
     exclusionRules: '—',
   },
   {
@@ -112,7 +114,8 @@ export const METRICS_DICTIONARY: MetricDefinition[] = [
     formula: 'SOMA(Lead.amount) onde funil=Negócio e não fechado.',
     source: 'Lead',
     period: 'Instantâneo (foto do momento da consulta)',
-    inclusionRules: '—',
+    inclusionRules:
+      'Lead.amount = MRR mensal novo (R$/mês); valor total de contrato (TCV) e renovação não entram como novo.',
     exclusionRules: 'Negócios ganhos/perdidos não entram.',
   },
   {

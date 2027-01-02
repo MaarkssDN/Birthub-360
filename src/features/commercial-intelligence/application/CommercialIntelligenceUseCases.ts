@@ -20,6 +20,8 @@
  * API pública já consumida fora deste módulo — nenhuma migração de import foi necessária nos
  * consumidores existentes.
  */
+
+import type { ForecastShadowEmitter } from '../../../shared/contracts/forecastShadow.contract.js';
 import type {
   AgingReport,
   BitrixSyncHealth,
@@ -93,6 +95,9 @@ export class CommercialIntelligenceUseCases {
   constructor(
     private repository: CommercialIntelligenceRepository,
     private snapshotStore: ForecastSnapshotStore | null = null,
+    // Shadow do envelope auditável (Sofia 46): opcional, fiado no DI; sem ele
+    // (testes/worker) o overview não emite nada. Flag desligada por padrão.
+    private forecastShadowEmitter: ForecastShadowEmitter | null = null,
   ) {}
 
   /**
@@ -163,7 +168,9 @@ export class CommercialIntelligenceUseCases {
     now?: Date,
   ): Promise<ExecutiveOverview> {
     return this.cachedReport('overview', organizationId, filter, now, undefined, (n) =>
-      buildExecutiveOverview(this.repository, organizationId, filter, n),
+      buildExecutiveOverview(this.repository, organizationId, filter, n, {
+        forecastShadowEmitter: this.forecastShadowEmitter,
+      }),
     );
   }
 
