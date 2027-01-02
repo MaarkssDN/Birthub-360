@@ -18,11 +18,13 @@ export function externalCrmTestRateLimitKey(req: Request): string {
   return ipKeyGenerator(req.ip || 'unknown');
 }
 
-/** Só o POST .../:id/test consome a cota; demais rotas do router passam direto. */
+/** Só o POST .../:id/test consome a cota; demais rotas do router passam direto.
+ * req.path chega relativo ao mount (/api/integrations/external-crm), mas a
+ * forma completa também é aceita; sem :id ou aninhada não consome a cota. */
 export function isExternalCrmTestRequest(req: Request): boolean {
   return (
     req.method === 'POST' &&
-    /^\/api\/integrations\/external-crm\/[^/]+\/test\/?$/.test(req.path)
+    /^(?:\/api\/integrations\/external-crm)?\/[^/]+\/test\/?$/.test(req.path)
   );
 }
 
