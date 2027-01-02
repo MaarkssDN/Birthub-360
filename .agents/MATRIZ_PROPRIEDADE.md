@@ -106,7 +106,7 @@
 | `70` | `src/lib/ai/index.ts` |
 | `71` | `src/lib/ai/agents/**` |
 | `72` | `src/lib/ai/tools/**` |
-| `73` | `src/lib/ai/rag/**`, `src/lib/ai/vector-db/**` |
+| `73` | `src/lib/ai/rag/**`, `src/lib/ai/vector-db/**`, `src/features/knowledge/**` |
 | `74` | `src/features/ai-copilot/**` |
 | `75` | `src/lib/ai/nlp/**` |
 | `76` | `src/features/automations/**` |
