@@ -87,6 +87,30 @@ describe('[40 · Ravi] calculateWeightedForecast — tenant e verdade de estado'
     );
   });
 
+  it('rejeita valueCents e histórico fora do inteiro seguro, sem perder centavos', () => {
+    expect(() =>
+      calculateWeightedForecast(
+        [deal({ valueCents: Number.MAX_SAFE_INTEGER + 2, status: 'WON' })],
+        [stage],
+      ),
+    ).toThrow(/inteiro seguro/);
+    expect(() =>
+      calculateWeightedForecast(
+        [deal()],
+        [{ ...stage, historicalEnteredCount: Number.MAX_SAFE_INTEGER + 2 }],
+      ),
+    ).toThrow(/inteiro seguro/);
+    expect(() =>
+      calculateWeightedForecast(
+        [
+          deal({ valueCents: Number.MAX_SAFE_INTEGER, status: 'WON' }),
+          deal({ id: 'deal-2', valueCents: 2, status: 'WON' }),
+        ],
+        [stage],
+      ),
+    ).toThrow(/excede o inteiro seguro/);
+  });
+
   it('rejeita status desconhecido e histórico impossível', () => {
     expect(() =>
       calculateWeightedForecast([deal({ status: 'PENDING' as never })], [stage]),
