@@ -475,7 +475,7 @@ export class AutomationEngine {
           );
           if (outcome.status !== 'sent') {
             throw new PermanentAutomationError(
-              'E-mail da automação bloqueado pela guarda de opt-out (destinatário com descadastro ou checagem indisponível); notificação interna criada normalmente.',
+              'E-mail da automação bloqueado pela guarda de opt-out (destinatário com descadastro, destinatário inválido/composto ou checagem indisponível); notificação interna criada normalmente.',
             );
           }
         } catch (error: any) {

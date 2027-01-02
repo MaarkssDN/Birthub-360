@@ -1,5 +1,6 @@
 import type { OptOutRepository } from '../../../shared/domain/optOut.js';
 import { isOptedOut } from '../../../shared/services/optOutService.js';
+import { isPlausibleEmail } from '../../email/emailAddress.js';
 import { logger } from '../../logger.js';
 
 /**
@@ -47,7 +48,10 @@ export async function sendEmailWithOptOutGuard<T>(
 ): Promise<GuardedEmailSendOutcome<T>> {
   const organizationId = input.organizationId?.trim();
   const toEmail = input.toEmail?.trim();
-  if (!organizationId || !toEmail) return { status: 'invalid' };
+  // Destinatario unico e plausivel, fail-closed: lista ("a@x, b@y") ou display-name
+  // ("Lead <lead@x>") nao casaria com o opt-out na consulta, mas o transporte
+  // entregaria a todos - contorno da guarda (G4 PR #1491, item B1).
+  if (!organizationId || !toEmail || !isPlausibleEmail(toEmail)) return { status: 'invalid' };
 
   const repo =
     deps.optOutRepo ??

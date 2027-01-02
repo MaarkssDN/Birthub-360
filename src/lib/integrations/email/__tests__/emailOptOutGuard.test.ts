@@ -110,4 +110,22 @@ describe('sendEmailWithOptOutGuard', () => {
     expect(send).not.toHaveBeenCalled();
     expect(repo.findMatches).not.toHaveBeenCalled();
   });
+
+  it('destinatario composto (lista/display-name) e invalido: nao consulta nem envia (G4 B1)', async () => {
+    const send = vi.fn(async () => 'message-id');
+    const repo = repoWith([record({})]);
+    for (const toEmail of [
+      'equipe@example.com, titular@example.com',
+      'equipe@example.com,titular@example.com',
+      'Titular <titular@example.com>',
+      'titular@example.com,',
+      'titular@example.com;',
+    ]) {
+      await expect(
+        sendEmailWithOptOutGuard({ organizationId: 'org-1', toEmail }, { send, optOutRepo: repo }),
+      ).resolves.toEqual({ status: 'invalid' });
+    }
+    expect(send).not.toHaveBeenCalled();
+    expect(repo.findMatches).not.toHaveBeenCalled();
+  });
 });
