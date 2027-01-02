@@ -39,12 +39,12 @@ describe('MobileNavDrawer — foco contido (aria-modal)', () => {
     await act(async () => {
       await new Promise((resolve) => requestAnimationFrame(resolve));
     });
-    expect(screen.getByRole('button', { name: 'Fechar menu' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Fechar menu de navegação' })).toHaveFocus();
   });
 
   it('Tab no último elemento volta ao primeiro; Shift+Tab no primeiro vai ao último', () => {
     renderDrawer();
-    const first = screen.getByRole('button', { name: 'Fechar menu' });
+    const first = screen.getByRole('button', { name: 'Fechar menu de navegação' });
     const last = screen.getByRole('button', { name: 'Contatos' });
 
     last.focus();

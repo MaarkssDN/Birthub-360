@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Sidebar } from './Sidebar.js';
 import type { TabType } from './tabMeta.js';
@@ -90,8 +91,20 @@ export function MobileNavDrawer({ isOpen, onClose, activeTab }: MobileNavDrawerP
         aria-modal="true"
         aria-label="Navegação móvel"
         tabIndex={-1}
-        className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col bg-surface-elevated border-r border-line shadow-2xl motion-safe:animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+        className="relative z-50 flex h-full w-64 max-w-[85vw] flex-col overscroll-contain bg-surface-elevated border-r border-line shadow-2xl motion-safe:animate-slide-in-left pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
       >
+        {/* Fechar explícito dentro do diálogo (alvo 44px): sem ele, toque só
+            fechava pelo backdrop e teclado só por Escape — o comentário do
+            backdrop já prometia este botão, mas ele não existia. */}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fechar menu de navegação"
+          data-testid="mobile-nav-close"
+          className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top,0px))] z-10 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-[color:var(--color-text-secondary)] motion-safe:transition-colors motion-safe:duration-[var(--dur-base)] hover:bg-[color:var(--surface-2)] hover:text-[color:var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
+        >
+          <X className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+        </button>
         <Sidebar activeTab={activeTab as TabType} onCloseMobile={onClose} mobileOpen={isOpen} />
       </aside>
     </div>
