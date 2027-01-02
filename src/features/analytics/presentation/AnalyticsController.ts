@@ -85,9 +85,9 @@ export class AnalyticsController {
     try {
       const orgId = (req as AuthRequest).user?.organizationId;
       if (!orgId) {
-        res
-          .status(200)
-          .json({ success: true, metrics: [], total: 0, data: { metrics: [], total: 0 } });
+        // Sem tenant não é "consulta vazia": é falha de autenticação/
+        // contexto e não deve ser mascarada como sucesso zerado.
+        res.status(401).json({ success: false, error: 'Organização não identificada' });
         return;
       }
       const result = await this.analyticsUseCases.getMetrics(orgId);

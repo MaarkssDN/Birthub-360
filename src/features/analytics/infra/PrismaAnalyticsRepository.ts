@@ -275,8 +275,12 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
   }
 
   async findCallActivityTimestamps(organizationId: string): Promise<Date[]> {
+    // Janela de 180 dias: heatmap é leitura de padrão recente, não
+    // histórico all-time — sem janela a query crescia sem limite com o
+    // tenant e agregava em JS na memória do processo.
+    const since = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000);
     const rows = await prisma.activity.findMany({
-      where: { organizationId, deletedAt: null, type: 'Ligacao' },
+      where: { organizationId, deletedAt: null, type: 'Ligacao', createdAt: { gte: since } },
       select: { createdAt: true },
     });
     return rows.map((row) => row.createdAt);
@@ -302,8 +306,10 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
           stageName: { in: ['Qualificacao_SDR', 'Reuniao_Agendada', 'Nova_Oportunidade'] },
         },
         select: { leadId: true, enteredAt: true },
-        orderBy: { enteredAt: 'asc' },
-        take: 200,
+        // Amostra RECENTE: asc + take pegava os registros mais antigos do
+        // tenant e o TMQ nunca refletia a operação atual.
+        orderBy: { enteredAt: 'desc' },
+        take: 500,
       });
 
       if (historyRows.length === 0) return null;
@@ -315,12 +321,21 @@ export class PrismaAnalyticsRepository implements AnalyticsRepository {
       });
       const leadMap = new Map(leads.map((l) => [l.id, l.createdAt]));
 
+      // Um lead, uma duração: a PRIMEIRA entrada em etapa de qualificação
+      // dentro da amostra. Sem dedupe, lead que passa por 3 etapas
+      // pesava 3x na média.
+      const firstEntryByLead = new Map<string, Date>();
+      for (const h of historyRows) {
+        const current = firstEntryByLead.get(h.leadId);
+        if (!current || h.enteredAt < current) firstEntryByLead.set(h.leadId, h.enteredAt);
+      }
+
       const DAY_MS = 24 * 60 * 60 * 1000;
       const durations: number[] = [];
-      for (const h of historyRows) {
-        const createdAt = leadMap.get(h.leadId);
+      for (const [leadId, enteredAt] of firstEntryByLead) {
+        const createdAt = leadMap.get(leadId);
         if (createdAt) {
-          const diff = (h.enteredAt.getTime() - createdAt.getTime()) / DAY_MS;
+          const diff = (enteredAt.getTime() - createdAt.getTime()) / DAY_MS;
           if (diff >= 0 && diff <= 180) durations.push(diff);
         }
       }

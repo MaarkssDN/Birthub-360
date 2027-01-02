@@ -77,9 +77,9 @@ describe('AnalyticsUseCases — Productivity Heatmap', () => {
   });
 
   it('classifica e distribui atividades corretamente por categoria e horário', async () => {
-    // Terça-feira (dia 2), 10:30
-    const tuesday10am = new Date(2026, 10, 3, 10, 30, 0); // 3 de Novembro de 2026 é Terça-feira (getDay() === 2)
-    const tuesday14pm = new Date(2026, 10, 3, 14, 15, 0);
+    // Terça-feira (dia 2) em America/Sao_Paulo: 13:30Z = 10:30, 17:15Z = 14:15
+    const tuesday10am = new Date('2026-11-03T13:30:00Z');
+    const tuesday14pm = new Date('2026-11-03T17:15:00Z');
 
     const repo = buildFakeRepository({
       findActivitiesForHeatmap: vi.fn().mockResolvedValue([

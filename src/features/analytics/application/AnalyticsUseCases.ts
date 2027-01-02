@@ -43,6 +43,38 @@ function monthKey(date: Date): string {
   return brazilMonthKey(date);
 }
 
+const SAO_PAULO_WEEKDAY: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+const saoPauloDayHourFormatter = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Sao_Paulo',
+  weekday: 'short',
+  hour: 'numeric',
+  hourCycle: 'h23',
+});
+
+/**
+ * (dia da semana, hora) sempre em America/Sao_Paulo — nunca na hora local
+ * do servidor. Em container UTC, getDay()/getHours() deslocavam os
+ * heatmaps em 3h e podiam trocar o dia da semana perto da meia-noite.
+ */
+function saoPauloDayHour(date: Date): { dayOfWeek: number; hour: number } {
+  let dayOfWeek = 0;
+  let hour = 0;
+  for (const part of saoPauloDayHourFormatter.formatToParts(date)) {
+    if (part.type === 'weekday') dayOfWeek = SAO_PAULO_WEEKDAY[part.value] ?? 0;
+    if (part.type === 'hour') hour = Number.parseInt(part.value, 10) % 24;
+  }
+  return { dayOfWeek, hour };
+}
+
 /** Converte um agrupamento bruto do repositório numa distribuição ordenada por contagem. */
 function toDistribution(
   rows: GroupCount[],
@@ -70,7 +102,8 @@ function buildCallHeatmap(
 ): { dayOfWeek: number; hour: number; count: number }[] {
   const grid = Array.from({ length: 7 }, () => Array(24).fill(0));
   for (const createdAt of callTimestamps) {
-    grid[createdAt.getDay()][createdAt.getHours()]++;
+    const { dayOfWeek, hour } = saoPauloDayHour(createdAt);
+    grid[dayOfWeek][hour]++;
   }
 
   const result: { dayOfWeek: number; hour: number; count: number }[] = [];
@@ -274,8 +307,10 @@ export class AnalyticsUseCases {
       bucket.total++;
       if (lead.status === WON && lead.closedAt) {
         const daysToClose = (lead.closedAt.getTime() - lead.createdAt.getTime()) / DAY_MS;
-        if (daysToClose <= 30) bucket.won30d++;
-        if (daysToClose <= 60) bucket.won60d++;
+        // closedAt anterior a createdAt é inconsistência de dado, não
+        // fechamento rápido: não conta em nenhuma janela.
+        if (daysToClose >= 0 && daysToClose <= 30) bucket.won30d++;
+        if (daysToClose >= 0 && daysToClose <= 60) bucket.won60d++;
       }
     }
 
@@ -352,11 +387,15 @@ export class AnalyticsUseCases {
       salesVelocityDays: tmqMetric,
     };
 
+    // Vazio de verdade exige ausência em TODAS as séries exibidas —
+    // tenant só com leads perdidos (lostReasons/monthly) não é vazio.
     const isEmpty =
       overview.totalCompanies === 0 &&
       overview.totalContacts === 0 &&
       overview.totalActivities === 0 &&
-      funnel.every((stage) => stage.count === 0);
+      funnel.every((stage) => stage.count === 0) &&
+      lostReasonRows.every((row) => row.count === 0) &&
+      monthly.every((point) => point.created === 0 && point.won === 0 && point.lost === 0);
 
     return {
       overview,
@@ -381,33 +420,31 @@ export class AnalyticsUseCases {
   }
 
   /**
-   * Agregação defensiva de métricas para /api/analytics.
-   * Retorna { metrics: [], total: 0 } quando o banco está vazio ou ocorre erro.
+   * Agregação de métricas para /api/analytics.
+   * Banco vazio retorna { metrics: [], total: 0 }; erro do repositório
+   * PROPAGA — falha nunca vira sucesso zerado (mock silencioso), o
+   * controller/middleware de erro decide a resposta.
    */
   async getMetrics(organizationId: string): Promise<{ metrics: unknown[]; total: number }> {
-    try {
-      const [leadsCount, funnelStages] = await Promise.all([
-        this.repository.countAllLeads(organizationId),
-        this.repository.groupFunnelWithAmounts(organizationId),
-      ]);
+    const [leadsCount, funnelStages] = await Promise.all([
+      this.repository.countAllLeads(organizationId),
+      this.repository.groupFunnelWithAmounts(organizationId),
+    ]);
 
-      if (leadsCount === 0 && funnelStages.length === 0) {
-        return { metrics: [], total: 0 };
-      }
-
-      const metrics = funnelStages.map((stage) => ({
-        name: stage.status,
-        value: stage.count,
-        amount: stage.amount,
-      }));
-
-      return {
-        metrics,
-        total: leadsCount,
-      };
-    } catch {
+    if (leadsCount === 0 && funnelStages.length === 0) {
       return { metrics: [], total: 0 };
     }
+
+    const metrics = funnelStages.map((stage) => ({
+      name: stage.status,
+      value: stage.count,
+      amount: stage.amount,
+    }));
+
+    return {
+      metrics,
+      total: leadsCount,
+    };
   }
 
   /**
@@ -442,9 +479,7 @@ export class AnalyticsUseCases {
     }
 
     for (const act of activities) {
-      const d = act.createdAt;
-      const day = d.getDay();
-      const hour = d.getHours();
+      const { dayOfWeek: day, hour } = saoPauloDayHour(act.createdAt);
       const slot = grid[day * 24 + hour];
       if (slot) {
         slot.totalActivities++;
@@ -472,9 +507,7 @@ export class AnalyticsUseCases {
 
     for (const lead of wonLeads) {
       if (lead.closedAt) {
-        const d = lead.closedAt;
-        const day = d.getDay();
-        const hour = d.getHours();
+        const { dayOfWeek: day, hour } = saoPauloDayHour(lead.closedAt);
         const slot = grid[day * 24 + hour];
         if (slot) {
           slot.conversions++;
