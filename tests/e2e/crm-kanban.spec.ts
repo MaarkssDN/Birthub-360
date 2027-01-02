@@ -7,6 +7,15 @@ import { signUp, uniqueTestEmail } from './helpers';
 // cópia — os specs abaixo foram escritos contra a infraestrutura real do repo (Playwright +
 // helpers.ts + API autenticada via page.request, mesmo padrão de leads-crud.spec.ts).
 
+/**
+ * Escapa metacaracteres de RegExp: tradeName é dado do usuário (ex.: "A+B (Filial) S.A.")
+ * e interpolar cru em `new RegExp(...)` quebra o seletor ou casa o card errado em silêncio
+ * (Card 4 do diagnóstico E2E Lucas 107, correção Otávio 109).
+ */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 async function createCompanyAndLead(page: Page, opts: { tradeName: string; status: string }) {
   const companyRes = await page.request.post('/api/companies', {
     data: { legalName: `${opts.tradeName} LTDA`, tradeName: opts.tradeName },
@@ -86,7 +95,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) });
+    const card = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
     await expect(card).toBeVisible();
     const targetColumn = page.getByRole('heading', { name: 'Cadência Iniciada' });
 
@@ -102,7 +111,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
       .locator('h3', { hasText: 'Cadência Iniciada' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      columnBody.getByRole('button', { name: new RegExp(company.tradeName) }),
+      columnBody.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible();
 
     // Persistência real: reload e o card continua na nova coluna (não é só estado otimista local).
@@ -112,7 +121,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
       .locator('h3', { hasText: 'Cadência Iniciada' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      columnBodyAfterReload.getByRole('button', { name: new RegExp(company.tradeName) }),
+      columnBodyAfterReload.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible();
   });
 
@@ -125,7 +134,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) });
+    const card = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
     await expect(card).toBeVisible();
 
     await page.route('**/api/leads/*', async (route) => {
@@ -151,7 +160,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
       .locator('h3', { hasText: 'Lead Recebido' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      originalColumn.getByRole('button', { name: new RegExp(company.tradeName) }),
+      originalColumn.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible({ timeout: 10_000 });
   });
 
@@ -164,7 +173,11 @@ test.describe('Kanban do CRM — drag e drop', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) }).first();
+    const cards = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
+    // Unicidade provada antes do pickup: .first() não mascara duplicidade real do card
+    // (depois do Space o overlay do dnd-kit duplica o nó legitimamente).
+    await expect(cards).toHaveCount(1);
+    const card = cards.first();
     await expect(card).toBeVisible();
     await card.focus();
 
@@ -192,7 +205,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
       .locator('h3', { hasText: 'Cadência Iniciada' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      columnBody.getByRole('button', { name: new RegExp(company.tradeName) }),
+      columnBody.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible();
   });
 
@@ -205,7 +218,11 @@ test.describe('Kanban do CRM — drag e drop', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) }).first();
+    const cards = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
+    // Unicidade provada antes do pickup: .first() não mascara duplicidade real do card
+    // (depois do Space o overlay do dnd-kit duplica o nó legitimamente).
+    await expect(cards).toHaveCount(1);
+    const card = cards.first();
     await expect(card).toBeVisible();
     await card.focus();
 
@@ -226,7 +243,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
       .locator('h3', { hasText: 'Lead Recebido' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      originalColumn.getByRole('button', { name: new RegExp(company.tradeName) }),
+      originalColumn.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible();
   });
 
@@ -239,7 +256,9 @@ test.describe('Kanban do CRM — drag e drop', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) }).first();
+    const cards = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
+    await expect(cards).toHaveCount(1);
+    const card = cards.first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     await card.focus();
     await page.keyboard.press('Space');
@@ -268,7 +287,7 @@ test.describe('Kanban do CRM — drag e drop', () => {
       .locator('h3', { hasText: 'Cadência Iniciada' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      columnBody.getByRole('button', { name: new RegExp(company.tradeName) }),
+      columnBody.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible();
   });
 });
@@ -297,7 +316,7 @@ test.describe('Kanban do CRM — coluna vazia', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) });
+    const card = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
     const targetColumn = page.getByRole('heading', { name: 'Qualificação (SDR)' });
     await dragCardToColumn(page, card, targetColumn);
 
@@ -305,7 +324,7 @@ test.describe('Kanban do CRM — coluna vazia', () => {
       .locator('h3', { hasText: 'Qualificação (SDR)' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      columnBody.getByRole('button', { name: new RegExp(company.tradeName) }),
+      columnBody.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible({ timeout: 10_000 });
   });
 });
@@ -324,7 +343,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    const card = page.getByRole('button', { name: new RegExp(company.tradeName) });
+    const card = page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) });
     await card.click();
 
     const drawer = page.getByRole('dialog');
@@ -346,7 +365,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    await page.getByRole('button', { name: new RegExp(company.tradeName) }).click();
+    await page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
@@ -361,7 +380,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    await page.getByRole('button', { name: new RegExp(company.tradeName) }).click();
+    await page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
@@ -377,7 +396,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
       .locator('h3', { hasText: 'Qualificação (SDR)' })
       .locator('xpath=ancestor::div[contains(@class,"rounded-card") or contains(@class,"rounded-2xl")][1]');
     await expect(
-      columnBody.getByRole('button', { name: new RegExp(company.tradeName) }),
+      columnBody.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }),
     ).toBeVisible({ timeout: 10_000 });
   });
 
@@ -393,7 +412,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    await page.getByRole('button', { name: new RegExp(company.tradeName) }).click();
+    await page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`[?&]lead=${lead.id}(&|$)`));
@@ -412,7 +431,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    await page.getByRole('button', { name: new RegExp(company.tradeName) }).click();
+    await page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
@@ -431,7 +450,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    await page.getByRole('button', { name: new RegExp(company.tradeName) }).click();
+    await page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
@@ -454,7 +473,7 @@ test.describe('Kanban do CRM — LeadDetailDrawer', () => {
     });
     await page.goto('/app/crm');
 
-    await page.getByRole('button', { name: new RegExp(company.tradeName) }).click();
+    await page.getByRole('button', { name: new RegExp(escapeRegExp(company.tradeName)) }).click();
     const drawer = page.getByRole('dialog');
     await expect(drawer).toBeVisible();
 
@@ -483,8 +502,8 @@ test.describe('Kanban do CRM — Filtros', () => {
     });
     await page.goto('/app/crm');
 
-    const cardA = page.getByRole('button', { name: new RegExp(companyA.tradeName) });
-    const cardB = page.getByRole('button', { name: new RegExp(companyB.tradeName) });
+    const cardA = page.getByRole('button', { name: new RegExp(escapeRegExp(companyA.tradeName)) });
+    const cardB = page.getByRole('button', { name: new RegExp(escapeRegExp(companyB.tradeName)) });
     await expect(cardA).toBeVisible();
     await expect(cardB).toBeVisible();
 
@@ -516,7 +535,7 @@ test.describe('Kanban do CRM — Filtros', () => {
     await page.getByRole('button', { name: 'Seleção em Lote' }).click();
     // Em modo de seleção o card ganha um checkbox irmão ("Selecionar <empresa>") cujo nome
     // acessível também contém o nome da empresa — âncora no início evita casar com ele.
-    await page.getByRole('button', { name: new RegExp(`^${company.tradeName}`) }).click();
+    await page.getByRole('button', { name: new RegExp(`^${escapeRegExp(company.tradeName)}`) }).click();
 
     const batchResponse = page.waitForResponse(
       (res) => res.url().includes('/api/leads/batch-update') && res.request().method() === 'POST',
