@@ -171,3 +171,33 @@ describe('findRiskyStatements — padrões de risco (Vera 12, 2027-01-01)', () =
     expect(fresh?.destructiveQueries).toHaveLength(1);
   });
 });
+
+describe('findRiskyStatements — furos Manuela 127 (2027-01-02)', () => {
+  it('reprova CREATE INDEX com nome não-quotado em tabela preexistente', () => {
+    expect(
+      findRiskyStatements('CREATE INDEX idx_lead_org ON "Lead" ("organizationId");'),
+    ).toHaveLength(1);
+    expect(
+      findRiskyStatements(
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_lead_org ON "Lead" ("organizationId");',
+      ),
+    ).toHaveLength(1);
+    expect(findRiskyStatements('CREATE INDEX ON "Lead" ("organizationId");')).toHaveLength(1);
+  });
+
+  it('schema-qualificado não isenta tabela preexistente nem bloqueia tabela nova', () => {
+    expect(
+      findRiskyStatements(
+        'CREATE TABLE "public"."Bar" ("id" TEXT);\nCREATE INDEX "i" ON "public"."Lead" ("id");',
+      ),
+    ).toHaveLength(1);
+    expect(
+      findRiskyStatements(
+        'CREATE TABLE "public"."Bar" ("id" TEXT);\nCREATE INDEX "i" ON "public"."Bar" ("id");',
+      ),
+    ).toEqual([]);
+    expect(
+      findRiskyStatements('CREATE INDEX idx ON public."Lead" ("id");'),
+    ).toHaveLength(1);
+  });
+});

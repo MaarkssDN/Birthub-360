@@ -137,13 +137,15 @@ export function findRiskyStatements(sqlContent: string): string[] {
   const statements = splitSqlStatements(sqlContent);
   const createdTables = new Set<string>();
   for (const statement of statements) {
-    const created = /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"?([\w]+)"?/i.exec(statement);
+    const created =
+      /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?[\w]+"?\.)?"?([\w]+)"?/i.exec(statement);
     if (created) createdTables.add(created[1].toLowerCase());
   }
 
   const risky: string[] = [];
   for (const statement of statements) {
-    const index = /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:"[^"]+"\s+)?ON\s+"?([\w]+)"?/i.exec(
+    const index =
+      /\bCREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:(?:"[^"]+"|[\w]+)\s+)?ON\s+(?:ONLY\s+)?(?:"?[\w]+"?\.)?"?([\w]+)"?/i.exec(
       statement,
     );
     if (index && !index[1] && !createdTables.has(index[2].toLowerCase())) {
@@ -155,7 +157,9 @@ export function findRiskyStatements(sqlContent: string): string[] {
     // ADD CONSTRAINT em tabela criada na mesma migration valida tabela
     // vazia: sem lock relevante nem linha inválida possível.
     const addConstraintTable =
-      /\bALTER\s+TABLE\s+"?([\w]+)"?[\s\S]*\bADD\s+CONSTRAINT\b/i.exec(statement)?.[1];
+      /\bALTER\s+TABLE\s+(?:ONLY\s+)?(?:"?[\w]+"?\.)?"?([\w]+)"?[\s\S]*\bADD\s+CONSTRAINT\b/i.exec(
+        statement,
+      )?.[1];
     if (addConstraintTable && createdTables.has(addConstraintTable.toLowerCase())) continue;
     for (const { pattern, reason } of RISKY_STATEMENT_PATTERNS) {
       if (pattern.test(statement)) {
