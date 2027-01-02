@@ -196,7 +196,7 @@ async function loadHostDayActivities(organizationId: string, ownerName: string, 
           lt: new Date(dayStart.getTime() + 36 * 60 * 60 * 1000),
         },
       },
-      select: { date: true, time: true, owner: true, status: true },
+      select: { date: true, time: true, owner: true, status: true, observations: true },
     }),
   );
   // Owner/status legados gravados na variante de cópia não casam filtro cru:
@@ -212,8 +212,16 @@ async function loadHostDayActivities(organizationId: string, ownerName: string, 
   );
 }
 
+export function existingActivityDurationMin(activity: { observations?: string | null }): number {
+  const match = /\[booking-duration-min:(\d{1,3})\]/.exec(activity.observations ?? '');
+  const parsed = match ? Number(match[1]) : Number.NaN;
+  return Number.isInteger(parsed) && parsed >= 15 && parsed <= 120
+    ? parsed
+    : EXISTING_ACTIVITY_DURATION_MIN;
+}
+
 function hasIntervalConflict(
-  activities: Array<{ date: Date; time: string | null }>,
+  activities: Array<{ date: Date; time: string | null; observations?: string | null }>,
   start: Date,
   durationMin: number,
 ): boolean {
@@ -221,7 +229,7 @@ function hasIntervalConflict(
     const existingStart = existingActivityStartUtc(activity);
     return (
       existingStart !== null &&
-      intervalsOverlap(start, durationMin, existingStart, EXISTING_ACTIVITY_DURATION_MIN)
+      intervalsOverlap(start, durationMin, existingStart, existingActivityDurationMin(activity))
     );
   });
 }
@@ -688,7 +696,7 @@ publicBookingRouter.post(
               date: activityDate,
               time: body.time,
               status: 'Pendente',
-              observations: `Reunião agendada via link público (${link.title})\nCliente: ${body.name} (${body.email} / ${body.phone})\nNotas: ${body.notes || 'Sem observações'}`,
+              observations: `Reunião agendada via link público (${link.title})\nCliente: ${body.name} (${body.email} / ${body.phone})\nNotas: ${body.notes || 'Sem observações'}\n[booking-duration-min:${link.durationMin}]`,
               leadId: lead.id,
               organizationId: link.organizationId,
             },
