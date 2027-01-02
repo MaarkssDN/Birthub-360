@@ -136,6 +136,44 @@ describe('initPushRegistration (OP-005)', () => {
     });
     expect(store.size).toBe(0);
   });
+
+  it('listener instalado com atraso na bridge: evento rapido nao se perde (Zico 89)', async () => {
+    const handlers = new Map<string, (arg: never) => void>();
+    const { deps } = makeDeps({
+      addListener: vi.fn(async (event: string, handler: (arg: never) => void) => {
+        await new Promise((r) => setTimeout(r, event === 'registration' ? 30 : 1));
+        handlers.set(event, handler);
+        return {};
+      }) as PushPluginAdapter['addListener'],
+      register: vi.fn(async () => {
+        handlers.get('registration')?.({ value: 'token-rapido' } as never);
+      }),
+    });
+    await expect(initPushRegistration(deps)).resolves.toEqual({
+      status: 'registered',
+      platform: 'android',
+    });
+    expect(deps.api.register).toHaveBeenCalledWith({
+      platform: 'android',
+      token: 'token-rapido',
+    });
+  });
+
+  it('sem evento nativo: registration_error por timeout, sem pendurar (Zico 89)', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps } = makeDeps({ register: vi.fn(async () => undefined) });
+      const pending = initPushRegistration(deps);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(pending).resolves.toEqual({
+        status: 'registration_error',
+        platform: 'android',
+      });
+      expect(deps.api.register).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('pushActionRoute / unregisterPushDevice', () => {
