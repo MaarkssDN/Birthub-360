@@ -35,6 +35,34 @@ export function resolveCrm360EndpointPath(
   return template;
 }
 
+/**
+ * N81 (86 Alana): o mapa declara 7 capacidades, mas o cliente só expunha 3 —
+ * tarefas (activitiesFeed), inbox (omnichannelInbox), detalhe do lead e
+ * health-score ficavam sem método, ou seja, sem paridade real no mobile.
+ * Abaixo, as 7 capacidades têm método, tenant é obrigatório em todas (sem
+ * tenant não há chamada: erro claro em pt-BR, nunca requisição fabricada
+ * §26/§30) e `limit` é saneado para 1..100.
+ */
+export const MOBILE_PARITY_MAX_LIMIT = 100;
+
+function requireTenantId(tenantId: string): string {
+  const clean = tenantId?.trim();
+  if (!clean) {
+    throw new Error('tenantId é obrigatório para acessar os dados do CRM no mobile.');
+  }
+  return clean;
+}
+
+function sanitizeLimit(limit?: number): number | undefined {
+  if (typeof limit !== 'number' || !Number.isFinite(limit)) return undefined;
+  return Math.min(MOBILE_PARITY_MAX_LIMIT, Math.max(1, Math.floor(limit)));
+}
+
+function sanitizeCursor(cursor?: string): string | undefined {
+  const clean = cursor?.trim();
+  return clean ? clean : undefined;
+}
+
 export class MobileCrm360ParityClient {
   constructor(private readonly transport: MobileHttpTransportPort) {}
 
@@ -42,7 +70,23 @@ export class MobileCrm360ParityClient {
     return this.transport.request<T>({
       method: 'GET',
       path: resolveCrm360EndpointPath('overview'),
-      tenantId,
+      tenantId: requireTenantId(tenantId),
+    });
+  }
+
+  async fetchLeadDetail<T>(params: { tenantId: string; leadId: string }): Promise<T> {
+    return this.transport.request<T>({
+      method: 'GET',
+      path: resolveCrm360EndpointPath('leadDetail', { leadId: params.leadId }),
+      tenantId: requireTenantId(params.tenantId),
+    });
+  }
+
+  async fetchCustomerHealthScore<T>(params: { tenantId: string; leadId: string }): Promise<T> {
+    return this.transport.request<T>({
+      method: 'GET',
+      path: resolveCrm360EndpointPath('customerHealthScore', { leadId: params.leadId }),
+      tenantId: requireTenantId(params.tenantId),
     });
   }
 
@@ -55,8 +99,8 @@ export class MobileCrm360ParityClient {
     return this.transport.request<T>({
       method: 'GET',
       path: resolveCrm360EndpointPath('leadTimeline', { leadId: params.leadId }),
-      tenantId: params.tenantId,
-      query: { cursor: params.cursor, limit: params.limit },
+      tenantId: requireTenantId(params.tenantId),
+      query: { cursor: sanitizeCursor(params.cursor), limit: sanitizeLimit(params.limit) },
     });
   }
 
@@ -64,7 +108,35 @@ export class MobileCrm360ParityClient {
     return this.transport.request<T>({
       method: 'GET',
       path: resolveCrm360EndpointPath('dealsPipeline'),
-      tenantId,
+      tenantId: requireTenantId(tenantId),
+    });
+  }
+
+  /** Tela crítica de tarefas (activitiesFeed). */
+  async fetchActivities<T>(params: {
+    tenantId: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<T> {
+    return this.transport.request<T>({
+      method: 'GET',
+      path: resolveCrm360EndpointPath('activitiesFeed'),
+      tenantId: requireTenantId(params.tenantId),
+      query: { cursor: sanitizeCursor(params.cursor), limit: sanitizeLimit(params.limit) },
+    });
+  }
+
+  /** Tela crítica de inbox omnichannel (omnichannelInbox). */
+  async fetchInbox<T>(params: {
+    tenantId: string;
+    cursor?: string;
+    limit?: number;
+  }): Promise<T> {
+    return this.transport.request<T>({
+      method: 'GET',
+      path: resolveCrm360EndpointPath('omnichannelInbox'),
+      tenantId: requireTenantId(params.tenantId),
+      query: { cursor: sanitizeCursor(params.cursor), limit: sanitizeLimit(params.limit) },
     });
   }
 }
