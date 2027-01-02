@@ -147,15 +147,15 @@ describe('[46 · Sofia] buildForecastGoalReport — pipeline ponderado vs meta',
     expect(report.goal.projectedTotalRevenueCents).toBe(0);
   });
 
-  it('usa probabilidade default 0.25 para etapa sem histórico nem config', () => {
-    const report = buildForecastGoalReport({
-      deals: [deal('d1', 'etapa-desconhecida', 100_000)],
-      stages: STAGES,
-      goalCents: 40_000,
-    });
-    expect(report.forecast.weightedForecastCents).toBe(25_000);
-    // attainment = 25k/40k = 0.625 < 0.8 e sem elapsedFraction → AT_RISK
-    expect(report.goal.status).toBe('AT_RISK');
-    expect(report.goal.attainmentRatio).toBeCloseTo(0.625, 4);
+  it('rejeita etapa sem configuração, sem probabilidade default inventada', () => {
+    // Contrato (Ravi 40): etapa sem config é entrada inconsistente e falha
+    // explicitamente — nunca cai em 0.25 inventado fabricando projeção.
+    expect(() =>
+      buildForecastGoalReport({
+        deals: [deal('d1', 'etapa-desconhecida', 100_000)],
+        stages: STAGES,
+        goalCents: 40_000,
+      }),
+    ).toThrow(/etapa sem configuração/);
   });
 });
