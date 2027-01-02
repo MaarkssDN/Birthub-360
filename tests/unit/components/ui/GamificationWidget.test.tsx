@@ -12,9 +12,12 @@ vi.mock('@/lib/soundEffects', () => ({
   },
 }));
 
-// WebGL indisponível em jsdom — o núcleo 3D é testado em Gamified3DOrb.test.tsx.
-vi.mock('@/components/ui/Gamified3DOrb', () => ({
-  Gamified3DOrb: () => <div data-testid="orb-mock" />,
+// WebGL indisponível em jsdom — o núcleo 3D é testado em Gamified3DOrb.test.tsx
+// e o carregamento lazy/fallback em LazyGamified3DOrb.test.tsx. O widget só
+// conhece o wrapper lazy: importar Gamified3DOrb direto voltaria a pôr o
+// three.js no grafo estático de quem importa o widget (C57).
+vi.mock('@/components/ui/LazyGamified3DOrb', () => ({
+  LazyGamified3DOrb: () => <div data-testid="orb-mock" />,
 }));
 
 afterEach(cleanup);
