@@ -240,10 +240,34 @@ export async function connectOmie(
     throw new AppError(`Credenciais do Omie inválidas: ${faultMessage(connectFault)}`, 401);
   }
 
+  // Idempotência do connect (58 ELISA): repetir o cadastro com a mesma appKey no
+  // mesmo tenant (duplo clique, retry do operador após timeout ambíguo) criava uma
+  // segunda conexão idêntica — schema só tem @@index([organizationId]), sem unique.
+  // A comparação é em memória sobre as conexões do tenant porque appKey é cifrada
+  // em repouso (extensão Prisma decifra na leitura; igualdade no banco não casa).
+  // Repetição atualiza label/appSecret (rotação de segredo) e devolve o mesmo id.
+  // Residual: connects verdadeiramente concorrentes ainda podem duplicar — fechar
+  // exige índice único cego no schema (dono Pietro 11), fora deste veículo.
+  const label = typeof input.label === 'string' ? input.label.trim() : '';
+  const existing = (
+    await prisma.omieConnection.findMany({ where: { organizationId } })
+  ).find((conn) => conn.appKey === appKey);
+  if (existing) {
+    const updated = await prisma.omieConnection.update({
+      where: { id: existing.id },
+      data: { label: label || existing.label, appSecret },
+    });
+    logger.info(
+      { organizationId, connectionId: updated.id },
+      '[omie] Conexão Omie já existia para esta appKey — atualizada sem duplicar',
+    );
+    return toSummary(updated);
+  }
+
   const connection = await prisma.omieConnection.create({
     data: {
       organizationId,
-      label: input.label?.trim() || 'Omie',
+      label: label || 'Omie',
       appKey,
       appSecret,
     },
