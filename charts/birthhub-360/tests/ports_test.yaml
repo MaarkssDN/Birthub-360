@@ -144,6 +144,8 @@ tests:
             - {protocol: TCP, port: 443}
             - {protocol: TCP, port: 5432}
             - {protocol: TCP, port: 6379}
+            - {protocol: TCP, port: 4000}
+            - {protocol: TCP, port: 7233}
   - it: networkpolicy egressPorts customizado substitui os defaults
     template: networkpolicy.yaml
     set:
