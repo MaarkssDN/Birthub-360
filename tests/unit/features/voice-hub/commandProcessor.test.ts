@@ -28,6 +28,7 @@ describe('Voice Command Execution & Atomic Post-Commit Confirmation (B-07 Tito)'
     expect(result.confirmed).toBe(true);
     expect(result.committedAt).toBeDefined();
     expect(result.data).toEqual({ id: 'lead-persisted-123', status: 'Created' });
+    expect(result.evidence).toEqual({ field: 'id', ref: 'lead-persisted-123' });
     expect(mockDbRunner.mutate).toHaveBeenCalledWith('tenant-voice-hub', baseCommand);
   });
 
@@ -46,7 +47,8 @@ describe('Voice Command Execution & Atomic Post-Commit Confirmation (B-07 Tito)'
 
   it('preserves commandId and organizationId context across both success and failure paths', async () => {
     const mockDbSuccess: DatabaseMutationRunner = {
-      mutate: vi.fn().mockResolvedValue({ status: 'ok' }),
+      // Prova do commit (B-07): status solto não confirma; id do registro sim.
+      mutate: vi.fn().mockResolvedValue({ id: 'lead-persisted-456', status: 'ok' }),
     };
     const mockDbFail: DatabaseMutationRunner = {
       mutate: vi.fn().mockRejectedValue(new Error('Validation error')),
@@ -86,5 +88,42 @@ describe('Voice Command Execution & Atomic Post-Commit Confirmation (B-07 Tito)'
     expect(result.confirmed).toBe(false);
     expect(result.timedOut).toBe(true);
     expect(result.error).toContain('EXECUTION_TIMEOUT_UNKNOWN');
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['null', null],
+    ['false', false],
+    ['objeto vazio', {}],
+    ['status solto sem prova', { status: 'ok' }],
+    ['success false', { success: false, id: 'lead-1' }],
+    ['count zero (nenhuma linha afetada)', { count: 0 }],
+    ['simulado sem marca no runner', { simulated: true, id: 'lead-fake' }],
+    ['erro no resultado', { error: 'falha parcial', id: 'lead-1' }],
+  ])('executor que resolve %s NÃO confirma execução (B-07)', async (_label, resolved) => {
+    const runner: DatabaseMutationRunner = {
+      mutate: vi.fn().mockResolvedValue(resolved),
+    };
+    const result = await executeVoiceCommandWithCommit(baseCommand, runner);
+    expect(result.success).toBe(false);
+    expect(result.confirmed).toBe(false);
+    expect(result.committedAt).toBeUndefined();
+    expect(result.evidence).toBeUndefined();
+    expect(result.error).toContain('EXECUTION_EVIDENCE_MISSING');
+  });
+
+  it.each([
+    ['count positivo', { count: 1 }, { field: 'count', ref: 1 }],
+    ['activityId', { activityId: 'act-9' }, { field: 'activityId', ref: 'act-9' }],
+    ['prova aninhada em data', { data: { leadId: 'lead-9' } }, { field: 'leadId', ref: 'lead-9' }],
+  ])('confirma com evidência verificável: %s', async (_label, resolved, evidence) => {
+    const runner: DatabaseMutationRunner = {
+      mutate: vi.fn().mockResolvedValue(resolved),
+    };
+    const result = await executeVoiceCommandWithCommit(baseCommand, runner);
+    expect(result.success).toBe(true);
+    expect(result.confirmed).toBe(true);
+    expect(result.evidence).toEqual(evidence);
+    expect(result.committedAt).toBeDefined();
   });
 });
