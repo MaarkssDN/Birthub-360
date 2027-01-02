@@ -125,10 +125,9 @@ export async function processEvent(
       const {
         qualification,
         leadFields: rawLeadFields,
-        contactRole,
+        contactFields,
       } = applyInboundCustomFields(raw, spec.entity, enumMaps);
-      const { source: _ignorada, ...leadFields } = rawLeadFields;
-      void _ignorada;
+      const leadFields = rawLeadFields;
 
       const statusIdKey = spec.entity === 'lead' ? 'STATUS_ID' : 'STAGE_ID';
       const stageId = raw[statusIdKey] as string | undefined;
@@ -149,9 +148,9 @@ export async function processEvent(
         } as Prisma.LeadUpdateInput,
       });
 
-      if (contactRole && lead.contactId) {
+      if (Object.keys(contactFields).length > 0 && lead.contactId) {
         await prisma.contact
-          .update({ where: { id: lead.contactId }, data: { role: contactRole } })
+          .update({ where: { id: lead.contactId }, data: contactFields })
           .catch(() => {
             /* contato pode ter sido removido — não bloqueia o resto */
           });

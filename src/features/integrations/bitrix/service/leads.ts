@@ -294,13 +294,9 @@ export async function importSelectedBitrixLeads(
         qualification,
         leadFields: rawLeadFields,
         contactRole,
+        contactFields,
       } = applyInboundCustomFields(raw, 'lead', enumMaps);
-      // `source` (mapeado da "Origem" do Bitrix) não pode sobrescrever a tag fixa
-      // 'Bitrix24 (importado)' abaixo — ela marca COMO o registro entrou no Atlas (rastreável em
-      // relatórios de funil), não a origem de marketing original, que já não temos onde guardar
-      // separadamente sem introduzir uma coluna nova fora do escopo desta correção.
-      const { source: _bitrixOrigemIgnorada, ...leadFields } = rawLeadFields;
-      void _bitrixOrigemIgnorada;
+      const leadFields = rawLeadFields;
 
       const assigneeEmail = raw.ASSIGNED_BY_ID
         ? (bitrixUserEmailById.get(raw.ASSIGNED_BY_ID) ?? null)
@@ -349,7 +345,8 @@ export async function importSelectedBitrixLeads(
                     name: contactName,
                     phone,
                     email,
-                    role: contactRole,
+                    role: contactFields.role ?? contactRole,
+                    linkedin: contactFields.linkedin ?? null,
                     companyId: company.id,
                     organizationId,
                   },

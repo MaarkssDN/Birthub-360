@@ -406,11 +406,9 @@ export async function importSelectedBitrixDeals(
         qualification,
         leadFields: rawLeadFields,
         contactRole,
+        contactFields,
       } = applyInboundCustomFields(deal, 'deal', enumMaps);
-      // Mesmo motivo do leads.ts: não deixa a "Origem" do Bitrix sobrescrever a tag de
-      // rastreamento de como o registro entrou no Atlas.
-      const { source: _bitrixOrigemIgnorada, ...leadFields } = rawLeadFields;
-      void _bitrixOrigemIgnorada;
+      const leadFields = rawLeadFields;
 
       const assigneeEmail = deal.ASSIGNED_BY_ID
         ? (bitrixUserEmailById.get(deal.ASSIGNED_BY_ID) ?? null)
@@ -459,7 +457,8 @@ export async function importSelectedBitrixDeals(
                     name: contactName,
                     phone,
                     email,
-                    role: contactRole || contactRoleFromApi,
+                    role: contactFields.role || contactRole || contactRoleFromApi,
+                    linkedin: contactFields.linkedin ?? null,
                     companyId: company.id,
                     organizationId,
                     // Habilita o writeback do Copiloto Comercial IA (entityType CONTACT) — ver

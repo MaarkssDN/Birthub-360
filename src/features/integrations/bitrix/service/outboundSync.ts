@@ -10,7 +10,7 @@ import {
   resolveBitrixConnectionForLead,
   resolveUnambiguousBitrixConnection,
 } from './connectionResolver.js';
-import { buildOutboundCustomFields, resolveEnumMaps } from './customFields.js';
+import { buildOutboundCustomFieldsWithReport, resolveEnumMaps } from './customFields.js';
 import { acquireBitrixSyncLock, releaseBitrixSyncLock } from './idempotentSync.js';
 import { bitrixSyncFailuresTotal } from './metrics.js';
 
@@ -143,13 +143,22 @@ async function syncLeadToBitrix(
     try {
       const statusLabel = fromPrismaLeadStatus(lead.status);
       const enumMaps = await resolveEnumMaps(webhookUrl, 'lead');
-      const customFields = buildOutboundCustomFields(
-        lead as unknown as Record<string, unknown>,
-        lead.qualification as Record<string, unknown> | null,
-        lead.contact as unknown as Record<string, unknown> | null,
-        'lead',
-        enumMaps,
-      );
+      const { fields: customFields, dropped: droppedCustomFields } =
+        buildOutboundCustomFieldsWithReport(
+          lead as unknown as Record<string, unknown>,
+          lead.qualification as Record<string, unknown> | null,
+          lead.contact as unknown as Record<string, unknown> | null,
+          'lead',
+          enumMaps,
+        );
+      // Campo preenchido mas não convertível não pode virar "synced" silencioso: fica
+      // registrado no BitrixSyncLog (errorMessage) mesmo com o restante enviado.
+      const droppedNote =
+        droppedCustomFields.length > 0
+          ? `Campos não enviados ao Bitrix: ${droppedCustomFields
+              .map((d) => `${d.label} (${d.reason})`)
+              .join('; ')}`
+          : null;
 
       // COMMENTS mantém um resumo curto (não mais o dump inteiro da qualificação — isso agora
       // vai estruturado nos UF_CRM_* via customFields acima, filtrável/relatável no próprio
@@ -204,6 +213,7 @@ async function syncLeadToBitrix(
           leadId,
           bitrixRecordId: lead.bitrixLeadId,
           status: 'success',
+          errorMessage: droppedNote,
           correlationId,
         });
         return { bitrixLeadId: lead.bitrixLeadId };
@@ -259,6 +269,7 @@ async function syncLeadToBitrix(
           leadId,
           bitrixRecordId: existingBitrixId,
           status: 'success',
+          errorMessage: droppedNote,
           correlationId,
         });
         logger.info(
@@ -303,6 +314,7 @@ async function syncLeadToBitrix(
         leadId,
         bitrixRecordId: String(newId),
         status: 'success',
+        errorMessage: droppedNote,
         correlationId,
       });
       return { bitrixLeadId: String(newId) };

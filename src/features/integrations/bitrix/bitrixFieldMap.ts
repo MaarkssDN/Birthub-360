@@ -32,7 +32,7 @@
  * confirmar contra qual versão do mapeamento os dados exportados foram interpretados, sem
  * depender de adivinhar pela data. Formato livre (não semver) — só precisa ser comparável/legível.
  */
-export const BITRIX_FIELD_MAP_VERSION = '2026-08-05';
+export const BITRIX_FIELD_MAP_VERSION = '2026-12-16';
 
 type BitrixFieldValueType =
   | 'string'
