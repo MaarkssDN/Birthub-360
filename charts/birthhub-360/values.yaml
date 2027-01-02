@@ -228,5 +228,8 @@ secrets:
 # banco/Redis/APIs externas — derruba a app; revisar egress antes).
 networkPolicy:
   enabled: false
-  # Portas de egress além de DNS(53) e HTTPS(443): ajuste ao seu Postgres/Redis.
-  egressPorts: [5432, 6379]
+  # Portas de egress além de DNS(53) e HTTPS(443): Postgres/Redis e as
+  # dependências internas dos defaults de env acima (LiteLLM 4000,
+  # Temporal 7233) — sem elas, ligar a policy quebra IA/Temporal.
+  # Ajuste se as suas dependências usarem outras portas.
+  egressPorts: [5432, 6379, 4000, 7233]
