@@ -67,7 +67,7 @@ export interface EnqueueCriticalMailInput {
   template: string;
   payload: Record<string, unknown>;
   priority?: number;
-  /** Chave de negócio estável (ex.: reset-<userId>-<janela>); sem ela, cada enqueue duplica. Segmentos: [A-Za-z0-9._-]. */
+  /** Chave de negócio estável; sem ela, cada enqueue duplica. Segmentos: [A-Za-z0-9._-]. */
   idempotencyKey?: string;
 }
 
@@ -83,7 +83,10 @@ export interface EnqueueBatchReportInput {
 const DEDUP_SEGMENT = /^[A-Za-z0-9._-]+$/;
 function assertDedupSegments(organizationId: string, idempotencyKey?: string): void {
   // ':' é o separador do buildDedupJobId: segmento com ':' colide operações distintas.
-  if (idempotencyKey && (!DEDUP_SEGMENT.test(organizationId) || !DEDUP_SEGMENT.test(idempotencyKey))) {
+  if (
+    idempotencyKey &&
+    (!DEDUP_SEGMENT.test(organizationId) || !DEDUP_SEGMENT.test(idempotencyKey))
+  ) {
     throw new Error('idempotencyKey/organizationId fora do charset [A-Za-z0-9._-]');
   }
 }
