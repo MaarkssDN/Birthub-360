@@ -211,7 +211,7 @@ export function BitrixImportModal({ isOpen, onClose, onImportSuccess }: BitrixIm
               >
                 {connections.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.label} ({new URL(c.webhookUrl).hostname})
+                    {c.label} ({c.portalDomain ?? 'portal sem domínio'})
                   </option>
                 ))}
               </select>

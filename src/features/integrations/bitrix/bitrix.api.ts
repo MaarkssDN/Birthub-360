@@ -3,9 +3,13 @@ import { api } from '../../../lib/api.js';
 export interface BitrixConnectionItem {
   id: string;
   label: string;
-  webhookUrl: string;
-  createdAt: string;
+  // A URL do webhook é a credencial e nunca cruza a API (connections.ts devolve só o
+  // hostname). portalDomain é null quando a URL persistida não parseia.
+  portalDomain: string | null;
+  webhookReceiverUrl: string;
+  hasWebhookSecret: boolean;
   inboundEventsEnabled: boolean;
+  lastImportedAt: string | null;
 }
 
 export interface BitrixLeadItem {
