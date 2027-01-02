@@ -13,6 +13,7 @@ import {
 import { logger } from './logger.js';
 import {
   applyPiiEncryptionToWriteArgs,
+  applySessionTokenToArgs,
   applySoftDeleteReadFilter,
   buildSoftDeleteData,
   decryptNestedContactPii,
@@ -20,6 +21,8 @@ import {
   injectSoftDeleteSelect,
   injectTenantIntoWriteArgs,
   isAuditableModel,
+  processSessionTokenResult,
+  recordSessionLegacyPreReadHits,
   resolveBypassRls,
 } from './prisma-interceptors.js';
 import { queuesEnabled } from './queue/redis.js';
@@ -203,6 +206,9 @@ const extendedPrisma = basePrisma.$extends({
         // na TAREFA-SANEAMENTO-013 — comportamento idêntico, agora testável em unidade isolada.
         injectTenantIntoWriteArgs(args, model as string, operation, tenantId);
         applyPiiEncryptionToWriteArgs(args, model as string, operation);
+        // Item 34b: Session grava tokenHash+token cifrado e where.token vira busca por hash
+        // com perna legada contada (prisma-interceptors.ts). Antes de executeWithRls.
+        const sessionTokenInfo = applySessionTokenToArgs(args, model as string, operation);
         applySoftDeleteReadFilter(args, model as string, operation);
         const injectedDeletedAt = injectSoftDeleteSelect(args, model as string, operation);
 
@@ -291,6 +297,15 @@ const extendedPrisma = basePrisma.$extends({
             },
           );
         };
+
+        // Item 34b: pré-leitura escopada da perna legada em update/delete de Session —
+        // conta fallback hit antes de mutar (client base, sem recursão no interceptor).
+        if (sessionTokenInfo.legacyPreReadWhere) {
+          const legacyCount = await executeWithRls((client) =>
+            client.session.count({ where: sessionTokenInfo.legacyPreReadWhere as never }),
+          );
+          recordSessionLegacyPreReadHits(operation, legacyCount);
+        }
 
         // --- 3. Audit Log - Capture Before State ---
         let beforeState: Record<string, unknown> | null = null;
@@ -507,6 +522,15 @@ const extendedPrisma = basePrisma.$extends({
         // (`decryptField` já trata qualquer outro valor como texto legado/sem cifra e devolve
         // sem alteração) — idempotente mesmo quando já decifrado pelo passo 6 acima.
         result = decryptNestedContactPii(result) as typeof result;
+
+        // Item 34b: token de Session decifrado e tokenHash removido antes de devolver ao
+        // Better Auth (inclusive aninhado em User); conta fallback hit de leitura legada.
+        result = processSessionTokenResult(
+          result,
+          model as string,
+          operation,
+          sessionTokenInfo,
+        ) as typeof result;
 
         if (stripInjectedDeletedAt && result) {
           const { deletedAt: _strippedDeletedAt, ...rest } = result as Record<string, unknown>;
