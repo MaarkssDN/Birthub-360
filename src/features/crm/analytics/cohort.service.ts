@@ -39,8 +39,12 @@ function validateRow(row: DailyCohortRollupRow, tenantId: string): void {
     ['mrrCents', row.mrrCents],
     ['churnedCents', row.churnedCents],
   ] as const) {
-    if (!Number.isInteger(value) || value < 0) {
-      throw new Error(`Coorte inválida: ${field} deve ser inteiro >= 0 em ${row.cohortMonth}.`);
+    // Inteiro não seguro perde centavos/clientes em silêncio no relatório
+    // (mesmo contrato isSafeInteger de deals/forecast): rejeita, não arredonda.
+    if (!Number.isSafeInteger(value) || value < 0) {
+      throw new Error(
+        `Coorte inválida: ${field} deve ser inteiro seguro >= 0 em ${row.cohortMonth}.`,
+      );
     }
   }
   if (row.retainedCustomers > row.activeCustomers) {

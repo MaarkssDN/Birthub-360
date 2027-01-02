@@ -8,9 +8,9 @@
 import { type ConnectionOptions, Queue, Worker } from 'bullmq';
 import { requestContext } from '../../../lib/async-context.js';
 import { logger } from '../../../lib/logger.js';
-import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { discoverOrganizationIdsWithLeads } from '../../../lib/queue/organizationDiscovery.js';
 import { connection } from '../../../lib/queue/redis.js';
 import {
   CommercialIntelligenceUseCases,
@@ -46,22 +46,15 @@ export async function runForecastSnapshotWeeklyJob(
   const store = new PrismaForecastSnapshotStore();
   const period = currentPeriod(now);
 
-  // Mesmo motivo/mesma correção já documentada em weeklyPdfReport.worker.ts: sem bypass aqui,
-  // `Lead` sob FORCE ROW LEVEL SECURITY nunca devolve nenhuma linha (nenhum tenant/bypass
-  // conhecido na policy), e o job "descobriria" zero organizações mesmo com dado real no banco.
-  // Descoberta cross-tenant via bypass; todo cálculo/gravação do snapshot em si, uma vez
-  // conhecido o tenant, roda com RLS real de tenant (`requestContext.run({ tenantId })`).
-  const orgRows = await requestContext.run({ bypassRls: true }, () =>
-    prisma.lead.findMany({
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-    }),
+  const failures: unknown[] = [];
+  const orgIds = await discoverOrganizationIdsWithLeads(
+    failures,
+    'Falha ao verificar leads da organização para snapshot de forecast',
+    { period },
   );
-  const orgIds = [
-    ...new Set(orgRows.map((row) => row.organizationId).filter((id): id is string => id != null)),
-  ];
 
   if (orgIds.length === 0) {
+    if (failures.length > 0) throw failures[0];
     return { status: 'no_organizations_with_leads' };
   }
 
@@ -76,6 +69,7 @@ export async function runForecastSnapshotWeeklyJob(
       });
       results.push({ organizationId, status: 'saved' });
     } catch (err: any) {
+      failures.push(err);
       logger.error(
         { err, organizationId, period },
         'Falha ao calcular/gravar snapshot de forecast desta organização',
@@ -85,6 +79,11 @@ export async function runForecastSnapshotWeeklyJob(
   }
 
   logger.info({ period, results }, 'Snapshot semanal de forecast processado (por organização)');
+  // Nenhum snapshot gravado com organizações elegíveis = falha do job (retry/DLQ),
+  // nunca "completed" com tudo falhando. Falha parcial mantém results explícito.
+  if (failures.length > 0 && !results.some((r) => r.status === 'saved')) {
+    throw failures[0];
+  }
   return { status: 'completed', results };
 }
 

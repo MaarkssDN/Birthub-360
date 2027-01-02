@@ -307,6 +307,7 @@ router.post(
 
 router.get(
   '/deal-pipelines',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -322,6 +323,7 @@ router.get(
 
 router.get(
   '/deal-stages',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -342,6 +344,7 @@ router.get(
 
 router.get(
   '/lead-statuses',
+  importRoles,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { organizationId } = (req as AuthRequest).user;
@@ -355,34 +358,42 @@ router.get(
   },
 );
 
-router.get('/users', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const { organizationId } = (req as AuthRequest).user;
-    const connectionId = requireConnectionId(req, res);
-    if (!connectionId) return;
-    const result = await getBitrixUsers(organizationId, connectionId);
-    res.json({ success: true, data: result });
-  } catch (error: any) {
-    next(error);
-  }
-});
+router.get(
+  '/users',
+  importRoles,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { organizationId } = (req as AuthRequest).user;
+      const connectionId = requireConnectionId(req, res);
+      if (!connectionId) return;
+      const result = await getBitrixUsers(organizationId, connectionId);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      next(error);
+    }
+  },
+);
 
 // Lista todos os campos (fixos + UF_CRM_* personalizados) de Lead ou Negócio deste portal — a
 // tela de importação usa isso para deixar a pessoa escolher, por nome, um campo para filtrar a
 // busca (ex.: "Segmento") sem precisar saber o código UF_CRM_ de cor.
-router.get('/fields', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-  try {
-    const { organizationId } = (req as AuthRequest).user;
-    const connectionId = requireConnectionId(req, res);
-    if (!connectionId) return;
-    const entity = req.query.entity === 'lead' ? 'lead' : 'deal';
-    const webhookUrl = await getConnectionWebhookUrl(organizationId, connectionId);
-    const result = await getEntityFields(webhookUrl, entity);
-    res.json({ success: true, data: result });
-  } catch (error: any) {
-    next(error);
-  }
-});
+router.get(
+  '/fields',
+  importRoles,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { organizationId } = (req as AuthRequest).user;
+      const connectionId = requireConnectionId(req, res);
+      if (!connectionId) return;
+      const entity = req.query.entity === 'lead' ? 'lead' : 'deal';
+      const webhookUrl = await getConnectionWebhookUrl(organizationId, connectionId);
+      const result = await getEntityFields(webhookUrl, entity);
+      res.json({ success: true, data: result });
+    } catch (error: any) {
+      next(error);
+    }
+  },
+);
 
 router.get('/deals', async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   try {

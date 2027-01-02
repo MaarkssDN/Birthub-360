@@ -150,8 +150,11 @@ export class CircuitGuardRegistry {
     return this.refreshState(entry, nowMs);
   }
 
-  public recordSuccess(service: DownstreamCircuitName): void {
+  public recordSuccess(service: DownstreamCircuitName, nowMs = Date.now()): void {
     const entry = this.ensureEntry(service);
+    // Ressalva G4 #1415: sucesso externo/stale nao fecha circuito OPEN dentro
+    // do cooldown — so o probe HALF_OPEN (cooldown vencido) ou CLOSED fecha.
+    if (this.refreshState(entry, nowMs) === 'OPEN') return;
     entry.failures = 0;
     entry.failureTimestampsMs = [];
     entry.halfOpenProbeInFlight = false;
@@ -178,10 +181,14 @@ export class CircuitGuardRegistry {
     entry.lastError = err instanceof Error ? err.message : err ? String(err) : 'Unknown failure';
 
     if (entry.state === 'HALF_OPEN' || entry.failures >= entry.config.failureThreshold) {
-      if (entry.state !== 'OPEN') entry.generation += 1;
-      entry.state = 'OPEN';
-      entry.openedAtMs = nowMs;
-      entry.openUntilMs = nowMs + entry.config.cooldownMs;
+      // Ressalva G4 #1415: falha atrasada com circuito ja OPEN nao estende
+      // openUntil — o cooldown corre da abertura original.
+      if (entry.state !== 'OPEN') {
+        entry.generation += 1;
+        entry.state = 'OPEN';
+        entry.openedAtMs = nowMs;
+        entry.openUntilMs = nowMs + entry.config.cooldownMs;
+      }
     }
 
     return entry.state;

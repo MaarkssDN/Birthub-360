@@ -145,6 +145,20 @@ describe('runWinLossAnalysis', () => {
     expect(result).toEqual([]);
   });
 
+  it('exclui lead soft-deletado do prompt e relança se todas as organizações falharem', async () => {
+    leadFindMany.mockRejectedValue(new Error('db fora'));
+
+    await expect(runWinLossAnalysis()).rejects.toThrow('db fora');
+    expect(leadFindMany.mock.calls[0][0].where.deletedAt).toBeNull();
+  });
+
+  it('falha ao persistir em todas as organizações é falha do job, nunca [] de sucesso', async () => {
+    leadFindMany.mockResolvedValue([lead('lead-1')]);
+    reportCreate.mockRejectedValue(new Error('report fora'));
+
+    await expect(runWinLossAnalysis()).rejects.toThrow('report fora');
+  });
+
   it('uma falha de IA numa organização não impede a análise das demais', async () => {
     leadFindMany.mockResolvedValue([lead('lead-1')]);
     invoke.mockRejectedValueOnce(new Error('modelo indisponível')).mockResolvedValueOnce({

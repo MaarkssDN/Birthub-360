@@ -7,6 +7,7 @@ import { logger } from '../../../lib/logger.js';
 import { prisma } from '../../../lib/prisma.js';
 import { isFinalAttempt, recordDeadLetter } from '../../../lib/queue/deadLetter.js';
 import { registerQueueForMetrics } from '../../../lib/queue/metrics.js';
+import { discoverOrganizationIdsWithLeads } from '../../../lib/queue/organizationDiscovery.js';
 import { connection } from '../../../lib/queue/redis.js';
 import { analyticsService } from '../../analytics/analytics.service.js';
 
@@ -64,32 +65,14 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
     return { status: 'skipped_mailer_not_configured' };
   }
 
-  // CORRIGIDO (Onda 2, Agente 04): a versão anterior pegava só a PRIMEIRA organização que
-  // possuía qualquer lead (`prisma.lead.findFirst`) e ignorava silenciosamente todas as
-  // outras — "Em uma arquitetura multitenant real, faríamos um loop por todas as orgs
-  // ativas. Para simplificar, vamos pegar a primeira org". Em produção multitenant real,
-  // isso significa que nenhum tenant além desse jamais recebia o relatório, toda sexta,
-  // indefinidamente, sem nenhum sinal de erro. Pior: essa consulta nem sequer usava
-  // `requestContext.run` — com `Lead` sob FORCE ROW LEVEL SECURITY, sem tenant/bypass
-  // conhecido a policy de RLS não libera NENHUMA linha (mesma classe de bug documentada em
-  // `followUp.worker.ts`), então nem essa primeira organização era encontrada de verdade; o
-  // job sempre caía no early-return `Sem leads/org para relatorio`. Descoberta cross-tenant
-  // via bypass (só liberado para `Lead`/`User`, ver BYPASS_RLS_ALLOWED_MODELS em
-  // `src/lib/prisma.ts`); tudo que segue, uma vez conhecido o tenant, roda com RLS real de
-  // tenant (`requestContext.run({ tenantId })`), nunca com bypass.
-  const orgRows = await requestContext.run({ bypassRls: true }, () =>
-    prisma.lead.findMany({
-      distinct: ['organizationId'],
-      select: { organizationId: true },
-    }),
+  const failures: unknown[] = [];
+  const orgIds = await discoverOrganizationIdsWithLeads(
+    failures,
+    'Falha ao verificar leads da organização para relatório semanal',
   );
-  // `Lead.organizationId` é opcional no schema (registro legado/importação sem organização
-  // resolvida) — nunca processa relatório para um tenant `null`.
-  const orgIds = [
-    ...new Set(orgRows.map((row) => row.organizationId).filter((id): id is string => id != null)),
-  ];
 
   if (orgIds.length === 0) {
+    if (failures.length > 0) throw failures[0];
     return { status: 'no_organizations_with_leads' };
   }
 
@@ -110,7 +93,17 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
           select: { email: true },
         });
 
-        if (recipients.length === 0) {
+        // Um e-mail por destinatário: contas duplicadas/caixa diferente do mesmo endereço
+        // não geram envios repetidos do mesmo relatório.
+        const uniqueEmails = [
+          ...new Map(
+            recipients
+              .map((r) => r.email.trim())
+              .filter(Boolean)
+              .map((email) => [email.toLowerCase(), email] as const),
+          ).values(),
+        ];
+        if (uniqueEmails.length === 0) {
           results.push({ organizationId, status: 'skipped_no_recipients' });
           return;
         }
@@ -118,13 +111,14 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
         const text = await buildWeeklyReportText(organizationId);
 
         let sent = 0;
-        for (const recipient of recipients) {
+        for (const email of uniqueEmails) {
           try {
-            await sendEmail({ to: recipient.email, subject: 'Relatório Semanal de Vendas', text });
+            await sendEmail({ to: email, subject: 'Relatório Semanal de Vendas', text });
             sent++;
           } catch (err: any) {
+            failures.push(err);
             logger.error(
-              { err, organizationId, to: recipient.email },
+              { err, organizationId, to: email },
               'Falha ao enviar relatório semanal para um destinatário',
             );
           }
@@ -132,6 +126,7 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
         results.push({ organizationId, status: sent > 0 ? 'sent' : 'failed', recipients: sent });
       });
     } catch (err: any) {
+      failures.push(err);
       logger.error(
         { err, organizationId },
         'Falha ao gerar/enviar relatorio semanal desta organização',
@@ -141,6 +136,14 @@ export async function runWeeklySalesReportJob(): Promise<WeeklySalesReportResult
   }
 
   logger.info({ results }, 'Relatório Semanal de Vendas processado (por organização)');
+  // Nenhuma org enviada e nenhuma pulada legitimamente = falha do job (retry/DLQ),
+  // nunca "completed" com tudo falhando. Falha parcial mantém results explícito.
+  if (
+    failures.length > 0 &&
+    !results.some((r) => r.status === 'sent' || r.status === 'skipped_no_recipients')
+  ) {
+    throw failures[0];
+  }
   return { status: 'completed', results };
 }
 

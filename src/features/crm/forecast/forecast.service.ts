@@ -74,9 +74,9 @@ function validateStage(stage: StageHistoricalConversion): void {
     ['historicalEnteredCount', stage.historicalEnteredCount],
     ['historicalWonCount', stage.historicalWonCount],
   ] as const) {
-    if (!Number.isInteger(value) || value < 0) {
+    if (!Number.isSafeInteger(value) || value < 0) {
       throw new Error(
-        `Forecast inválido: ${field} deve ser inteiro >= 0 na etapa ${stage.stageId}.`,
+        `Forecast inválido: ${field} deve ser inteiro seguro >= 0 na etapa ${stage.stageId}.`,
       );
     }
   }
@@ -153,8 +153,13 @@ export function calculateWeightedForecast(
     if (!VALID_STATUSES.has(deal.status)) {
       throw new Error(`Forecast inválido: status desconhecido (${String(deal.status)}).`);
     }
-    if (!Number.isInteger(deal.valueCents) || deal.valueCents < 0) {
-      throw new Error(`Forecast inválido: valueCents deve ser inteiro >= 0 no deal ${deal.id}.`);
+    // Inteiro não seguro perde centavos na soma em silêncio (mesmo contrato
+    // isSafeInteger do deals.service): receita projetada imprecisa é receita
+    // fabricada, então rejeita em vez de arredondar.
+    if (!Number.isSafeInteger(deal.valueCents) || deal.valueCents < 0) {
+      throw new Error(
+        `Forecast inválido: valueCents deve ser inteiro seguro >= 0 no deal ${deal.id}.`,
+      );
     }
     if (deal.status === 'WON') {
       closedWonCents += deal.valueCents;
@@ -192,13 +197,24 @@ export function calculateWeightedForecast(
     });
   }
 
+  // Soma de inteiros seguros pode sair da faixa segura: total impreciso não
+  // sai como receita projetada.
+  const projectedTotalRevenueCents = closedWonCents + weightedForecastCents;
+  if (
+    !Number.isSafeInteger(grossPipelineCents) ||
+    !Number.isSafeInteger(closedWonCents) ||
+    !Number.isSafeInteger(projectedTotalRevenueCents)
+  ) {
+    throw new Error('Forecast inválido: total em centavos excede o inteiro seguro.');
+  }
+
   return {
     tenantId,
     totalOpenDeals,
     grossPipelineCents,
     weightedForecastCents,
     closedWonCents,
-    projectedTotalRevenueCents: closedWonCents + weightedForecastCents,
+    projectedTotalRevenueCents,
     stages: breakdowns,
   };
 }

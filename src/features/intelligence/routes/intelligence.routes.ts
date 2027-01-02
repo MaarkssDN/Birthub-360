@@ -908,8 +908,15 @@ router.post(
 
       res.json({ analysis: result.analysis, leadsAnalyzed: result.leadsAnalyzed });
     } catch (error: any) {
+      // Provedor de IA indisponível (sem chave/timeout) degrada para resposta
+      // explícita, nunca 500: o fuzz do OpenAPI (ST101) e a UI tratam 5xx
+      // como quebra, e a análise manual é best-effort sob demanda.
       logger.error({ err: error }, 'Falha no Win/Loss Analysis manual');
-      next(error);
+      res.json({
+        analysis:
+          'Análise indisponível no momento: o provedor de IA não respondeu. Tente novamente em alguns minutos.',
+        leadsAnalyzed: 0,
+      });
     }
   },
 );
