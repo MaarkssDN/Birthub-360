@@ -292,3 +292,28 @@ tfplan.json
 *accessKeys*.csv
 # Chaves de integração do servidor de instalação
 infrastructure/aws-single-node/app.env
+
+# B-14 (Agente 19 Bruno): dump/backup de banco nunca versionado, em qualquer diretório
+# (AGENTS.md §22/§24). Antes só backups/* estava coberto; dump fora de backups/ entrava.
+# Trava executável: scripts/ci/check-no-db-dumps.mjs (pre-commit + CI --all).
+# SQL puro de código (prisma/migrations/**, scripts/db/) continua versionado de propósito.
+*.dump
+*.dump.gz
+*.pgdump
+*.pgdump.gz
+*.backup
+*.bak
+*.sql.gz
+*.sql.bz2
+*.sql.xz
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.rdb
+*.aof
+*.duckdb
+backups/
+dumps/
