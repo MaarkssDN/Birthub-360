@@ -89,6 +89,19 @@ const INTENT_PATTERNS: IntentPattern[] = [
   },
 ];
 
+/**
+ * Negação governando o verbo do comando ("não criar lead...", "nunca
+ * registrar...", "do not create..."). Sem esta guarda, o parser classifica
+ * a intenção afirmativa e comandos não críticos (create_lead/log_activity)
+ * executam direto no router — mutação oposta ao que foi falado, sem
+ * confirmação. Escopo de negação ambíguo ("não esquece de criar...") também
+ * bloqueia: fail-closed, o usuário reformula sem a negação.
+ * A negação precisa preceder o verbo (até 2 palavras entre ela e o verbo);
+ * "criar lead chamado Não Importa" e "não, criar lead..." não são negados.
+ */
+const NEGATED_COMMAND_PATTERN =
+  /(?:^|[\s.;:!?])(?:não|nao|nunca|jamais|sem|do\s+not|don't|dont|never)\s+(?:[\wÀ-ÿ]+\s+){0,2}?(?:criar|cadastr(?:ar|e)|mover|mudar|atualizar?|agendar|marcar|registrar|anotar|executar|create|add|move|update|schedule|log|run)\b/i;
+
 const ID_PATTERN =
   /(?:deal|neg[oó]cio|oportunidade|lead|contato)\s*(?:id|#|n[ºo°.]*)?\s*[:=]?\s*([A-Za-z0-9][A-Za-z0-9_-]{2,})/i;
 const STAGE_PATTERN =
@@ -146,6 +159,14 @@ export function parseVoiceTranscript(transcript: string): VoiceIntentParseResult
   const normalized = transcript.trim();
   if (!normalized) {
     return { status: 'unrecognized', reason: 'Comando de voz vazio.' };
+  }
+
+  if (NEGATED_COMMAND_PATTERN.test(normalized)) {
+    return {
+      status: 'unrecognized',
+      reason:
+        'Comando negado detectado: nenhuma ação foi executada. Se a intenção era executar, repita o comando sem a negação.',
+    };
   }
 
   const matches = INTENT_PATTERNS.filter((candidate) =>
