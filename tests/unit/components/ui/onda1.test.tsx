@@ -102,13 +102,14 @@ describe('Onda 1 — Design System Foundation & Core Components', () => {
       expect(dialog).toBeInTheDocument();
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       // Backdrop fecha ao clicar, mas fora da tabulação e da árvore de
-      // acessibilidade (M-3): teclado/tecnologia assistiva fecha com Escape.
+      // acessibilidade (M-3); dentro do diálogo há botão fechar explícito
+      // de 44px (86 ALANA) e Escape também fecha.
       const backdrop = container.querySelector('button[aria-hidden="true"]');
       expect(backdrop).not.toBeNull();
       expect(backdrop).toHaveAttribute('tabindex', '-1');
       expect(
-        screen.queryByRole('button', { name: /fechar menu de navegação/i }),
-      ).not.toBeInTheDocument();
+        screen.getByRole('button', { name: /fechar menu de navegação/i }),
+      ).toBeInTheDocument();
       fireEvent.click(backdrop as HTMLElement);
       expect(onClose).toHaveBeenCalledTimes(1);
       fireEvent.keyDown(window, { key: 'Escape' });
