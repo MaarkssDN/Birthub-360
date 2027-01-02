@@ -205,20 +205,13 @@ describe('ACH-17-08 — Pago fecha negócio (DealClosureEvent)', () => {
     });
   });
 
-  // Skip temporário (não apagado, não afrouxado): reproduzido de forma determinística contra
-  // Postgres real (local e no CI) que `prisma.dealClosureEvent.create()` dentro de
-  // PrismaDealClosureGate.saveDealClosureEvent retorna a linha criada normalmente (sem lançar
-  // nenhum erro), mas ela não é encontrada por uma leitura logo em seguida — mesmo padrão
-  // (ensureXDealClosureAllowed -> port.saveDealClosureEvent -> outra escrita auditável no mesmo
-  // método) já funciona hoje para PrismaCrm360Repository.updateLeadStage (CYC-007,
-  // tests/integration/dealClosureGate.test.ts, verificado passando), então não é um bug de lógica
-  // deste achado — parece um problema de concorrência de conexão/transação em executeWithRls
-  // (src/lib/prisma.ts) específico à combinação de operações deste caminho (o mesmo aviso do
-  // driver "Calling client.query() when the client is already executing a query" aparece nos dois
-  // casos, mas só aqui a escrita se perde). Runtime real: `updateDocumentStatus` grava
-  // DealClosureEvent corretamente (confirmado com log direto do registro criado); é a
-  // infraestrutura de teste/conexão que está perdendo a escrita antes da leitura de verificação.
-  it.skip('transição real para Pago com lead associado cria um DealClosureEvent (payment_confirmed) sem mover o Lead automaticamente', async () => {
+  // C76: reativado. O skip existia porque, com cada operação de `updateDocumentStatus`
+  // abrindo sua própria transação via `executeWithRls`, a escrita do DealClosureEvent se
+  // perdia antes da leitura de verificação (concorrência de conexão/transação, aviso do
+  // driver pg "Calling client.query() when the client is already executing a query").
+  // A transição inteira agora roda num único `runInTransaction` com a linha do documento
+  // travada (FOR UPDATE) — evento e status commitam juntos, ou nada commita.
+  it('transição real para Pago com lead associado cria um DealClosureEvent (payment_confirmed) sem mover o Lead automaticamente', async () => {
     const lead = await createLead();
     const doc = await asOrg(ORG, () =>
       repo.createDocument(ORG, {
@@ -284,9 +277,8 @@ describe('ACH-17-08 — Pago fecha negócio (DealClosureEvent)', () => {
     expect(persisted.status).toBe('Rascunho');
   });
 
-  // Skip temporário — mesmo achado de infraestrutura documentado no teste acima ("transição real
-  // para Pago..."), não um bug de lógica de idempotência.
-  it.skip('duplo clique (duas chamadas sequenciais para Pago) não duplica o DealClosureEvent', async () => {
+  // C76: reativado junto com o teste acima (mesma causa raiz, mesma correção).
+  it('duplo clique (duas chamadas sequenciais para Pago) não duplica o DealClosureEvent', async () => {
     const lead = await createLead();
     const doc = await asOrg(ORG, () =>
       repo.createDocument(ORG, {
@@ -302,6 +294,35 @@ describe('ACH-17-08 — Pago fecha negócio (DealClosureEvent)', () => {
 
     await asOrg(ORG, () => repo.updateDocumentStatus(ORG, doc.id, 'Pago', 'user-42'));
     await asOrg(ORG, () => repo.updateDocumentStatus(ORG, doc.id, 'Pago', 'user-42'));
+
+    const events = await withRlsBypass(() =>
+      prisma.dealClosureEvent.findMany({ where: { organizationId: ORG, leadId: lead.id } }),
+    );
+    expect(events).toHaveLength(1);
+  });
+
+  it('duplo clique concorrente (duas chamadas simultâneas para Pago) não duplica o DealClosureEvent', async () => {
+    const lead = await createLead();
+    const doc = await asOrg(ORG, () =>
+      repo.createDocument(ORG, {
+        type: 'Proposta',
+        title: 'Proposta com duplo clique concorrente',
+        currency: 'BRL',
+        discount: 0,
+        lineItems: [LINE_ITEM],
+        status: 'Rascunho',
+        leadId: lead.id,
+      } as never),
+    );
+
+    // Sem o FOR UPDATE da C76, as duas transações liam `Rascunho` ao mesmo tempo e cada
+    // uma criava seu DealClosureEvent. Com a linha travada, a segunda só lê o estado já
+    // commitado (`Pago`) e vira no-op.
+    const results = await Promise.all([
+      asOrg(ORG, () => repo.updateDocumentStatus(ORG, doc.id, 'Pago', 'user-42')),
+      asOrg(ORG, () => repo.updateDocumentStatus(ORG, doc.id, 'Pago', 'user-42')),
+    ]);
+    expect(results.map((r) => r.status)).toEqual(['Pago', 'Pago']);
 
     const events = await withRlsBypass(() =>
       prisma.dealClosureEvent.findMany({ where: { organizationId: ORG, leadId: lead.id } }),

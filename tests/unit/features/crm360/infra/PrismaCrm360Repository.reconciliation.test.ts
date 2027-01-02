@@ -21,6 +21,24 @@ vi.mock('@/lib/prisma', () => ({
       update: (...args: unknown[]) => crmCommercialDocumentUpdate(...args),
     },
   },
+  // C76: updateDocumentStatus roda dentro de runInTransaction com a linha travada
+  // (FOR UPDATE) — o tx de teste delega para os mesmos mocks do client global.
+  runInTransaction: (
+    fn: (tx: {
+      crmCommercialDocument: {
+        findFirst: (...args: unknown[]) => unknown;
+        update: (...args: unknown[]) => unknown;
+      };
+      $queryRaw: (...args: unknown[]) => Promise<Array<{ id: string }>>;
+    }) => unknown,
+  ) =>
+    fn({
+      crmCommercialDocument: {
+        findFirst: (...args: unknown[]) => crmCommercialDocumentFindFirst(...args),
+        update: (...args: unknown[]) => crmCommercialDocumentUpdate(...args),
+      },
+      $queryRaw: async () => [{ id: 'doc-1' }],
+    }),
 }));
 
 // BILLING-003 usa `StripeChargePort` (src/shared/contracts/stripeCharge.contract.ts) via

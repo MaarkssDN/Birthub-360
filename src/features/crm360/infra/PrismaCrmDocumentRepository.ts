@@ -453,79 +453,105 @@ export class PrismaCrmDocumentRepository {
     documentId = requireCopyId(documentId, 'documentId');
     actorUserId = actorUserId ? cleanCopyId(actorUserId) || undefined : undefined;
     const nextStatus = cleanCopyDocumentStatus(status);
-    const current = await prisma.crmCommercialDocument.findFirst({
-      where: { id: documentId, organizationId },
-      select: { sentAt: true, status: true, leadId: true, type: true },
-    });
-    if (!current) throw new AppError('Documento não encontrado.', 404);
-    // Legado gravado na variante também casa: Fatura/status/lead em largura total não
-    // escapam do bloqueio de Pago manual nem do gate de fechamento.
-    const currentType = cleanCopyId(current.type);
-    const currentStatus = cleanCopyId(current.status);
-    const currentLeadId = cleanOptionalCopyId(current.leadId);
+    // C76 (skips cobrindo receita): a transição inteira — leitura do estado atual, gate de
+    // fechamento (DealClosureEvent) e update do documento — roda num ÚNICO
+    // `runInTransaction`, com a linha do documento travada (`SELECT ... FOR UPDATE`, mesmo
+    // padrão de `updateDocumentContent`). Antes cada operação abria sua própria transação
+    // via `executeWithRls`: o evento de receita era gravado numa transação, o status em
+    // outra (sem atomicidade — falha no update deixava evento órfão, e dois cliques
+    // concorrentes liam `Rascunho` ao mesmo tempo e duplicavam o evento) e, no caminho
+    // específico desta combinação de operações, a escrita do `DealClosureEvent` se perdia
+    // antes da leitura de verificação (aviso do driver pg "Calling client.query() when the
+    // client is already executing a query") — foi isso que manteve os 2 testes de
+    // `Pago` -> DealClosureEvent em `it.skip` em tests/integration/proposalVersioning.test.ts.
+    // Dentro do tx, gate/auditoria (client global) reusam a mesma conexão/transação via
+    // propagação de `runInTransaction` (src/lib/prisma.ts).
+    return runInTransaction(
+      async (tx) => {
+        const locked = await tx.$queryRaw<{ id: string }[]>`
+          SELECT id FROM "CrmCommercialDocument"
+          WHERE id = ${documentId} AND "organizationId" = ${organizationId}
+          FOR UPDATE
+        `;
+        if (locked.length === 0) {
+          throw new AppError('Documento não encontrado.', 404);
+        }
+        const current = await tx.crmCommercialDocument.findFirst({
+          where: { id: documentId, organizationId },
+          select: { sentAt: true, status: true, leadId: true, type: true },
+        });
+        if (!current) throw new AppError('Documento não encontrado.', 404);
+        // Legado gravado na variante também casa: Fatura/status/lead em largura total não
+        // escapam do bloqueio de Pago manual nem do gate de fechamento.
+        const currentType = cleanCopyId(current.type);
+        const currentStatus = cleanCopyId(current.status);
+        const currentLeadId = cleanOptionalCopyId(current.leadId);
 
-    // BILLING-003 (onda 5, auditoria de débito técnico — risco financeiro real): "Pago" numa
-    // Fatura era uma transição manual livre, sem NENHUM vínculo com Stripe/Omie/qualquer fonte
-    // financeira real — um status voltado ao cliente que não podia ser confiado para decisão
-    // financeira nenhuma. Esta rota genérica de status NUNCA mais aceita marcar uma Fatura como
-    // Pago diretamente; só `reconcileFaturaStripePayment` pode, e só depois de confirmar AO VIVO
-    // contra a API do Stripe que existe uma cobrança `succeeded` com valor/moeda batendo. Outros
-    // tipos de documento (Orçamento/Proposta/Contrato) não são o alvo financeiro desta correção —
-    // seu "Pago" (se algum dia usado) continua passando por aqui, sem mudança de comportamento.
-    if (
-      nextStatus === CrmDocumentStatus.Pago &&
-      currentType === CrmDocumentType.Fatura &&
-      currentStatus !== CrmDocumentStatus.Pago
-    ) {
-      throw new AppError(
-        'Fatura só pode ser marcada como Pago através da reconciliação com uma cobrança Stripe real — use POST /api/crm/documents/:id/reconcile-stripe-payment.',
-        400,
-      );
-    }
+        // BILLING-003 (onda 5, auditoria de débito técnico — risco financeiro real): "Pago" numa
+        // Fatura era uma transição manual livre, sem NENHUM vínculo com Stripe/Omie/qualquer fonte
+        // financeira real — um status voltado ao cliente que não podia ser confiado para decisão
+        // financeira nenhuma. Esta rota genérica de status NUNCA mais aceita marcar uma Fatura como
+        // Pago diretamente; só `reconcileFaturaStripePayment` pode, e só depois de confirmar AO VIVO
+        // contra a API do Stripe que existe uma cobrança `succeeded` com valor/moeda batendo. Outros
+        // tipos de documento (Orçamento/Proposta/Contrato) não são o alvo financeiro desta correção —
+        // seu "Pago" (se algum dia usado) continua passando por aqui, sem mudança de comportamento.
+        if (
+          nextStatus === CrmDocumentStatus.Pago &&
+          currentType === CrmDocumentType.Fatura &&
+          currentStatus !== CrmDocumentStatus.Pago
+        ) {
+          throw new AppError(
+            'Fatura só pode ser marcada como Pago através da reconciliação com uma cobrança Stripe real — use POST /api/crm/documents/:id/reconcile-stripe-payment.',
+            400,
+          );
+        }
 
-    // ACH-17-08: marcar uma proposta como "Pago" era a mesma falha já corrigida em ACH-17-01 para
-    // assinatura — nenhum DealClosureEvent era criado, nenhum ator era exigido, e nada impedia um
-    // CLOSER de confirmar pagamento sem deixar rastro de fechamento. Só dispara numa transição REAL
-    // para Pago (`current?.status !== Pago`); um segundo clique que já está em Pago é tratado como
-    // no-op, o mesmo papel que `isValidSignatureTransition` cumpre para o webhook de assinatura
-    // (estado terminal repetido não gera um segundo evento). Documento sem `leadId` associado não
-    // tem negócio a fechar — nem o gate roda, nem `actorUserId` é exigido nesse caso.
-    if (
-      nextStatus === CrmDocumentStatus.Pago &&
-      currentStatus !== CrmDocumentStatus.Pago &&
-      currentLeadId
-    ) {
-      if (!actorUserId) {
-        throw new AppError(
-          'Confirmar pagamento de uma proposta vinculada a um negócio exige um usuário autenticado identificado.',
-          401,
-        );
-      }
-      // Escopo desta correção (ACH-17-08): só registra o `DealClosureEvent` como evidência
-      // determinística — mover `Lead.status` para "Negócios Ganhos" a partir daqui é decisão de
-      // produto separada, fora do escopo pedido para esta rodada.
-      await ensureDealClosureAllowed(prismaDealClosureGate, {
-        organizationId,
-        leadId: currentLeadId,
-        type: 'payment_confirmed',
-        evidenceRef: documentId,
-        triggeredBy: actorUserId,
-      });
-    }
+        // ACH-17-08: marcar uma proposta como "Pago" era a mesma falha já corrigida em ACH-17-01 para
+        // assinatura — nenhum DealClosureEvent era criado, nenhum ator era exigido, e nada impedia um
+        // CLOSER de confirmar pagamento sem deixar rastro de fechamento. Só dispara numa transição REAL
+        // para Pago (`current?.status !== Pago`); um segundo clique que já está em Pago é tratado como
+        // no-op, o mesmo papel que `isValidSignatureTransition` cumpre para o webhook de assinatura
+        // (estado terminal repetido não gera um segundo evento). Documento sem `leadId` associado não
+        // tem negócio a fechar — nem o gate roda, nem `actorUserId` é exigido nesse caso.
+        if (
+          nextStatus === CrmDocumentStatus.Pago &&
+          currentStatus !== CrmDocumentStatus.Pago &&
+          currentLeadId
+        ) {
+          if (!actorUserId) {
+            throw new AppError(
+              'Confirmar pagamento de uma proposta vinculada a um negócio exige um usuário autenticado identificado.',
+              401,
+            );
+          }
+          // Escopo desta correção (ACH-17-08): só registra o `DealClosureEvent` como evidência
+          // determinística — mover `Lead.status` para "Negócios Ganhos" a partir daqui é decisão de
+          // produto separada, fora do escopo pedido para esta rodada.
+          await ensureDealClosureAllowed(prismaDealClosureGate, {
+            organizationId,
+            leadId: currentLeadId,
+            type: 'payment_confirmed',
+            evidenceRef: documentId,
+            triggeredBy: actorUserId,
+          });
+        }
 
-    const doc = await prisma.crmCommercialDocument.update({
-      where: { id: documentId, organizationId },
-      data: {
-        status: nextStatus,
-        // Grava sentAt na primeira vez que o documento sai de rascunho — nunca sobrescrito
-        // em transições seguintes (motivo real de envio é o primeiro, não o mais recente).
-        ...(nextStatus === CrmDocumentStatus.Enviado && !current?.sentAt
-          ? { sentAt: new Date() }
-          : {}),
+        const doc = await tx.crmCommercialDocument.update({
+          where: { id: documentId, organizationId },
+          data: {
+            status: nextStatus,
+            // Grava sentAt na primeira vez que o documento sai de rascunho — nunca sobrescrito
+            // em transições seguintes (motivo real de envio é o primeiro, não o mais recente).
+            ...(nextStatus === CrmDocumentStatus.Enviado && !current?.sentAt
+              ? { sentAt: new Date() }
+              : {}),
+          },
+          include: { lead: true, company: true, contact: true },
+        });
+        return serializeDocument(doc);
       },
-      include: { lead: true, company: true, contact: true },
-    });
-    return serializeDocument(doc);
+      { organizationId },
+    );
   }
 
   /**
