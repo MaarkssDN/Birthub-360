@@ -95,9 +95,10 @@ describe('[40 · Ravi] calculateWeightedForecast — tenant e verdade de estado'
       ),
     ).toThrow(/inteiro seguro/);
     expect(() =>
-      calculateWeightedForecast([deal()], [
-        { ...stage, historicalEnteredCount: Number.MAX_SAFE_INTEGER + 2 },
-      ]),
+      calculateWeightedForecast(
+        [deal()],
+        [{ ...stage, historicalEnteredCount: Number.MAX_SAFE_INTEGER + 2 }],
+      ),
     ).toThrow(/inteiro seguro/);
     expect(() =>
       calculateWeightedForecast(
