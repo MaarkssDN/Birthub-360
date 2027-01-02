@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  leadPreconditionError,
   meetingPreconditionError,
+  requiredLeadVariables,
   requiredMeetingVariables,
 } from '../application/meetingPrecondition.js';
 
@@ -105,5 +107,42 @@ describe('meetingPreconditionError', () => {
         NOW,
       ),
     ).toBeNull();
+  });
+});
+
+describe('requiredLeadVariables + leadPreconditionError', () => {
+  const touches = [
+    { templateRef: 'Olá {{contact_name}}, da {{company_name}}!' },
+    { templateRef: 'Oi {{contact_name | default: "tudo bem"}}' },
+  ];
+
+  it('detecta contact_name/company_name sem fallback e ignora default', () => {
+    expect(requiredLeadVariables(touches).sort()).toEqual(['company_name', 'contact_name']);
+    expect(requiredLeadVariables([touches[1]])).toEqual([]);
+  });
+
+  it('lead sem nome de contato bloqueia na largada', () => {
+    expect(
+      leadPreconditionError(['contact_name', 'company_name'], {
+        contactName: '  ',
+        companyName: 'ACME',
+      }),
+    ).toContain('não tem contato com nome');
+  });
+
+  it('lead sem empresa bloqueia quando company_name é exigido', () => {
+    expect(
+      leadPreconditionError(['company_name'], { contactName: 'Ana', companyName: null }),
+    ).toContain('não tem empresa com nome');
+  });
+
+  it('lead completo satisfaz; sem exigência não bloqueia', () => {
+    expect(
+      leadPreconditionError(['contact_name', 'company_name'], {
+        contactName: 'Ana',
+        companyName: 'ACME',
+      }),
+    ).toBeNull();
+    expect(leadPreconditionError([], { contactName: null, companyName: null })).toBeNull();
   });
 });

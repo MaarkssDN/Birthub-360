@@ -14,7 +14,9 @@ import {
 import { recordOptOut } from '../../shared/services/optOutService.js';
 import { checkCadenceStartEligibility } from './application/cadenceEligibility.js';
 import {
+  leadPreconditionError,
   meetingPreconditionError,
+  requiredLeadVariables,
   requiredMeetingVariables,
 } from './application/meetingPrecondition.js';
 import { resumeCadenceRunGuarded } from './application/resumeCadenceRun.js';
@@ -491,7 +493,12 @@ router.post(
 
       const lead = await prisma.lead.findFirst({
         where: { id: leadId, organizationId, deletedAt: null },
-        select: { id: true, contactId: true },
+        select: {
+          id: true,
+          contactId: true,
+          contact: { select: { name: true } },
+          company: { select: { tradeName: true, legalName: true } },
+        },
       });
       if (!lead) throw new AppError('Lead não encontrado nesta organização.', 404);
 
@@ -542,6 +549,18 @@ router.post(
       );
       if (!eligibility.eligible) {
         throw new AppError(`Não é possível iniciar cadência: ${eligibility.reason}`, 409);
+      }
+
+      // Pré-condição de variáveis do lead (47 DANTE — playbooks): todos os
+      // playbooks padrão usam {{contact_name}}/{{company_name}} sem fallback;
+      // lead sem nome de contato ou sem empresa fazia cada toque morrer no
+      // render strict com o run já criado. Barra na largada (409).
+      const leadError = leadPreconditionError(requiredLeadVariables(sequence.touches), {
+        contactName: lead.contact?.name ?? null,
+        companyName: lead.company?.tradeName?.trim() || lead.company?.legalName?.trim() || null,
+      });
+      if (leadError) {
+        throw new AppError(leadError, 409);
       }
 
       // Pré-condição de reunião (47 DANTE — playbooks): sequência que envia
