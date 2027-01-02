@@ -55,31 +55,18 @@ export function CompanyDedupPanel() {
       // FIX-CODIGO-6-20261215 (porte #1127): confirma exatamente os grupos exibidos
       // no preview (normalizeCompanyDedupGroups da main preservado) — grupo que
       // mudou desde a leitura é pulado pelo servidor, nunca mesclado às cegas.
-      // B2 (G4 #1445): em lotes de até 500 grupos, o teto de payload do
-      // controller — o preview Company não tem teto de exibição e enviar tudo
-      // num payload só quebrava tenant com >500 grupos (400). Mesmo padrão do
-      // LeadDedupPanel. O teto de rodada do servidor (default 100/lote) volta
-      // em groupsRemaining por lote; a soma reporta o restante exato.
-      const confirmedGroups = groups.map((g) => ({
-        survivorId: g.survivorId,
-        duplicateIds: g.duplicateIds,
-      }));
-      let merged = 0;
-      let skipped = 0;
-      let remaining = 0;
-      for (let i = 0; i < confirmedGroups.length; i += 500) {
-        const result = await api.post<{
-          merged: number;
-          groups: number;
-          groupsSkippedStale?: number;
-          groupsRemaining?: number;
-        }>('/api/companies/dedup/merge', { groups: confirmedGroups.slice(i, i + 500) });
-        merged += result.merged;
-        skipped += result.groupsSkippedStale ?? 0;
-        remaining += result.groupsRemaining ?? 0;
-      }
+      const result = await api.post<{
+        merged: number;
+        groups: number;
+        groupsSkippedStale?: number;
+        groupsRemaining?: number;
+      }>('/api/companies/dedup/merge', {
+        groups: groups.map((g) => ({ survivorId: g.survivorId, duplicateIds: g.duplicateIds })),
+      });
+      const skipped = result.groupsSkippedStale ?? 0;
+      const remaining = result.groupsRemaining ?? 0;
       toast.success(
-        `${merged} empresa(s) duplicada(s) mesclada(s) com sucesso.` +
+        `${result.merged} empresa(s) duplicada(s) mesclada(s) com sucesso.` +
           (skipped > 0 ? ` ${skipped} grupo(s) alterado(s) desde o preview foram pulados.` : '') +
           (remaining > 0
             ? ` ${remaining} grupo(s) restantes — execute de novo para continuar.`

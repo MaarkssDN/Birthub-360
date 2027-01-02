@@ -13,9 +13,7 @@ import type {
  *
  * FIX-CODIGO-6-20261215 (paridade com Lead FIX-CODIGO-3): o merge aceita os grupos
  * confirmados no preview (`{ groups: [{ survivorId, duplicateIds }], maxGroups? }`) e só
- * mescla grupo idêntico ao confirmado. Body vazio mescla sem confirmação, mas sob o
- * teto de rodada do serviço (default 100 grupos, `groupsRemaining` reporta o resto
- * para a próxima chamada) — não mescla mais tudo numa rodada só como na main.
+ * mescla grupo idêntico ao confirmado. Body vazio mantém o comportamento anterior.
  *
  * Unmerge (FIX-CODIGO-8) NÃO tem endpoint neste controller/porte — é service-only
  * (`executeCompanyUnmerge`); expor rota exige decisão própria (ver PORT-COMPANY.md).
