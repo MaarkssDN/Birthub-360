@@ -86,3 +86,34 @@ export const bitrixExtractionRetriesTotal =
     help: 'Total de retentativas executadas pelo serviço de Extrações Bitrix (BitrixExtractionRun), por organização (tenant) e entidade.',
     labelNames: ['tenant', 'entity'] as const,
   });
+
+/**
+ * Varreduras de sync por regra que pararam por teto de páginas (B-11/B-12, C62/C63):
+ * antes só havia logger.warn + errorMessage na linha de log com status 'success' e
+ * lastError=null — nenhum sinal agregado. Separada de falhas: é parcial retomável
+ * no próximo tick, não erro terminal.
+ */
+export const bitrixSyncPartialTotal =
+  (client.register.getSingleMetric('bitrix_sync_partial_total') as
+    | client.Counter<'tenant' | 'entity'>
+    | undefined) ??
+  new client.Counter({
+    name: 'bitrix_sync_partial_total',
+    help: 'Total de varreduras de sincronização Bitrix parciais (teto de páginas), por organização (tenant) e entidade.',
+    labelNames: ['tenant', 'entity'] as const,
+  });
+
+/**
+ * Frescor do último sucesso provado do tick de sync por regra (B-11): sem isto,
+ * worker parado é indistinguível de "nada a importar". Atualizar (set) a cada
+ * regra concluída com pagesExhausted=true; alerta por ausência consome este gauge.
+ */
+export const bitrixSyncLastSuccessTimestampSeconds =
+  (client.register.getSingleMetric('bitrix_sync_last_success_timestamp_seconds') as
+    | client.Gauge<'tenant' | 'entity'>
+    | undefined) ??
+  new client.Gauge({
+    name: 'bitrix_sync_last_success_timestamp_seconds',
+    help: 'Timestamp Unix (segundos) do último sucesso provado de sync Bitrix por regra, por organização (tenant) e entidade.',
+    labelNames: ['tenant', 'entity'] as const,
+  });

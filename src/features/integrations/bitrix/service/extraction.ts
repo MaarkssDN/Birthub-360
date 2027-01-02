@@ -56,6 +56,7 @@ import {
   bitrixExtractionPartialTotal,
   bitrixExtractionRetriesTotal,
 } from './metrics.js';
+import { assessExtractionCompleteness } from './syncCompleteness.js';
 
 export type { ExtractionFileMeta };
 
@@ -370,7 +371,8 @@ export async function executeExtractionRun(organizationId: string, runId: string
       });
       let segmentPages = 0;
       try {
-        const { totalRows, pagesScanned, pagesExhausted, cancelled } = await extractEntityPages(
+        const { totalRows, pagesScanned, pagesExhausted, cancelled, expectedTotal, emptyPageWithNext, nextStart } =
+          await extractEntityPages(
           organizationId,
           webhookUrl,
           entity,
@@ -434,18 +436,31 @@ export async function executeExtractionRun(organizationId: string, runId: string
         // faria uma futura retomada PULAR esses registros nunca lidos, não só evitar reler os
         // já lidos. Sem cursor gravado, a próxima execução compatível simplesmente refaz o
         // período inteiro de novo para essa entidade (mesmo comportamento de hoje).
-        if (pagesExhausted && !cancelled) {
+        // B-12: checkpoint só com completude PROVADA (esgotou + total confere +
+        // sem cursor pendente) — divergência de total não pode pular registros.
+        const completeness = assessExtractionCompleteness({
+          pagesExhausted,
+          cancelled,
+          received: totalRows,
+          expectedTotal,
+          nextStart,
+          emptyPageWithNext,
+        });
+        if (completeness.canAdvanceCheckpoint) {
           entry.checkpointTo = (effectiveRange?.to ?? runNow).toISOString();
         }
 
         await persistProgress(organizationId, runId, progressEntities, totalCount, countByEntity);
 
-        if (!pagesExhausted && !cancelled) {
+        if (completeness.status === 'partial' && !cancelled) {
           incompleteEntities.push(entity);
           bitrixExtractionPartialTotal.inc({ tenant: organizationId, entity });
           logger.warn(
-            { organizationId, runId, entity, pagesScanned },
-            '[bitrix] Extração atingiu o teto de segurança de páginas antes de esgotar o portal — contagem desta entidade é parcial',
+            {
+              organizationId, runId, entity, pagesScanned, totalRows, expectedTotal,
+              reasons: completeness.reasons, resumeCursor: completeness.resumeCursor,
+            },
+            '[bitrix] Extração PARCIAL (completude não provada) — marcada completed_partial, checkpoint não avança',
           );
         }
         if (cancelled) {

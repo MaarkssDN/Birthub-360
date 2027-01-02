@@ -6,7 +6,11 @@ import { prisma } from '../../../../lib/prisma.js';
 import { AppError } from '../../../../shared/middlewares/errorHandler.js';
 import { findUnimportedBitrixDealIds, importSelectedBitrixDeals } from './deals.js';
 import { findUnimportedBitrixLeadIds, importSelectedBitrixLeads } from './leads.js';
-import { bitrixSyncFailuresTotal } from './metrics.js';
+import {
+  bitrixSyncFailuresTotal,
+  bitrixSyncLastSuccessTimestampSeconds,
+  bitrixSyncPartialTotal,
+} from './metrics.js';
 
 // ── Sincronização automática (regras) — ver bitrixSync.worker.ts ───────────────────────────────
 //
@@ -189,7 +193,10 @@ export async function runBitrixSyncTick(): Promise<{
   let rulesFailed = 0;
 
   for (const { id: organizationId } of organizations) {
-    await requestContext.run({ tenantId: organizationId }, async () => {
+    // B-11: falha ao listar/processar UMA organização não pode abortar o tick e
+    // silenciar todas as seguintes — conta, métrica e segue para a próxima.
+    try {
+      await requestContext.run({ tenantId: organizationId }, async () => {
       const rules = await prisma.bitrixSyncRule.findMany({ where: { active: true } });
       if (rules.length === 0) return;
       organizationsProcessed++;
@@ -201,9 +208,26 @@ export async function runBitrixSyncTick(): Promise<{
             rule,
           );
           totalImported += imported;
+          // B-11/B-12: varredura parcial não é sucesso limpo — lastError carrega o
+          // aviso (visível na tela) e a métrica parcial soma para alerta; o próximo
+          // tick retoma a varredura (findUnimported* pagina do início, idempotente).
+          if (!pagesExhausted) {
+            bitrixSyncPartialTotal.inc({ tenant: organizationId, entity: rule.source });
+          } else {
+            bitrixSyncLastSuccessTimestampSeconds.set(
+              { tenant: organizationId, entity: rule.source },
+              Math.floor(Date.now() / 1000),
+            );
+          }
           await prisma.bitrixSyncRule.update({
             where: { id: rule.id },
-            data: { lastRunAt: new Date(), lastImportedCount: imported, lastError: null },
+            data: {
+              lastRunAt: new Date(),
+              lastImportedCount: imported,
+              lastError: pagesExhausted
+                ? null
+                : `Varredura parcial: teto de páginas (${pagesScanned}) antes de esgotar o portal — pode haver registros pendentes; retoma no próximo ciclo.`,
+            },
           });
           await prisma.bitrixSyncLog.create({
             data: {
@@ -289,7 +313,15 @@ export async function runBitrixSyncTick(): Promise<{
           );
         }
       }
-    });
+      });
+    } catch (err: any) {
+      rulesFailed++;
+      bitrixSyncFailuresTotal.inc({ tenant: organizationId, entity: 'tick' });
+      logger.error(
+        { err, correlationId: tickCorrelationId, organizationId },
+        '[bitrix] Falha ao processar organização no tick de sincronização — demais organizações seguem',
+      );
+    }
   }
 
   if (rulesFailed > 0) {
