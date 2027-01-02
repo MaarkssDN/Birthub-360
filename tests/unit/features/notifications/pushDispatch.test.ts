@@ -55,7 +55,9 @@ describe('planPushDispatch', () => {
   it('lock screen não vaza corpo sem consentimento; deep link leva à entidade', () => {
     const plan = planPushDispatch(base);
     expect(plan.payload.body).not.toContain('Cliente X');
-    expect(plan.payload.data.deepLink).toBe('birthhub360://crm?lead=lead-1');
+    // Data só {kind, recordId, tenantId}; deepLink derivado fica no plano.
+    expect(plan.payload.data).toEqual({ kind: 'lead', recordId: 'lead-1', tenantId: 'org-1' });
+    expect(plan.deepLink).toBe('birthhub360://mobile/pipeline/lead-1');
     const consented = planPushDispatch({ ...base, showBodyOnLockScreen: true });
     expect(consented.payload.body).toContain('Cliente X');
   });

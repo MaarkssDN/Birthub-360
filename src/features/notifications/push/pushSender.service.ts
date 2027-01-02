@@ -128,13 +128,10 @@ export async function executePushDispatch(
       deviceToken: resolvedTarget.token,
       title: plan.payload.title,
       body: plan.payload.body,
-      data: {
-        notificationId: plan.payload.data.notificationId ?? '',
-        deepLink: plan.payload.data.deepLink,
-        entity: plan.payload.data.entity ?? '',
-        entityId: plan.payload.data.entityId ?? '',
-        ...(plan.payload.badge !== undefined ? { badge: String(plan.payload.badge) } : {}),
-      },
+      // Data só {kind, recordId, tenantId} (payload Paco #1573 via plano):
+      // sem deepLink legado/entity/notificationId/badge. Badge do ícone
+      // precisa de canal próprio do provedor — não volta para o data.
+      data: { ...plan.payload.data },
       collapseKey: plan.collapseKey,
       ttlSeconds: plan.ttlSeconds,
       priority: input.priority ?? 'normal',

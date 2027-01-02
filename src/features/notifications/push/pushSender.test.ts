@@ -72,8 +72,8 @@ describe('executePushDispatch (OP-005)', () => {
     // Payload do plano (lock screen genérico sem consentimento) vai ao sender.
     const sent = (deps.sender.send as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(sent.title).toBe('BirthHub 360');
-    expect(sent.data.deepLink).toContain('lead');
-    expect(sent.data.badge).toBe('3');
+    // Data só {kind, recordId, tenantId}: sem deepLink/entity/badge/PII.
+    expect(sent.data).toEqual({ kind: 'lead', recordId: 'lead-1', tenantId: 'org-1' });
   });
 
   it('duplicado não reenvia (idempotência do log)', async () => {

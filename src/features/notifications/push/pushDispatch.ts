@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { buildPushDeepLink } from '../../../mobile/deeplinks/handler.js';
+import {
+  buildMobileDeepLinkUrl,
+  buildPushDeepLinkPayload,
+  toPushData,
+  type PushDeepLinkKind,
+  type PushDeepLinkPayload,
+} from '../push-deeplink/pushDeepLinkPayload.js';
 import type { PushDeviceSummary } from './pushDevice.service.js';
 
 /**
@@ -13,6 +19,14 @@ import type { PushDeviceSummary } from './pushDevice.service.js';
  * Privacidade: payload de lock screen leva título e corpo genérico por padrão —
  * conteúdo de lead/cliente não vai para a tela bloqueada. O detalhe fica atrás
  * do deep link, após autenticação e checagem de tenant no backend.
+ *
+ * Data do push (integração 84 Pia sobre o payload do 68 Paco, #1573): o
+ * `data` carrega SÓ `{ kind, recordId, tenantId }` via `toPushData` — sem
+ * deepLink legado, sem entity/entityId, sem notificationId, sem badge.
+ * Entidade sem aba mobile (contact/company), kind desconhecido ou id não
+ * opaco (ex.: fallback phoneE164 da inbox) NÃO gera data de detalhe: o push
+ * sai genérico (`data: {}`) em vez de vazar PII ou chutar destino. O
+ * `deepLink` derivado fica só no plano (log/resumo interno), nunca no data.
  */
 
 export type PushDispatchState =
@@ -67,16 +81,14 @@ export interface PushDispatchPlan {
   dedupKey: string;
   collapseKey: string;
   ttlSeconds: number;
+  /** Derivado interno p/ log/resumo. NÃO vai no data do push. */
+  deepLink: string;
   payload: {
     badge?: number;
     title: string;
     body: string;
-    data: {
-      notificationId: string | null;
-      deepLink: string;
-      entity: string | null;
-      entityId: string | null;
-    };
+    /** Só {kind, recordId, tenantId} — ou {} sem destino seguro. Nunca PII. */
+    data: Partial<PushDeepLinkPayload>;
   };
 }
 
@@ -84,6 +96,35 @@ const DEFAULT_TTL_SECONDS = 24 * 60 * 60;
 const MAX_TTL_SECONDS = 7 * 24 * 60 * 60;
 const GENERIC_LOCK_SCREEN_TITLE = 'BirthHub 360';
 const GENERIC_LOCK_SCREEN_BODY = 'Você tem uma nova notificação no BirthHub 360.';
+
+/** Entidade → kind do payload: só formas exatas com aba mobile. Sem chute. */
+const ENTITY_KIND: Readonly<Record<string, PushDeepLinkKind>> = Object.freeze({
+  lead: 'lead',
+  deal: 'deal',
+  task: 'task',
+  activity: 'activity',
+  conversation: 'conversation',
+});
+
+/**
+ * Payload de detalhe do plano, ou null sem destino seguro. Builder do Paco
+ * rejeita id não opaco/PII (phoneE164, e-mail) e tenant não opaco; aqui a
+ * rejeição degrada para push genérico — plano não lança por entidade ruim,
+ * mas também nunca emite o id.
+ */
+function detailPayload(input: PushDispatchInput): PushDeepLinkPayload | null {
+  const kind = input.entity ? ENTITY_KIND[input.entity] : undefined;
+  if (!kind || !input.entityId) return null;
+  try {
+    return buildPushDeepLinkPayload({
+      kind,
+      recordId: input.entityId,
+      tenantId: input.organizationId,
+    });
+  } catch {
+    return null;
+  }
+}
 
 export function planPushDispatch(input: PushDispatchInput): PushDispatchPlan {
   // Opt-out por dispositivo: aparelho desabilitado nunca é alvo. Silêncio é por
@@ -100,12 +141,20 @@ export function planPushDispatch(input: PushDispatchInput): PushDispatchPlan {
           (device) => !device.quietHours || !isWithinQuietHours(device.quietHours, now),
         );
   const deferredDeviceCount = enabled.length - devices.length;
-  const deepLink = buildPushDeepLink(input.entity ?? null, input.entityId ?? null);
+  const payloadDetail = detailPayload(input);
+  const deepLink = payloadDetail
+    ? buildMobileDeepLinkUrl(payloadDetail)
+    : 'birthhub360://notifications';
   const dedupKey = createHash('sha256')
     .update(
-      [input.organizationId, input.userId, input.notificationId ?? '', deepLink, input.title].join(
-        ':',
-      ),
+      [
+        input.organizationId,
+        input.userId,
+        input.notificationId ?? '',
+        // Só kind/recordId opacos já validados; id PII nunca entra no hash/log.
+        payloadDetail ? `${payloadDetail.kind}:${payloadDetail.recordId}` : '',
+        input.title,
+      ].join(':'),
     )
     .digest('hex');
   const ttlSeconds = Math.min(
@@ -144,6 +193,7 @@ export function planPushDispatch(input: PushDispatchInput): PushDispatchPlan {
     dedupKey,
     collapseKey: input.notificationId ?? dedupKey.slice(0, 32),
     ttlSeconds,
+    deepLink,
     payload: {
       ...(input.unreadCount !== undefined
         ? { badge: Math.min(Math.max(Math.trunc(input.unreadCount), 0), 999) }
@@ -151,12 +201,7 @@ export function planPushDispatch(input: PushDispatchInput): PushDispatchPlan {
       // Título/corpo só aparecem se TODOS os alvos consentiram (um payload, vários aparelhos).
       title: showBody ? input.title.slice(0, 120) : GENERIC_LOCK_SCREEN_TITLE,
       body: showBody ? input.body.slice(0, 240) : GENERIC_LOCK_SCREEN_BODY,
-      data: {
-        notificationId: input.notificationId,
-        deepLink,
-        entity: input.entity ?? null,
-        entityId: input.entityId ?? null,
-      },
+      data: payloadDetail ? toPushData(payloadDetail) : {},
     },
   };
 }
