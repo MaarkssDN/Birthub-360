@@ -132,4 +132,41 @@ describe('SinglePageDashboard', () => {
     expect(container.querySelector('.animate-pulse')).toBeTruthy();
     expect(screen.queryByText(/Volume em Pipeline/)).toBeNull();
   });
+
+  it('sem overview mostra — nos KPIs, não zero fictício', () => {
+    useAnalyticsDashboard.mockReturnValue({
+      data: { overview: undefined, funnel: [], byTemperature: [] },
+      loading: false,
+      error: null,
+      refetch,
+    });
+    render(<SinglePageDashboard />);
+    expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByText('0.0%')).toBeNull();
+    expect(screen.queryByText(/0 oportunidades ativas/)).toBeNull();
+  });
+
+  it('zero real continua zero', () => {
+    useAnalyticsDashboard.mockReturnValue({
+      data: {
+        overview: {
+          pipelineValue: 0,
+          totalLeads: 0,
+          conversionRate: 0,
+          pendingActivities: 0,
+          closedThisMonth: 0,
+          totalCompanies: 0,
+          wonRevenueThisMonth: 0,
+        },
+        funnel: [],
+        byTemperature: [],
+      },
+      loading: false,
+      error: null,
+      refetch,
+    });
+    render(<SinglePageDashboard />);
+    expect(screen.getByText('0.0%')).toBeTruthy();
+    expect(screen.getByText(/0 oportunidades ativas/)).toBeTruthy();
+  });
 });
