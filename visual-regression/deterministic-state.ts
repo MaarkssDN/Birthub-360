@@ -19,22 +19,28 @@ export async function setupDeterministicState(page: Page, theme: 'light' | 'dark
       root.classList.add('light');
       root.classList.remove('dark');
     }
+    // CSS anti-animação dentro do init script: setupDeterministicState roda
+    // ANTES da navegação (about:blank), então page.addStyleTag aqui seria
+    // descartado no goto/signUp seguinte — era exatamente o bug (C52/#201):
+    // a folha nunca chegava ao documento do app. Init script roda em todo
+    // documento novo, antes dos scripts da página.
+    if (!document.getElementById('birthhub-visual-determinism')) {
+      const style = document.createElement('style');
+      style.id = 'birthhub-visual-determinism';
+      style.textContent = `
+        *, *::before, *::after {
+          -moz-animation: none !important;
+          -webkit-animation: none !important;
+          animation: none !important;
+          -moz-transition: none !important;
+          -webkit-transition: none !important;
+          transition: none !important;
+          caret-color: transparent !important;
+        }
+      `;
+      root.appendChild(style);
+    }
   }, theme);
-
-  // Desativa animações, transições e cursores piscando para determinismo absoluto nos snapshots
-  await page.addStyleTag({
-    content: `
-      *, *::before, *::after {
-        -moz-animation: none !important;
-        -webkit-animation: none !important;
-        animation: none !important;
-        -moz-transition: none !important;
-        -webkit-transition: none !important;
-        transition: none !important;
-        caret-color: transparent !important;
-      }
-    `,
-  }).catch(() => undefined);
 }
 
 // Call after navigation. Waiting on about:blank only waits for that empty document's fonts.

@@ -22,15 +22,31 @@ describe('visual regression deterministic state', () => {
 
       expect(setFixedTime).toHaveBeenCalledExactlyOnceWith(new Date(VISUAL_REFERENCE_TIME));
       expect(addInitScript).toHaveBeenCalledWith(expect.any(Function), theme);
-      expect(addStyleTag).toHaveBeenCalledOnce();
+      // CSS anti-animação NÃO pode ir via addStyleTag: setup roda antes da
+      // navegação (about:blank) e o estilo se perde no goto/signUp.
+      expect(addStyleTag).not.toHaveBeenCalled();
       expect(evaluate).not.toHaveBeenCalled();
       const setItem = vi.fn();
       vi.stubGlobal('window', { localStorage: { setItem } });
+      const appended: Array<{ textContent?: string }> = [];
+      const styleEl: { textContent?: string } = {};
+      vi.stubGlobal('document', {
+        documentElement: {
+          dataset: {},
+          classList: { add: vi.fn(), remove: vi.fn() },
+          appendChild: (el: { textContent?: string }) => appended.push(el),
+        },
+        createElement: () => styleEl,
+        getElementById: () => null,
+      });
       const [initialize, selectedTheme] = addInitScript.mock.calls[0];
       initialize(selectedTheme);
       expect(setItem).toHaveBeenCalledWith('birthhub360_theme', theme);
       expect(setItem).toHaveBeenCalledWith('atlas_theme', theme);
       expect(setItem).toHaveBeenCalledWith('@prospector:has_seen_tour', 'true');
+      expect(appended).toHaveLength(1);
+      expect(appended[0].textContent).toContain('animation: none !important');
+      expect(appended[0].textContent).toContain('caret-color: transparent !important');
     },
   );
 
