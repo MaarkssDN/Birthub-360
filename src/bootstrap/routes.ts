@@ -71,6 +71,7 @@ import { moduleAccessRoutes } from '../features/module-access/routes/moduleAcces
 import { noteRoutes } from '../features/notes/routes/note.routes.js';
 import { notificationRoutes } from '../features/notifications/notification.routes.js';
 import { sseService } from '../features/notifications/sse.service.js';
+import { csvImportRoutes } from '../features/onboarding/import/csvImport.routes.js';
 import { organizationModulesRoutes } from '../features/organization-modules/routes/organizationModules.routes.js';
 import { livingPlaybookRoutes } from '../features/playbook/living-playbook/routes/living-playbook.routes.js';
 import { objectionMatrixRoutes } from '../features/playbook/objection-matrix/routes/objection-matrix.routes.js';
@@ -130,6 +131,8 @@ export function mountFeatureRoutes(app: Express): void {
   app.use('/api/public/demo-leads', publicLeadRoutes);
   app.use('/api/crm/saved-views', authenticateToken, requireTenant, savedViewRoutes);
   app.use('/api/crm', authenticateToken, requireTenant, crm360Routes);
+  // Importação CSV nativa etapa 1 (Agente 28 — Milo): Lead+Contato, tenant só do token.
+  app.use('/api/import/csv', authenticateToken, requireTenant, idempotencyKeyMiddleware, csvImportRoutes);
   app.use(
     '/api/playbook/qualification-matrix',
     authenticateToken,
