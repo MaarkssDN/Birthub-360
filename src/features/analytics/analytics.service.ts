@@ -1,10 +1,6 @@
 import type { LeadStatus as PrismaLeadStatus } from '@prisma/client';
-import {
-  fromPrismaActivityStatus,
-  fromPrismaActivityType,
-  fromPrismaLeadStatus,
-} from '../../lib/enumMap.js';
-import { prisma } from '../../lib/prisma.js';
+import { fromPrismaLeadStatus } from '../../lib/enumMap.js';
+import { prisma, runInTransaction } from '../../lib/prisma.js';
 import { connection } from '../../lib/queue/redis.js';
 import type { OverviewMetrics } from '../../shared/contracts/analytics.contract.js';
 import {
@@ -96,80 +92,59 @@ function monthKey(date: Date): string {
   return brazilMonthKey(date);
 }
 
-/** Converte o resultado de um groupBy do Prisma numa distribuição ordenada por contagem. */
-function toDistribution<T extends string>(
-  rows: Array<{ _count: { _all: number } } & Record<string, unknown>>,
-  field: string,
-  translate: (raw: T) => string,
-  fallbackLabel = 'Não informado',
-): DistributionSlice[] {
-  return rows
-    .map((row) => {
-      const raw = row[field];
-      return {
-        label: raw == null || raw === '' ? fallbackLabel : translate(raw as T),
-        count: row._count._all,
-      };
-    })
-    .sort((a, b) => b.count - a.count);
-}
-
 export class AnalyticsService {
   async overview(organizationId: string, now = new Date()): Promise<OverviewMetrics> {
     const monthStart = startOfCurrentMonth(now);
     const scope = { organizationId, deletedAt: null };
+    const closedStatuses = [WON, ...CLOSED_LOST_STATUSES];
 
+    // FIX-QUERY-9-20261216 (Cora 16, lote 42): overview fazia 13 consultas, 7 delas sobre
+    // Lead com filtros sobrepostos. Agora: 1 groupBy status (total/abertos/ganhos), 1
+    // groupBy status do mês (fechados/perdidos) e 1 aggregate único dos abertos
+    // (_avg score ignora null, _sum amount ignora null, _count amount conta não-null —
+    // mesma semântica dos 3 aggregates/counts anteriores). 13 → 8 consultas.
     const [
       totalCompanies,
       totalContacts,
-      openLeads,
-      totalLeadsEver,
       totalActivities,
       pendingActivities,
       overdueActivities,
-      closedThisMonth,
-      lostThisMonth,
-      wonEver,
-      scoreAggregate,
-      pipelineAggregate,
-      pipelineCount,
+      leadStatusRows,
+      leadMonthRows,
+      openAggregate,
     ] = await Promise.all([
       prisma.company.count({ where: scope }),
       prisma.contact.count({ where: scope }),
-      prisma.lead.count({ where: { ...scope, status: { notIn: [WON, ...CLOSED_LOST_STATUSES] } } }),
-      prisma.lead.count({ where: scope }),
       prisma.activity.count({ where: scope }),
       prisma.activity.count({ where: { ...scope, status: 'Pendente' } }),
       prisma.activity.count({ where: { ...scope, status: 'Pendente', date: { lt: now } } }),
-      prisma.lead.count({ where: { ...scope, status: WON, closedAt: { gte: monthStart } } }),
-      prisma.lead.count({
-        where: { ...scope, status: { in: CLOSED_LOST_STATUSES }, closedAt: { gte: monthStart } },
+      prisma.lead.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
+      prisma.lead.groupBy({
+        by: ['status'],
+        where: { ...scope, status: { in: closedStatuses }, closedAt: { gte: monthStart } },
+        _count: { _all: true },
       }),
-      prisma.lead.count({ where: { ...scope, status: WON } }),
       prisma.lead.aggregate({
-        where: {
-          ...scope,
-          status: { notIn: [WON, ...CLOSED_LOST_STATUSES] },
-          score: { not: null },
-        },
+        where: { ...scope, status: { notIn: closedStatuses } },
         _avg: { score: true },
-      }),
-      prisma.lead.aggregate({
-        where: {
-          ...scope,
-          status: { notIn: [WON, ...CLOSED_LOST_STATUSES] },
-          amount: { not: null },
-        },
         _sum: { amount: true },
-      }),
-      prisma.lead.count({
-        where: {
-          ...scope,
-          status: { notIn: [WON, ...CLOSED_LOST_STATUSES] },
-          amount: { not: null },
-        },
+        _count: { amount: true },
       }),
     ]);
+
+    const countOf = (
+      rows: Array<{ status: PrismaLeadStatus; _count: { _all: number } }>,
+      statuses: PrismaLeadStatus[],
+    ) =>
+      rows
+        .filter((row) => statuses.includes(row.status))
+        .reduce((sum, row) => sum + row._count._all, 0);
+
+    const totalLeadsEver = leadStatusRows.reduce((sum, row) => sum + row._count._all, 0);
+    const wonEver = countOf(leadStatusRows, [WON]);
+    const openLeads = totalLeadsEver - countOf(leadStatusRows, closedStatuses);
+    const closedThisMonth = countOf(leadMonthRows, [WON]);
+    const lostThisMonth = countOf(leadMonthRows, CLOSED_LOST_STATUSES);
 
     return {
       totalCompanies,
@@ -181,8 +156,8 @@ export class AnalyticsService {
       closedThisMonth,
       lostThisMonth,
       conversionRate: totalLeadsEver > 0 ? (wonEver / totalLeadsEver) * 100 : 0,
-      averageScore: scoreAggregate._avg.score ?? null,
-      pipelineValue: pipelineCount > 0 ? (pipelineAggregate._sum.amount ?? 0) : null,
+      averageScore: openAggregate._avg.score ?? null,
+      pipelineValue: openAggregate._count.amount > 0 ? (openAggregate._sum.amount ?? 0) : null,
     };
   }
 
@@ -216,22 +191,53 @@ export class AnalyticsService {
 
   async monthly(organizationId: string, months = 6, now = new Date()): Promise<MonthlyPoint[]> {
     const since = startOfMonthsAgo(now, months - 1);
-    const scope = { organizationId, deletedAt: null };
 
-    const [created, closed] = await Promise.all([
-      prisma.lead.findMany({
-        where: { ...scope, createdAt: { gte: since } },
-        select: { createdAt: true },
-      }),
-      prisma.lead.findMany({
-        where: {
-          ...scope,
-          status: { in: [WON, ...CLOSED_LOST_STATUSES] },
-          closedAt: { gte: since },
-        },
-        select: { closedAt: true, status: true },
-      }),
-    ]);
+    // FIX-QUERY-8-20261216 (Cora 16, lote 37): antes carregava TODOS os leads criados e
+    // fechados da janela (sem teto) para bucketizar por mês em memória. Agora duas
+    // agregações SQL (criados por createdAt; ganhos/perdidos por closedAt) voltam no
+    // máximo `months` linhas cada. Mês de Brasília = instante UTC - 3h (mesma regra de
+    // brazilCalendar/brazilMonthKey). Enum com valor real do banco (@map).
+    const { createdRows, closedRows } = await runInTransaction(
+      async (tx) => {
+        const createdRows = await tx.$queryRaw<Array<{ month: string; count: number }>>`
+          SELECT
+            to_char("createdAt" - INTERVAL '3 hours', 'YYYY-MM') AS "month",
+            COUNT(*)::int AS "count"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+            AND "createdAt" >= ${since}
+          GROUP BY 1
+          ORDER BY 1
+        `;
+        const closedRows = await tx.$queryRaw<
+          Array<{ month: string; won: number; lost: number }>
+        >`
+          SELECT
+            to_char("closedAt" - INTERVAL '3 hours', 'YYYY-MM') AS "month",
+            COUNT(*) FILTER (WHERE "status" = 'Negócios Ganhos'::"LeadStatus")::int AS "won",
+            COUNT(*) FILTER (
+              WHERE "status" IN (
+                'Negócios Perdidos'::"LeadStatus",
+                'Lead Desqualificado'::"LeadStatus"
+              )
+            )::int AS "lost"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+            AND "status" IN (
+              'Negócios Ganhos'::"LeadStatus",
+              'Negócios Perdidos'::"LeadStatus",
+              'Lead Desqualificado'::"LeadStatus"
+            )
+            AND "closedAt" >= ${since}
+          GROUP BY 1
+          ORDER BY 1
+        `;
+        return { createdRows, closedRows };
+      },
+      { organizationId },
+    );
 
     const buckets = new Map<string, MonthlyPoint>();
     for (let i = months - 1; i >= 0; i--) {
@@ -239,15 +245,15 @@ export class AnalyticsService {
       buckets.set(key, { month: key, created: 0, won: 0, lost: 0 });
     }
 
-    for (const lead of created) {
-      const bucket = buckets.get(monthKey(lead.createdAt));
-      if (bucket) bucket.created++;
+    for (const row of createdRows) {
+      const bucket = buckets.get(row.month);
+      if (bucket) bucket.created = Number(row.count);
     }
-    for (const lead of closed) {
-      const bucket = buckets.get(monthKey(lead.closedAt as Date));
+    for (const row of closedRows) {
+      const bucket = buckets.get(row.month);
       if (!bucket) continue;
-      if (lead.status === WON) bucket.won++;
-      else bucket.lost++;
+      bucket.won = Number(row.won);
+      bucket.lost = Number(row.lost);
     }
 
     return [...buckets.values()];
@@ -274,56 +280,23 @@ export class AnalyticsService {
       overview,
       funnel,
       monthly,
-      temperatureRows,
-      sourceRows,
-      ownerRows,
-      wonByOwnerRows,
-      activityTypeRows,
-      activityStatusRows,
+      leadDistributions,
+      byOwner,
+      activityDistributions,
       performanceReport,
       heatmap,
       tmqMetric,
-      lostReasonsRows,
     ] = await Promise.all([
       this.overview(organizationId, now),
       this.funnel(organizationId),
       this.monthly(organizationId, months, now),
-      prisma.lead.groupBy({ by: ['temperature'], where: scope, _count: { _all: true } }),
-      prisma.lead.groupBy({ by: ['source'], where: scope, _count: { _all: true } }),
-      prisma.lead.groupBy({ by: ['owner'], where: scope, _count: { _all: true } }),
-      prisma.lead.groupBy({
-        by: ['owner'],
-        where: { ...scope, status: WON },
-        _count: { _all: true },
-      }),
-      prisma.activity.groupBy({ by: ['type'], where: scope, _count: { _all: true } }),
-      prisma.activity.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
+      this.leadDistributions(organizationId),
+      this.ownerDistribution(organizationId),
+      this.activityDistributions(organizationId),
       this.performanceReport(organizationId, scope),
       this.callHeatmap(organizationId, scope),
       this.tmqMetric(organizationId, scope),
-      prisma.lead.groupBy({
-        by: ['lossReason'],
-        where: { ...scope, status: { in: CLOSED_LOST_STATUSES } },
-        _count: { _all: true },
-      }),
     ]);
-
-    const wonByOwner = new Map<string, number>();
-    for (const row of wonByOwnerRows) {
-      wonByOwner.set((row.owner as string) ?? '', row._count._all);
-    }
-
-    const byOwner = ownerRows
-      .map((row) => {
-        const owner = (row.owner as string) || '';
-        return {
-          label: owner || 'Sem responsável',
-          count: row._count._all,
-          won: wonByOwner.get(owner) ?? 0,
-        };
-      })
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 10);
 
     const isEmpty =
       overview.totalCompanies === 0 &&
@@ -335,22 +308,12 @@ export class AnalyticsService {
       overview,
       funnel,
       monthly,
-      byTemperature: toDistribution(
-        temperatureRows,
-        'temperature',
-        (v: string) => v,
-        'Sem temperatura',
-      ),
-      bySource: toDistribution(sourceRows, 'source', (v: string) => v, 'Origem não informada'),
+      byTemperature: leadDistributions.byTemperature,
+      bySource: leadDistributions.bySource,
       byOwner,
-      activitiesByType: toDistribution(activityTypeRows, 'type', fromPrismaActivityType),
-      activitiesByStatus: toDistribution(activityStatusRows, 'status', fromPrismaActivityStatus),
-      lostReasons: toDistribution(
-        lostReasonsRows,
-        'lossReason',
-        (v: string) => v,
-        'Sem motivo registrado',
-      ),
+      activitiesByType: activityDistributions.byType,
+      activitiesByStatus: activityDistributions.byStatus,
+      lostReasons: leadDistributions.lostReasons,
       performanceReport,
       callHeatmap: heatmap,
       tmqMetric,
@@ -368,31 +331,147 @@ export class AnalyticsService {
     return result;
   }
 
-  private async performanceReport(_organizationId: string, scope: AnalyticsScope) {
-    const ownerStats = await prisma.lead.groupBy({
-      by: ['owner'],
-      where: scope,
-      _count: { _all: true },
-    });
-    const qualifiedStats = await prisma.lead.groupBy({
-      by: ['owner'],
-      where: {
-        ...scope,
-        status: { notIn: ['Lead_Recebido', 'Cadencia_Iniciada', 'Lead_Desqualificado'] },
-      },
-      _count: { _all: true },
-    });
+  private async leadDistributions(organizationId: string) {
+    // FIX-QUERY-13-20261216 (Cora 16): temperatura, origem e motivos de perda eram
+    // 3 groupBy sobre Lead; 1 consulta UNION ALL devolve as três distribuições.
+    const rows = await runInTransaction(
+      (tx) =>
+        tx.$queryRaw<Array<{ dimension: string; label: string | null; count: number }>>`
+          SELECT 'temperature' AS "dimension", "temperature"::text AS "label",
+                 COUNT(*)::int AS "count"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+          GROUP BY "temperature"
+          UNION ALL
+          SELECT 'source' AS "dimension", "source" AS "label", COUNT(*)::int AS "count"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+          GROUP BY "source"
+          UNION ALL
+          SELECT 'lossReason' AS "dimension", "lossReason" AS "label",
+                 COUNT(*)::int AS "count"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+            AND "status" IN (
+              'Negócios Perdidos'::"LeadStatus",
+              'Lead Desqualificado'::"LeadStatus",
+              'Piloto Birthub 360 Profile - Cancelado'::"LeadStatus",
+              'Piloto Logístico - Cancelado'::"LeadStatus"
+            )
+          GROUP BY "lossReason"
+        `,
+      { organizationId },
+    );
 
-    const qualMap = new Map<string, number>();
-    qualifiedStats.forEach((q) => {
-      qualMap.set(q.owner || '', q._count._all);
-    });
+    const pick = (dimension: string, fallbackLabel: string): DistributionSlice[] =>
+      rows
+        .filter((row) => row.dimension === dimension)
+        .map((row) => ({
+          label: row.label == null || row.label === '' ? fallbackLabel : row.label,
+          count: Number(row.count),
+        }))
+        .sort((a, b) => b.count - a.count);
 
-    return ownerStats
-      .map((s) => {
-        const owner = s.owner || 'Sem Dono';
-        const assigned = s._count._all;
-        const qualified = qualMap.get(s.owner || '') || 0;
+    return {
+      byTemperature: pick('temperature', 'Sem temperatura'),
+      bySource: pick('source', 'Origem não informada'),
+      lostReasons: pick('lossReason', 'Sem motivo registrado'),
+    };
+  }
+
+  private async activityDistributions(organizationId: string) {
+    // FIX-QUERY-12-20261216 (Cora 16, lote 50): distribuições por tipo e por status
+    // eram 2 groupBy sobre Activity; 1 consulta UNION ALL devolve as duas. O texto do
+    // enum no banco já é o rótulo da UI (@map), mesmo resultado de fromPrisma*.
+    const rows = await runInTransaction(
+      (tx) =>
+        tx.$queryRaw<Array<{ dimension: string; label: string; count: number }>>`
+          SELECT 'type' AS "dimension", "type"::text AS "label", COUNT(*)::int AS "count"
+          FROM "Activity"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+          GROUP BY "type"
+          UNION ALL
+          SELECT 'status' AS "dimension", "status"::text AS "label", COUNT(*)::int AS "count"
+          FROM "Activity"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+          GROUP BY "status"
+        `,
+      { organizationId },
+    );
+
+    const pick = (dimension: string): DistributionSlice[] =>
+      rows
+        .filter((row) => row.dimension === dimension)
+        .map((row) => ({ label: row.label, count: Number(row.count) }))
+        .sort((a, b) => b.count - a.count);
+
+    return { byType: pick('type'), byStatus: pick('status') };
+  }
+
+  private async ownerDistribution(organizationId: string) {
+    // FIX-QUERY-11-20261216 (Cora 16): owner total + ganhos por owner eram 2 groupBy;
+    // 1 agregação SQL com COUNT FILTER devolve os dois (top 10 segue em memória).
+    const rows = await runInTransaction(
+      (tx) =>
+        tx.$queryRaw<Array<{ owner: string | null; count: number; won: number }>>`
+          SELECT
+            "owner",
+            COUNT(*)::int AS "count",
+            COUNT(*) FILTER (WHERE "status" = 'Negócios Ganhos'::"LeadStatus")::int AS "won"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+          GROUP BY "owner"
+        `,
+      { organizationId },
+    );
+
+    return rows
+      .map((row) => ({
+        label: row.owner || 'Sem responsável',
+        count: Number(row.count),
+        won: Number(row.won),
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+  }
+
+  private async performanceReport(organizationId: string, scope: AnalyticsScope) {
+    void scope;
+    // FIX-QUERY-10-20261216 (Cora 16, lote 44): dois groupBy sequenciais por owner
+    // (total + qualificados) viram 1 agregação SQL com COUNT FILTER. Qualificado =
+    // status fora de Lead_Recebido/Cadencia_Iniciada/Lead_Desqualificado (valores @map).
+    const rows = await runInTransaction(
+      (tx) =>
+        tx.$queryRaw<Array<{ owner: string | null; assigned: number; qualified: number }>>`
+          SELECT
+            "owner",
+            COUNT(*)::int AS "assigned",
+            COUNT(*) FILTER (
+              WHERE "status" NOT IN (
+                'Lead Recebido'::"LeadStatus",
+                'Cadência Iniciada'::"LeadStatus",
+                'Lead Desqualificado'::"LeadStatus"
+              )
+            )::int AS "qualified"
+          FROM "Lead"
+          WHERE "organizationId" = ${organizationId}
+            AND "deletedAt" IS NULL
+          GROUP BY "owner"
+        `,
+      { organizationId },
+    );
+
+    return rows
+      .map((row) => {
+        const owner = row.owner || 'Sem Dono';
+        const assigned = Number(row.assigned);
+        const qualified = Number(row.qualified);
         return {
           agent: owner,
           isAi: owner.includes('IA') || owner.includes('SDR'),
@@ -405,25 +484,34 @@ export class AnalyticsService {
   }
 
   private async callHeatmap(organizationId: string, scope: AnalyticsScope) {
-    void organizationId;
-    const activities = await prisma.activity.findMany({
-      where: { ...scope, type: 'Ligacao' },
-      select: { createdAt: true },
-    });
-    const heatmap = Array.from({ length: 7 }, () => Array(24).fill(0));
-
-    activities.forEach((activity) => {
-      const shifted = new Date(activity.createdAt.getTime() - 3 * 60 * 60 * 1000);
-      heatmap[shifted.getUTCDay()][shifted.getUTCHours()]++;
-    });
-
-    const result = [];
-    for (let d = 0; d < 7; d++) {
-      for (let h = 0; h < 24; h++) {
-        if (heatmap[d][h] > 0) result.push({ dayOfWeek: d, hour: h, count: heatmap[d][h] });
-      }
-    }
-    return result;
+    // FIX-QUERY-7-20261215 (Cora 16): antes carregava TODAS as atividades 'Ligacao' da
+    // organização (histórico inteiro, sem teto) para montar o heatmap 7x24 em memória.
+    // Agora a agregação roda no banco e voltam no máximo 168 linhas. Equivalência com o
+    // cálculo anterior: createdAt (UTC) - 3h, dia da semana/hora sobre o instante deslocado.
+    // Filtro explícito de tenant + soft-delete além da RLS; valor do enum no banco é
+    // 'Ligação' (@map), não o nome Prisma 'Ligacao'.
+    const rows = await runInTransaction(
+      (tx) =>
+        tx.$queryRaw<Array<{ dayOfWeek: number; hour: number; count: number }>>`
+      SELECT
+        EXTRACT(DOW FROM ("createdAt" - INTERVAL '3 hours'))::int AS "dayOfWeek",
+        EXTRACT(HOUR FROM ("createdAt" - INTERVAL '3 hours'))::int AS "hour",
+        COUNT(*)::int AS "count"
+      FROM "Activity"
+      WHERE "organizationId" = ${organizationId}
+        AND "deletedAt" IS NULL
+        AND "type" = 'Ligação'::"ActivityType"
+      GROUP BY 1, 2
+      ORDER BY 1, 2
+    `,
+      { organizationId },
+    );
+    void scope;
+    return rows.map((row) => ({
+      dayOfWeek: Number(row.dayOfWeek),
+      hour: Number(row.hour),
+      count: Number(row.count),
+    }));
   }
 
   private async tmqMetric(_organizationId: string, _scope: AnalyticsScope): Promise<number | null> {
