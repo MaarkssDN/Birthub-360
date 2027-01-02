@@ -92,6 +92,20 @@ jobs:
       - name: Rodar Trivy (fs scan, HIGH/CRITICAL)
         id: trivy
         # Bloqueante: HIGH/CRITICAL avermelha o run (missão CI todo verde, 2026-12-11).
+        # O script combina os três compose e a interpolação valida o modelo inteiro,
+        # exigindo as variáveis fail-closed (${VAR:?}) de serviços que o scan nem sobe —
+        # sem isto o run agendado morre antes do scan (run 49428764970). Valores dummy
+        # só neste passo, sem segredo real e sem afrouxar o fail-closed dos compose.
+        env:
+          MINIO_ROOT_PASSWORD: dummy-scan-only-not-a-secret
+          MEILI_MASTER_KEY: dummy-scan-only-not-a-secret
+          LITELLM_MASTER_KEY: dummy-scan-only-not-a-secret
+          CLICKHOUSE_PASSWORD: dummy-scan-only-not-a-secret
+          GRAFANA_ADMIN_PASSWORD: dummy-scan-only-not-a-secret
+          LANGFUSE_ENCRYPTION_KEY: dummy-scan-only-not-a-secret
+          LANGFUSE_MINIO_PASSWORD: dummy-scan-only-not-a-secret
+          LANGFUSE_NEXTAUTH_SECRET: dummy-scan-only-not-a-secret
+          LANGFUSE_SALT: dummy-scan-only-not-a-secret
         run: npm run security:trivy
 
       - name: Registrar resultado no Job Summary
