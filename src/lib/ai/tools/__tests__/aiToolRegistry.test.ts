@@ -7,9 +7,9 @@ import {
 } from '../../../voice-runtime/ToolEngine.js';
 import {
   AiToolRegistry,
+  registerAiTool,
   ToolInputValidationError,
   ToolUnavailableError,
-  registerAiTool,
 } from '../executor.js';
 import { toolRegistry } from '../registry.js';
 
@@ -220,6 +220,21 @@ describe('AiToolRegistry.listToolsForModel — só anuncia o que é executável'
     });
     const listed2 = await registry.listToolsForModel(ctx2);
     expect(listed2.map((t) => t.name)).toEqual(['ok', 'adminOnly']);
+  });
+
+  it('anuncia tool registrada direto no engine (sem metadados) e metadado indisponível manda', async () => {
+    // Fatia 1 Ada: gateway passou a listar por esta camada; tool registrada
+    // via toolRegistry.registerTool não pode sumir do catálogo, mas se a
+    // mesma tool ganhar metadado isAvailable=false ela sai (B-08).
+    toolRegistry.registerTool(makeTool('engineOnlyProbe'));
+    const registry = new AiToolRegistry();
+    const ctx = makeCtx({ allowedTools: ['engineOnlyProbe'] });
+    expect((await registry.listToolsForModel(ctx)).map((t) => t.name)).toEqual(['engineOnlyProbe']);
+    registry.register({
+      ...makeTool('engineOnlyProbe'),
+      isAvailable: async () => false,
+    });
+    expect(await registry.listToolsForModel(ctx)).toEqual([]);
   });
 
   it('registerAiTool registra no singleton compartilhado', async () => {

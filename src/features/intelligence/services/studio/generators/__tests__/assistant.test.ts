@@ -8,6 +8,20 @@ vi.mock('../../shared.js', () => ({
   streamText: (...args: unknown[]) => streamTextMock(...args),
 }));
 
+// Missão 84 (Ada 72): a derivação em si é coberta em catalogAutonomy.test;
+// aqui só o fio chamador → invokeText(toolContext).
+const deriveMock = vi.fn((session: { organizationId?: string | null; role?: string | null }) => ({
+  tenantId: session.organizationId ?? '',
+  allowedTools: ['universal_leads'],
+  grantedPermissions: ['tools:read:crm'],
+}));
+vi.mock('../../../../tools/catalogAutonomy.js', () => ({
+  deriveToolContextFromSession: (session: {
+    organizationId?: string | null;
+    role?: string | null;
+  }) => deriveMock(session),
+}));
+
 import { buildAssistantPrompt, generateAssistant, generateAssistantStream } from '../assistant.js';
 
 function buildRequest(
@@ -88,6 +102,32 @@ describe('studio/generators/assistant — generateAssistant / generateAssistantS
     expect(context).toBe('studio:assistant');
     expect(temperature).toBe(0.35);
     expect(modelAlias).toBe('local-llama3-fast');
+  });
+
+  it('generateAssistant com sessão deriva toolContext no servidor e repassa ao invokeText (missão 84)', async () => {
+    invokeTextMock.mockResolvedValueOnce('Resposta do modelo');
+
+    await generateAssistant(buildRequest({ mode: 'internal' }), {
+      organizationId: 'org-sintetica',
+      role: 'SDR',
+    });
+
+    expect(deriveMock).toHaveBeenCalledWith({ organizationId: 'org-sintetica', role: 'SDR' });
+    const toolContext = invokeTextMock.mock.calls[0][4];
+    expect(toolContext).toEqual({
+      tenantId: 'org-sintetica',
+      allowedTools: ['universal_leads'],
+      grantedPermissions: ['tools:read:crm'],
+    });
+  });
+
+  it('generateAssistant sem sessão não anuncia tool (toolContext undefined, fail-closed)', async () => {
+    invokeTextMock.mockResolvedValueOnce('Resposta do modelo');
+
+    await generateAssistant(buildRequest({ mode: 'internal' }));
+
+    expect(deriveMock).not.toHaveBeenCalled();
+    expect(invokeTextMock.mock.calls[0][4]).toBeUndefined();
   });
 
   it('generateAssistant mapeia a capability para "general_knowledge" no modo general', async () => {
