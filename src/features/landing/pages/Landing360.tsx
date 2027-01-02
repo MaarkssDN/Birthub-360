@@ -44,6 +44,7 @@ import './Landing360.css';
 import './LandingCinematic.css';
 import './LandingRegenerationV4.css';
 import './LandingConversionV5.css';
+import './LandingPublicC02.css';
 
 export function Landing360({
   initialScreen = 'intro',
@@ -190,7 +191,8 @@ export function Landing360({
   // conforme as seções entram na viewport (movimento só existe sob
   // prefers-reduced-motion: no-preference, definido no CSS).
   useEffect(() => {
-    if (activeScreen !== 'intro' || !('IntersectionObserver' in window)) return;
+    if (activeScreen !== 'intro' || viewMode === 'public' || !('IntersectionObserver' in window))
+      return;
     const root = document.querySelector('.b360-adaptive-landing');
     if (!root) return;
 
@@ -404,7 +406,7 @@ export function Landing360({
           Pular para o conteúdo
         </a>
       )}
-      {activeScreen === 'intro' && (
+      {activeScreen === 'intro' && viewMode === 'command' && (
         <>
           <B360ScrollProgress />
           <B360DataStreamCursor />
@@ -414,6 +416,7 @@ export function Landing360({
           TELA 1: LANDING ADAPTADA & COMMAND CENTER INTERATIVO
       ════════════════════════════════════════════════════════════════════ */}
       <div
+        id={activeScreen === 'intro' && viewMode === 'public' ? 'birthhub-public' : undefined}
         className={`b360-adaptive-landing ${theme === 'dark' ? 'dark' : 'light'} ${activeScreen === 'intro' ? 'block' : 'hidden'}`}
         data-theme={theme}
       >

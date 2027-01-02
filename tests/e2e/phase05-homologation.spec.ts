@@ -13,7 +13,7 @@ test.beforeAll(async () => {
 
 
 // DOM real (head 4781d5e8): módulos vivem em <details.b360-modules-accordion>
-// fechado; card = button.b360-module-card-btn[data-pillar]; no desktop o clique
+// aberto por padrão; card = button.b360-module-card-btn[data-pillar]; no desktop o clique
 // só seleciona a prévia e o modal abre por "Abrir visão completa"; <1024 o
 // clique no card abre o modal. Contrato preservado: 8 modais/foco/Escape/CTA.
 async function openPillarModal(page: import('@playwright/test').Page, num: string) {
@@ -387,9 +387,16 @@ test.describe('FASE 05 — HOMOLOGAÇÃO COMPLETA: LANDING PAGE, MODAIS, LIGHT/D
         const logo = page.locator('header, nav').first();
         await expect(logo).toBeVisible();
 
-        // Cards visíveis e clicáveis
-        await page.locator('details.b360-modules-accordion > summary').click();
-        await expect(page.locator('button.b360-module-card-btn[data-pillar="01"]')).toBeVisible();
+        // Catálogo visível por padrão, recolhível e reaberto sem perder os módulos.
+        const catalog = page.locator('details.b360-modules-accordion');
+        const summary = catalog.locator('summary');
+        const firstModule = catalog.locator('button.b360-module-card-btn[data-pillar="01"]');
+        await expect(catalog).toHaveJSProperty('open', true);
+        await expect(firstModule).toBeVisible();
+        await summary.click();
+        await expect(firstModule).toBeHidden();
+        await summary.click();
+        await expect(firstModule).toBeVisible();
 
         // Capturar screenshot do viewport
         await page.screenshot({
