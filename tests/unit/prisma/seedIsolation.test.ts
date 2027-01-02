@@ -59,8 +59,23 @@ describe('Agente 14 (Bia) - Isolamento Estrito em prisma/seed.ts', () => {
     expect(res1.contact.organizationId).toBe(res1.organization.id);
     expect(res1.lead.organizationId).toBe(res1.organization.id);
 
-    // Dados sintéticos devem conter o prefixo rastreável [DEMO-SYNTHETIC]
-    expect(res1.company.legalName).toContain('[DEMO-SYNTHETIC]');
-    expect(res1.lead.title).toContain('[DEMO-SYNTHETIC]');
+    // B-06/§25: TODO campo visível em tela carrega o marcador — não só o
+    // legalName (listas mostram tradeName/nome/título).
+    for (const visible of [
+      res1.organization.name,
+      res1.adminUser.name,
+      res1.company.legalName,
+      res1.company.tradeName,
+      res1.contact.name,
+      res1.lead.title,
+    ]) {
+      expect(visible.startsWith('[DEMO-SYNTHETIC] ')).toBe(true);
+    }
+
+    // E-mails fictícios por construção: domínio reservado .invalid.
+    expect(res1.adminUser.email).toMatch(/@exemplo\.invalid$/);
+    expect(res1.contact.email).toMatch(/@exemplo\.invalid$/);
+    // Telefone sintético não discável.
+    expect(res1.contact.phone).toBe('+5500000000000');
   });
 });

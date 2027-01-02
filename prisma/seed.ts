@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { requestContext } from '../src/lib/async-context.js';
 import { assertSeedNotProduction } from '../scripts/lib/prodGuard.js';
+import { demoEmail, demoLabel } from '../scripts/lib/demoMarker.js';
 
 /**
  * Trava obrigatória B-06 (Agente 14 — Bia): delega à guarda canônica única
@@ -20,7 +21,10 @@ export function assertSeedEnvironmentSafe(
  * Princípios de Isolamento e Segurança (B-06):
  * - Bloqueia execução em produção (NODE_ENV=production ou host gerenciado/produtivo).
  * - Usa geradores UUID v4 randômicos para organização e IDs de entidades (zero ID estático que colida em ambientes reais).
- * - Marca claramente dados sintéticos com prefixos rastreáveis ([DEMO-SYNTHETIC]).
+ * - Marca TODO campo visível em tela (organização, usuário, tradeName,
+ *   contato, título) com [DEMO-SYNTHETIC] via demoLabel — marcar só o
+ *   legalName deixava o tradeName, que é o que as listas mostram, limpo.
+ * - E-mails em @exemplo.invalid (domínio reservado, nunca entregável).
  * - Garante isolamento estrito de tenantId e contexto RLS em todas as relações inseridas.
  */
 export async function runIsolatedSeed(db: PrismaClient) {
@@ -28,7 +32,7 @@ export async function runIsolatedSeed(db: PrismaClient) {
 
   const seedRunId = randomUUID().slice(0, 8);
   const organizationId = randomUUID();
-  const orgName = `Demo Organization ${seedRunId}`;
+  const orgName = demoLabel(`Demo Organization ${seedRunId}`);
 
   const org = await requestContext.run({ bypassRls: true }, () =>
     db.organization.create({
@@ -41,12 +45,12 @@ export async function runIsolatedSeed(db: PrismaClient) {
 
   return requestContext.run({ tenantId: org.id }, async () => {
     const adminUserId = randomUUID();
-    const adminEmail = `admin-${seedRunId}@demo.birthhub360.internal`;
+    const adminEmail = demoEmail(`admin-demo-${seedRunId}`);
 
     const adminUser = await db.user.create({
       data: {
         id: adminUserId,
-        name: `Admin Demo ${seedRunId}`,
+        name: demoLabel(`Admin Demo ${seedRunId}`),
         email: adminEmail,
         role: 'ADMIN',
         organizationId: org.id,
@@ -59,8 +63,8 @@ export async function runIsolatedSeed(db: PrismaClient) {
       data: {
         id: companyId,
         organizationId: org.id,
-        legalName: `[DEMO-SYNTHETIC] Clínica Santa Helena ${seedRunId} Ltda`,
-        tradeName: `Clínica Santa Helena ${seedRunId}`,
+        legalName: demoLabel(`Clínica Santa Helena ${seedRunId} Ltda`),
+        tradeName: demoLabel(`Clínica Santa Helena ${seedRunId}`),
         status: 'Ativo',
       },
     });
@@ -71,9 +75,9 @@ export async function runIsolatedSeed(db: PrismaClient) {
         id: contactId,
         organizationId: org.id,
         companyId: company.id,
-        name: `Dr. Roberto Demo ${seedRunId}`,
+        name: demoLabel(`Dr. Roberto Demo ${seedRunId}`),
         role: 'Diretor Clínico',
-        email: `roberto-${seedRunId}@clinicasantahelena.internal`,
+        email: demoEmail(`contato-demo-${seedRunId}`),
         phone: '+5500000000000' // sintético, padrão não discável (B-06),
       },
     });
@@ -85,7 +89,7 @@ export async function runIsolatedSeed(db: PrismaClient) {
         organizationId: org.id,
         companyId: company.id,
         contactId: contact.id,
-        title: `[DEMO-SYNTHETIC] Oportunidade Expansão Maternidade ${seedRunId}`,
+        title: demoLabel(`Oportunidade Expansão Maternidade ${seedRunId}`),
         status: 'Nova_Oportunidade',
         amount: 45000,
         probability: 60,
