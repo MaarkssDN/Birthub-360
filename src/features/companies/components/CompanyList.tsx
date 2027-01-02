@@ -11,14 +11,16 @@ import {
   Search,
   Sparkles,
   Trash,
-  WifiOff,
   Wrench,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useConfirmDialog } from '../../../components/ui/ConfirmDialog.js';
 import { ContextualTip } from '../../../components/ui/ContextualTip.js';
-import { EmptyState } from '../../../components/ui/EmptyState.js';
+import { EmptyState } from '../../../components/feedback/EmptyState.js';
+import { ErrorState } from '../../../components/feedback/ErrorState.js';
+import { LoadingState } from '../../../components/feedback/LoadingState.js';
+import { StaleDataIndicator } from '../../../components/feedback/StaleDataIndicator.js';
 import { PageTitleCard } from '../../../components/ui/PageTitleCard.js';
 import { Pagination } from '../../../components/ui/Pagination.js';
 import { type TechToolInfo, TechToolLogo } from '../../../components/ui/TechToolLogo.js';
@@ -97,6 +99,13 @@ export function CompanyList() {
   };
 
   const totalPages = meta?.totalPages ?? 1;
+  // meta só existe após a primeira carga bem-sucedida (useFetch mantém data no erro):
+  // distingue erro/vazio iniciais de refetch com carteira já exibida (stale).
+  const hasLoaded = meta !== undefined;
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (meta !== undefined && !loading && !error) setLastUpdatedAt(new Date());
+  }, [meta, loading, error]);
 
   const handleDelete = async (id: string) => {
     if (
@@ -504,25 +513,31 @@ export function CompanyList() {
           )}
         </div>
 
-        {/* CONTENT AREA: Cards Grid vs Table View */}
-        {loading ? (
-          <div className="p-16 text-center bg-surface rounded-3xl border border-line flex flex-col items-center gap-4">
-            <div className="w-10 h-10 border-4 border-brand border-t-transparent rounded-full animate-spin" />
-            <p className="text-ink-2 font-medium text-sm">
-              Carregando carteira de empresas e logos de ferramentas...
-            </p>
-          </div>
-        ) : error ? (
-          <div className="bg-surface border border-line rounded-3xl p-8">
-            <EmptyState
-              title="Não foi possível carregar as empresas"
-              description={error}
-              actionLabel="Tentar novamente"
-              onAction={refetch}
-              icon={<WifiOff className="w-10 h-10 text-brand" />}
+        {/* CONTENT AREA: Cards Grid vs Table View — estados canônicos: erro sem
+            carga anterior é alert; erro com carteira exibida é stale; busca/página
+            não apaga a lista (aria-busy). */}
+        {error && hasLoaded && (
+          <StaleDataIndicator
+            message={`Não foi possível atualizar — exibindo a carteira anterior. ${error}`}
+            lastUpdated={lastUpdatedAt ?? undefined}
+            onRefresh={() => void refetch()}
+            isRefreshing={loading}
+          />
+        )}
+        {loading && !hasLoaded && !error ? (
+          <div className="bg-surface rounded-3xl border border-line p-8">
+            <LoadingState
+              variant="skeleton"
+              label="Carregando carteira de empresas e logos de ferramentas…"
             />
           </div>
-        ) : companies.length === 0 ? (
+        ) : error && !hasLoaded ? (
+          <ErrorState
+            title="Não foi possível carregar as empresas"
+            message={error}
+            onRetry={() => void refetch()}
+          />
+        ) : hasLoaded && companies.length === 0 ? (
           <div className="bg-surface border border-line rounded-3xl p-8">
             {/* Base vazia e busca sem resultado são estados diferentes — texto e ação
                             precisam dizer qual é qual, em vez de uma mensagem genérica única. */}
@@ -532,7 +547,7 @@ export function CompanyList() {
                 description={`Não encontramos empresas correspondentes a "${searchTerm}". Tente outro termo ou limpe a busca.`}
                 actionLabel="Limpar busca"
                 onAction={() => setSearchTerm('')}
-                icon={<Search className="w-10 h-10 text-brand" />}
+                icon={<Search className="h-5 w-5" strokeWidth={1.5} />}
               />
             ) : (
               <EmptyState
@@ -543,13 +558,16 @@ export function CompanyList() {
                   setSelectedCompany(null);
                   setIsFormOpen(true);
                 }}
-                icon={<Building className="w-10 h-10 text-brand" />}
+                icon={<Building className="h-5 w-5" strokeWidth={1.5} />}
               />
             )}
           </div>
-        ) : layoutMode === 'grid' ? (
+        ) : !hasLoaded ? null : layoutMode === 'grid' ? (
           /* CARDS GRID VIEW */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity ${loading ? 'opacity-60' : ''}`}
+            aria-busy={loading || undefined}
+          >
             {companies.map((company) => {
               const techStack = company.technologies ?? [];
               const companyLabel = company.tradeName || company.legalName;
