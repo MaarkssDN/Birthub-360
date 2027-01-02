@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { InboundEmailReply } from '../../../shared/domain/replyTracking.js';
+import { isPlausibleEmail } from '../../email/emailAddress.js';
+import { normalizeMessageId } from './messageId.js';
 import type { ParsedInboundEmail, SenderAuthResults } from './rawEmailParser.js';
 
 /**
@@ -46,8 +48,11 @@ export interface BuildInboundPayloadOptions {
  * chave de idempotência determinística: hash do conteúdo estável da mensagem. Não é
  * criptograficamente relevante — é só dedup.
  */
-function fallbackMessageId(parsed: ParsedInboundEmail): string {
+function fallbackMessageId(parsed: ParsedInboundEmail, toEmail: string): string {
   const material = [
+    // Caixa de destino entra no hash: a mesma mensagem entregue a duas caixas da
+    // mesma organização não pode colidir na chave de idempotência.
+    toEmail.toLowerCase(),
     parsed.from?.email ?? '',
     parsed.subject,
     parsed.date?.toISOString() ?? '',
@@ -69,13 +74,15 @@ export function buildInboundEmailPayload(
   const fromEmail = parsed.from?.email?.trim();
   const organizationId = options.organizationId?.trim();
   const toEmail = options.toEmail?.trim();
-  if (!organizationId || !toEmail || !fromEmail) return null;
+  if (!organizationId || !isPlausibleEmail(toEmail) || !isPlausibleEmail(fromEmail)) return null;
 
   return {
     organizationId,
     providerMessageId:
-      options.providerMessageId?.trim() || parsed.messageId || fallbackMessageId(parsed),
-    inReplyTo: parsed.inReplyTo,
+      normalizeMessageId(options.providerMessageId) ??
+      normalizeMessageId(parsed.messageId) ??
+      fallbackMessageId(parsed, toEmail),
+    inReplyTo: normalizeMessageId(parsed.inReplyTo),
     fromEmail,
     toEmail,
     subject: parsed.subject || null,

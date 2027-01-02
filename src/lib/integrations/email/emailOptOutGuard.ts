@@ -1,6 +1,7 @@
-import { logger } from '../../logger.js';
 import type { OptOutRepository } from '../../../shared/domain/optOut.js';
 import { isOptedOut } from '../../../shared/services/optOutService.js';
+import { isPlausibleEmail } from '../../email/emailAddress.js';
+import { logger } from '../../logger.js';
 
 /**
  * Guarda de opt-out na porta de envio de e-mail (Ícaro 55, F2 do inventário).
@@ -10,9 +11,11 @@ import { isOptedOut } from '../../../shared/services/optOutService.js';
  * (`sendEmail` legado + registro outbound F1) não consultava nada antes de disparar — um
  * descadastro registrado não bloqueava um envio comercial direto.
  *
- * Esta fatia é a guarda reutilizável, sintética e SEM fiação em produção: nenhum chamador
- * real passa por aqui ainda (ligar no mailer/cadência é lote próprio com G4). O transporte
- * é injetado — em teste, provedor falso; nenhum envio real acontece neste módulo.
+ * Fiação: automação "Notificar equipe" (canal e-mail) passa por aqui — `to` vem de
+ * template do evento e pode ser o titular. Cadência/cold e-mail/IA já consultam
+ * `isOptOut`/`checkOptOutStatus` nos próprios chamadores (guarda equivalente provada);
+ * transacionais (auth/booking/DSR/convite) ficam fora por desenho. O transporte é
+ * injetado — em teste, provedor falso; nenhum envio real acontece neste módulo.
  *
  * Fail-closed: se a consulta de opt-out falhar, o envio NÃO acontece
  * (`blocked_check_failed`) — opt-out é a trava mais forte do domínio, e enviar sem saber
@@ -45,7 +48,10 @@ export async function sendEmailWithOptOutGuard<T>(
 ): Promise<GuardedEmailSendOutcome<T>> {
   const organizationId = input.organizationId?.trim();
   const toEmail = input.toEmail?.trim();
-  if (!organizationId || !toEmail) return { status: 'invalid' };
+  // Destinatario unico e plausivel, fail-closed: lista ("a@x, b@y") ou display-name
+  // ("Lead <lead@x>") nao casaria com o opt-out na consulta, mas o transporte
+  // entregaria a todos - contorno da guarda (G4 PR #1491, item B1).
+  if (!organizationId || !toEmail || !isPlausibleEmail(toEmail)) return { status: 'invalid' };
 
   const repo =
     deps.optOutRepo ??

@@ -67,4 +67,29 @@ describe('buildMeetingInviteEmail', () => {
 
     expect(invite.subject).toBe('Convite: Reunião comercial — Empresa Exemplo');
   });
+
+  it('descarta attendee/organizer invalidos ou com CRLF (injecao no ICS)', () => {
+    const invite = buildMeetingInviteEmail({
+      ...baseInput,
+      organizerEmail: 'sdr@empresa.com\r\nX-Injetado: 1',
+      attendeeEmails: ['lead@empresa.com', 'mal\r\nBEGIN:VEVENT', 'sem-arroba', ''],
+    });
+    expect(invite.icalEvent.content).not.toContain('ORGANIZER');
+    expect(invite.icalEvent.content).not.toContain('X-Injetado');
+    expect(invite.icalEvent.content.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+    expect(invite.icalEvent.content).toContain('mailto:lead@empresa.com');
+  });
+
+  it('meetUrl nao-http(s) nao vira link nem LOCATION', () => {
+    const invite = buildMeetingInviteEmail({ ...baseInput, meetUrl: 'javascript:alert(1)' });
+    expect(invite.html).not.toContain('javascript:');
+    expect(invite.text).toContain('Link do Google Meet será enviado em breve.');
+    expect(invite.icalEvent.content).toContain('LOCATION:Google Meet');
+  });
+
+  it('titulo com CRLF vira assunto de uma linha so', () => {
+    const invite = buildMeetingInviteEmail({ ...baseInput, title: 'Oi\r\nBcc: x@y.com' });
+    expect(invite.subject).toBe('Convite: Oi Bcc: x@y.com');
+    expect(invite.subject).not.toMatch(/[\r\n]/);
+  });
 });
