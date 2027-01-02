@@ -1,10 +1,10 @@
 import { Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { cn } from '@/lib/utils';
 import {
   buildOnboardingStorageKey,
   type OnboardingChecklistStep,
 } from '@/features/onboarding/ui/Checklist';
+import { cn } from '@/lib/utils';
 
 export interface OnboardingChecklistV2Props {
   tenantId: string;
@@ -59,10 +59,17 @@ export function OnboardingChecklistV2({
     );
   }, []);
 
+  // Só IDs presentes nos passos atuais contam: IDs antigos no localStorage
+  // (passo removido/renomeado, troca de papel) não podem passar de 100%.
+  const completedCount = useMemo(
+    () => steps.filter((step) => completedIds.includes(step.id)).length,
+    [steps, completedIds],
+  );
+
   const progress = useMemo(() => {
     if (steps.length === 0) return 0;
-    return Math.round((completedIds.length / steps.length) * 100);
-  }, [completedIds.length, steps.length]);
+    return Math.round((completedCount / steps.length) * 100);
+  }, [completedCount, steps.length]);
 
   return (
     <section
@@ -78,7 +85,7 @@ export function OnboardingChecklistV2({
           {title}
         </h3>
         <span className="font-mono text-xs text-muted-foreground">
-          {completedIds.length}/{steps.length}
+          {completedCount}/{steps.length}
         </span>
       </div>
 
