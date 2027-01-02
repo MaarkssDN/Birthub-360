@@ -26,6 +26,7 @@ import { CommercialIntelligenceUseCases } from '../application/CommercialIntelli
 const redisStore = vi.hoisted(() => new Map<string, string>());
 const cacheConnectionMock = vi.hoisted(() => ({
   get: vi.fn(async (key: string) => (redisStore.has(key) ? redisStore.get(key)! : null)),
+  del: vi.fn(async (key: string) => (redisStore.delete(key) ? 1 : 0)),
   setex: vi.fn(async (key: string, _ttl: number, value: string) => {
     redisStore.set(key, value);
     return 'OK';
@@ -131,6 +132,22 @@ describe('reportCache.buildReportCacheKey', () => {
     // owner com caractere separador não pode colidir com outro filtro
     expect(buildReportCacheKey('performance', 'org-a', { month: PERIOD, owner: 'a|b' })).not.toBe(
       buildReportCacheKey('performance', 'org-a', { month: PERIOD, owner: 'a', product: 'b' }),
+    );
+  });
+
+  it('rejeita segmento com separador/glob que colidiria entre tenants', () => {
+    expect(() => buildReportCacheKey('a:b', 'org-c', FILTER)).toThrow(/segmento report/);
+    expect(() => buildReportCacheKey('performance', 'b:c', FILTER)).toThrow(
+      /segmento organizationId/,
+    );
+    expect(() => buildReportCacheKey('performance', '*', FILTER)).toThrow(
+      /segmento organizationId/,
+    );
+    expect(() => buildReportCacheKey('executive-export', 'org-a', FILTER, 'csv:x')).toThrow(
+      /segmento extra/,
+    );
+    expect(() => buildReportCacheKey('performance', '', FILTER)).toThrow(
+      /segmento organizationId/,
     );
   });
 

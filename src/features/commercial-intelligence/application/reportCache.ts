@@ -61,12 +61,27 @@ function filterSegment(filter: CommercialIntelligenceFilter | undefined): string
  * Chave de cache de um relatório: `ci:report:<relatório>:<organizationId>:<filtro>[:extra]`.
  * `organizationId` é sempre o segundo segmento — discriminador de tenant obrigatório.
  */
+const SAFE_KEY_SEGMENT = /^[A-Za-z0-9._-]+$/;
+
 export function buildReportCacheKey(
   report: string,
   organizationId: string,
   filter?: CommercialIntelligenceFilter,
   extra?: string,
 ): string {
+  // Segmentos com ':' colidiriam entre relatórios/tenants (report 'a:b' +
+  // org 'c' == report 'a' + org 'b:c'); metacaractere de glob escaparia de
+  // qualquer invalidação por padrão. IDs/nomes reais são seguros — rejeitar
+  // é fail-closed, nunca normalizar em silêncio.
+  for (const [name, value] of [
+    ['report', report],
+    ['organizationId', organizationId],
+    ...(extra !== undefined ? [['extra', extra] as const] : []),
+  ] as const) {
+    if (!value || !SAFE_KEY_SEGMENT.test(value)) {
+      throw new Error(`[reportCache] segmento ${name} inválido para chave de cache.`);
+    }
+  }
   const base = `${KEY_PREFIX}${report}:${organizationId}:${filterSegment(filter)}`;
   return extra ? `${base}:${extra}` : base;
 }
@@ -81,7 +96,13 @@ export async function getCachedReport<T>(key: string): Promise<T | null> {
   try {
     const raw = await cacheConnection.get(key);
     if (raw === null) return null;
-    return JSON.parse(raw) as T;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      // Entrada corrompida: expulsa em vez de servir miss até o TTL expirar.
+      await cacheConnection.del(key).catch(() => undefined);
+      return null;
+    }
   } catch {
     return null;
   }
