@@ -14,13 +14,13 @@ import { assertPiiExternalConsent } from '../services/guardrails.service.js';
 export const proposalTool = tool(
   async ({
     leadId,
-    organizationId: explicitOrgId,
+
     tipo,
     duracao,
     doresDiagnosticadas,
     modulosPropostos,
   }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -102,17 +102,15 @@ export const proposalTool = tool(
   {
     name: 'generate_proposal',
     description: `Gera proposta comercial executiva estruturada para um deal usando ProposalAiService e os dados reais do CRM.
-    
+
     Parâmetros:
     - leadId: ID do lead
     - tipo: Tipo de proposta (Mensal, Anual, Personalizado)
     - duracao: Duração em meses
     - doresDiagnosticadas: Lista de dores identificadas (opcional)
-    - modulosPropostos: Lista de módulos/produtos propostos (opcional)
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - modulosPropostos: Lista de módulos/produtos propostos (opcional)`,
     schema: z.object({
       leadId: z.string().describe('ID do lead'),
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       tipo: z.string().optional().describe('Tipo de proposta'),
       duracao: z.number().optional().describe('Duração em meses'),
       doresDiagnosticadas: z.array(z.string()).optional().describe('Dores diagnosticadas'),
@@ -126,8 +124,11 @@ export const proposalTool = tool(
  * Analisa concorrentes reais do segmento via IA e battlecards da organização.
  */
 export const competitorAnalysisTool = tool(
-  async ({ segmento, descricaoEmpresa, organizacaoId: explicitOrgId }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ segmento, descricaoEmpresa }) => {
+    const organizationId = getTenantId();
+    if (!organizationId) {
+      return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
+    }
 
     try {
       logger.info({ segmento, organizationId }, '[CompetitorAnalysisTool] Analisando concorrência');
@@ -137,7 +138,7 @@ export const competitorAnalysisTool = tool(
         responseScript: string;
         keyDifferentiator: string;
       }> = [];
-      if (organizationId) {
+      {
         battlecards = await prisma.objectionMatrixItem.findMany({
           where: {
             organizationId,
@@ -157,9 +158,7 @@ export const competitorAnalysisTool = tool(
 
       let analiseIa: string | null = null;
       try {
-        if (organizationId) {
-          await assertPiiExternalConsent(organizationId);
-        }
+        await assertPiiExternalConsent(organizationId);
         analiseIa = await analyzeCompetitors(
           `Segmento: ${segmento}. ${descricaoEmpresa ? `Contexto adicional: ${descricaoEmpresa}` : ''}`,
         );
@@ -188,15 +187,13 @@ export const competitorAnalysisTool = tool(
   {
     name: 'competitor_analysis',
     description: `Analisa concorrentes reais de um segmento e consulta os diferenciais competitivos cadastrados no Playbook da organização.
-    
+
     Parâmetros:
     - segmento: Segmento de mercado
-    - descricaoEmpresa: Descrição opcional da empresa ou cenário competitivo
-    - organizacaoId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - descricaoEmpresa: Descrição opcional da empresa ou cenário competitivo`,
     schema: z.object({
       segmento: z.string().describe('Segmento de mercado'),
       descricaoEmpresa: z.string().optional().describe('Descrição adicional da empresa ou produto'),
-      organizacaoId: z.string().optional().describe('ID da organização (opcional)'),
     }),
   },
 );
@@ -206,8 +203,8 @@ export const competitorAnalysisTool = tool(
  * Identifica oportunidades reais de expansão com clientes ganhos no CRM.
  */
 export const crossSellTool = tool(
-  async ({ organizationId: explicitOrgId, clienteId }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ clienteId }) => {
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -262,12 +259,10 @@ export const crossSellTool = tool(
   {
     name: 'cross_sell_analysis',
     description: `Identifica oportunidades reais de cross-sell/up-sell na base de negócios ganhos (status Negocios_Ganhos).
-    
+
     Parâmetros:
-    - clienteId: ID específico do lead ou empresa (opcional)
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - clienteId: ID específico do lead ou empresa (opcional)`,
     schema: z.object({
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       clienteId: z.string().optional().describe('ID específico do cliente/lead (opcional)'),
     }),
   },
@@ -278,8 +273,8 @@ export const crossSellTool = tool(
  * Identifica negociações ou clientes sem interação recente.
  */
 export const churnAnalysisTool = tool(
-  async ({ organizationId: explicitOrgId, diasInatividadeMinimo }) => {
-    const organizationId = getTenantId() || explicitOrgId;
+  async ({ diasInatividadeMinimo }) => {
+    const organizationId = getTenantId();
     if (!organizationId) {
       return JSON.stringify({ success: false, erro: 'Contexto de organização ausente' }, null, 2);
     }
@@ -353,12 +348,10 @@ export const churnAnalysisTool = tool(
   {
     name: 'churn_analysis',
     description: `Identifica negociações e clientes em risco de churn ou estagnação com base em dias sem interação e CopilotoDealHealthSnapshot.
-    
+
     Parâmetros:
-    - diasInatividadeMinimo: Dias mínimos sem interação (padrão: 14)
-    - organizationId: (opcional, resolvido automaticamente do contexto do tenant)`,
+    - diasInatividadeMinimo: Dias mínimos sem interação (padrão: 14)`,
     schema: z.object({
-      organizationId: z.string().optional().describe('ID da organização (opcional)'),
       diasInatividadeMinimo: z
         .number()
         .optional()

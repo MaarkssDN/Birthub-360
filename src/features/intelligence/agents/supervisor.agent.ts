@@ -179,7 +179,16 @@ export class SwarmOrchestrator {
     const { commercialAgentV3Orchestrator } = await import(
       '../commercial-v3/services/commercialAgentV3Orchestrator.service.js'
     );
-    const orgId = options?.organizationId || getTenantId() || 'org_default';
+    // Tenant autenticado (contexto) vence qualquer opção do chamador; divergência é
+    // rejeitada e ausência total falha fechado — nunca despacha para tenant inventado.
+    const contextOrgId = getTenantId();
+    if (contextOrgId && options?.organizationId && options.organizationId !== contextOrgId) {
+      throw new Error('organizationId divergente do tenant autenticado');
+    }
+    const orgId = contextOrgId || options?.organizationId;
+    if (!orgId) {
+      throw new Error('Contexto de organização ausente');
+    }
     assertPiiExternalConsent(orgId);
 
     return commercialAgentV3Orchestrator.dispatchMission({

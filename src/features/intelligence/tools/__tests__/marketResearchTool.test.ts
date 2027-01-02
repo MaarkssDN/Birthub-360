@@ -35,7 +35,7 @@ describe('marketResearchTool', () => {
       json: async () => mockResponse,
     } as Response);
 
-    const result = await marketResearchTool.invoke({ query: 'Loggi tecnologia logística' });
+    const result = await requestContext.run({ tenantId: 'org-teste' }, () => marketResearchTool.invoke({ query: 'Loggi tecnologia logística' }));
 
     expect(fetchSpy).toHaveBeenCalledWith('https://api.tavily.com/search', expect.anything());
     expect(result).toContain('Tavily Search Intelligence');
@@ -57,7 +57,7 @@ describe('marketResearchTool', () => {
       text: async () => mockHtml,
     } as Response);
 
-    const result = await marketResearchTool.invoke({ query: 'FedEx Brasil' });
+    const result = await requestContext.run({ tenantId: 'org-teste' }, () => marketResearchTool.invoke({ query: 'FedEx Brasil' }));
 
     expect(fetchSpy).toHaveBeenCalledWith(
       expect.stringContaining('duckduckgo.com'),
@@ -74,7 +74,7 @@ describe('marketResearchTool', () => {
       text: async () => '<html><body>Sem resultados</body></html>',
     } as Response);
 
-    const result = await marketResearchTool.invoke({ query: 'termo_super_estranho_123456' });
+    const result = await requestContext.run({ tenantId: 'org-teste' }, () => marketResearchTool.invoke({ query: 'termo_super_estranho_123456' }));
     expect(result).toContain('não retornou fontes indexadas no momento');
   });
 
@@ -108,7 +108,9 @@ describe('marketResearchTool', () => {
       json: async () => mockResponse,
     } as Response);
 
-    const result = (await marketResearchTool.invoke({ query: 'empresa concorrente' })) as string;
+    const result = (await requestContext.run({ tenantId: 'org-teste' }, () =>
+      marketResearchTool.invoke({ query: 'empresa concorrente' }),
+    )) as string;
 
     expect(result).toContain('<untrusted_external_content>');
     expect(result).toContain('</untrusted_external_content>');
@@ -172,17 +174,18 @@ describe('marketResearchTool', () => {
       );
     });
 
-    it('não consulta o cache quando não há tenant no contexto', async () => {
+    it('sem tenant falha fechado: nem cache nem busca externa paga', async () => {
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
         ok: true,
         text: async () => '<html>vazio</html>',
       } as Response);
 
-      await marketResearchTool.invoke({ query: 'sem tenant' });
+      const result = await marketResearchTool.invoke({ query: 'sem tenant' });
 
+      expect(String(result)).toContain('Contexto de organização ausente');
       expect(semanticCache.get).not.toHaveBeenCalled();
       expect(semanticCache.set).not.toHaveBeenCalled();
-      expect(fetchSpy).toHaveBeenCalled();
+      expect(fetchSpy).not.toHaveBeenCalled();
     });
   });
 });
