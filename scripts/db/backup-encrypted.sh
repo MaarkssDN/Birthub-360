@@ -152,14 +152,23 @@ SIZE_BYTES=$(stat -c %s "$FINAL_FILE" 2>/dev/null || stat -f %z "$FINAL_FILE")
 SHA256=$(sha256sum "$FINAL_FILE" | awk '{print $1}')
 [[ "$SIZE_BYTES" -gt 0 ]] || die "arquivo final vazio após move."
 
+# Sidecar de checksum persistido ao lado do artefato (formato sha256sum -c).
+# Sem ele, o SHA impresso no log se perde e o restore nao tem o que conferir.
+SIDECAR_FILE="$FINAL_FILE.sha256"
+printf '%s  %s\n' "$SHA256" "$(basename "$FINAL_FILE")" > "$SIDECAR_FILE" \
+  || die "nao foi possivel gravar o sidecar $SIDECAR_FILE."
+(cd "$BACKUP_DEST_DIR" && sha256sum -c "$(basename "$SIDECAR_FILE")" >/dev/null) \
+  || die "sidecar $SIDECAR_FILE nao confere com o artefato gerado."
+
 echo "[backup-encrypted] Backup real gerado e verificado:"
 echo "  arquivo : $FINAL_FILE"
 echo "  tamanho : $SIZE_BYTES bytes"
 echo "  sha256  : $SHA256"
+echo "  sidecar : $SIDECAR_FILE"
 
 # Retenção local configurável.
 if [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] && [[ "$RETENTION_DAYS" -gt 0 ]]; then
-  PURGED=$(find "$BACKUP_DEST_DIR" -maxdepth 1 -name 'birthhub_backup_*.sql.gz.enc' -type f -mtime +"$RETENTION_DAYS" -print -delete | wc -l)
+  PURGED=$(find "$BACKUP_DEST_DIR" -maxdepth 1 \( -name 'birthhub_backup_*.sql.gz.enc' -o -name 'birthhub_backup_*.sql.gz.enc.sha256' \) -type f -mtime +"$RETENTION_DAYS" -print -delete | wc -l)
   echo "[backup-encrypted] Retenção: ${RETENTION_DAYS}d — $PURGED arquivo(s) antigo(s) removido(s)."
 fi
 
@@ -168,7 +177,7 @@ if [[ -n "${BACKUP_SCP_TARGET:-}" ]]; then
   command -v scp >/dev/null 2>&1 || die "BACKUP_SCP_TARGET definido mas scp não encontrado no PATH."
   TARGET_DIR="${BACKUP_SCP_TARGET%/}"
   echo "[backup-encrypted] Enviando cópia remota para $TARGET_DIR ..."
-  scp -q "$FINAL_FILE" "$TARGET_DIR/" || die "scp para $TARGET_DIR falhou. Backup local existe mas a cópia remota não foi confirmada."
+  scp -q "$FINAL_FILE" "$SIDECAR_FILE" "$TARGET_DIR/" || die "scp para $TARGET_DIR falhou. Backup local existe mas a cópia remota não foi confirmada."
   echo "[backup-encrypted] Cópia remota confirmada em $TARGET_DIR/$(basename "$FINAL_FILE")"
 fi
 
