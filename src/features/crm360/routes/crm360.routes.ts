@@ -11,6 +11,7 @@ import {
   moveCrmRecordSchema,
 } from '../crm360.schema.js';
 import type { Crm360Controller } from '../presentation/Crm360Controller.js';
+import { crm360ParityRoutes } from './crm360Parity.routes.js';
 
 const router = Router();
 const managementRoles = requireRole(['ADMIN', 'GESTOR']);
@@ -111,5 +112,10 @@ router.post('/documents/:id/request-signature', writeRoles, (req, res, next) => 
     .resolve<Crm360Controller>('Crm360Controller')
     .requestDocumentSignature(req, res, next);
 });
+
+// N81 paridade mobile: as 6 rotas que faltavam ao CRM360_PARITY_ENDPOINT_MAP
+// (leadDetail, leadTimeline, dealsPipeline, activitiesFeed,
+// customerHealthScore, omnichannelInbox) — ver crm360Parity.routes.ts.
+router.use(crm360ParityRoutes);
 
 export const crm360Routes = router;
