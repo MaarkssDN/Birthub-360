@@ -1,8 +1,16 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 // não registra os matchers do jest-dom globalmente — importa aqui pra não depender de config
 // (mesmo padrão de tests/unit/features/companies/components/CompanyForm.test.tsx).
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor, cleanup, within, configure } from '@testing-library/react';
+import {
+  cleanup,
+  configure,
+  getConfig,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../../../mocks/server';
@@ -44,7 +52,12 @@ function mockAllIntegrationEndpoints() {
 // também precisa subir junto (padrão do vitest é 5000ms) — senão o teste inteiro estoura antes do
 // `asyncUtilTimeout` interno do findByText/waitFor ter chance de valer alguma coisa.
 const TEST_TIMEOUT_MS = 20_000;
+const previousAsyncUtilTimeout = getConfig().asyncUtilTimeout;
 configure({ asyncUtilTimeout: 8_000 });
+
+afterAll(() => {
+  configure({ asyncUtilTimeout: previousAsyncUtilTimeout });
+});
 
 beforeEach(() => {
   cleanup();

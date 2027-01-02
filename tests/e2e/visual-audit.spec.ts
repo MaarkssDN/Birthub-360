@@ -1,6 +1,9 @@
-import { test, expect } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from '@playwright/test';
 
-const BASE_URL = 'http://localhost:3024';
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3024';
+const AUDIT_OUTPUT_DIR = path.resolve(process.cwd(), 'visual-audit');
 
 const ROUTES = [
   { path: '/', name: 'Welcome Screen', public: true },
@@ -57,9 +60,8 @@ const ROUTES = [
 ];
 
 test.describe('Visual Audit', () => {
-  test.beforeEach(async ({ page }) => {
-    // Wait for fonts to load
-    await page.waitForLoadState('networkidle');
+  test.beforeAll(() => {
+    fs.mkdirSync(AUDIT_OUTPUT_DIR, { recursive: true });
   });
 
   ROUTES.forEach((route) => {
@@ -67,15 +69,24 @@ test.describe('Visual Audit', () => {
       const url = `${BASE_URL}${route.path}`;
 
       try {
-        await page.goto(url, { waitUntil: 'networkidle', timeout: 30000 });
-
-        // Wait for page to be ready
-        await page.waitForTimeout(2000);
+        // Não usar waitUntil: 'networkidle' — EventSource /api/notifications/stream mantém
+        // a conexão aberta nas rotas autenticadas e causa timeout intermitente.
+        await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+        await page
+          .evaluate(async () => {
+            if ('fonts' in document) {
+              await document.fonts.ready;
+            }
+            await new Promise<void>((resolve) => {
+              requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+            });
+          })
+          .catch(() => {});
 
         // Take full page screenshot
         const safeName = route.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
         await page.screenshot({
-          path: `C:\\Github\\Birthub-360\\visual-audit\\${safeName}.png`,
+          path: path.join(AUDIT_OUTPUT_DIR, `${safeName}.png`),
           fullPage: true,
         });
 
@@ -99,32 +110,21 @@ test.describe('Visual Audit', () => {
           accessible: !!accessibilityTree,
         };
 
-        // Save metadata to JSON
-        const fs = await import('fs');
-        const path = await import('path');
-        const metadataPath = path.join(
-          'C:\\Github\\Birthub-360\\visual-audit',
-          `${safeName}-metadata.json`
-        );
+        const metadataPath = path.join(AUDIT_OUTPUT_DIR, `${safeName}-metadata.json`);
         fs.writeFileSync(metadataPath, JSON.stringify(metadata, null, 2));
 
         console.log(`✓ Captured: ${route.name}`);
       } catch (error) {
-        console.error(`✗ Failed: ${route.name}`, error.message);
-        // Save error metadata
-        const fs = await import('fs');
-        const path = await import('path');
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`✗ Failed: ${route.name}`, message);
         const safeName = route.name.toLowerCase().replace(/[^a-z0-9]/g, '-');
         const errorMetadata = {
           route: route.path,
           name: route.name,
-          error: error.message,
+          error: message,
           timestamp: new Date().toISOString(),
         };
-        const errorPath = path.join(
-          'C:\\Github\\Birthub-360\\visual-audit',
-          `${safeName}-error.json`
-        );
+        const errorPath = path.join(AUDIT_OUTPUT_DIR, `${safeName}-error.json`);
         fs.writeFileSync(errorPath, JSON.stringify(errorMetadata, null, 2));
       }
     });

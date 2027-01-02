@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   agentRuntimeOrchestrator,
   ExecutionTimeoutException,
@@ -34,8 +34,9 @@ describe('AgentRuntimeOrchestrator — Governança Integrada em Runtime', () => 
   });
 
   it('interrompe e lança erro quando o tempo limite de execução é violado', async () => {
-    await expect(
-      agentRuntimeOrchestrator.execute({
+    vi.useFakeTimers();
+    try {
+      const promise = agentRuntimeOrchestrator.execute({
         agentRole: 'closer',
         tenantId: 'tenant-test',
         mission: 'Negociar proposta complexa',
@@ -45,8 +46,13 @@ describe('AgentRuntimeOrchestrator — Governança Integrada em Runtime', () => 
           await new Promise((resolve) => setTimeout(resolve, 150));
           return { result: 'nao-deve-chegar' };
         },
-      }),
-    ).rejects.toThrow(ExecutionTimeoutException);
+      });
+      const assertion = expect(promise).rejects.toThrow(ExecutionTimeoutException);
+      await vi.advanceTimersByTimeAsync(20);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('interrompe e lança erro quando o limite de tokens da missão é violado', async () => {

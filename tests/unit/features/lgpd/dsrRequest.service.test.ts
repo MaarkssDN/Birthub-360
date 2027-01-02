@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mockContactFindFirst = vi.fn();
 const mockDsrCreate = vi.fn();
@@ -65,12 +65,22 @@ function sha256(v: string): string {
 }
 
 describe('dsrRequest.service', () => {
+  const prevLandingOrgId = process.env.LANDING_LEAD_ORGANIZATION_ID;
+  const prevPublicBaseUrl = process.env.PUBLIC_BASE_URL;
+
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.LANDING_LEAD_ORGANIZATION_ID = 'org-dsr-1';
     process.env.PUBLIC_BASE_URL = 'https://birthhub360.test/';
     mockAuditCreate.mockResolvedValue({});
     mockSendEmail.mockResolvedValue({});
+  });
+
+  afterEach(() => {
+    if (prevLandingOrgId === undefined) delete process.env.LANDING_LEAD_ORGANIZATION_ID;
+    else process.env.LANDING_LEAD_ORGANIZATION_ID = prevLandingOrgId;
+    if (prevPublicBaseUrl === undefined) delete process.env.PUBLIC_BASE_URL;
+    else process.env.PUBLIC_BASE_URL = prevPublicBaseUrl;
   });
 
   it('lança DsrUnavailableError quando LANDING_LEAD_ORGANIZATION_ID está ausente', async () => {

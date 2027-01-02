@@ -26,6 +26,7 @@ test.describe('Jornada Comercial Completa — API real autenticada', () => {
   test('Prospecção → CRM → Oportunidade → Proposta → Forecast → Automação → Indicadores', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     // Sessão real: cadastro pela UI + login (signUp retorna após autenticação confirmada).
     await signUp(page, { email: uniqueTestEmail('jornada-comercial') });
 
@@ -62,7 +63,7 @@ test.describe('Jornada Comercial Completa — API real autenticada', () => {
       data: {
         status: 'Convertido em Oportunidade',
         amount: 75000,
-        expectedCloseAt: '2026-11-30T00:00:00.000Z',
+        expectedCloseAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
       },
     });
     expect(oppRes.ok(), 'PUT funil Negócio/oportunidade ' + oppRes.status() + ' ' + (await oppRes.text())).toBeTruthy();

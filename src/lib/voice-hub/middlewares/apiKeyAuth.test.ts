@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response, NextFunction } from 'express';
 
 // Local, per-test-file override of the global ioredis mock (vitest.setup.ts) so the rate-limit
@@ -45,11 +45,21 @@ vi.mock('@/lib/prisma.js', () => ({
 import { authenticateApiKey } from '../services/apiKeyService.js';
 import { attachAuthIfPresent, getAuthUser } from './index.js';
 
+const ORIGINAL_JWT_SECRET = process.env.JWT_SECRET;
+const ORIGINAL_REFRESH_TOKEN_SECRET = process.env.REFRESH_TOKEN_SECRET;
+
 beforeEach(() => {
   process.env.JWT_SECRET = 'test-jwt-secret-for-voice-hub-auth-tokens-123';
   process.env.REFRESH_TOKEN_SECRET = 'test-refresh-secret-for-voice-hub-456';
   vi.clearAllMocks();
   redisState.counts.clear();
+});
+
+afterEach(() => {
+  if (ORIGINAL_JWT_SECRET === undefined) delete process.env.JWT_SECRET;
+  else process.env.JWT_SECRET = ORIGINAL_JWT_SECRET;
+  if (ORIGINAL_REFRESH_TOKEN_SECRET === undefined) delete process.env.REFRESH_TOKEN_SECRET;
+  else process.env.REFRESH_TOKEN_SECRET = ORIGINAL_REFRESH_TOKEN_SECRET;
 });
 
 function makeReq(overrides: Partial<Request> = {}): Request {

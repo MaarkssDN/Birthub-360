@@ -75,28 +75,32 @@ test.describe('Onda 4 mobile sweep', () => {
           });
           await waitForAppReady(page);
 
-          // Dá um tempo adequado para componentes lazy que calculam layout/renderizam após o primeiro paint.
-          await page.waitForTimeout(800);
+          // Aguarda fontes e 2 frames de layout para componentes lazy assentarem sem sleep fixo.
+          await page
+            .evaluate(async () => {
+              if ('fonts' in document) {
+                await document.fonts.ready;
+              }
+              await new Promise<void>((resolve) => {
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+              });
+            })
+            .catch(() => {});
 
-          const dimensions = await page
-            .evaluate(() => {
+          const readDimensions = () =>
+            page.evaluate(() => {
               const documentElement = document.documentElement;
               const body = document.body;
               return {
                 clientWidth: documentElement.clientWidth,
                 scrollWidth: Math.max(documentElement.scrollWidth, body.scrollWidth),
               };
-            })
-            .catch(async () => {
-              await page.waitForTimeout(300);
-              return page.evaluate(() => ({
-                clientWidth: document.documentElement.clientWidth,
-                scrollWidth: Math.max(
-                  document.documentElement.scrollWidth,
-                  document.body.scrollWidth,
-                ),
-              }));
             });
+
+          const dimensions = await readDimensions().catch(async () => {
+            await page.waitForLoadState('domcontentloaded');
+            return readDimensions();
+          });
           const overflowPx = dimensions.scrollWidth - dimensions.clientWidth;
 
           if (overflowPx > 4) {
