@@ -28,11 +28,37 @@ function normalizePath(rawUrl: string): string {
   return trimmed.toLowerCase();
 }
 
-/** Retorna true (bloqueia acesso) para `true`, `'true'` ou `1`; demais valores liberam o caminho normal. */
+/**
+ * FIX-AUTH-154 (C08/B-03, Nera 96): só a forma canônica de "sem troca
+ * obrigatória" libera a API. Antes, apenas `true`/`'true'`/`1` bloqueavam:
+ * a mesma flag registrada/desserializada como `'TRUE'`, `' true '`, `'1'`,
+ * `2`, `[]` ou `{}` liberava o caminho normal com a senha temporária —
+ * fail-open divergente do contrato declarado no teste ("só falsy real
+ * libera") e da semântica fail-closed das FIX-AUTH-57/73 (lockout).
+ * Liberam somente `false`, `null`/`undefined` (usuário legado sem a
+ * propriedade) e as serializações canônicas de falso `0`/`'0'`/`'false'`
+ * (caixa/espaços normalizados); qualquer outro valor é troca obrigatória
+ * registrada fora da forma e bloqueia até a troca real limpar a flag.
+ */
 export function isPasswordChangeRequired(mustChangePassword: unknown): boolean {
-  return mustChangePassword === true || mustChangePassword === 'true' || mustChangePassword === 1;
+  if (
+    mustChangePassword === false ||
+    mustChangePassword === null ||
+    mustChangePassword === undefined ||
+    mustChangePassword === 0
+  ) {
+    return false;
+  }
+  if (typeof mustChangePassword === 'string') {
+    const normalized = mustChangePassword.trim().toLowerCase();
+    return normalized !== 'false' && normalized !== '0';
+  }
+  return true;
 }
 
-export function isAllowedWhilePasswordChangeRequired(rawUrl: string): boolean {
+export function isAllowedWhilePasswordChangeRequired(rawUrl: unknown): boolean {
+  // FIX-AUTH-154: URL fora da forma string lançava TypeError no gate
+  // (500 em vez da negação) — malformado nunca está na allowlist.
+  if (typeof rawUrl !== 'string') return false;
   return ALLOWED_WHILE_PASSWORD_CHANGE_REQUIRED.has(normalizePath(rawUrl));
 }
