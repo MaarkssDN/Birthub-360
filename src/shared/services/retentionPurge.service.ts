@@ -26,6 +26,11 @@ export interface PurgeOptions {
   batchSize?: number;
   sleepBetweenBatchesMs?: number;
   now?: Date;
+  /**
+   * Fail-closed: conta os elegíveis por tabela/tenant sem apagar nada.
+   * O worker agendado nasce em dry-run (RETENTION_PURGE_DRY_RUN=true).
+   */
+  dryRun?: boolean;
 }
 
 /** Falha numa tabela de uma organização. `organizationId: null` = falha ao listar organizações. */
@@ -42,6 +47,13 @@ export interface PurgeResult {
   durationMs: number;
   /** Vazio quando o ciclo inteiro funcionou. O chamador deve tratar não vazio como falha. */
   failures: PurgeFailure[];
+  dryRun: boolean;
+  /** Elegíveis contados em dry-run (0 fora dele; nunca é contagem de apagados). */
+  eligible: {
+    aiLogs: number;
+    bitrixSyncLogs: number;
+    externalCrmSyncLogs: number;
+  };
   cutoffDates: {
     aiLog: Date;
     syncLog: Date;
@@ -54,6 +66,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface BatchProgress {
   deleted: number;
+  eligible: number;
   batches: number;
 }
 
@@ -64,6 +77,8 @@ interface TableBatchPurge {
   sleepMs: number;
   findIds: (where: ExpiredWhere, take: number) => Promise<Array<{ id: string }>>;
   deleteByIds: (where: DeleteWhere) => Promise<{ count: number }>;
+  countExpired: (where: ExpiredWhere) => Promise<number>;
+  dryRun: boolean;
   progress: BatchProgress;
 }
 
@@ -80,6 +95,13 @@ interface DeleteWhere {
 /** Apaga em lotes os registros de UMA organização mais antigos que `cutoff`. Lança em caso de erro. */
 async function purgeTableInBatches(params: TableBatchPurge): Promise<void> {
   const { organizationId, cutoff, batchSize, sleepMs, progress } = params;
+  if (params.dryRun) {
+    progress.eligible += await params.countExpired({
+      organizationId,
+      createdAt: { lt: cutoff },
+    });
+    return;
+  }
   for (;;) {
     const records = await params.findIds({ organizationId, createdAt: { lt: cutoff } }, batchSize);
     if (records.length === 0) return;
@@ -125,12 +147,33 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
     ...options.policy,
   };
 
+  // Fail-closed: prazo inválido (0, negativo, NaN, fracionário) geraria cutoff
+  // no futuro e apagaria registros dentro do prazo. Validar ANTES de qualquer
+  // consulta — nenhum DELETE pode depender de configuração não conferida.
+  for (const [field, days] of Object.entries(policy)) {
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      throw new Error(
+        `[retentionPurge] Política inválida: ${field}=${days} (esperado inteiro entre 1 e 3650 dias)`,
+      );
+    }
+  }
+  if (Number.isNaN(now.getTime())) {
+    throw new Error('[retentionPurge] Data de referência inválida');
+  }
+  if (!Number.isFinite(sleepMs) || sleepMs < 0) {
+    throw new Error('[retentionPurge] sleepBetweenBatchesMs inválido');
+  }
+  if (options.organizationId !== undefined && !options.organizationId.trim()) {
+    throw new Error('[retentionPurge] organizationId vazio');
+  }
+  const dryRun = options.dryRun ?? false;
+
   const aiCutoff = new Date(now.getTime() - policy.aiLogDays * DAY_MS);
   const syncCutoff = new Date(now.getTime() - policy.syncLogDays * DAY_MS);
 
-  const ai: BatchProgress = { deleted: 0, batches: 0 };
-  const bitrix: BatchProgress = { deleted: 0, batches: 0 };
-  const crm: BatchProgress = { deleted: 0, batches: 0 };
+  const ai: BatchProgress = { deleted: 0, eligible: 0, batches: 0 };
+  const bitrix: BatchProgress = { deleted: 0, eligible: 0, batches: 0 };
+  const crm: BatchProgress = { deleted: 0, eligible: 0, batches: 0 };
   const failures: PurgeFailure[] = [];
 
   let organizationIds: string[] = [];
@@ -163,6 +206,8 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
               findIds: (where, take) =>
                 prisma.aILog.findMany({ where, select: { id: true }, take }),
               deleteByIds: (where) => prisma.aILog.deleteMany({ where }),
+              countExpired: (where) => prisma.aILog.count({ where }),
+              dryRun,
             }),
         },
         {
@@ -177,6 +222,8 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
               findIds: (where, take) =>
                 prisma.bitrixSyncLog.findMany({ where, select: { id: true }, take }),
               deleteByIds: (where) => prisma.bitrixSyncLog.deleteMany({ where }),
+              countExpired: (where) => prisma.bitrixSyncLog.count({ where }),
+              dryRun,
             }),
         },
         {
@@ -191,6 +238,8 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
               findIds: (where, take) =>
                 prisma.externalCrmSyncLog.findMany({ where, select: { id: true }, take }),
               deleteByIds: (where) => prisma.externalCrmSyncLog.deleteMany({ where }),
+              countExpired: (where) => prisma.externalCrmSyncLog.count({ where }),
+              dryRun,
             }),
         },
       ];
@@ -215,6 +264,10 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
     durationMs,
     organizationId: options.organizationId ?? 'all',
     failures: failures.length,
+    dryRun,
+    eligibleAILogs: ai.eligible,
+    eligibleBitrixSyncLogs: bitrix.eligible,
+    eligibleExternalCrmSyncLogs: crm.eligible,
   };
 
   if (failures.length > 0) {
@@ -230,6 +283,12 @@ export async function executeRetentionPurge(options: PurgeOptions = {}): Promise
     batchesExecuted: summary.batchesExecuted,
     durationMs,
     failures,
+    dryRun,
+    eligible: {
+      aiLogs: ai.eligible,
+      bitrixSyncLogs: bitrix.eligible,
+      externalCrmSyncLogs: crm.eligible,
+    },
     cutoffDates: {
       aiLog: aiCutoff,
       syncLog: syncCutoff,

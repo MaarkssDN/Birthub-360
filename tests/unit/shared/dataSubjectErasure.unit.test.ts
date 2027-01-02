@@ -3,6 +3,7 @@ import {
   ANONYMIZED_CONTACT_NAME,
   ANONYMIZED_TRANSCRIPT_SEGMENT_TEXT,
   type ErasureResult,
+  extractOwnStorageKey,
   type ErasureTarget,
 } from '../../../src/shared/services/dataSubjectErasure.service';
 
@@ -34,11 +35,35 @@ describe('dataSubjectErasure — Contratos e Definições de Anonimização LGPD
       copilotoTranscriptSegmentsRedacted: 10,
       copilotoInsightsRedacted: 3,
       copilotoAudiosDeleted: 1,
+      emailMessagesMasked: 2,
+      leadsAnonymized: 1,
+      notesMasked: 3,
+      activitiesMasked: 2,
+      attachmentsMasked: 1,
+      attachmentBlobsDeleted: 1,
+      attachmentBlobsPendingDeletion: 0,
+      voiceRecordingsDeleted: 1,
+      voiceRecordingsPendingProviderDeletion: 1,
       alreadyAnonymized: false,
     };
 
     expect(result.alreadyAnonymized).toBe(false);
     expect(result.whatsAppMessagesMasked).toBe(4);
     expect(result.copilotoAudiosDeleted).toBe(1);
+  });
+
+  it('extractOwnStorageKey só aceita prefixos do storage próprio', () => {
+    expect(
+      extractOwnStorageKey('https://storage.local/recordings/abc.opus', 'org-1'),
+    ).toBe('recordings/abc.opus');
+    expect(
+      extractOwnStorageKey('https://storage.local/copiloto-ia/org-1/a.ogg', 'org-1'),
+    ).toBe('copiloto-ia/org-1/a.ogg');
+    // Outro tenant e provedor externo nunca viram chave apagável.
+    expect(
+      extractOwnStorageKey('https://storage.local/copiloto-ia/org-2/a.ogg', 'org-1'),
+    ).toBeNull();
+    expect(extractOwnStorageKey('https://api.bland.ai/rec/123.mp3', 'org-1')).toBeNull();
+    expect(extractOwnStorageKey('não-é-url', 'org-1')).toBeNull();
   });
 });

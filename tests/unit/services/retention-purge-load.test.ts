@@ -23,14 +23,17 @@ vi.mock('@/lib/prisma', () => ({
     aILog: {
       findMany: aiLogFindManyMock,
       deleteMany: aiLogDeleteManyMock,
+      count: vi.fn(async () => 7),
     },
     bitrixSyncLog: {
       findMany: bitrixFindManyMock,
       deleteMany: bitrixDeleteManyMock,
+      count: vi.fn(async () => 5),
     },
     externalCrmSyncLog: {
       findMany: crmFindManyMock,
       deleteMany: crmDeleteManyMock,
+      count: vi.fn(async () => 3),
     },
     organization: {
       findMany: organizationFindManyMock,
@@ -282,5 +285,25 @@ describe('Retention Purge — isolamento entre tenants (A/B) e contexto de tenan
     expect(bitrixFindManyMock.mock.calls[0][0].where.createdAt.lt.toISOString()).toBe(
       '2026-10-02T00:00:00.000Z',
     );
+  });
+
+  it('fail-closed: política inválida rejeita antes de qualquer consulta ou DELETE', async () => {
+    for (const policy of [{ aiLogDays: 0 }, { syncLogDays: -1 }, { aiLogDays: Number.NaN }]) {
+      await expect(executeRetentionPurge({ policy })).rejects.toThrow('Política inválida');
+    }
+    expect(organizationFindManyMock).not.toHaveBeenCalled();
+    expect(aiLogDeleteManyMock).not.toHaveBeenCalled();
+    expect(bitrixDeleteManyMock).not.toHaveBeenCalled();
+    expect(crmDeleteManyMock).not.toHaveBeenCalled();
+  });
+
+  it('dry-run conta elegíveis por tabela e não apaga nada', async () => {
+    const result = await executeRetentionPurge({ dryRun: true, sleepBetweenBatchesMs: 0 });
+    expect(result.dryRun).toBe(true);
+    expect(result.eligible).toEqual({ aiLogs: 7, bitrixSyncLogs: 5, externalCrmSyncLogs: 3 });
+    expect(result.deletedAILogs).toBe(0);
+    expect(aiLogDeleteManyMock).not.toHaveBeenCalled();
+    expect(bitrixDeleteManyMock).not.toHaveBeenCalled();
+    expect(crmDeleteManyMock).not.toHaveBeenCalled();
   });
 });

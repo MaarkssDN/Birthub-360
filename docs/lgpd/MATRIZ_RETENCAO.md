@@ -21,9 +21,9 @@ existente?", com a evidência que a sustenta.
 
 | Tabela | Dado pessoal | Vigente | Proposta (A VALIDAR) | Ação no fim do prazo | Rotina existente? (evidência) |
 |---|---|---|---|---|---|
-| `AILog` | Entrada/saída de IA: pode conter PII indireta (NÃO VERIFICADO campo a campo) | 90 dias (`DEFAULT_RETENTION_POLICY.aiLogDays`) | manter 90 | `DELETE` em lote por organização | **Não agendada.** `executeRetentionPurge` só é referenciada pelo próprio arquivo e por testes. Linhas com `organizationId` nulo ficam fora do ciclo (não pertencem a tenant; RLS não as expõe) — **decisão aberta**. |
-| `BitrixSyncLog` | Payload de sincronização (PII de leads) | 60 dias (`syncLogDays`) | manter 60 | `DELETE` em lote | **Não agendada** (idem). |
-| `ExternalCrmSyncLog` | Payload de sincronização | 60 dias (`syncLogDays`) | manter 60 | `DELETE` em lote | **Não agendada** (idem). |
+| `AILog` | Entrada/saída de IA: pode conter PII indireta (NÃO VERIFICADO campo a campo) | 90 dias (`DEFAULT_RETENTION_POLICY.aiLogDays`) | manter 90 | `DELETE` em lote por organização | **Agendada com kill switch desligado** (`retentionPurge.worker.ts`, diário 04:45, só roda com `RETENTION_PURGE_ENABLED=true` — FIX-RETENCAO-LGPD-20261215). Linhas com `organizationId` nulo ficam fora do ciclo (não pertencem a tenant; RLS não as expõe) — **decisão aberta**. |
+| `BitrixSyncLog` | Payload de sincronização (PII de leads) | 60 dias (`syncLogDays`) | manter 60 | `DELETE` em lote | **Agendada com kill switch desligado** (idem). |
+| `ExternalCrmSyncLog` | Payload de sincronização | 60 dias (`syncLogDays`) | manter 60 | `DELETE` em lote | **Agendada com kill switch desligado** (idem). |
 
 Correções deste PR em `src/shared/services/retentionPurge.service.ts`:
 
@@ -86,8 +86,12 @@ vale e alinhar os três.
    `CopilotoTranscriptSegment`, `DataSubjectRequest`: prazos.
 6. `AILog` com `organizationId` nulo: apagar por prazo global ou manter.
 
-## 5. Agendamento do `executeRetentionPurge` (fora deste PR)
+## 5. Agendamento do `executeRetentionPurge`
 
-O agendamento fica em `src/lib/queue/**` e `worker.ts` (Agente 23 Pina; `worker.ts` exige
-aprovação do 00). Handoff: `.agents/handoffs/onda-consolidacao-567/08-para-23-agendar-retention-purge.md`.
-Só os três logs técnicos acima entram; **nenhum prazo novo é agendado** antes da validação.
+Implementado em FIX-RETENCAO-LGPD-20261215 (Olavo 15): worker
+`src/features/lgpd/jobs/retentionPurge.worker.ts` registrado no modo embutido
+(`src/bootstrap/workers.ts`) e no processo dedicado (`worker.ts`), ciclo diário
+04:45, falha parcial vira erro do job (retry/DLQ). Kill switch
+`RETENTION_PURGE_ENABLED` nasce `false`: nenhum expurgo real roda sem opt-in
+explícito. Só os três logs técnicos acima entram; **nenhum prazo novo é
+agendado** antes da validação do controlador (§4 segue aberto).

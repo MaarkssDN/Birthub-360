@@ -27,6 +27,21 @@ export interface ErasureResult {
   copilotoTranscriptSegmentsRedacted: number;
   copilotoInsightsRedacted: number;
   copilotoAudiosDeleted: number;
+  emailMessagesMasked: number;
+  leadsAnonymized: number;
+  notesMasked: number;
+  activitiesMasked: number;
+  attachmentsMasked: number;
+  attachmentBlobsDeleted: number;
+  attachmentBlobsPendingDeletion: number;
+  /** Gravações de voz apagadas do storage próprio pós-commit. */
+  voiceRecordingsDeleted: number;
+  /**
+   * Gravações cuja URL é do provedor externo (ex.: Bland): a referência local
+   * foi anulada, mas o blob só o provedor apaga — pendência explícita, nunca
+   * sucesso silencioso.
+   */
+  voiceRecordingsPendingProviderDeletion: number;
   priorAuditLogsPurged?: number;
   alreadyAnonymized: boolean;
 }
@@ -48,6 +63,28 @@ export const ANONYMIZED_TRANSCRIPT_SEGMENT_TEXT = '[segmento de transcrição an
  * (`prisma.$transaction(async (tx) => { ... })`). Em caso de falha intermediária, nenhuma alteração
  * é commitada e o banco reverte ao estado original sem registros órfãos (DIV-AGENTE-21-001 / B-13).
  */
+/**
+ * Extrai a chave de storage próprio de uma recordingUrl, ou null se a URL é
+ * de provedor externo. Só aceita prefixos conhecidos do nosso bucket —
+ * nunca tenta apagar objeto arbitrário a partir de URL de terceiro.
+ */
+export function extractOwnStorageKey(
+  recordingUrl: string,
+  organizationId: string,
+): string | null {
+  let pathname: string;
+  try {
+    pathname = new URL(recordingUrl).pathname.replace(/^\/+/, '');
+  } catch {
+    return null;
+  }
+  const key = decodeURIComponent(pathname);
+  if (key.startsWith(`copiloto-ia/${organizationId}/`) || key.startsWith('recordings/')) {
+    return key;
+  }
+  return null;
+}
+
 export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureResult> {
   return requestContext.run(
     { tenantId: target.organizationId, userId: target.actorUserId },
@@ -133,19 +170,188 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
               birthDate: null,
               observations: null,
               customFields: {},
+              // Quasi-identificadores: cargo/departamento/senioridade/fonte
+              // reidentificam o titular mesmo sem nome/contato.
+              role: null,
+              department: null,
+              source: null,
+              seniority: null,
+              emailStatus: null,
+              aiProcessingConsent: null,
+              // Índices cegos (HMAC) de e-mail/telefone: mantê-los permitiria
+              // reconhecer o titular numa futura importação do mesmo dado.
+              emailIndex: null,
+              emailDomainIndex: null,
+              phoneIndex: null,
+              phoneLast8Index: null,
+              phoneLast9Index: null,
+              whatsappIndex: null,
+              whatsappLast8Index: null,
+              whatsappLast9Index: null,
             },
           });
         }
 
-        // Mensagens de WhatsApp guardam PII própria (telefone/conteúdo)
+        // Mensagens de WhatsApp guardam PII própria (telefone/conteúdo).
+        // Vínculo por contato, pelos leads dele ou pelo telefone capturado
+        // antes da anonimização — mensagem sem contactId não escapa.
         const { count: whatsAppMessagesMasked } = await tx.whatsAppMessage.updateMany({
-          where: { contactId: target.contactId, body: { not: null } },
-          data: { body: null },
+          where: {
+            organizationId: target.organizationId,
+            OR: [
+              { contactId: target.contactId },
+              ...(leadIds.length > 0 ? [{ leadId: { in: leadIds } }] : []),
+              ...(phoneE164 ? [{ phoneE164 }] : []),
+            ],
+          },
+          data: { body: null, phoneE164: '+5500000000000' },
         });
+
+        // E-mails guardam PII própria (remetente/destinatário/assunto/corpo) e
+        // não eram mascarados. Vínculo por lead do titular ou pelo e-mail
+        // capturado antes da anonimização, sempre dentro do tenant.
+        let emailMessagesMasked = 0;
+        if (tx.emailMessage && typeof tx.emailMessage.updateMany === 'function') {
+          const emailWhere: Record<string, unknown>[] = [];
+          if (leadIds.length > 0) emailWhere.push({ leadId: { in: leadIds } });
+          if (emailNormalized) {
+            emailWhere.push({ fromEmail: emailNormalized }, { toEmail: emailNormalized });
+          }
+          if (emailWhere.length > 0) {
+            const { count } = await tx.emailMessage.updateMany({
+              where: { organizationId: target.organizationId, OR: emailWhere },
+              data: {
+                fromEmail: '[anonimizado-lgpd]@invalid',
+                toEmail: '[anonimizado-lgpd]@invalid',
+                subject: null,
+                body: null,
+              },
+            });
+            emailMessagesMasked = count;
+          }
+        }
+
+        // Linha Lead: qualification/customFields/title/lossReason/tags podem
+        // carregar PII do titular (contexto, dor mapeada, observações livres).
+        // Valor comercial/status não são dado pessoal e ficam para métricas.
+        let leadsAnonymized = 0;
+        if (leadIds.length > 0 && typeof tx.lead.updateMany === 'function') {
+          const { count } = await tx.lead.updateMany({
+            where: { id: { in: leadIds }, organizationId: target.organizationId },
+            data: {
+              qualification: {},
+              customFields: {},
+              title: null,
+              lossReason: null,
+              tags: [],
+            },
+          });
+          leadsAnonymized = count;
+        }
+
+        // Notas livres (rich text) ligadas ao contato ou aos leads dele.
+        let notesMasked = 0;
+        if (tx.note && typeof tx.note.updateMany === 'function') {
+          const { count } = await tx.note.updateMany({
+            where: {
+              OR: [
+                { contactId: target.contactId },
+                ...(leadIds.length > 0 ? [{ leadId: { in: leadIds } }] : []),
+              ],
+            },
+            data: { content: '[nota anonimizada — LGPD]' },
+          });
+          notesMasked = count;
+        }
+
+        // Atividades: observations é texto livre do SDR sobre o titular.
+        let activitiesMasked = 0;
+        if (leadIds.length > 0 && tx.activity && typeof tx.activity.updateMany === 'function') {
+          const { count } = await tx.activity.updateMany({
+            where: { leadId: { in: leadIds }, organizationId: target.organizationId },
+            data: { observations: null },
+          });
+          activitiesMasked = count;
+        }
+
+        // Anexos do contato/leads: fileName pode conter PII e o blob é dado
+        // do titular. Captura as chaves (só prefixo do tenant) para apagar
+        // pós-commit; linha fica soft-deleted com nome mascarado.
+        let attachmentsMasked = 0;
+        let attachmentObjectKeys: string[] = [];
+        if (tx.attachment && typeof tx.attachment.updateMany === 'function') {
+          const attachmentWhere = {
+            organizationId: target.organizationId,
+            OR: [
+              { contactId: target.contactId },
+              ...(leadIds.length > 0 ? [{ leadId: { in: leadIds } }] : []),
+            ],
+          };
+          if (typeof tx.attachment.findMany === 'function') {
+            const rows = await tx.attachment.findMany({
+              where: attachmentWhere,
+              select: { objectKey: true },
+            });
+            attachmentObjectKeys = rows
+              .map((r: { objectKey: string }) => r.objectKey)
+              .filter((k: string) =>
+                k.startsWith(`crm-attachments/${target.organizationId}/`),
+              );
+          }
+          const { count } = await tx.attachment.updateMany({
+            where: attachmentWhere,
+            data: {
+              fileName: '[anexo anonimizado — LGPD]',
+              deletedAt: new Date(),
+              deleteReason: 'LGPD art. 18 — erasure do titular',
+            },
+          });
+          attachmentsMasked = count;
+        }
+
+        // Flywheel: approachText é a mensagem enviada ao titular (pode conter
+        // nome/contexto) e o few-shot ativo continua alimentando prompts.
+        // O embedding derivado não é anulável via Prisma (Unsupported) —
+        // resíduo declarado para expurgo SQL com Pietro 11/Vera 12.
+        if (leadIds.length > 0) {
+          if (tx.flywheelApproachRecord?.updateMany) {
+            await tx.flywheelApproachRecord.updateMany({
+              where: { leadId: { in: leadIds }, organizationId: target.organizationId },
+              data: { approachText: '[abordagem anonimizada — LGPD]', humanFeedbackNotes: null },
+            });
+          }
+          if (tx.flywheelFewShotExample?.updateMany) {
+            await tx.flywheelFewShotExample.updateMany({
+              where: { leadId: { in: leadIds }, organizationId: target.organizationId },
+              data: {
+                approachText: '[abordagem anonimizada — LGPD]',
+                humanFeedbackNotes: null,
+                attributionEvidence: {},
+                isActive: false,
+              },
+            });
+          }
+        }
+
+        // DecisionMaker: quasi-identificadores do titular na empresa.
+        if (tx.decisionMaker?.updateMany) {
+          await tx.decisionMaker.updateMany({
+            where: { contactId: target.contactId, organizationId: target.organizationId },
+            data: { department: null, seniority: null, sourceUrl: null },
+          });
+        }
+        // Snapshot de saúde do deal: fatores/motivos derivados da conversa.
+        if (leadIds.length > 0 && tx.copilotoDealHealthSnapshot?.updateMany) {
+          await tx.copilotoDealHealthSnapshot.updateMany({
+            where: { leadId: { in: leadIds }, organizationId: target.organizationId },
+            data: { factorsJson: {}, forecastReasons: [] },
+          });
+        }
 
         let conversationSignalsRedacted = 0;
         let timelineEventsRedacted = 0;
         let voiceCallLogsRedacted = 0;
+        let voiceRecordingUrls: string[] = [];
 
         // Conversas do Copiloto Comercial IA ligadas a este titular
         const copilotoConversations = await tx.copilotoConversation.findMany({
@@ -170,6 +376,10 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
               organizationId: target.organizationId,
             },
             data: {
+              // title costuma trazer nome do participante; externalMeetingId
+              // religa a conversa à reunião de origem.
+              title: null,
+              externalMeetingId: null,
               audioObjectKey: null,
               audioDurationMs: null,
               audioSizeBytes: null,
@@ -195,7 +405,8 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
               conversationId: { in: copilotoConversationIds },
               organizationId: target.organizationId,
             },
-            data: { valueJson: {} },
+            // evidenceSegmentIds religa o insight aos segmentos da conversa.
+            data: { valueJson: {}, evidenceSegmentIds: [] },
           });
           copilotoInsightsRedacted = insightsCount;
 
@@ -240,6 +451,19 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           });
           timelineEventsRedacted = timelineCount;
 
+          if (typeof tx.voiceCallLog.findMany === 'function') {
+            const recordings = await tx.voiceCallLog.findMany({
+              where: {
+                leadId: { in: leadIds },
+                organizationId: target.organizationId,
+                recordingUrl: { not: null },
+              },
+              select: { recordingUrl: true },
+            });
+            voiceRecordingUrls = recordings
+              .map((r: { recordingUrl: string | null }) => r.recordingUrl)
+              .filter((u: string | null): u is string => Boolean(u));
+          }
           const { count: voiceCallLogsCount } = await tx.voiceCallLog.updateMany({
             where: { leadId: { in: leadIds }, organizationId: target.organizationId },
             data: {
@@ -250,18 +474,22 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           });
           voiceCallLogsRedacted = voiceCallLogsCount;
 
-          // DEBT-LGPD-002: Localiza e anonimiza memórias conversacionais de agentes (AgentMemory)
-          for (const leadId of leadIds) {
-            await tx.agentMemory.updateMany({
-              where: {
-                organizationId: target.organizationId,
-                sessionId: { contains: `lead_${leadId}` },
-              },
-              data: {
-                messages: [],
-              },
-            });
-          }
+          // DEBT-LGPD-002: memórias conversacionais de agentes (AgentMemory).
+          // Vínculo estruturado leadId (DEM-20261211-010) além do padrão
+          // legado em sessionId; errorMessage também pode conter PII.
+          await tx.agentMemory.updateMany({
+            where: {
+              organizationId: target.organizationId,
+              OR: [
+                { leadId: { in: leadIds } },
+                ...leadIds.map((leadId) => ({ sessionId: { contains: `lead_${leadId}` } })),
+              ],
+            },
+            data: {
+              messages: [],
+              errorMessage: null,
+            },
+          });
         }
 
         // Anonimiza também memórias de agentes com chave direta de titular
@@ -272,6 +500,7 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           },
           data: {
             messages: [],
+            errorMessage: null,
           },
         });
 
@@ -324,6 +553,13 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
           priorAuditLogsPurged,
           alreadyAnonymized,
           copilotoConversations,
+          emailMessagesMasked,
+          leadsAnonymized,
+          notesMasked,
+          activitiesMasked,
+          attachmentsMasked,
+          attachmentObjectKeys,
+          voiceRecordingUrls,
         };
       });
 
@@ -335,6 +571,54 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
             await deleteObject(conv.audioObjectKey);
             copilotoAudiosDeleted++;
           }
+        }
+      }
+
+      // 3.1 Gravações de voz: apaga do storage próprio quando a URL é nossa;
+      // URL de provedor externo vira pendência explícita (só ele apaga o blob).
+      let voiceRecordingsDeleted = 0;
+      let voiceRecordingsPendingProviderDeletion = 0;
+      for (const url of dbResult.voiceRecordingUrls ?? []) {
+        const key = extractOwnStorageKey(url, target.organizationId);
+        if (!key) {
+          voiceRecordingsPendingProviderDeletion++;
+          continue;
+        }
+        try {
+          await deleteObject(key);
+          voiceRecordingsDeleted++;
+        } catch (err) {
+          voiceRecordingsPendingProviderDeletion++;
+          logger.error(
+            { err, contactId: target.contactId },
+            '[lgpd] Falha ao apagar gravação de voz do storage próprio — reconciliar',
+          );
+        }
+      }
+      if (voiceRecordingsPendingProviderDeletion > 0) {
+        logger.warn(
+          {
+            organizationId: target.organizationId,
+            contactId: target.contactId,
+            voiceRecordingsPendingProviderDeletion,
+          },
+          '[lgpd] Gravações de voz pendentes de exclusão no provedor/storage',
+        );
+      }
+
+      // 3.2 Blobs de anexos do titular (chaves já filtradas por prefixo do tenant).
+      let attachmentBlobsDeleted = 0;
+      let attachmentBlobsPendingDeletion = 0;
+      for (const key of dbResult.attachmentObjectKeys ?? []) {
+        try {
+          await deleteObject(key);
+          attachmentBlobsDeleted++;
+        } catch (err) {
+          attachmentBlobsPendingDeletion++;
+          logger.error(
+            { err, contactId: target.contactId },
+            '[lgpd] Falha ao apagar blob de anexo do titular — reconciliar',
+          );
         }
       }
 
@@ -381,6 +665,15 @@ export async function eraseDataSubject(target: ErasureTarget): Promise<ErasureRe
         copilotoTranscriptSegmentsRedacted: dbResult.copilotoTranscriptSegmentsRedacted,
         copilotoInsightsRedacted: dbResult.copilotoInsightsRedacted,
         copilotoAudiosDeleted,
+        emailMessagesMasked: dbResult.emailMessagesMasked ?? 0,
+        leadsAnonymized: dbResult.leadsAnonymized ?? 0,
+        notesMasked: dbResult.notesMasked ?? 0,
+        activitiesMasked: dbResult.activitiesMasked ?? 0,
+        attachmentsMasked: dbResult.attachmentsMasked ?? 0,
+        attachmentBlobsDeleted,
+        attachmentBlobsPendingDeletion,
+        voiceRecordingsDeleted,
+        voiceRecordingsPendingProviderDeletion,
         priorAuditLogsPurged: dbResult.priorAuditLogsPurged,
         alreadyAnonymized: dbResult.alreadyAnonymized,
       };

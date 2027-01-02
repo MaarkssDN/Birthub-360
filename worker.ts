@@ -66,6 +66,12 @@ import {
   scheduleLandingLeadRetentionJob,
 } from './src/features/lgpd/jobs/landingLeadRetention.worker.js';
 import {
+  createRetentionPurgeWorker,
+  scheduleRetentionPurgeJob,
+} from './src/features/lgpd/jobs/retentionPurge.worker.js';
+import { startConsentPurgeRuntime } from './src/bootstrap/consentPurgeWiring.js';
+import { consentAuditChain } from './src/lib/security/consentChainFactory.js';
+import {
   createColdLeadsScannerWorker,
   scheduleColdLeadsScannerJob,
 } from './src/features/automations/application/cold-leads-scanner.service.js';
@@ -157,6 +163,12 @@ async function start() {
   const pdfWorker = createWeeklyPdfReportWorker();
   const autoAnonymizeWorker = createAutoAnonymizeWorker();
   const landingLeadRetentionWorker = createLandingLeadRetentionWorker();
+  const retentionPurgeWorker = createRetentionPurgeWorker();
+  // Reconciliação da outbox de expurgo de consentimento (ConsentPurgeTask):
+  // sem este runtime, tarefas PENDING de revogação pós-expurgo nunca eram
+  // reprocessadas (FIX-RETENCAO-LGPD-20261215). Roda só no processo worker
+  // dedicado para não duplicar o timer entre réplicas web.
+  const stopConsentPurgeRuntime = await startConsentPurgeRuntime(consentAuditChain);
   const coldLeadsScannerWorker = createColdLeadsScannerWorker();
   const stagnationScannerWorker = createStagnationScannerWorker();
   const cadenceRunWorker = createCadenceRunWorker();
@@ -214,6 +226,7 @@ async function start() {
     { name: 'weekly-pdf-report-queue', worker: pdfWorker },
     { name: 'auto-anonymize-disqualified-queue', worker: autoAnonymizeWorker },
     { name: 'landing-lead-retention-queue', worker: landingLeadRetentionWorker },
+    { name: 'retention-purge-queue', worker: retentionPurgeWorker },
     { name: 'sdr-cold-call', worker: coldCallWorker },
     { name: 'swarm-scheduler', worker: swarmSchedulerWorker },
     { name: 'cold-leads-scanner-queue', worker: coldLeadsScannerWorker },
@@ -243,6 +256,7 @@ async function start() {
       await scheduleWeeklyPdfReportJob();
       await scheduleAutoAnonymizeJob();
       await scheduleLandingLeadRetentionJob();
+      await scheduleRetentionPurgeJob();
       await scheduleColdLeadsScannerJob();
       await scheduleStagnationScannerJob();
       await scheduleCadenceRunJob();
@@ -265,6 +279,7 @@ async function start() {
     // MEL-21: o relay não é BullMQ Worker — fecha o timer do poll no shutdown.
     async () => {
       domainEventRelay?.close();
+      stopConsentPurgeRuntime();
     }
   );
 }
