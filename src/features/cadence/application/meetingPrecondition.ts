@@ -71,3 +71,50 @@ export function meetingPreconditionError(
   }
   return null;
 }
+
+export type LeadTemplateVariable = 'contact_name' | 'company_name';
+
+export interface LeadSnapshot {
+  contactName?: string | null;
+  companyName?: string | null;
+}
+
+const LEAD_VARIABLE_PATTERN = /\{\{\s*(contact_name|company_name)\s*(\|[^}]*)?\}\}/g;
+
+/**
+ * Variáveis do lead exigidas pelos toques, sem fallback `| default:`.
+ * Todos os playbooks padrão usam `{{contact_name}}` (24x) e
+ * `{{company_name}}` (17x) sem fallback: lead sem nome de contato ou sem
+ * empresa fazia cada toque morrer no render strict, com o run já criado.
+ */
+export function requiredLeadVariables(
+  touches: readonly MeetingPreconditionTouch[],
+): LeadTemplateVariable[] {
+  const required = new Set<LeadTemplateVariable>();
+  for (const touch of touches) {
+    const template = touch.templateRef ?? '';
+    for (const match of template.matchAll(LEAD_VARIABLE_PATTERN)) {
+      const pipe = match[2] ?? '';
+      if (/\|\s*default\s*:/.test(pipe)) continue;
+      required.add(match[1] as LeadTemplateVariable);
+    }
+  }
+  return [...required];
+}
+
+/**
+ * `null` quando o lead preenche as variáveis exigidas; mensagem legível
+ * para o operador (409 na rota) quando o run nasceria condenado.
+ */
+export function leadPreconditionError(
+  required: readonly LeadTemplateVariable[],
+  lead: LeadSnapshot,
+): string | null {
+  if (required.includes('contact_name') && !lead.contactName?.trim()) {
+    return 'Não é possível iniciar cadência: esta sequência usa {{contact_name}} sem fallback, mas o lead não tem contato com nome. Complete o nome do contato antes de iniciar o playbook.';
+  }
+  if (required.includes('company_name') && !lead.companyName?.trim()) {
+    return 'Não é possível iniciar cadência: esta sequência usa {{company_name}} sem fallback, mas o lead não tem empresa com nome. Vincule a empresa do lead antes de iniciar o playbook.';
+  }
+  return null;
+}
